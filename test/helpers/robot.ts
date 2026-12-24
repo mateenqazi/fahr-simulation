@@ -1,6 +1,9 @@
 import { CAR, stepCar, type CarState, type Pedals } from '../../src/core/car';
 import { START, turnStep, type Driver, type Exam, type Side } from '../../src/core/exam';
-import { arms, BOX, control, DIRS, LANE, lightState, limitAt, SPACING, turnDir, type Dir, type Point } from '../../src/core/town';
+import { arms, BOX, control, curve, DIRS, lanePoint, lightState, limitAt, SPACING, turnDir, type Dir, type Point } from '../../src/core/town';
+import type { Pedestrians } from '../../src/core/pedestrians';
+import { Path } from '../../src/core/traffic/path';
+import { approachOf, mayEnter, obstacleAhead, type Traffic } from '../../src/core/traffic';
 
 export const DT = 1 / 60;
 
@@ -10,29 +13,13 @@ export interface Habits {
   look: boolean;
   stop: boolean;
   lights: boolean;
+  giveWay: boolean;
+  distance: boolean;
+  zebra: boolean;
 }
-const CAREFUL: Habits = { signal: true, look: true, stop: true, lights: true };
+const CAREFUL: Habits = { signal: true, look: true, stop: true, lights: true, giveWay: true, distance: true, zebra: true };
 
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
-
-/** A point in the right-hand lane of a road, `along` metres past junction (i, j). */
-const lanePoint = (i: number, j: number, d: Dir, along: number): Point => ({
-  x: i * SPACING + DIRS[d].x * along - DIRS[d].z * LANE,
-  z: j * SPACING + DIRS[d].z * along + DIRS[d].x * LANE,
-});
-
-/** A curve through junction (i, j) from one lane into another. */
-function curve(i: number, j: number, from: Dir, to: Dir): Point[] {
-  const a = lanePoint(i, j, from, -BOX);
-  const b = lanePoint(i, j, to, BOX);
-  const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-  const corner = from === to ? middle : from % 2 ? { x: b.x, z: a.z } : { x: a.x, z: b.z };
-  return Array.from({ length: 20 }, (_, k) => {
-    const s = (k + 1) / 20;
-    const mix = (p: number, q: number, r: number) => (1 - s) ** 2 * p + 2 * s * (1 - s) * q + s * s * r;
-    return { x: mix(a.x, corner.x, b.x), z: mix(a.z, corner.z, b.z) };
-  });
-}
 
 /** Drives with the same steering and pedals as a person and follows the examiner. */
 class Robot {
@@ -41,8 +28,10 @@ class Robot {
   private node = { i: 1, j: 2 };
   private path: Point[] = [];
   private halted = false;
+  private waited = 0;
+  private going = false;
 
-  constructor(private exam: Exam, private habits: Habits) {}
+  constructor(private exam: Exam, private habits: Habits, private traffic?: Traffic, private pedestrians?: Pedestrians) {}
 
   step() {
     const turn = this.nextTurn();
@@ -52,8 +41,60 @@ class Robot {
     if (!inCurve && toBox <= 0) this.enterJunction(turn);
     const steer = this.steerTo(this.aim(inCurve));
     const driver = this.driver(turn, toBox, inCurve);
+    this.waited = this.car.speed < 0.2 && toBox < 5 ? this.waited + DT : 0;
+    const before = { ...this.car };
     if (stepCar(this.car, this.pedals(speed, steer), DT)) this.exam.crash();
-    this.exam.update(DT, this.car, driver);
+    if (this.traffic?.hit(this.car)) {
+      Object.assign(this.car, before, { speed: 0 });
+      this.exam.crash('car');
+    }
+    if (this.pedestrians?.hit(this.car)) this.exam.crash('person');
+    this.traffic?.update(DT, this.exam.time, { car: this.car, signal: driver.signal }, (c) => this.pedestrians?.distanceToStop(c) ?? Infinity);
+    this.pedestrians?.update(DT, [...(this.traffic?.cars ?? []), this.car]);
+    this.exam.update(DT, this.car, driver, { cars: this.traffic?.cars, pedestrians: this.pedestrians });
+  }
+
+  /** The way ahead: the rest of the curve or lane, then through the next junction. */
+  private way(turn: number) {
+    const { i, j } = this.node;
+    const d = DIRS[this.heading];
+    const points = [{ x: this.car.x, z: this.car.z }];
+    if (this.path.length) {
+      points.push(...this.path);
+      for (let s = 2; s < 40; s += 2) points.push(lanePoint(i, j, this.heading, BOX + s));
+    } else {
+      const along = (this.car.x - i * SPACING) * d.x + (this.car.z - j * SPACING) * d.z;
+      for (let s = along + 1; s < -BOX; s += 2) points.push(lanePoint(i, j, this.heading, s));
+      const exit = turnDir(this.heading, turn);
+      points.push(...curve(i, j, this.heading, exit));
+      for (let s = 2; s < 40; s += 2) points.push(lanePoint(i, j, exit, BOX + s));
+    }
+    return new Path(points);
+  }
+
+  private speedBehind(turn: number) {
+    if (!this.traffic || !this.habits.distance) return Infinity;
+    const way = this.way(turn);
+    const ahead = obstacleAhead((s) => way.pose(s), this.traffic.cars);
+    if (!ahead) return Infinity;
+    const free = Math.max(0, ahead.gap - 2);
+    return Math.min(Math.sqrt(ahead.speed ** 2 + 5 * free), free / 1.5);
+  }
+
+  /** At the line: is there a car that has to go first? */
+  private mustGiveWay(toBox: number, turn: number) {
+    if (!this.traffic || !this.habits.giveWay || toBox > this.car.speed ** 2 / 5 + 3) return false;
+    // Keep looking until it is too late to stop.
+    if (this.going && toBox < this.car.speed ** 2 / 12 + 0.5) return false;
+    const { i, j } = this.node;
+    if (control(i, j, this.heading) === 'bend') return false;
+    const signal = turn === 1 ? 1 : turn === 3 ? -1 : 0;
+    const me = { ...approachOf(this.car, signal)!, i, j, heading: this.heading };
+    const cars = this.traffic.cars;
+    const permission = mayEnter(me, cars.map((c) => c.approach), cars, this.exam.time, this.waited);
+    if (permission === 'closed') this.waited = 0;
+    this.going = permission === 'go';
+    return !this.going;
   }
 
   private nextTurn() {
@@ -75,8 +116,13 @@ class Robot {
       speed = Math.min(speed, Math.sqrt(v * v + 5 * Math.max(0, distance)));
     };
     if (inCurve || turn) slowTo(4, inCurve ? 0 : toBox);
-    if (!inCurve && toBox > 0 && this.mustWait(toBox)) slowTo(0, toBox - 2);
-    return speed;
+    if (!inCurve && toBox > 0) {
+      const closed = this.mustWait(toBox);
+      if (closed || this.mustGiveWay(toBox, turn)) slowTo(0, toBox - 2);
+    }
+    const toZebra = this.habits.zebra ? this.pedestrians?.distanceToStop(this.car) : undefined;
+    if (toZebra !== undefined && toZebra > this.car.speed ** 2 / 14) slowTo(0, toZebra - 1.5);
+    return Math.min(speed, this.speedBehind(turn));
   }
 
   private mustWait(toBox: number) {
@@ -90,6 +136,7 @@ class Robot {
 
   private enterJunction(turn: number) {
     const exit = turnDir(this.heading, turn);
+    this.going = false;
     this.path = curve(this.node.i, this.node.j, this.heading, exit);
     this.heading = exit;
   }
@@ -132,8 +179,8 @@ class Robot {
 }
 
 /** Lets the robot drive until the exam ends. */
-export function driveExam(exam: Exam, habits: Partial<Habits> = {}, seconds = 600) {
-  const robot = new Robot(exam, { ...CAREFUL, ...habits });
+export function driveExam(exam: Exam, habits: Partial<Habits> = {}, traffic?: Traffic, pedestrians?: Pedestrians, seconds = 600) {
+  const robot = new Robot(exam, { ...CAREFUL, ...habits }, traffic, pedestrians);
   for (let t = 0; t < seconds && !exam.finished; t += DT) robot.step();
   return exam;
 }

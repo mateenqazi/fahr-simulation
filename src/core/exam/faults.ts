@@ -12,6 +12,10 @@ const FAULTS = {
   offRoad: { serious: true, de: 'Von der Fahrbahn abgekommen', en: 'Left the road' },
   wrongSide: { serious: true, de: 'Auf der Gegenfahrbahn gefahren', en: 'Drove on the wrong side of the road' },
   crash: { serious: true, de: 'Zusammenstoß mit einem Haus', en: 'Hit a building' },
+  crashCar: { serious: true, de: 'Zusammenstoß mit einem Auto', en: 'Hit another car' },
+  giveWay: { serious: true, de: 'Vorfahrt missachtet', en: 'Did not give way' },
+  zebra: { serious: true, de: 'Am Zebrastreifen nicht angehalten', en: 'Did not stop for a person at the zebra crossing' },
+  distance: { serious: false, de: 'Zu dicht aufgefahren', en: 'Drove too close to the car in front' },
   pullOver: { serious: false, de: 'Beim Anhalten nicht rechts geblinkt', en: 'Did not signal right when pulling over' },
 } satisfies Record<string, Text & { serious: boolean }>;
 

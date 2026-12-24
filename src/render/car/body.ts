@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAR, type CarState } from '../../core/car';
+import { CAR } from '../../core/car';
 import { box, MATERIALS } from './parts';
 
 export interface CarLights {
@@ -11,12 +11,12 @@ export interface CarLights {
 }
 
 /** The car seen from outside. */
-export function buildBody() {
+export function buildBody(paint: THREE.Material = MATERIALS.paint) {
   const group = new THREE.Group();
-  box(group, MATERIALS.paint, CAR.width, 0.55, CAR.length, 0, 0.6, 0);
+  box(group, paint, CAR.width, 0.55, CAR.length, 0, 0.6, 0);
   const top = box(group, MATERIALS.glass, 1.5, 0.5, 2.1, 0, 1.12, 0.3);
   top.scale.x = 0.98;
-  box(group, MATERIALS.paint, 1.42, 0.06, 1.8, 0, 1.4, 0.3);
+  box(group, paint, 1.42, 0.06, 1.8, 0, 1.4, 0.3);
   const lamp = (color: string) => new THREE.MeshBasicMaterial({ color });
   const brake = lamp('#6d1410');
   const amber = [-1, 1].map(() => lamp('#5a3a10'));
@@ -37,8 +37,8 @@ export function buildBody() {
 
   return {
     group,
-    update(car: CarState, { braking, signal, blink }: CarLights) {
-      wheels.forEach((w) => (w.rotation.y = -car.steer));
+    update(steer: number, { braking, signal, blink }: CarLights) {
+      wheels.forEach((w) => (w.rotation.y = -steer));
       brake.color.set(braking ? '#ff2a1c' : '#6d1410');
       amber.forEach((m, n) => m.color.set(blink && signal === (n ? 1 : -1) ? '#ffa51e' : '#5a3a10'));
     },

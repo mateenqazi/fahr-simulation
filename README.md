@@ -16,12 +16,13 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 
 ## What it checks
 
-Speed (30 and 50 km/h), red lights, stop signs, signalling, shoulder checks, kerbs, the wrong side of the road and
-crashes. One serious fault ends the test. This is simplified and does not replace driving lessons.
+Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in
+front, signalling, shoulder checks, kerbs, the wrong side of the road and crashes. One serious fault ends the test.
+This is simplified and does not replace driving lessons.
 
 ## Not in it yet
 
-Other cars and pedestrians (so right-before-left has no effect yet), real streets, side mirrors, weather and night.
+Real streets, overtaking, parking, side mirrors, weather and night.
 
 ## Files
 
@@ -31,11 +32,15 @@ src/
   core/          the rules; no graphics, no browser
     town/        streets, junction rules, traffic light times, houses
     car/         size and movement of the car
+    traffic/     other cars: following a lane, giving way, distance
+    pedestrians/ people who cross at the zebra crossings
     exam/        examiner, route and result
       checks/    one file for each group of faults
   render/        the picture (three.js)
     town/        ground, markings, signs, lights, houses, trees, daylight
     car/         cockpit, body, mirror
+    traffic.ts   the other cars
+    pedestrians.ts  the people
   audio/         engine, signals, voice
   app/           screens, keys, displays, one drive
   styles/        CSS

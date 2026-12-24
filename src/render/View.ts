@@ -1,8 +1,18 @@
 import * as THREE from 'three';
 import type { CarState } from '../core/car';
+import type { Pedestrian } from '../core/pedestrians';
+import type { TrafficCar } from '../core/traffic';
 import { buildCar, type CarLights } from './car';
+import { buildPedestrians } from './pedestrians';
 import { buildTown } from './town';
+import { buildTraffic } from './traffic';
 import { ViewCamera } from './ViewCamera';
+
+/** Everybody besides the player. */
+export interface Others {
+  cars: readonly TrafficCar[];
+  people: readonly Pedestrian[];
+}
 
 /** Draws the town and the car. The app does not need to know three.js. */
 export class View {
@@ -10,6 +20,8 @@ export class View {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly town = buildTown();
   private readonly car = buildCar();
+  private readonly showTraffic = buildTraffic(this.town.scene);
+  private readonly showPeople = buildPedestrians(this.town.scene);
   private frame = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -26,19 +38,24 @@ export class View {
     this.renderer.setAnimationLoop((ms) => callback(ms / 1000));
   }
 
-  drawMenu(seconds: number, car: CarState) {
+  /** The town from above, without the car of the player. */
+  drawMenu(seconds: number, others: Others) {
     this.camera.circleTown(seconds);
-    this.draw(seconds, car, false, { braking: false, signal: 0, blink: false });
+    this.car.group.visible = false;
+    this.draw(seconds, others, false);
   }
 
-  drawDrive(dt: number, time: number, car: CarState, look: number, lights: CarLights) {
+  drawDrive(dt: number, time: number, car: CarState, look: number, lights: CarLights, others: Others) {
     this.camera.follow(dt, car, look);
-    this.draw(time, car, this.camera.inside, lights);
+    this.car.group.visible = true;
+    this.car.update(car, this.camera.inside, lights);
+    this.draw(time, others, this.camera.inside);
   }
 
-  private draw(time: number, car: CarState, inside: boolean, lights: CarLights) {
+  private draw(time: number, others: Others, inside: boolean) {
     const { camera } = this.camera;
-    this.car.update(car, inside, lights);
+    this.showTraffic(others.cars, time);
+    this.showPeople(others.people);
     this.town.update(time, camera.position.x, camera.position.z);
     // Every second picture is enough for the mirror.
     if (inside && this.frame++ % 2 === 0) this.car.renderMirror(this.renderer, this.town.scene);

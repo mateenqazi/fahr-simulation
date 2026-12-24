@@ -31,8 +31,9 @@ export class JunctionCheck {
 
   constructor(private report: ReportFault) {}
 
-  get isInside() {
-    return !!this.visit;
+  /** The junction where the car is now. */
+  get current(): Readonly<Visit> | null {
+    return this.visit;
   }
 
   /** Returns the exit in the moment when the car has left a junction. */

@@ -25,7 +25,7 @@ export function buildCar() {
       cockpit.group.visible = inside;
       body.group.visible = !inside;
       cockpit.update(car);
-      body.update(car, lights);
+      body.update(car.steer, lights);
     },
     /** Draws the view to the back, without the car itself. */
     renderMirror(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {

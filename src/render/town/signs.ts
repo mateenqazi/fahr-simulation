@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOX, control, HALF_ROAD, roadLimit, SPACING, type Dir } from '../../core/town';
+import { BOX, control, CROSSINGS, DIRS, HALF_ROAD, roadLimit, SPACING, ZEBRA, type Dir } from '../../core/town';
 import { lambert } from '../materials';
 import { eachApproach } from './approaches';
 import { signFaces, type SignKind } from './signFaces';
@@ -26,6 +26,13 @@ export function addSigns(scene: THREE.Scene) {
     g.rotation.y = (-heading * Math.PI) / 2;
     scene.add(g);
   };
+  for (const { x, z, vertical } of CROSSINGS)
+    for (const heading of (vertical ? [0, 2] : [1, 3]) as Dir[]) {
+      const d = DIRS[heading];
+      const right = HALF_ROAD + 0.7;
+      const back = ZEBRA / 2 + 0.6;
+      put('zebra', new THREE.Vector3(x - d.x * back - d.z * right, 0, z - d.z * back + d.x * right), heading);
+    }
   eachApproach((i, j, heading, at) => {
     const rule = control(i, j, heading);
     if (rule === 'stop') put('stop', at(-BOX - 0.6, HALF_ROAD + 0.7), heading);

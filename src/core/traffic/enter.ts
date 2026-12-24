@@ -1,0 +1,34 @@
+import type { Vehicle } from '../car';
+import { BOX, lanePoint, turnDir } from '../town';
+import { arrivesWithin, hasRed, mustGiveWay, sameNode, waysMeet, type Approach } from './priority';
+
+/** A car needs about this many seconds of free road to cross or turn, counted from the edge of the junction. */
+const FREE_SECONDS = 4.5;
+/** Cars that are still slow may speed up to about this, in m/s. */
+const EXPECTED_SPEED = 10;
+/** After this time, a car goes although others with priority stand still too. */
+const PATIENCE = 5;
+
+function exitIsFree(me: Approach, vehicles: Vehicle[]) {
+  const exit = turnDir(me.heading, me.turn);
+  return [2, 5, 8].every((s) => {
+    const p = lanePoint(me.i, me.j, exit, BOX + s);
+    return !vehicles.some((v) => v.speed < 3 && Math.hypot(v.x - p.x, v.z - p.z) < 2);
+  });
+}
+
+/** `closed` means red light, cars inside or a full exit: this car could not go, so this waiting time does not count for patience. */
+export type Permission = 'go' | 'wait' | 'closed';
+
+/** May this car drive into the junction now? `waited` is how long it has been standing at the open junction. */
+export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, waited: number): Permission {
+  if (hasRed(me, time)) return 'closed';
+  const here = others.filter((o) => sameNode(me, o) && o.heading !== me.heading && waysMeet(me, o));
+  if (here.some((o) => o.entered)) return 'closed';
+  if (!exitIsFree(me, vehicles)) return 'closed';
+  const seconds = FREE_SECONDS + me.distance / Math.max(me.speed, 3);
+  const priority = here.filter((o) => mustGiveWay(me, o) && !hasRed(o, time) && (o.distance < 8 || arrivesWithin(o, seconds, EXPECTED_SPEED)));
+  const allStand = priority.every((o) => o.speed < 0.3);
+  if (priority.length && !(allStand && waited > PATIENCE)) return 'wait';
+  return 'go';
+}

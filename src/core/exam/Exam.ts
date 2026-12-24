@@ -1,9 +1,13 @@
 import type { CarState } from '../car';
+import type { Pedestrians } from '../pedestrians';
+import type { TrafficCar } from '../traffic';
 import { BOX, DIRS, LANE, SPACING } from '../town';
 import { JunctionCheck, type Exit } from './checks/junction';
 import { LaneCheck } from './checks/lane';
 import { PullOverCheck } from './checks/pullOver';
 import { SpeedCheck } from './checks/speed';
+import { TrafficCheck } from './checks/traffic';
+import { ZebraCheck } from './checks/zebra';
 import { FaultList, type ReportFault } from './faults';
 import { PHRASES } from './phrases';
 import { planRoute, type Plan } from './route';
@@ -25,6 +29,14 @@ export const START: CarState = {
   reverse: false,
 };
 
+/** Everybody else on the road. */
+export interface Surroundings {
+  cars?: readonly TrafficCar[];
+  pedestrians?: Pedestrians;
+}
+
+const CRASHES = { house: 'crash', car: 'crashCar', person: 'zebra' } as const;
+
 /** Gives directions, runs all checks and decides the result. It knows nothing about graphics. */
 export class Exam {
   passed = 0;
@@ -43,6 +55,8 @@ export class Exam {
   private readonly speed = new SpeedCheck(this.report);
   private readonly lane = new LaneCheck(this.report);
   private readonly junction = new JunctionCheck(this.report);
+  private readonly traffic = new TrafficCheck(this.report);
+  private readonly zebra = new ZebraCheck(this.report);
   private pullOver: PullOverCheck | null = null;
 
   constructor(readonly mode: Mode, private readonly random: () => number = Math.random) {
@@ -62,19 +76,22 @@ export class Exam {
     return !!this.pullOver;
   }
 
-  crash() {
-    this.report('crash', 4);
+  crash(into: keyof typeof CRASHES = 'house') {
+    this.report(CRASHES[into], 4);
   }
 
-  update(dt: number, car: CarState, driver: Driver) {
+  update(dt: number, car: CarState, driver: Driver, { cars = [], pedestrians }: Surroundings = {}) {
     if (this.finished) return;
     this.time += dt;
     this.speed.update(dt, car);
     this.lane.update(dt, car);
     const exit = this.junction.update(this.time, car, driver);
+    this.traffic.update(dt, this.time, car, driver, cars, this.junction.current);
+    this.zebra.update(car, pedestrians);
     if (exit) this.afterJunction(exit, car);
     this.announce(car);
-    if (this.pullOver?.update(dt, car, driver, this.junction.isInside)) this.finished = true;
+    const mustWait = !!this.junction.current || this.zebra.isWaiting;
+    if (this.pullOver?.update(dt, car, driver, mustWait)) this.finished = true;
   }
 
   private say(text: Text) {

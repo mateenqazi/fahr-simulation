@@ -33,7 +33,10 @@ export class Game {
     $('resume').onclick = () => this.show('drive');
     $('end').onclick = () => this.finish();
     $('again').onclick = () => this.start(this.drive.mode);
-    $('toMenu').onclick = () => this.show('menu');
+    $('toMenu').onclick = () => {
+      this.drive = new Drive('free');
+      this.show('menu');
+    };
   }
 
   private show(screen: Screen) {
@@ -76,6 +79,7 @@ export class Game {
     const dt = Math.min(0.1, Math.max(0, seconds - this.last));
     this.last = seconds;
     if (this.screen === 'drive') this.advance(dt);
+    if (this.screen === 'menu') this.drive.moveOthers(dt, seconds, null);
     this.draw(dt, seconds);
   }
 
@@ -90,12 +94,13 @@ export class Game {
   }
 
   private draw(dt: number, seconds: number) {
-    const { car, exam, indicator } = this.drive;
-    if (this.screen === 'menu') return this.view.drawMenu(seconds, car);
+    const { car, exam, indicator, traffic, pedestrians } = this.drive;
+    const others = { cars: traffic.cars, people: pedestrians.people };
+    if (this.screen === 'menu') return this.view.drawMenu(seconds, others);
     this.view.drawDrive(dt, exam.time, car, this.controls.look, {
       braking: this.controls.pedals.brake > 0,
       signal: indicator.side,
       blink: indicator.lit,
-    });
+    }, others);
   }
 }
