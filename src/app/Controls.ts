@@ -17,6 +17,7 @@ const PRESSED = {
   KeyQ: 'signalLeft',
   KeyE: 'signalRight',
   KeyR: 'reverse',
+  KeyH: 'handbrake',
   KeyC: 'camera',
   KeyI: 'repeat',
   KeyL: 'lights',

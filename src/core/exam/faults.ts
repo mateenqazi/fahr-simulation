@@ -17,6 +17,7 @@ const FAULTS = {
   lights: { serious: false, de: 'Ohne Licht gefahren', en: 'Drove without headlights' },
   wipers: { serious: false, de: 'Scheibenwischer nicht eingeschaltet', en: 'Did not switch on the wipers' },
   wipersDry: { serious: false, de: 'Scheibenwischer auf trockener Scheibe', en: 'Used the wipers on a dry windscreen' },
+  handbrake: { serious: false, de: 'Handbremse während der Fahrt angezogen', en: 'Pulled the parking brake while driving' },
   kerb: { serious: false, de: 'Bordstein berührt', en: 'Touched the kerb' },
   offRoad: { serious: true, de: 'Von der Fahrbahn abgekommen', en: 'Left the road' },
   wrongSide: { serious: true, de: 'Auf der Gegenfahrbahn gefahren', en: 'Drove on the wrong side of the road' },

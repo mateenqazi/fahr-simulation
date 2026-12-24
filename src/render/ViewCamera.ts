@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { CarState } from '../core/car';
 import type { Point } from '../core/town';
-import { EYE } from './car';
+import { EYE, HUB } from './car';
 import { Suspension } from './Suspension';
 
 const SHOULDER_ANGLE = 1.75;
+/** The driver looks a little downwards. */
+const PITCH = -0.075;
 /** Where the mirror in the cabin is, seen from the seat, and how much closer it looks */
 const MIRROR = { yaw: -0.4, pitch: 0.13, zoom: 0.62 };
 
@@ -36,6 +38,18 @@ export class ViewCamera {
     const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(38)) / this.camera.aspect);
     this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 58, 90);
     this.setAngle(1);
+  }
+
+  /**
+   * Where the middle of the steering wheel is in the window: from 0, 0 in the upper left corner to 1, 1.
+   * Null when the driver looks away from it, or from outside.
+   */
+  hubOnScreen(car: CarState): { x: number; y: number } | null {
+    if (!this.inside) return null;
+    this.camera.updateMatrixWorld();
+    const p = HUB.clone().applyEuler(new THREE.Euler(0, -car.heading, 0)).add(new THREE.Vector3(car.x, 0, car.z)).project(this.camera);
+    const isSeen = p.z < 1 && Math.abs(p.x) < 0.9 && p.y > -1.05 && p.y < 0;
+    return isSeen ? { x: (p.x + 1) / 2, y: (1 - p.y) / 2 } : null;
   }
 
   private setAngle(share: number) {
@@ -78,7 +92,7 @@ export class ViewCamera {
     // The driver looks a little into the curve.
     const intoCurve = -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
     this.camera.rotation.set(
-      -0.075 + pitch * 0.35 + (MIRROR.pitch + 0.075) * this.glance,
+      PITCH + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance,
       -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance,
       roll * 0.45,
     );

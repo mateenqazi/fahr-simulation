@@ -19,8 +19,8 @@ export function standsInTraffic(car: CarState, driver: Driver, cars: readonly Tr
 
 /** The end of the test: check the mirror, signal right and stop where stopping is allowed. */
 export class PullOverCheck {
-  private signalled = false;
-  private mirrored = false;
+  signalled = false;
+  mirrored = false;
   private still = 0;
 
   constructor(private report: ReportFault) {}

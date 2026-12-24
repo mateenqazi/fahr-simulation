@@ -27,6 +27,8 @@ export interface RoadDefinition {
   from: number;
   to: number;
   via?: readonly Point[];
+  /** The name of the street */
+  name?: string;
   /** km/h */
   limit: number;
 }
@@ -42,6 +44,7 @@ export interface Arrival {
 
 export interface Road {
   id: number;
+  name: string;
   limit: number;
   /** The centre line */
   path: Path;
@@ -120,7 +123,7 @@ export class Network {
   private makeRoad(id: number, r: RoadDefinition): Road {
     const [a, b] = [this.nodes[r.from], this.nodes[r.to]];
     const path = new Path(smooth([{ x: a.x, z: a.z }, ...(r.via ?? []), { x: b.x, z: b.z }]));
-    const road = { id, limit: r.limit, path } as Road;
+    const road = { id, name: r.name ?? '', limit: r.limit, path } as Road;
     const link = (n: 0 | 1, start: Node, end: Node, line: Path) =>
       ({ id: id * 2 + n, road, from: start, to: end, path: line }) as Link;
     road.links = [link(0, a, b, path), link(1, b, a, path.reversed())];

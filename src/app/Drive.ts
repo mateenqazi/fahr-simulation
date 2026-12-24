@@ -2,7 +2,7 @@ import { tick } from '../audio';
 import { stepCar, type CarState, type Pedals } from '../core/car';
 import { isLeaving, touching } from './contact';
 import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
-import { Exam, startIn, type Mode, type Side } from '../core/exam';
+import { Exam, startIn, type Driver, type Mode, type Side } from '../core/exam';
 import { Pedestrians } from '../core/pedestrians';
 import { PRACTICE_TOWN, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
@@ -24,7 +24,7 @@ export class Drive {
   private rest = 0;
 
   constructor(readonly mode: Mode, conditions: Conditions = CLEAR_DAY, readonly town: Town = PRACTICE_TOWN) {
-    this.car = startIn(town);
+    this.car = { ...startIn(town), handbrake: true };
     this.grip = gripOf(conditions);
     this.exam = new Exam(mode, Math.random, conditions, town);
     this.traffic = new Traffic(Math.random, this.car, this.grip, undefined, town);
@@ -35,16 +35,24 @@ export class Drive {
     if (Math.abs(this.car.speed) < 0.3) this.car.reverse = !this.car.reverse;
   }
 
+  toggleHandbrake() {
+    this.car.handbrake = !this.car.handbrake;
+    tick(this.car.handbrake);
+  }
+
+  /** Everything that the driver does besides steering and pedals */
+  driver({ look, mirror }: { look: Side; mirror: boolean }): Driver {
+    return { look, mirror, signal: this.indicator.side, lights: this.lights, wipers: this.wipers };
+  }
+
   /** Moves on in small equal steps, so the drive is the same on slow and fast computers. */
   update(dt: number, pedals: Pedals, eyes: { look: Side; mirror: boolean }) {
     this.rest += dt;
     while (this.rest >= STEP && !this.exam.finished) {
       this.rest -= STEP;
       this.move(pedals);
-      const { lights, wipers } = this;
-      const signal = this.indicator.side;
-      this.moveOthers(STEP, this.exam.time, { car: this.car, signal });
-      this.exam.update(STEP, this.car, { look: eyes.look, mirror: eyes.mirror, signal, lights, wipers }, { cars: this.traffic.cars, pedestrians: this.pedestrians });
+      this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
+      this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians });
       this.indicator.update(STEP, this.car.steer);
     }
   }

@@ -18,8 +18,14 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 
 Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in
 front, signalling, mirror and shoulder checks and their timing (missing, too early, too late, wrong side),
-headlights and wipers, kerbs, the wrong side of the road and crashes. One serious fault ends the test. This is
+headlights, wipers and the parking brake, kerbs, the wrong side of the road and crashes. One serious fault ends the test. This is
 simplified and does not replace driving lessons.
+
+## Help while driving
+
+A hint above the steering wheel says what to do next, for example *Look into the mirror* or *Slow to 15*. For a real
+test, switch the hints off in the menu. Every drive begins with the parking brake on: `H` releases it. The navigation
+shows the direction only when the examiner has said it. The keys on the steering wheel are only for the look.
 
 ## Picture
 
@@ -46,6 +52,7 @@ src/
     pedestrians/ people who cross at the zebra crossings
     exam/        examiner, route and result
       checks/    one file for each group of faults
+      advice.ts  what a driving instructor would say now
   render/        the picture (three.js)
     View.ts      puts everything together
     conditions.ts, quality.ts   time, weather and graphics levels
@@ -53,7 +60,8 @@ src/
     sky/         sky, sun, fog, shadows
     town/        ground, road details, markings, signs, lamps, houses, gardens, trees
     models/      loads the car and people files and joins their small pieces
-    car/         outside of the cars, cockpit, displays, windscreen, mirrors
+    car/         outside of the cars, windscreen, mirrors
+      cockpit/   dashboard, steering wheel and its keys, instruments, navigation, materials and light inside
     people/      clothes and walking
   audio/         engine, rain, signals, voice
   app/           screens, keys, settings, one drive

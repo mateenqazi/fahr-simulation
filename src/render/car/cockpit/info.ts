@@ -1,0 +1,43 @@
+import type { Daytime, Weather } from '../../../core/conditions';
+import type { Point, Town } from '../../../core/town';
+
+/** Everything that the displays of the car show. */
+export interface DashInfo {
+  /** For the map */
+  town: Town;
+  /** The way ahead, for the map */
+  route: readonly Point[];
+  x: number;
+  z: number;
+  heading: number;
+  /** m/s */
+  speed: number;
+  throttle: number;
+  limit: number;
+  reverse: boolean;
+  handbrake: boolean;
+  /** -1 left, 0 none, 1 right */
+  signal: number;
+  blink: boolean;
+  /** The next direction of the examiner */
+  next: { turn: 'straight' | 'left' | 'right'; metres: number } | null;
+  /** The low beam of this car */
+  lights: boolean;
+  wipers: boolean;
+  abs: boolean;
+  daytime: Daytime;
+  weather: Weather;
+  /** Seconds since the start of the drive */
+  time: number;
+}
+
+export const FONT = 'system-ui, sans-serif';
+const CLOCK: Record<Daytime, number> = { day: 14 * 60 + 5, evening: 19 * 60 + 40, night: 22 * 60 + 15 };
+const DEGREES: Record<Daytime, number> = { day: 21, evening: 17, night: 9 };
+
+export function clockOf({ daytime, time }: DashInfo) {
+  const minutes = CLOCK[daytime] + Math.floor(time / 60);
+  return `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+export const degreesOf = ({ daytime, weather }: DashInfo) => `${DEGREES[daytime] - (weather === 'clear' ? 0 : 4)} °C`;

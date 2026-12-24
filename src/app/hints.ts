@@ -1,0 +1,21 @@
+import { TURN_SPEED, type Advice } from '../core/exam';
+
+/** The key and the words for each advice */
+export const HINTS: Record<Advice, { key?: string; text: string }> = {
+  handbrake: { key: 'H', text: 'Release the parking brake' },
+  tooFast: { key: '↓', text: 'Slow down' },
+  person: { key: '↓', text: 'Stop: somebody wants to cross' },
+  redLight: { key: '↓', text: 'Red light: stop at the line' },
+  stopSign: { key: '↓', text: 'Stop sign: stop at the line' },
+  lights: { key: 'L', text: 'Switch on the headlights' },
+  wipers: { key: 'P', text: 'Switch on the wipers' },
+  wipersOff: { key: 'P', text: 'Switch off the wipers' },
+  mirror: { key: 'M', text: 'Look into the mirror' },
+  signalLeft: { key: 'Q', text: 'Signal left' },
+  signalRight: { key: 'E', text: 'Signal right' },
+  signalOff: { text: 'You go straight on: signal off' },
+  slowForTurn: { key: '↓', text: `Slow to ${TURN_SPEED}` },
+  lookLeft: { key: 'Z', text: 'Look left' },
+  lookRight: { key: 'X', text: 'Look right' },
+  pullOver: { key: '↓', text: 'Stop at the right side' },
+};

@@ -8,6 +8,10 @@ const SPACING = 100;
 const COUNT = 4;
 const SIZE = SPACING * (COUNT - 1);
 
+/** Streets from north to south, beginning in the west, and from west to east, beginning in the north */
+const NORTH_SOUTH = ['Gartenstraße', 'Bahnhofstraße', 'Hauptstraße', 'Parkallee'];
+const WEST_EAST = ['Schillerstraße', 'Marktstraße', 'Goethestraße', 'Lindenweg'];
+
 /** The number of the node in column i (to the east) and row j (to the south) */
 const node = (i: number, j: number) => i * COUNT + j;
 const isEdge = (k: number) => k === 0 || k === COUNT - 1;
@@ -38,10 +42,10 @@ function roads(): RoadDefinition[] {
   const list: RoadDefinition[] = [];
   for (let line = 0; line < COUNT; line++)
     for (let part = 0; part < COUNT - 1; part++)
-      list.push({ from: node(line, part), to: node(line, part + 1), limit: line === 0 ? 30 : 50 });
+      list.push({ from: node(line, part), to: node(line, part + 1), limit: line === 0 ? 30 : 50, name: NORTH_SOUTH[line] });
   for (let line = 0; line < COUNT; line++)
     for (let part = 0; part < COUNT - 1; part++)
-      list.push({ from: node(part, line), to: node(part + 1, line), limit: line === COUNT - 1 ? 30 : 50 });
+      list.push({ from: node(part, line), to: node(part + 1, line), limit: line === COUNT - 1 ? 30 : 50, name: WEST_EAST[line] });
   return list;
 }
 

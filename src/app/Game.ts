@@ -1,6 +1,5 @@
 import { engineSound, quiet, rainSound, speak, startSound, warn } from '../audio';
-import { MAX_MINOR, type Mode } from '../core/exam';
-import { needsLights } from '../core/conditions';
+import { MAX_MINOR, routeAhead, type Mode } from '../core/exam';
 import type { CarLights, DashInfo } from '../render/car';
 import type { View } from '../render/View';
 import { Controls, type Action } from './Controls';
@@ -28,6 +27,7 @@ export class Game {
     this.settings = connectSettings((s) => {
       view.setConditions(s);
       view.setQuality(s.quality);
+      view.setMirrorView(s.mirrorView);
     });
     addEventListener('keydown', (e) => e.code === 'Escape' && this.togglePause());
     addEventListener('blur', () => this.screen === 'drive' && this.show('pause'));
@@ -87,7 +87,11 @@ export class Game {
     if (action === 'signalLeft') drive.indicator.toggle(-1);
     if (action === 'signalRight') drive.indicator.toggle(1);
     if (action === 'reverse') drive.toggleReverse();
-    if (action === 'camera') view.camera.inside = !view.camera.inside;
+    if (action === 'handbrake') drive.toggleHandbrake();
+    if (action === 'camera') {
+      view.camera.inside = !view.camera.inside;
+      document.body.dataset.camera = view.camera.inside ? 'inside' : 'outside';
+    }
     if (action === 'lights') drive.lights = !drive.lights;
     if (action === 'wipers') drive.wipers = !drive.wipers;
     if (action === 'repeat') speak(drive.exam.lastSpeech);
@@ -105,7 +109,7 @@ export class Game {
     const { drive, controls } = this;
     const pedals = controls.pedals;
     drive.update(dt, pedals, controls);
-    this.hud.update(dt, drive);
+    this.hud.update(dt, drive, drive.driver(controls), this.settings.hints === 'on');
     for (const text of drive.exam.speech.splice(0)) speak(text);
     engineSound(drive.car.speed, pedals.throttle, true);
     rainSound(this.settings.weather === 'rain');
@@ -120,23 +124,25 @@ export class Game {
     const moved = this.screen === 'drive' ? dt : 0;
     const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
     this.view.drawDrive(moved, car, this.controls, lights, this.dashInfo(lights), others);
+    this.hud.placeOnWheel(this.view.camera.hubOnScreen(car));
   }
 
   /** What the displays in the car show. */
-  private dashInfo({ braking, signal, blink, head }: CarLights): DashInfo {
+  private dashInfo({ signal, blink, head }: CarLights): DashInfo {
     const { car, exam, town, wipers } = this.drive;
     const { plan } = exam;
     const { daytime, weather } = this.settings;
     return {
       town,
-      braking, signal, blink, wipers,
+      route: routeAhead(town.network, car, plan),
+      signal, blink, wipers,
+      handbrake: !!car.handbrake,
       lights: head,
       abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
       next: plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0 } : null,
-      dark: needsLights(this.settings),
       daytime, weather,
       time: exam.time,
     };

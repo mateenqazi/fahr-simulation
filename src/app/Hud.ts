@@ -1,42 +1,63 @@
-import { EXAM_JUNCTIONS, type Exam, type Fault } from '../core/exam';
+import { adviceFor, EXAM_JUNCTIONS, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
 import type { Turn } from '../core/town';
-import { $ } from './dom';
+import { $, element } from './dom';
 import type { Drive } from './Drive';
+import { HINTS } from './hints';
 
 const ARROWS: Record<Turn, string> = { straight: '↑', right: '↱', left: '↰' };
-const MESSAGE_SECONDS = 4;
+const NOTE_SECONDS = 4.5;
+/** More notes at the same time would hide the road. */
+const MOST_NOTES = 3;
+/** A hint stays for this time at least, so that it can be read. */
+const HINT_SECONDS = 0.7;
 
-/** The displays during the drive: examiner, faults and dashboard. */
+/** The displays during the drive: examiner, faults, hints and a small dashboard. */
 export class Hud {
   private shownFaults = 0;
-  private messageLeft = 0;
+  private notes: { item: HTMLElement; left: number }[] = [];
+  private hint: Advice | null = null;
+  private hintFor = 0;
+  private place = '';
 
   constructor(private onFault: () => void) {}
 
   reset() {
     this.shownFaults = 0;
-    this.messageLeft = 0;
-    $('toast').classList.remove('on');
+    this.notes = [];
+    $('notes').replaceChildren();
+    this.showHint(null);
   }
 
-  update(dt: number, drive: Drive) {
+  update(dt: number, drive: Drive, driver: Driver, withHints: boolean) {
     this.showDashboard(drive);
     this.showExaminer(drive.exam);
     this.showFaults(dt, drive.exam.faults);
+    this.hintFor += dt;
+    if (this.hintFor < HINT_SECONDS) return;
+    this.showHint(withHints ? adviceFor(drive.exam, drive.car, driver, drive.pedestrians) : null);
+  }
+
+  /** Keeps the small dashboard on the steering wheel. When the wheel is out of sight, it goes to the lower edge. */
+  placeOnWheel(hub: { x: number; y: number } | null) {
+    const { x, y } = hub ?? { x: 0.5, y: 0.91 };
+    const place = `translate(${(x * 100).toFixed(2)}vw, ${(Math.min(y, 0.94) * 100).toFixed(2)}vh) translate(-50%, -50%)`;
+    if (place === this.place) return;
+    this.place = place;
+    $('dash').style.transform = place;
   }
 
   private showDashboard({ car, indicator, lights, town, wipers }: Drive) {
     const kmh = Math.round(Math.abs(car.speed) * 3.6);
     const limit = town.network.limitAt(car);
     $('speed').textContent = String(kmh);
-    $('speed').classList.toggle('over', kmh > limit + 4);
+    $('dash').classList.toggle('over', kmh > limit + 4);
     $('limit').textContent = String(limit);
-    $('gear').textContent = car.reverse ? 'R' : 'D';
-    $('lights').classList.toggle('on', lights);
-    $('wipers').classList.toggle('on', wipers);
-    $('abs').classList.toggle('on', car.abs !== undefined);
-    $('left').classList.toggle('on', indicator.lit && indicator.side < 0);
-    $('right').classList.toggle('on', indicator.lit && indicator.side > 0);
+    $('gear').textContent = car.reverse ? 'R' : car.handbrake ? 'P' : 'D';
+    const lamps = {
+      handbrake: !!car.handbrake, abs: car.abs !== undefined, lights, wipers,
+      left: indicator.lit && indicator.side < 0, right: indicator.lit && indicator.side > 0,
+    };
+    for (const [id, on] of Object.entries(lamps)) $(id).classList.toggle('on', on);
   }
 
   private showExaminer(exam: Exam) {
@@ -47,18 +68,29 @@ export class Hud {
       exam.mode === 'exam' ? `Junction ${Math.min(exam.passed + 1, EXAM_JUNCTIONS)} of ${EXAM_JUNCTIONS}` : 'Free drive';
   }
 
+  private showHint(advice: Advice | null) {
+    if (advice === this.hint) return;
+    this.hint = advice;
+    this.hintFor = 0;
+    $('hint').classList.toggle('on', !!advice);
+    if (!advice) return;
+    const { key = '', text } = HINTS[advice];
+    $('hintKey').textContent = key;
+    $('hintText').textContent = text;
+  }
+
   private showFaults(dt: number, faults: readonly Fault[]) {
-    if (faults.length > this.shownFaults) {
-      const fault = faults[faults.length - 1];
-      this.shownFaults = faults.length;
-      this.messageLeft = MESSAGE_SECONDS;
-      $('toastDe').textContent = fault.de;
-      $('toastEn').textContent = fault.en;
-      $('toast').classList.toggle('serious', fault.serious);
-      $('toast').classList.add('on');
+    for (const fault of faults.slice(this.shownFaults)) {
+      const item = element('li', '');
+      item.classList.toggle('serious', fault.serious);
+      item.append(element('small', fault.serious ? 'Serious fault' : 'Minor fault'), element('b', fault.en), element('span', fault.de));
+      item.lastElementChild!.setAttribute('lang', 'de');
+      $('notes').append(item);
+      this.notes.push({ item, left: NOTE_SECONDS });
       this.onFault();
     }
-    this.messageLeft -= dt;
-    if (this.messageLeft <= 0) $('toast').classList.remove('on');
+    this.shownFaults = faults.length;
+    for (const note of this.notes) note.left -= dt;
+    while (this.notes.length && (this.notes[0].left <= 0 || this.notes.length > MOST_NOTES)) this.notes.shift()!.item.remove();
   }
 }

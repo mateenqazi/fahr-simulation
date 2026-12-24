@@ -50,15 +50,15 @@ export class Exam {
   };
   private readonly speed: SpeedCheck;
   private readonly lane: LaneCheck;
-  private readonly junction: JunctionCheck;
+  readonly junction: JunctionCheck;
   private readonly traffic: TrafficCheck;
   private readonly equipment: EquipmentCheck;
   private readonly zebra: ZebraCheck;
-  private pullOver: PullOverCheck | null = null;
+  pullOver: PullOverCheck | null = null;
 
   constructor(
-    readonly mode: Mode, private readonly random: () => number = Math.random, conditions: Conditions = CLEAR_DAY,
-    private readonly town: Town = PRACTICE_TOWN,
+    readonly mode: Mode, private readonly random: () => number = Math.random, readonly conditions: Conditions = CLEAR_DAY,
+    readonly town: Town = PRACTICE_TOWN,
   ) {
     const { network, start } = town;
     this.speed = new SpeedCheck(this.report, network);
