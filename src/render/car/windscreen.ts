@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { acos, atan, clamp, color, float, min, mod, positionLocal, smoothstep, texture, uv, vec2 } from 'three/tsl';
+import { acos, atan, clamp, color, float, min, mix, mod, positionLocal, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
 import { seeded } from '../../core/random';
 import { LIVE } from '../conditions';
 import { matt } from '../materials';
@@ -55,9 +55,11 @@ export function buildWindscreen() {
     const two = mod(LIVE.time.add(pass), PERIOD);
     since = min(since, min(one, two).add(inside.oneMinus().mul(99)));
   }
-  const shown = smoothstep(picture.r, picture.r.add(0.08), since.div(PERIOD * 0.8));
+  // Without the wipers, no place has been cleaned for a long time.
+  const wiping = uniform(0);
+  const shown = smoothstep(picture.r, picture.r.add(0.08), mix(float(99), since, wiping).div(PERIOD * 0.8));
   material.colorNode = color('#c8d3dc').mul(picture.g.mul(1.1).add(0.06)).mul(LIVE.lamps.mul(-0.55).add(1));
-  material.opacityNode = picture.a.mul(shown).mul(0.62);
+  material.opacityNode = picture.a.mul(shown).mul(mix(float(0.9), float(0.62), wiping));
   const drops = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, HEIGHT).translate(0, HEIGHT / 2, 0), material);
   drops.renderOrder = 5;
   group.add(drops);
@@ -72,9 +74,10 @@ export function buildWindscreen() {
 
   return {
     group,
-    update(rain: boolean) {
+    update(rain: boolean, wipers: boolean) {
       drops.visible = rain;
-      const angle = rain ? SWEEP * (0.5 - 0.5 * Math.cos((LIVE.time.value / PERIOD) * Math.PI * 2)) : 0.02;
+      wiping.value = wipers ? 1 : 0;
+      const angle = wipers ? SWEEP * (0.5 - 0.5 * Math.cos((LIVE.time.value / PERIOD) * Math.PI * 2)) : 0.02;
       arms.forEach((arm) => (arm.rotation.z = angle));
     },
   };

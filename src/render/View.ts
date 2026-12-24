@@ -3,9 +3,11 @@ import { pass } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { CarState } from '../core/car';
 import type { Pedestrian } from '../core/pedestrians';
+import { PRACTICE_TOWN, type Town } from '../core/town';
 import type { TrafficCar } from '../core/traffic';
 import { buildPlayerCar, type CarLights, type DashInfo } from './car';
-import { LIVE, type Conditions } from './conditions';
+import type { Conditions } from '../core/conditions';
+import { LIVE } from './conditions';
 import { loadCars, type CarLevels } from './models/carModel';
 import { modelLoader } from './models/load';
 import { loadPeople, type PersonModel } from './models/personModel';
@@ -15,7 +17,7 @@ import { addRain } from './rain';
 import { Sky } from './sky';
 import { addTown } from './town';
 import { buildTraffic } from './traffic';
-import { ViewCamera } from './ViewCamera';
+import { ViewCamera, type Eyes } from './ViewCamera';
 
 /** Everybody besides the player. */
 export interface Others {
@@ -29,8 +31,8 @@ export class View {
   readonly quality = new QualityControl();
   private readonly scene = new THREE.Scene();
   private readonly sky = new Sky(this.scene);
-  private readonly moveTown = addTown(this.scene);
-  private readonly rain = addRain(this.scene);
+  private readonly moveTown: ReturnType<typeof addTown>;
+  private readonly rain: ReturnType<typeof addRain>;
   private readonly player: ReturnType<typeof buildPlayerCar>;
   private readonly showTraffic: ReturnType<typeof buildTraffic>;
   private readonly people: ReturnType<typeof buildPedestrians>;
@@ -41,7 +43,9 @@ export class View {
   private frame = 0;
   private last = 0;
 
-  private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[]) {
+  private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
+    this.moveTown = addTown(this.scene, town);
+    this.rain = addRain(this.scene);
     this.player = buildPlayerCar(cars.hatchback);
     this.showTraffic = buildTraffic(this.scene, cars);
     this.people = buildPedestrians(this.scene, people);
@@ -58,12 +62,12 @@ export class View {
   }
 
   /** Uses WebGPU where the browser has it, otherwise WebGL 2. */
-  static async create(canvas: HTMLCanvasElement, forceWebGL = false) {
+  static async create(canvas: HTMLCanvasElement, forceWebGL = false, town: Town = PRACTICE_TOWN) {
     const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
     await renderer.init();
     const load = modelLoader(renderer);
     const [cars, people] = await Promise.all([loadCars(load), loadPeople(load)]);
-    return new View(renderer, cars, people);
+    return new View(renderer, cars, people, town);
   }
 
   get backend() {
@@ -75,13 +79,13 @@ export class View {
    * when it sees it first; without this, the start of a drive would freeze for seconds.
    */
   async prepare(car: CarState, info: DashInfo, others: Others) {
-    const lights = { braking: false, signal: 0, blink: false };
+    const lights = { braking: false, signal: 0, blink: false, head: true };
     const rain = this.rain.visible;
     this.rain.visible = true;
     this.player.group.visible = true;
-    this.player.update(car, true, lights, { ...info, weather: 'rain' }, 0);
+    this.player.update(car, true, lights, { ...info, weather: 'rain', wipers: true }, 0);
     this.player.showAll();
-    this.camera.follow(0, car, 0);
+    this.camera.follow(0, car, { look: 0, mirror: false });
     this.showTraffic(others.cars, 0, 0);
     this.people.update(others.people, 0, this.camera.camera.position);
     this.people.showAll();
@@ -137,13 +141,13 @@ export class View {
 
   /** The town from above, without the car of the player. */
   drawMenu(dt: number, seconds: number, others: Others) {
-    this.camera.circleTown(seconds);
+    this.camera.circleTown(seconds, this.town.middle);
     this.player.group.visible = false;
     this.draw(dt, seconds, others, false);
   }
 
-  drawDrive(dt: number, car: CarState, look: number, lights: CarLights, info: DashInfo, others: Others) {
-    this.camera.follow(dt, car, look);
+  drawDrive(dt: number, car: CarState, eyes: Eyes, lights: CarLights, info: DashInfo, others: Others) {
+    this.camera.follow(dt, car, eyes);
     this.player.group.visible = true;
     this.player.update(car, this.camera.inside, lights, info, dt);
     this.draw(dt, info.time, others, this.camera.inside);

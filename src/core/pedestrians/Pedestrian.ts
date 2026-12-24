@@ -1,4 +1,4 @@
-import { HALF_ROAD, type Crossing, type Dir, type Point } from '../town';
+import { HALF_ROAD, placeOn, type Crossing, type Point } from '../town';
 
 const WALK = 1.35;
 /** Where people walk and where they wait, measured from the middle of the road. */
@@ -17,6 +17,8 @@ interface Spot {
 
 /** A person who walks to the zebra, crosses, walks on, and comes back later. */
 export class Pedestrian {
+  x = 0;
+  z = 0;
   phase: Phase = 'rest';
   /** Metres walked, for the movement of the legs. */
   walked = 0;
@@ -31,27 +33,32 @@ export class Pedestrian {
   constructor(readonly crossing: Crossing, private side: 1 | -1, private lane: number, private random: () => number) {
     this.at = { across: side * PAVEMENT, along: this.farAway() };
     this.timer = random() * 6;
+    this.place();
   }
 
-  get x() {
-    return this.crossing.x + (this.crossing.vertical ? this.at.across : this.at.along);
+  /** The pavement follows the bends of the road. */
+  private get road() {
+    return placeOn(this.crossing.road, this.crossing.metres + this.at.along);
   }
 
-  get z() {
-    return this.crossing.z + (this.crossing.vertical ? this.at.along : this.at.across);
+  private placeAt(across: number): Point {
+    const { x, z, across: a } = this.road;
+    return { x: x + a.x * across, z: z + a.z * across };
+  }
+
+  private place() {
+    Object.assign(this, this.placeAt(this.at.across));
   }
 
   get heading() {
     const { across, along } = this.facing;
-    const [dx, dz] = this.crossing.vertical ? [across, along] : [along, across];
-    return Math.atan2(dx, -dz);
+    const { across: a, along: l } = this.road;
+    return Math.atan2(a.x * across + l.x * along, -(a.z * across + l.z * along));
   }
 
   /** The place a short step ahead while crossing */
   private get next(): Point {
-    const across = this.at.across - this.side * 0.05;
-    const { x, z, vertical } = this.crossing;
-    return vertical ? { x: x + across, z: this.z } : { x: this.x, z: z + across };
+    return this.placeAt(this.at.across - this.side * 0.05);
   }
 
   get isOnRoad() {
@@ -59,10 +66,11 @@ export class Pedestrian {
   }
 
   /** Does a car in direction `heading` have to let this person cross first? */
-  isInWayOf(heading: Dir) {
+  isInWayOf(heading: number) {
     if (this.phase !== 'cross') return this.phase === 'wait' && !this.zebraIsBlocked;
     // Seen by the driver: positive is to the right of the centre line, where the car drives.
-    const view = heading < 2 ? 1 : -1;
+    const { across } = this.crossing;
+    const view = across.x * Math.cos(heading) + across.z * Math.sin(heading) > 0 ? 1 : -1;
     const walksLeft = -this.side * view < 0;
     return !walksLeft || this.at.across * view > -0.5;
   }
@@ -84,6 +92,7 @@ export class Pedestrian {
     }
     if (this.phase === 'cross') this.timer = 0;
     this.walk(dt);
+    this.place();
     if (!this.targets.length) this.arrive();
   }
 

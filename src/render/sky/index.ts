@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { LIVE, lookOf, type Conditions, type Look } from '../conditions';
+import type { Conditions } from '../../core/conditions';
+import { LIVE, lookOf, type Look } from '../conditions';
 import { skyPicture } from './skyPicture';
 
 const SHADOW_AREA = 60;

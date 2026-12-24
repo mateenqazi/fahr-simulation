@@ -1,6 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import type { TrafficCar } from '../core/traffic';
 import { buildBody } from './car/body';
+import { LIVE } from './conditions';
 import type { CarLevels } from './models/carModel';
 
 const COLORS = ['#8f1f1b', '#27466e', '#767d83', '#1c2024', '#e4e4df', '#d5d8da', '#2f4a3a', '#ecebe5', '#5d3a2e', '#c08f2a'];
@@ -26,7 +27,7 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
       shown.rolled += car.speed * dt;
       // Each car blinks at its own moment.
       const blink = (time + n * 0.13) % BLINK_PERIOD < BLINK_PERIOD / 2;
-      update(0, shown.rolled, { braking: car.braking, signal: car.signal, blink });
+      update(car.steer, shown.rolled, { braking: car.braking, signal: car.signal, blink, head: LIVE.lamps.value > 0 });
     });
     bodies.forEach(({ body }, n) => (body.group.visible = n < cars.length));
   };

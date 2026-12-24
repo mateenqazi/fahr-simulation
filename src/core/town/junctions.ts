@@ -1,28 +1,70 @@
-import { arms, GRID, type Dir } from './grid';
+import { LANE, type Arrival, type Link } from './network';
+import { angleBetween, Path, type Point, type Pose } from './geometry';
 
-export type Control = 'light' | 'stop' | 'priority' | 'right' | 'bend';
 export type Light = 'red' | 'redyellow' | 'green' | 'yellow';
 
-/** Which rule applies to a driver who reaches junction (i, j) while driving in direction `heading`. */
-export function control(i: number, j: number, heading: Dir): Control {
-  const count = arms(i, j).length;
-  if (count === 2) return 'bend';
-  const northSouth = heading % 2 === 0;
-  if (count === 4) {
-    if (i === j) return 'light';
-    return northSouth ? 'priority' : 'stop';
-  }
-  if (i === 0 || j === GRID - 1) return 'right';
-  // T-junction on the main road: the stem has to stop.
-  const mainIsNorthSouth = i === GRID - 1;
-  return northSouth === mainIsNorthSouth ? 'priority' : 'stop';
-}
-
 const CYCLE = 24;
-export function lightState(i: number, j: number, heading: Dir, time: number): Light {
-  const t = (time + (i + j) * 5 + (heading % 2) * 12) % CYCLE;
+/** The traffic light that a driver sees who arrives here */
+export function lightState({ light }: Arrival, time: number): Light {
+  const t = (time + (light?.shift ?? 0) + (light?.second ? CYCLE / 2 : 0)) % CYCLE;
   if (t < 8) return 'green';
   if (t < 11) return 'yellow';
   if (t < 23) return 'red';
   return 'redyellow';
 }
+
+/** A point in the right-hand lane, `along` metres after the start of the link */
+export const lanePoint = (link: Link, along: number): Pose => link.path.beside(along, LANE);
+
+const lanes = new WeakMap<Link, Path>();
+/** The lane between the two junctions */
+export function lanePath(link: Link) {
+  let path = lanes.get(link);
+  if (!path) {
+    const [start, end] = [link.from.reach, link.path.length - link.to.reach];
+    const pieces = link.path.points.length === 2 ? 1 : Math.ceil((end - start) / 4);
+    path = new Path(Array.from({ length: pieces + 1 }, (_, k) => lanePoint(link, start + ((end - start) * k) / pieces)));
+    lanes.set(link, path);
+  }
+  return path;
+}
+
+/**
+ * The longest way from the start of a curve to the point where its two directions meet. In a wide junction
+ * a longer curve would cut the corner and touch the kerb: gentle bends stay in their lane, sharp turns may use more room.
+ */
+function longestPiece(turn: number) {
+  const cut = 0.6 + 8 * (1 / Math.cos(turn / 2) - 1);
+  return (2 * cut) / Math.sin(turn / 2);
+}
+
+/** A soft curve from one lane into another. Both ends keep their direction. */
+export function curveBetween(a: Pose, b: Pose): Point[] {
+  const [ax, az] = [Math.sin(a.heading), -Math.cos(a.heading)];
+  const [bx, bz] = [Math.sin(b.heading), -Math.cos(b.heading)];
+  const cross = ax * bz - az * bx;
+  const before = ((b.x - a.x) * bz - (b.z - a.z) * bx) / cross;
+  const after = -((b.x - a.x) * az - (b.z - a.z) * ax) / cross;
+  const points = (from: Point, corner: Point, to: Point) =>
+    Array.from({ length: 21 }, (_, k) => {
+      const s = k / 20;
+      const mix = (p: number, q: number, r: number) => (1 - s) ** 2 * p + 2 * s * (1 - s) * q + s * s * r;
+      return { x: mix(from.x, corner.x, to.x), z: mix(from.z, corner.z, to.z) };
+    });
+  // Lanes that go straight on have no point where their directions meet.
+  if (Math.abs(cross) < 0.05 || before < 0 || after < 0) return points(a, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, b);
+  const corner = { x: a.x + ax * before, z: a.z + az * before };
+  const longest = longestPiece(Math.abs(angleBetween(a.heading, b.heading)));
+  const [first, second] = [Math.min(before, longest), Math.min(after, longest)];
+  const curved = points(
+    first < before ? { x: corner.x - ax * first, z: corner.z - az * first } : a, corner,
+    second < after ? { x: corner.x + bx * second, z: corner.z + bz * second } : b,
+  );
+  if (before - first > 0.1) curved.unshift({ x: a.x, z: a.z });
+  if (after - second > 0.1) curved.push({ x: b.x, z: b.z });
+  return curved;
+}
+
+/** The way through a junction from the end of one lane to the start of another */
+export const curve = (link: Link, exit: Link) =>
+  curveBetween(lanePoint(link, link.path.length - link.to.reach), lanePoint(exit, exit.from.reach));

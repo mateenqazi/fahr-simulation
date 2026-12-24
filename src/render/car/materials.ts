@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import { attribute, color, float, mix, positionLocal, texture, uniform, uv } from 'three/tsl';
-import { LIVE } from '../conditions';
 
 /** Written by carModel.ts: roughness, metal, soft shadows */
 const FINISH = attribute<'vec3'>('finish', 'vec3');
@@ -29,7 +28,3 @@ export function lampMaterial(off: string, on: string) {
   material.emissiveNode = color(on).mul(level);
   return { material, level };
 }
-
-/** Headlights are the same for all cars: they follow the time of day. */
-export const HEADLIGHT = new THREE.MeshStandardNodeMaterial({ color: '#c9d0d4', roughness: 0.06, metalness: 0.5 });
-HEADLIGHT.emissiveNode = color('#fff2d8').mul(LIVE.lamps.mul(5));

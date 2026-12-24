@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { seeded } from '../../core/random';
-import { BOX, CROSSINGS, GRID, HALF_ROAD, SPACING } from '../../core/town';
+import { HALF_ROAD, placeOn, type Road, type Town } from '../../core/town';
 import { instanced } from '../geometry';
 import { canvasTexture, matt } from '../materials';
 
@@ -63,33 +63,35 @@ const drain = () =>
   });
 
 /** Cracks, repairs, manholes and drains: small things that make a road look used. */
-export function addRoadDetails(scene: THREE.Scene) {
+export function addRoadDetails(scene: THREE.Scene, town: Town) {
   const random = seeded(77);
   const lists = { crack: [], patch: [], manhole: [], drain: [] } as Record<string, THREE.Matrix4[]>;
-  const put = (kind: string, vertical: boolean, line: number, along: number, side: number, w: number, d: number, turn = 0) => {
-    const [x, z] = vertical ? [line + side, along] : [along, line + side];
+  const put = (kind: string, road: Road, metres: number, side: number, w: number, d: number, turn: number) => {
+    const { x, z, across } = placeOn(road, metres);
     lists[kind].push(
-      new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(w, 1, d)).setPosition(x, 0.006, z),
+      new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(w, 1, d)).setPosition(x + across.x * side, 0.006, z + across.z * side),
     );
   };
-  for (const vertical of [true, false])
-    for (let line = 0; line < GRID; line++)
-      for (let part = 0; part < GRID - 1; part++) {
-        const start = part * SPACING;
-        const road = line * SPACING;
-        const zebra = CROSSINGS.some((c) => c.vertical === vertical && Math.abs((vertical ? c.x : c.z) - road) < 1 && Math.abs((vertical ? c.z : c.x) - start - SPACING / 2) < 1);
-        const place = () => {
-          const s = BOX + 5 + random() * (SPACING - 2 * BOX - 10);
-          return start + (zebra && Math.abs(s - SPACING / 2) < 6 ? s + 12 : s);
-        };
-        for (let k = 0; k < 4; k++) put('crack', vertical, road, place(), (random() - 0.5) * 6, 1.6 + random() * 2, 1.6 + random() * 2, random() * 6);
-        if (random() < 0.7) {
-          const [w, d] = [1 + random() * 0.8, 2 + random() * 3];
-          put('patch', vertical, road, place(), (random() < 0.5 ? -1 : 1) * 2, vertical ? w : d, vertical ? d : w);
-        }
-        put('manhole', vertical, road, place(), random() < 0.5 ? -1.6 : 1.4, 0.72, 0.72, random());
-        for (const side of [-1, 1]) for (const s of [24, 76]) put('drain', vertical, road, start + s, side * (HALF_ROAD - 0.24), 0.42, 0.42, vertical ? 0 : Math.PI / 2);
-      }
+  for (const road of town.network.roads) {
+    const { path, links } = road;
+    const [start, end] = [links[0].from.reach + 5, path.length - links[0].to.reach - 5];
+    if (end - start < 20) continue;
+    const zebra = town.crossings.find((c) => c.road === road);
+    const place = () => {
+      const s = start + random() * (end - start);
+      return zebra && Math.abs(s - zebra.metres) < 6 ? s + 12 : s;
+    };
+    // Turned like the road
+    const like = (metres: number) => -path.pose(metres).heading;
+    for (let k = 0; k < 4; k++) put('crack', road, place(), (random() - 0.5) * 6, 1.6 + random() * 2, 1.6 + random() * 2, random() * 6);
+    if (random() < 0.7) {
+      const [w, d] = [1 + random() * 0.8, 2 + random() * 3];
+      const s = place();
+      put('patch', road, s, (random() < 0.5 ? -1 : 1) * 2, w, d, like(s));
+    }
+    put('manhole', road, place(), random() < 0.5 ? -1.6 : 1.4, 0.72, 0.72, random());
+    for (const side of [-1, 1]) for (const s of [24, path.length - 24]) put('drain', road, s, side * (HALF_ROAD - 0.24), 0.42, 0.42, like(s));
+  }
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const add = (kind: string, map: THREE.Texture, more: THREE.MeshStandardMaterialParameters) =>
     scene.add(instanced(flat, matt('#ffffff', { map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...more }), lists[kind], false));

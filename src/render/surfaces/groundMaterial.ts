@@ -1,8 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  cameraViewMatrix, color, float, mix, mod, normalWorldGeometry, positionWorld, smoothstep, texture, vec3, vec4,
+  cameraViewMatrix, color, float, mix, normalWorldGeometry, positionWorld, smoothstep, texture, vec3, vec4,
 } from 'three/tsl';
-import { SPACING } from '../../core/town';
 import { LIVE } from '../conditions';
 import type { Surface } from './surface';
 
@@ -10,12 +9,10 @@ interface Options {
   tint?: string;
   /** How well water stays on it: 1 for the road, 0 for grass */
   puddles?: number;
-  /** Darker tracks where the wheels of the cars roll */
-  tracks?: boolean;
 }
 
 /** A material for flat ground. The picture lies on the world, so neighbours always fit together. */
-export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0, tracks = false }: Options = {}) {
+export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0 }: Options = {}) {
   const material = new THREE.MeshStandardNodeMaterial();
   const place = positionWorld.xz;
   const near = texture(surface.color, place.div(surface.metres));
@@ -23,16 +20,7 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   const wide = texture(surface.color, place.div(surface.metres * 9.7)).g;
   const shape = texture(surface.shape, place.div(surface.metres));
 
-  let base = near.rgb.mul(color(tint)).mul(wide.mul(0.9).add(float(0.72)));
-  if (tracks) {
-    const fromCentre = (v: typeof positionWorld.x) => mod(v.add(SPACING / 2), SPACING).sub(SPACING / 2).abs();
-    const track = (d: ReturnType<typeof fromCentre>) => {
-      const wheel = d.sub(2).abs().sub(0.75).abs();
-      return smoothstep(0.55, 0.05, wheel).mul(smoothstep(4, 3.6, d));
-    };
-    const [x, z] = [fromCentre(positionWorld.x), fromCentre(positionWorld.z)];
-    base = base.mul(float(1).sub(track(x).max(track(z)).mul(0.17)));
-  }
+  const base = near.rgb.mul(color(tint)).mul(wide.mul(0.9).add(float(0.72)));
 
   const flat = smoothstep(0.9, 1, normalWorldGeometry.y);
   // Low places fill with water when it rains.

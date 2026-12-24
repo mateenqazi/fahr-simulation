@@ -1,5 +1,5 @@
 import { FLEET, overlap, type CarState, type Vehicle } from '../car';
-import { arms, GRID, turnDir, type Dir } from '../town';
+import { PRACTICE_TOWN, type Town } from '../town';
 import { mayEnter } from './enter';
 import { approachOf, hasRed, type Approach } from './priority';
 import { TrafficCar } from './TrafficCar';
@@ -13,14 +13,14 @@ export interface Player {
 }
 
 /** Puts cars on different roads, away from the start of the player. */
-function createCars(count: number, random: () => number, keepFree?: Vehicle) {
-  const roads: { i: number; j: number; dir: Dir }[] = [];
-  for (let i = 0; i < GRID; i++)
-    for (let j = 0; j < GRID; j++) for (const arm of arms(i, j)) roads.push({ i, j, dir: turnDir(arm, 2) });
+function createCars(count: number, random: () => number, grip: number, { network }: Town, keepFree?: Vehicle) {
+  const links = network.nodes.flatMap((node) => node.arms.map((arm) => arm.in));
   const cars: TrafficCar[] = [];
-  while (cars.length < count && roads.length) {
-    const [{ i, j, dir }] = roads.splice(Math.floor(random() * roads.length), 1);
-    const car = new TrafficCar(FLEET[cars.length % FLEET.length], i, j, dir, 8 + random() * 50, 0.82 + random() * 0.15, random);
+  while (cars.length < count && links.length) {
+    const [link] = links.splice(Math.floor(random() * links.length), 1);
+    const room = link.path.length - link.from.reach - link.to.reach;
+    const start = 8 + random() * (room - 32);
+    const car = new TrafficCar(FLEET[cars.length % FLEET.length], network, link, start, 0.82 + random() * 0.15, random, grip);
     if (!keepFree || Math.hypot(car.x - keepFree.x, car.z - keepFree.z) > FREE_AT_START) cars.push(car);
   }
   return cars;
@@ -30,13 +30,13 @@ function createCars(count: number, random: () => number, keepFree?: Vehicle) {
 export class Traffic {
   readonly cars: TrafficCar[];
 
-  constructor(random: () => number = Math.random, start?: Vehicle, count = CAR_COUNT) {
-    this.cars = createCars(count, random, start);
+  constructor(random: () => number = Math.random, start?: Vehicle, grip = 1, count = CAR_COUNT, private readonly town: Town = PRACTICE_TOWN) {
+    this.cars = createCars(count, random, grip, town, start);
   }
 
   /** `stopFor` gives the metres to a zebra where a car has to let somebody cross. */
   update(dt: number, time: number, player: Player | null, stopFor: (car: Vehicle) => number = () => Infinity) {
-    const playerApproach = player && approachOf(player.car, player.signal);
+    const playerApproach = player && approachOf(player.car, player.signal, this.town.network);
     for (const car of this.cars) {
       const others = this.cars.filter((c) => c !== car);
       const vehicles: Vehicle[] = player ? [...others, player.car] : others;

@@ -1,8 +1,10 @@
 import { tick } from '../audio';
 import { stepCar, type CarState, type Pedals } from '../core/car';
 import { isLeaving, touching } from './contact';
-import { Exam, START, type Mode, type Side } from '../core/exam';
+import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
+import { Exam, startIn, type Mode, type Side } from '../core/exam';
 import { Pedestrians } from '../core/pedestrians';
+import { PRACTICE_TOWN, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
 import { Indicator } from './Indicator';
 
@@ -10,15 +12,23 @@ const STEP = 1 / 120;
 
 /** One drive from start to result: the car, its indicator, the others on the road and the exam. */
 export class Drive {
-  readonly car: CarState = { ...START };
+  readonly car: CarState;
   readonly exam: Exam;
   readonly indicator = new Indicator(tick);
-  readonly traffic = new Traffic(Math.random, START);
-  readonly pedestrians = new Pedestrians();
+  readonly traffic: Traffic;
+  readonly pedestrians: Pedestrians;
+  /** Switches that the driver has to think of */
+  lights = false;
+  wipers = false;
+  private readonly grip: number;
   private rest = 0;
 
-  constructor(readonly mode: Mode) {
-    this.exam = new Exam(mode);
+  constructor(readonly mode: Mode, conditions: Conditions = CLEAR_DAY, readonly town: Town = PRACTICE_TOWN) {
+    this.car = startIn(town);
+    this.grip = gripOf(conditions);
+    this.exam = new Exam(mode, Math.random, conditions, town);
+    this.traffic = new Traffic(Math.random, this.car, this.grip, undefined, town);
+    this.pedestrians = new Pedestrians(Math.random, town);
   }
 
   toggleReverse() {
@@ -26,14 +36,15 @@ export class Drive {
   }
 
   /** Moves on in small equal steps, so the drive is the same on slow and fast computers. */
-  update(dt: number, pedals: Pedals, look: Side) {
+  update(dt: number, pedals: Pedals, eyes: { look: Side; mirror: boolean }) {
     this.rest += dt;
     while (this.rest >= STEP && !this.exam.finished) {
       this.rest -= STEP;
       this.move(pedals);
+      const { lights, wipers } = this;
       const signal = this.indicator.side;
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal });
-      this.exam.update(STEP, this.car, { signal, look }, { cars: this.traffic.cars, pedestrians: this.pedestrians });
+      this.exam.update(STEP, this.car, { look: eyes.look, mirror: eyes.mirror, signal, lights, wipers }, { cars: this.traffic.cars, pedestrians: this.pedestrians });
       this.indicator.update(STEP, this.car.steer);
     }
   }
@@ -47,7 +58,7 @@ export class Drive {
 
   private move(pedals: Pedals) {
     const before = { ...this.car };
-    if (stepCar(this.car, pedals, STEP)) this.exam.crash();
+    if (stepCar(this.car, pedals, STEP, this.grip, this.town)) this.exam.crash();
     const touched = touching(this.car, this.traffic, this.pedestrians);
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;

@@ -1,6 +1,6 @@
 import { covers, type Vehicle } from '../car';
-import { BOX, lanePoint, turnDir } from '../town';
-import { arrivesWithin, hasRed, mustGiveWay, sameNode, waysMeet, type Approach } from './priority';
+import { lanePoint } from '../town';
+import { arrivesWithin, hasRed, mustGiveWay, sameNode, sameSide, waysMeet, type Approach } from './priority';
 
 /** A car needs about this many seconds of free road to cross or turn, counted from the edge of the junction. */
 const FREE_SECONDS = 4.5;
@@ -10,10 +10,9 @@ const EXPECTED_SPEED = 10;
 const PATIENCE = 5;
 
 function exitIsFree(me: Approach, vehicles: Vehicle[]) {
-  const exit = turnDir(me.heading, me.turn);
   // The whole car has to fit behind the junction, with a little space in front.
   for (let s = 1; s < me.length + 3.5; s += 1.5) {
-    const p = lanePoint(me.i, me.j, exit, BOX + s);
+    const p = lanePoint(me.exit, me.exit.from.reach + s);
     if (vehicles.some((v) => v.speed < 3 && covers(v, p))) return false;
   }
   return true;
@@ -25,7 +24,7 @@ export type Permission = 'go' | 'wait' | 'closed';
 /** May this car drive into the junction now? `waited` is how long it has been standing at the open junction. */
 export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, waited: number): Permission {
   if (hasRed(me, time)) return 'closed';
-  const here = others.filter((o) => sameNode(me, o) && o.heading !== me.heading && waysMeet(me, o));
+  const here = others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
   if (here.some((o) => o.entered)) return 'closed';
   if (!exitIsFree(me, vehicles)) return 'closed';
   const seconds = FREE_SECONDS + me.distance / Math.max(me.speed, 3);

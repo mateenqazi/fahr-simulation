@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { color, float, positionLocal } from 'three/tsl';
-import { HALF_ROAD } from '../../core/town';
+import { HALF_ROAD, type Town } from '../../core/town';
 import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
 import { matt } from '../materials';
-import { eachApproach } from './approaches';
+import { eachApproach, hasRoom } from './approaches';
 
 const HEIGHT = 5.6;
 const ARM = 1.5;
@@ -23,20 +23,21 @@ function pole() {
 }
 
 /** Street lamps. Returns a function that brings the real lights to a point. */
-export function addStreetLamps(scene: THREE.Scene) {
+export function addStreetLamps(scene: THREE.Scene, town: Town) {
   const poles: THREE.Matrix4[] = [];
   const pools: THREE.Matrix4[] = [];
   const heads: THREE.Vector3[] = [];
-  eachApproach((_i, _j, heading, at) => {
-    for (const along of [-35, -8.6]) {
-      // At junctions, one lamp on every second corner is enough.
-      if (along > -20 && heading % 2) continue;
-      const p = at(along, HALF_ROAD + 0.65);
-      const turn = (-heading * Math.PI) / 2;
-      poles.push(new THREE.Matrix4().makeRotationY(turn).setPosition(p.x, 0.1, p.z));
-      const head = at(along, HALF_ROAD + 0.65 - ARM - 0.2);
-      heads.push(head.setY(HEIGHT + 0.15));
-      pools.push(new THREE.Matrix4().makeRotationY(turn).setPosition(head.x, 0.03, head.z));
+  eachApproach(town, (link, at) => {
+    const metres = hasRoom(link, 35) ? [35] : [];
+    // At junctions, one lamp on every second corner is enough.
+    if (Math.abs(Math.cos(link.arrival.heading)) > 0.7) metres.push(link.to.reach - 0.4);
+    for (const before of metres) {
+      const p = at(-before, HALF_ROAD + 0.65);
+      const turned = () => new THREE.Matrix4().makeRotationY(-p.heading);
+      poles.push(turned().setPosition(p.x, 0.1, p.z));
+      const head = at(-before, HALF_ROAD + 0.65 - ARM - 0.2);
+      heads.push(new THREE.Vector3(head.x, HEIGHT + 0.15, head.z));
+      pools.push(turned().setPosition(head.x, 0.03, head.z));
     }
   });
   scene.add(instanced(pole(), matt('#ffffff', { vertexColors: true, roughness: 0.5, metalness: 0.5 }), poles));

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { color, float, positionLocal, smoothstep } from 'three/tsl';
 import { LIVE } from '../conditions';
 import type { CarLevel, CarPart } from '../models/carModel';
-import { CAR_DETAILS, CAR_GLASS, carPaint, FAR_GLASS, HEADLIGHT, lampMaterial } from './materials';
+import { CAR_DETAILS, CAR_GLASS, carPaint, FAR_GLASS, lampMaterial } from './materials';
 
 export interface CarLights {
   braking: boolean;
@@ -10,6 +10,8 @@ export interface CarLights {
   signal: number;
   /** Is the indicator lamp lit at this moment? */
   blink: boolean;
+  /** Is the low beam on? */
+  head: boolean;
 }
 
 /** From these distances in metres, a simpler shape is enough; for cars with two and with three shapes. */
@@ -34,6 +36,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true) {
   const group = new THREE.Group();
   const lod = new THREE.LOD();
   group.add(lod);
+  const head = lampMaterial('#c9d0d4', '#fff2d8');
   const tail = lampMaterial('#5c0f0c', '#ff0a04');
   const amber = [0, 1].map(() => lampMaterial('#7a4a30', '#ff8a12'));
   const steering: THREE.Object3D[] = [];
@@ -43,7 +46,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true) {
     const last = n === levels.length - 1;
     const materials: Record<CarPart, THREE.Material> = {
       paint: carPaint(paint, level.shade), glass: last ? FAR_GLASS : CAR_GLASS, details: CAR_DETAILS,
-      front: HEADLIGHT, rear: tail.material, left: amber[0].material, right: amber[1].material,
+      front: head.material, rear: tail.material, left: amber[0].material, right: amber[1].material,
     };
     const car = new THREE.Group();
     for (const [part, geometry] of Object.entries(level.parts) as [CarPart, THREE.BufferGeometry][]) {
@@ -72,10 +75,11 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true) {
   return {
     group,
     /** `rolled` is the way of the car in metres. */
-    update(steer: number, rolled: number, { braking, signal, blink }: CarLights) {
+    update(steer: number, rolled: number, { braking, signal, blink, head: on }: CarLights) {
       steering.forEach((w) => (w.rotation.y = -steer));
       rolling.forEach((w) => (w.rotation.x = -rolled / WHEEL_RADIUS));
-      tail.level.value = braking ? 2.2 : LIVE.lamps.value * 0.5;
+      head.level.value = on ? Math.max(1.5, LIVE.lamps.value * 5) : 0;
+      tail.level.value = braking ? 2.2 : on ? 0.5 : 0;
       amber.forEach((a, k) => (a.level.value = blink && signal === (k ? 1 : -1) ? 5 : 0));
     },
   };

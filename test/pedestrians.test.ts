@@ -3,20 +3,24 @@ import type { CarState } from '../src/core/car';
 import { Exam, type Mode } from '../src/core/exam';
 import { Pedestrians } from '../src/core/pedestrians';
 import { seeded } from '../src/core/random';
-import { BUILDINGS, crossingAhead, CROSSINGS, onRoad } from '../src/core/town';
+import { crossingAhead, PRACTICE_TOWN } from '../src/core/town';
+import { QUIET } from './helpers/robot';
 import { Traffic } from '../src/core/traffic';
 
 const DT = 1 / 60;
 const car = (more: Partial<CarState> = {}): CarState => ({ x: 102, z: 190, heading: 0, speed: 0, steer: 0, reverse: false, ...more });
-const nobody = { signal: 0, look: 0 } as const;
+const nobody = QUIET;
 
 describe('zebra crossings', () => {
   it('are found by cars in both directions', () => {
-    expect(CROSSINGS).toContainEqual({ x: 100, z: 150, vertical: true });
-    expect(crossingAhead(car())!.distance).toBeCloseTo(40 - 4.1);
-    expect(crossingAhead(car({ x: 98, z: 140, heading: Math.PI }))!.distance).toBeCloseTo(10 - 4.1);
-    expect(crossingAhead(car({ z: 140 }))).toBeNull();
-    expect(crossingAhead(car({ x: 120, z: 98, heading: -Math.PI / 2 }))).toBeNull();
+    const zebra = PRACTICE_TOWN.crossings.find((c) => c.x === 100 && c.z === 150)!;
+    // Its road leads from north to south.
+    expect(Math.abs(zebra.along.z)).toBeCloseTo(1);
+    expect(Math.abs(zebra.across.x)).toBeCloseTo(1);
+    expect(crossingAhead(car(), PRACTICE_TOWN)!.distance).toBeCloseTo(40 - 4.1);
+    expect(crossingAhead(car({ x: 98, z: 140, heading: Math.PI }), PRACTICE_TOWN)!.distance).toBeCloseTo(10 - 4.1);
+    expect(crossingAhead(car({ z: 140 }), PRACTICE_TOWN)).toBeNull();
+    expect(crossingAhead(car({ x: 120, z: 98, heading: -Math.PI / 2 }), PRACTICE_TOWN)).toBeNull();
   });
 });
 
@@ -28,8 +32,8 @@ describe('pedestrians', () => {
       town.update(DT, []);
       for (const p of town.people) {
         if (p.phase === 'cross') crossed.add(p);
-        else expect(onRoad(p.x, p.z)).toBe(false);
-        expect(BUILDINGS.some((b) => Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2)).toBe(false);
+        else if (PRACTICE_TOWN.network.onRoad(p)) throw new Error(`on the road at ${t.toFixed(1)}: ${p.x}, ${p.z}`);
+        if (PRACTICE_TOWN.hitsBuilding(p)) throw new Error(`in a house at ${t.toFixed(1)}: ${p.x}, ${p.z}`);
       }
     }
     expect(crossed.size).toBe(town.people.length);

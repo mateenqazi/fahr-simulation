@@ -1,5 +1,5 @@
-import { EXAM_JUNCTIONS, type Exam, type Fault, type Turn } from '../core/exam';
-import { limitAt } from '../core/town';
+import { EXAM_JUNCTIONS, type Exam, type Fault } from '../core/exam';
+import type { Turn } from '../core/town';
 import { $ } from './dom';
 import type { Drive } from './Drive';
 
@@ -25,13 +25,16 @@ export class Hud {
     this.showFaults(dt, drive.exam.faults);
   }
 
-  private showDashboard({ car, indicator }: Drive) {
+  private showDashboard({ car, indicator, lights, town, wipers }: Drive) {
     const kmh = Math.round(Math.abs(car.speed) * 3.6);
-    const limit = limitAt(car.x, car.z);
+    const limit = town.network.limitAt(car);
     $('speed').textContent = String(kmh);
     $('speed').classList.toggle('over', kmh > limit + 4);
     $('limit').textContent = String(limit);
     $('gear').textContent = car.reverse ? 'R' : 'D';
+    $('lights').classList.toggle('on', lights);
+    $('wipers').classList.toggle('on', wipers);
+    $('abs').classList.toggle('on', car.abs !== undefined);
     $('left').classList.toggle('on', indicator.lit && indicator.side < 0);
     $('right').classList.toggle('on', indicator.lit && indicator.side > 0);
   }

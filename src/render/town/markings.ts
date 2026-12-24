@@ -1,37 +1,40 @@
 import * as THREE from 'three/webgpu';
-import { BOX, control, CROSSINGS, GRID, HALF_ROAD, SPACING, ZEBRA } from '../../core/town';
+import { HALF_ROAD, ZEBRA, type Point, type Town } from '../../core/town';
 import { matt } from '../materials';
 import { instanced } from '../geometry';
 import { eachApproach } from './approaches';
 
 const STRIPE = 0.5;
-
-/** Is this place on a zebra crossing? The centre line stops there. */
-const onZebra = (x: number, z: number) =>
-  CROSSINGS.some((c) => Math.abs(c.x - x) < ZEBRA / 2 + 1.5 && Math.abs(c.z - z) < ZEBRA / 2 + 1.5);
+const DASH = 3;
 
 /** Centre lines, stop lines and zebra crossings. */
-export function addMarkings(scene: THREE.Scene) {
+export function addMarkings(scene: THREE.Scene, town: Town) {
   const places: THREE.Matrix4[] = [];
-  const paint = (x: number, z: number, w: number, d: number) =>
-    places.push(new THREE.Matrix4().makeScale(w, 1, d).setPosition(x, 0.012, z));
-  for (let line = 0; line < GRID; line++)
-    for (let part = 0; part < GRID - 1; part++)
-      for (let s = BOX + 2; s < SPACING - BOX - 1; s += 6) {
-        const middle = part * SPACING + s + 1.5;
-        if (!onZebra(line * SPACING, middle)) paint(line * SPACING, middle, 0.14, 3);
-        if (!onZebra(middle, line * SPACING)) paint(middle, line * SPACING, 3, 0.14);
-      }
-  eachApproach((i, j, heading, at) => {
-    if (!['stop', 'light'].includes(control(i, j, heading))) return;
-    const p = at(-BOX - 0.4, HALF_ROAD / 2);
-    if (heading % 2) paint(p.x, p.z, 0.5, HALF_ROAD - 0.3);
-    else paint(p.x, p.z, HALF_ROAD - 0.3, 0.5);
+  /** `wide` goes over the road, `long` in the direction of the heading. */
+  const paint = ({ x, z }: Point, heading: number, wide: number, long: number) =>
+    places.push(new THREE.Matrix4().makeRotationY(-heading).scale(new THREE.Vector3(wide, 1, long)).setPosition(x, 0.012, z));
+
+  for (const road of town.network.roads) {
+    const { path, links } = road;
+    const zebras = town.crossings.filter((c) => c.road === road);
+    const end = path.length - links[0].to.reach - 1;
+    for (let s = links[0].from.reach + 2; s < end; s += 2 * DASH) {
+      const middle = s + DASH / 2;
+      // The centre line stops at a zebra crossing.
+      if (zebras.some((c) => Math.abs(c.metres - middle) < (ZEBRA + DASH) / 2)) continue;
+      const p = path.pose(middle);
+      paint(p, p.heading, 0.14, DASH);
+    }
+  }
+  eachApproach(town, ({ arrival, to }, at) => {
+    if (!['stop', 'light'].includes(arrival.control)) return;
+    const p = at(-to.reach - 0.4, HALF_ROAD / 2);
+    paint(p, p.heading, HALF_ROAD - 0.3, 0.5);
   });
-  for (const { x, z, vertical } of CROSSINGS)
-    for (let across = -HALF_ROAD + STRIPE; across < HALF_ROAD; across += 2 * STRIPE) {
-      if (vertical) paint(x + across, z, STRIPE, ZEBRA);
-      else paint(x, z + across, ZEBRA, STRIPE);
+  for (const { road, metres } of town.crossings)
+    for (let right = -HALF_ROAD + STRIPE; right < HALF_ROAD; right += 2 * STRIPE) {
+      const p = road.path.beside(metres, right);
+      paint(p, p.heading, STRIPE, ZEBRA);
     }
   const paintMaterial = matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   scene.add(instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paintMaterial, places, false));

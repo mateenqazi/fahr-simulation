@@ -1,8 +1,8 @@
 import { engineSound, quiet, rainSound, speak, startSound, warn } from '../audio';
 import { MAX_MINOR, type Mode } from '../core/exam';
-import type { DashInfo } from '../render/car';
+import { needsLights } from '../core/conditions';
+import type { CarLights, DashInfo } from '../render/car';
 import type { View } from '../render/View';
-import { BOX, DIRS, limitAt, SPACING } from '../core/town';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
@@ -36,7 +36,7 @@ export class Game {
   /** Shows the menu when the graphics card is ready. */
   async open() {
     const { car, traffic, pedestrians } = this.drive;
-    const info = this.dashInfo({ braking: false, signal: 0, blink: false });
+    const info = this.dashInfo({ braking: false, signal: 0, blink: false, head: false });
     await this.view.prepare(car, info, { cars: traffic.cars, people: pedestrians.people });
     this.show('menu');
     this.view.onFrame((seconds) => this.frame(seconds));
@@ -66,7 +66,7 @@ export class Game {
 
   private start(mode: Mode) {
     startSound();
-    this.drive = new Drive(mode);
+    this.drive = new Drive(mode, this.settings);
     this.view.camera.reset();
     this.hud.reset();
     this.show('drive');
@@ -88,6 +88,8 @@ export class Game {
     if (action === 'signalRight') drive.indicator.toggle(1);
     if (action === 'reverse') drive.toggleReverse();
     if (action === 'camera') view.camera.inside = !view.camera.inside;
+    if (action === 'lights') drive.lights = !drive.lights;
+    if (action === 'wipers') drive.wipers = !drive.wipers;
     if (action === 'repeat') speak(drive.exam.lastSpeech);
   }
 
@@ -102,7 +104,7 @@ export class Game {
   private advance(dt: number) {
     const { drive, controls } = this;
     const pedals = controls.pedals;
-    drive.update(dt, pedals, controls.look);
+    drive.update(dt, pedals, controls);
     this.hud.update(dt, drive);
     for (const text of drive.exam.speech.splice(0)) speak(text);
     engineSound(drive.car.speed, pedals.throttle, true);
@@ -116,24 +118,25 @@ export class Game {
     if (this.screen === 'menu') return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' ? dt : 0;
-    const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit };
-    this.view.drawDrive(moved, car, this.controls.look, lights, this.dashInfo(lights), others);
+    const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
+    this.view.drawDrive(moved, car, this.controls, lights, this.dashInfo(lights), others);
   }
 
   /** What the displays in the car show. */
-  private dashInfo(lights: { braking: boolean; signal: number; blink: boolean }): DashInfo {
-    const { car, exam } = this.drive;
+  private dashInfo({ braking, signal, blink, head }: CarLights): DashInfo {
+    const { car, exam, town, wipers } = this.drive;
     const { plan } = exam;
     const { daytime, weather } = this.settings;
-    const d = plan && DIRS[plan.heading];
-    const metres = plan && d ? (plan.i * SPACING - car.x) * d.x + (plan.j * SPACING - car.z) * d.z - BOX : 0;
     return {
-      ...lights,
+      town,
+      braking, signal, blink, wipers,
+      lights: head,
+      abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       throttle: this.controls.pedals.throttle,
-      limit: limitAt(car.x, car.z),
-      next: plan?.announced ? { turn: plan.turn, metres } : null,
-      lamps: daytime !== 'day' || weather !== 'clear',
+      limit: town.network.limitAt(car),
+      next: plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0 } : null,
+      dark: needsLights(this.settings),
       daytime, weather,
       time: exam.time,
     };

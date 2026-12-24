@@ -1,33 +1,28 @@
 import { corners, type CarState } from '../../car';
-import { HALF_ROAD, inBox, nearestNode, onRoad, SPACING } from '../../town';
+import { angleBetween, HALF_ROAD, type Network } from '../../town';
 import type { ReportFault } from '../faults';
 
 const CENTRE_LINE = -0.4;
 
-function onWrongSide(car: CarState) {
-  const { i, j } = nearestNode(car);
-  if (car.speed <= 0.5 || inBox(car, i, j)) return false;
-  const sin = Math.sin(car.heading);
-  const cos = Math.cos(car.heading);
-  const dx = car.x - i * SPACING;
-  const dz = car.z - j * SPACING;
+function onWrongSide(car: CarState, network: Network) {
+  if (car.speed <= 0.5 || network.junctionAt(car)) return false;
+  const { link, along, right } = network.linkOf(car, car.heading);
+  const sideways = Math.cos(angleBetween(link.path.pose(along).heading, car.heading)) <= 0.8;
   // Offset to the right of the centre line, seen by the driver.
-  if (Math.abs(dx) < HALF_ROAD && Math.abs(cos) > 0.8) return dx * Math.sign(cos) < CENTRE_LINE;
-  if (Math.abs(dz) < HALF_ROAD && Math.abs(sin) > 0.8) return dz * Math.sign(sin) < CENTRE_LINE;
-  return false;
+  return !sideways && Math.abs(right) < HALF_ROAD && right < CENTRE_LINE;
 }
 
 /** Watches the kerb, the edge of the road and the centre line. */
 export class LaneCheck {
   private wrongTime = 0;
 
-  constructor(private report: ReportFault) {}
+  constructor(private report: ReportFault, private network: Network) {}
 
   update(dt: number, car: CarState) {
-    if (!onRoad(car.x, car.z)) this.report('offRoad', 6);
-    else if (corners(car).some((p) => !onRoad(p.x, p.z))) this.report('kerb', 6);
+    if (!this.network.onRoad(car)) this.report('offRoad', 6);
+    else if (corners(car).some((p) => !this.network.onRoad(p))) this.report('kerb', 6);
 
-    this.wrongTime = onWrongSide(car) ? this.wrongTime + dt : 0;
+    this.wrongTime = onWrongSide(car, this.network) ? this.wrongTime + dt : 0;
     if (this.wrongTime > 2) this.report('wrongSide', 8);
   }
 }

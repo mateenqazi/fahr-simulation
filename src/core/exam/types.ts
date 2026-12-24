@@ -1,5 +1,4 @@
 export type Mode = 'exam' | 'free';
-export type Turn = 'straight' | 'right' | 'left';
 /** -1 left, 0 none, 1 right */
 export type Side = -1 | 0 | 1;
 
@@ -11,5 +10,12 @@ export interface Text {
 /** What the person at the wheel does besides steering and pedals. */
 export interface Driver {
   signal: Side;
+  /** Looks over the left or right shoulder */
   look: Side;
+  /** Looks into the mirror */
+  mirror: boolean;
+  /** Has the low beam on */
+  lights: boolean;
+  /** Has the wipers on */
+  wipers: boolean;
 }

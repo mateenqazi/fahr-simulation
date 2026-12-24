@@ -17,6 +17,10 @@
 #speed.over { color: #ff8f85; }
 #gear { font-weight: 700; }
 #limit { width: 2.7rem; height: 2.7rem; display: grid; place-items: center; border-radius: 50%; border: 5px solid var(--red); background: #fff; color: #111; font-weight: 700; }
+#switches { display: grid; font-size: 0.62rem; line-height: 1.35; letter-spacing: 0.04em; color: #4d5b66; }
+#lights.on { color: #3be477; }
+#wipers.on { color: #6fb9ff; }
+#abs.on { color: #ffb52e; }
 .signal { font-size: 1.4rem; color: #4d5b66; }
 .signal.on { color: #3be477; }
 @media (max-width: 760px) { #toast { top: auto; bottom: 6rem; } }

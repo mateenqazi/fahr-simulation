@@ -10,6 +10,7 @@ const HELD = {
   right: ['ArrowRight', 'KeyD'],
   lookLeft: ['KeyZ'],
   lookRight: ['KeyX'],
+  mirror: ['KeyM'],
 };
 
 const PRESSED = {
@@ -18,6 +19,8 @@ const PRESSED = {
   KeyR: 'reverse',
   KeyC: 'camera',
   KeyI: 'repeat',
+  KeyL: 'lights',
+  KeyP: 'wipers',
 } as const;
 export type Action = (typeof PRESSED)[keyof typeof PRESSED];
 
@@ -44,13 +47,17 @@ export class Controls {
   get pedals(): Pedals {
     return {
       throttle: this.held('throttle') ? 1 : 0,
-      brake: this.held('hardBrake') ? 1 : this.held('brake') ? 0.6 : 0,
+      brake: this.held('hardBrake') ? 1 : this.held('brake') ? 0.5 : 0,
       steer: Number(this.held('right')) - Number(this.held('left')),
     };
   }
 
   get look() {
     return (Number(this.held('lookRight')) - Number(this.held('lookLeft'))) as Side;
+  }
+
+  get mirror() {
+    return this.held('mirror');
   }
 
   private held(name: keyof typeof HELD) {

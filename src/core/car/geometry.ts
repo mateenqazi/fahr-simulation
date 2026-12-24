@@ -12,6 +12,8 @@ export interface CarState {
   speed: number;
   steer: number;
   reverse: boolean;
+  /** While ABS works: how far its present pulse is, from 0 to 1 */
+  abs?: number;
 }
 
 export const forward = (h: number) => ({ x: Math.sin(h), z: -Math.cos(h) });

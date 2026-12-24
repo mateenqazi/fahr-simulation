@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { arms, BUILDINGS, control, GRID, lightState, onRoad } from '../src/core/town';
+import { lightState, PRACTICE_TOWN } from '../src/core/town';
+import { linkTo } from './helpers/places';
+
+const { network, buildings } = PRACTICE_TOWN;
+const onRoad = (x: number, z: number) => network.onRoad({ x, z });
 
 describe('town', () => {
   it('has roads where cars drive and no road through the blocks', () => {
@@ -10,10 +14,15 @@ describe('town', () => {
     expect(onRoad(108, 108)).toBe(false);
   });
   it('keeps houses off the road and apart', () => {
-    for (const b of BUILDINGS)
+    // All houses of the practice town look to the north, east, south or west.
+    const boxes = buildings.map((b) => {
+      const turned = Math.abs(Math.sin(b.heading)) > 0.5;
+      return { ...b, w: turned ? b.depth : b.width, d: turned ? b.width : b.depth };
+    });
+    for (const b of boxes)
       for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) expect(onRoad(b.x + (sx * b.w) / 2, b.z + (sz * b.d) / 2)).toBe(false);
-    BUILDINGS.forEach((a, n) =>
-      BUILDINGS.slice(n + 1).forEach((b) => {
+    boxes.forEach((a, n) =>
+      boxes.slice(n + 1).forEach((b) => {
         const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.01 || Math.abs(a.z - b.z) >= (a.d + b.d) / 2 - 0.01;
         expect(apart, `${JSON.stringify(a)} ${JSON.stringify(b)}`).toBe(true);
       }),
@@ -22,9 +31,10 @@ describe('town', () => {
   it('never shows green to crossing roads', () => {
     for (let t = 0; t < 48; t += 0.1)
       for (const n of [1, 2])
-        if (lightState(n, n, 0, t) !== 'red') expect(['red', 'redyellow']).toContain(lightState(n, n, 1, t));
+        if (lightState(linkTo(n, n, 0).arrival, t) !== 'red') expect(['red', 'redyellow']).toContain(lightState(linkTo(n, n, 1).arrival, t));
   });
   it('gives each junction a rule', () => {
-    for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) for (const d of arms(i, j)) expect(control(i, j, d)).toBeTruthy();
+    expect(network.links).toHaveLength(48);
+    for (const { arrival } of network.links) expect(arrival.control).toBeTruthy();
   });
 });
