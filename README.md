@@ -25,14 +25,26 @@ Other cars and pedestrians (so right-before-left has no effect yet), real street
 
 ## Files
 
-| File | Content |
-|---|---|
-| `src/town.ts` | Streets, junction rules, traffic light times, houses |
-| `src/car.ts` | How the car moves |
-| `src/exam.ts` | Directions and faults |
-| `src/scene.ts`, `src/carView.ts` | 3D town and car |
-| `src/main.ts` | Keys, camera, screens |
-| `src/sound.ts` | Engine, indicator and voice |
+```
+src/
+  main.ts        starts the game
+  core/          the rules; no graphics, no browser
+    town/        streets, junction rules, traffic light times, houses
+    car/         size and movement of the car
+    exam/        examiner, route and result
+      checks/    one file for each group of faults
+  render/        the picture (three.js)
+    town/        ground, markings, signs, lights, houses, trees, daylight
+    car/         cockpit, body, mirror
+  audio/         engine, signals, voice
+  app/           screens, keys, displays, one drive
+  styles/        CSS
+test/            tests; helpers/robot.ts is a robot driver
+```
+
+`core` never imports from the other folders. `render` and `audio` use `core`, and `app` connects everything.
+
+To add a fault: put its text in `core/exam/faults.ts` and report it from a file in `core/exam/checks/`.
 
 All graphics and sounds are made in code. The voice is the German system voice of the computer, if there is one.
 three.js (MIT) is the only library that ships with the game.

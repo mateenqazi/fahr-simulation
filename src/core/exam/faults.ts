@@ -1,0 +1,44 @@
+import type { Text } from './types';
+
+const FAULTS = {
+  speed: { serious: false, de: 'Zu schnell gefahren', en: 'Drove over the speed limit' },
+  speedHigh: { serious: true, de: 'Mehr als 20 km/h zu schnell', en: 'More than 20 km/h over the limit' },
+  red: { serious: true, de: 'Rote Ampel überfahren', en: 'Drove through a red light' },
+  stop: { serious: true, de: 'Am Stoppschild nicht angehalten', en: 'Did not stop at the stop sign' },
+  signal: { serious: false, de: 'Beim Abbiegen nicht geblinkt', en: 'Did not signal before turning' },
+  signalWrong: { serious: false, de: 'Falsch geblinkt', en: 'Signalled the wrong way' },
+  shoulder: { serious: false, de: 'Schulterblick vergessen', en: 'Forgot the shoulder check before turning' },
+  kerb: { serious: false, de: 'Bordstein berührt', en: 'Touched the kerb' },
+  offRoad: { serious: true, de: 'Von der Fahrbahn abgekommen', en: 'Left the road' },
+  wrongSide: { serious: true, de: 'Auf der Gegenfahrbahn gefahren', en: 'Drove on the wrong side of the road' },
+  crash: { serious: true, de: 'Zusammenstoß mit einem Haus', en: 'Hit a building' },
+  pullOver: { serious: false, de: 'Beim Anhalten nicht rechts geblinkt', en: 'Did not signal right when pulling over' },
+} satisfies Record<string, Text & { serious: boolean }>;
+
+export type FaultId = keyof typeof FAULTS;
+
+export interface Fault extends Text {
+  id: FaultId;
+  serious: boolean;
+  time: number;
+}
+
+/** Writes a fault down. With `pause`, the same fault does not count again for that many seconds. */
+export type ReportFault = (id: FaultId, pause?: number) => void;
+
+export class FaultList {
+  readonly items: Fault[] = [];
+  private quietUntil: Partial<Record<FaultId, number>> = {};
+
+  /** Returns false when this fault was noted a moment ago. */
+  add(id: FaultId, time: number, pause = 0) {
+    if (time < (this.quietUntil[id] ?? -1)) return false;
+    this.quietUntil[id] = time + pause;
+    this.items.push({ id, time, ...FAULTS[id] });
+    return true;
+  }
+
+  get hasSerious() {
+    return this.items.some((f) => f.serious);
+  }
+}

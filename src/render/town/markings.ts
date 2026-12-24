@@ -1,0 +1,27 @@
+import * as THREE from 'three';
+import { BOX, control, GRID, HALF_ROAD, SPACING } from '../../core/town';
+import { lambert } from '../materials';
+import { eachApproach } from './approaches';
+
+/** Centre lines and stop lines. */
+export function addMarkings(scene: THREE.Scene) {
+  const places: THREE.Matrix4[] = [];
+  const paint = (x: number, z: number, w: number, d: number) =>
+    places.push(new THREE.Matrix4().makeScale(w, 1, d).setPosition(x, 0.012, z));
+  for (let line = 0; line < GRID; line++)
+    for (let part = 0; part < GRID - 1; part++)
+      for (let s = BOX + 2; s < SPACING - BOX - 1; s += 6) {
+        paint(line * SPACING, part * SPACING + s + 1.5, 0.14, 3);
+        paint(part * SPACING + s + 1.5, line * SPACING, 3, 0.14);
+      }
+  eachApproach((i, j, heading, at) => {
+    if (!['stop', 'light'].includes(control(i, j, heading))) return;
+    const p = at(-BOX - 0.4, HALF_ROAD / 2);
+    if (heading % 2) paint(p.x, p.z, 0.5, HALF_ROAD - 0.3);
+    else paint(p.x, p.z, HALF_ROAD - 0.3, 0.5);
+  });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), lambert('#eceae4'), places.length);
+  places.forEach((m, n) => mesh.setMatrixAt(n, m));
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
