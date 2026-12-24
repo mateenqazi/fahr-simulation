@@ -1,4 +1,4 @@
-import { CAR, type Vehicle } from '../car';
+import { CAR_MODELS, type CarModel, type Size, type Vehicle } from '../car';
 import { arms, BOX, control, curve, DIRS, lanePoint, limitAt, SPACING, turnDir, type Dir } from '../town';
 import type { Permission } from './enter';
 import { obstacleAhead } from './gap';
@@ -25,6 +25,7 @@ export class TrafficCar implements Vehicle {
   speed = 0;
   braking = false;
   waited = 0;
+  readonly size: Size;
 
   private inCurve = false;
   private going = false;
@@ -36,17 +37,23 @@ export class TrafficCar implements Vehicle {
   private next!: Path;
 
   /** The car starts `s` metres after the junction before (i, j). */
-  constructor(private i: number, private j: number, private dir: Dir, private s: number, private care: number, private random: () => number) {
+  constructor(
+    readonly model: CarModel,
+    private i: number, private j: number, private dir: Dir, private s: number,
+    private care: number, private random: () => number,
+  ) {
+    this.size = CAR_MODELS[model];
     this.road = this.straight();
     this.way = this.chooseTurn();
     this.place();
   }
 
   get approach(): Approach {
-    const rest = this.road.length - this.s - CAR.length / 2;
+    const rest = this.road.length - this.s - this.size.length / 2;
     return {
       i: this.i, j: this.j, heading: this.dir, turn: this.turn,
-      distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, entered: this.inCurve || this.going,
+      distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, length: this.size.length,
+      entered: this.inCurve || this.going,
     };
   }
 
@@ -108,7 +115,7 @@ export class TrafficCar implements Vehicle {
   }
 
   private trafficSpeed(others: Vehicle[]) {
-    const obstacle = obstacleAhead(this.ahead, others);
+    const obstacle = obstacleAhead(this.ahead, others, this.size);
     if (!obstacle) return Infinity;
     const free = obstacle.gap - STANDING_GAP;
     return Math.min(before(free, obstacle.speed), Math.max(0, free) / FOLLOW_SECONDS);
@@ -125,7 +132,7 @@ export class TrafficCar implements Vehicle {
       this.s -= this.road.length;
       this.inCurve = true;
     }
-    if (this.inCurve && this.s >= this.way.length + CAR.length / 2) {
+    if (this.inCurve && this.s >= this.way.length + this.size.length / 2) {
       // The whole car is out of the junction: it is free for the next one.
       this.s -= this.way.length;
       this.dir = turnDir(this.dir, this.turn);

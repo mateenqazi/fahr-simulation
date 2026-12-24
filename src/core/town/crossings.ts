@@ -1,4 +1,4 @@
-import { CAR, type Vehicle } from '../car/geometry';
+import { sizeOf, type Vehicle } from '../car/geometry';
 import { DIRS, HALF_ROAD, SPACING, turnDir, type Dir } from './grid';
 
 /** A zebra crossing in the middle between two junctions. */
@@ -40,14 +40,15 @@ export interface CrossingAhead {
 export function crossingAhead(car: Vehicle): CrossingAhead | null {
   const heading = turnDir(Math.round(car.heading / (Math.PI / 2)), 0);
   const d = DIRS[heading];
+  const reach = (ZEBRA + sizeOf(car).length) / 2;
   for (const crossing of CROSSINGS) {
     if (crossing.vertical !== (heading % 2 === 0)) continue;
     const dx = crossing.x - car.x;
     const dz = crossing.z - car.z;
     const beside = Math.abs(crossing.vertical ? dx : dz);
     const ahead = dx * d.x + dz * d.z;
-    if (beside > HALF_ROAD || ahead > SPACING / 2 || ahead < -(ZEBRA + CAR.length) / 2) continue;
-    return { crossing, heading, distance: ahead - (ZEBRA + CAR.length) / 2 };
+    if (beside > HALF_ROAD || ahead > SPACING / 2 || ahead < -reach) continue;
+    return { crossing, heading, distance: ahead - reach };
   }
   return null;
 }

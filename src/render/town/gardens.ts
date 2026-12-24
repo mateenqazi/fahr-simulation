@@ -1,0 +1,67 @@
+import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { seeded } from '../../core/random';
+import { BUILDINGS, HALF_ROAD } from '../../core/town';
+import { boxInMetres, instanced, merged, painted } from '../geometry';
+import { matt } from '../materials';
+import { surface } from '../surfaces/library';
+import { wallMaterial } from '../surfaces/wallMaterial';
+import { eachApproach } from './approaches';
+import { onWall } from './houses/shell';
+import { planHouse } from './houses/plan';
+
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) =>
+  painted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
+
+function bench() {
+  const wood = '#8a5f3c';
+  const parts = [0, 1, 2].map((k) => box(1.7, 0.04, 0.12, 0, 0.45, -0.14 + k * 0.14, wood));
+  parts.push(box(1.7, 0.12, 0.04, 0, 0.66, -0.24, wood), box(1.7, 0.12, 0.04, 0, 0.84, -0.27, wood));
+  for (const x of [-0.7, 0.7]) parts.push(box(0.06, 0.45, 0.42, x, 0.22, 0, '#2c3032'), box(0.06, 0.5, 0.05, x, 0.68, -0.29, '#2c3032'));
+  return mergeGeometries(parts)!;
+}
+
+function bin() {
+  return mergeGeometries([
+    painted(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 14).translate(0, 0.72, 0), '#c9621f'),
+    painted(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 14).translate(0, 1.05, 0), '#3a3d3f'),
+    painted(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 8).translate(0, 0.55, -0.22), '#6f7476'),
+  ])!;
+}
+
+/** Hedges in front of the houses, benches and bins. */
+export function addGardens(scene: THREE.Scene) {
+  const hedges: THREE.BufferGeometry[] = [];
+  for (const b of BUILDINGS) {
+    const plan = planHouse(b);
+    const front = plan.walls.find((w) => w.isFront);
+    if (!front || plan.shop || b.style % 3 === 2) continue;
+    const count = Math.max(1, Math.round(front.width / 2.7));
+    const door = ((b.style % count) + 0.5) / count - 0.5;
+    const height = 0.75 + (b.style % 4) * 0.12;
+    // A gap leads to the door.
+    for (const [from, to] of [[-0.5, door], [door, 0.5]]) {
+      const w = (to - from) * front.width - 1.1;
+      if (w < 0.8) continue;
+      const middle = ((from + to) / 2) * front.width + (from === -0.5 ? -0.4 : 0.4);
+      hedges.push(painted(boxInMetres(w, height, 0.5).translate(0, height / 2 + 0.1, 0).applyMatrix4(onWall(front, middle, 0, 1.1)), '#ffffff'));
+    }
+  }
+  scene.add(merged(hedges, wallMaterial(surface('hedge'), { bumps: 1.6 })));
+
+  const random = seeded(99);
+  const benches: THREE.Matrix4[] = [];
+  const bins: THREE.Matrix4[] = [];
+  eachApproach((_i, _j, heading, at) => {
+    // They look to the road.
+    const turn = (-heading * Math.PI) / 2 - Math.PI / 2;
+    const put = (list: THREE.Matrix4[], along: number) => {
+      const p = at(along, HALF_ROAD + 3.35);
+      list.push(new THREE.Matrix4().makeRotationY(turn).setPosition(p.x, 0.12, p.z));
+    };
+    if (random() < 0.4) put(benches, -20);
+    if (random() < 0.55) put(bins, -17.5);
+  });
+  const material = matt('#ffffff', { vertexColors: true, roughness: 0.6 });
+  scene.add(instanced(bench(), material, benches), instanced(bin(), material, bins));
+}

@@ -1,32 +1,178 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { float, positionLocal, positionWorld, sin, texture, uv, vec3, vertexColor } from 'three/tsl';
 import { seeded } from '../../core/random';
 import { HALF_ROAD } from '../../core/town';
-import { lambert } from '../materials';
+import { LIVE } from '../conditions';
+import { instanced, painted } from '../geometry';
+import { canvasTexture } from '../materials';
+import { surface } from '../surfaces/library';
+import { wallMaterial } from '../surfaces/wallMaterial';
 import { eachApproach } from './approaches';
+
+interface Species {
+  height: number;
+  /** Radius and height of the crown */
+  crown: [number, number];
+  /** Height of the lowest branches */
+  clear: number;
+  leaf: 'round' | 'lobed' | 'slim';
+  leafSize: number;
+  color: string;
+  bark: string;
+  cards: number;
+}
+
+/** Lime, maple and birch */
+const SPECIES: Species[] = [
+  { height: 7.4, crown: [2, 2.7], clear: 2.7, leaf: 'round', leafSize: 0.95, color: '#7fa04c', bark: '#8d8274', cards: 330 },
+  { height: 6.6, crown: [2.2, 2.2], clear: 2.6, leaf: 'lobed', leafSize: 1.05, color: '#6f9440', bark: '#7c7266', cards: 310 },
+  { height: 8, crown: [1.55, 3.1], clear: 2.6, leaf: 'slim', leafSize: 0.85, color: '#93ad58', bark: '#dedbd2', cards: 330 },
+];
+const SHAPES_EACH = 2;
+
+/** A twig with many leaves on a clear background. */
+function twig(kind: Species['leaf']) {
+  const size = 256;
+  return canvasTexture(size, size, (c) => {
+    const random = seeded(kind.length * 17);
+    const leaf = (x: number, y: number, angle: number, long: number, light: number) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = `rgb(${190 * light},${200 * light},${150 * light})`;
+      c.beginPath();
+      if (kind === 'lobed') {
+        for (let k = 0; k <= 20; k++) {
+          const a = (k / 20) * Math.PI * 2;
+          const r = long * (0.36 + 0.2 * Math.abs(Math.cos(a * 2.5)));
+          c.lineTo(long * 0.45 + Math.cos(a) * r, Math.sin(a) * r);
+        }
+      } else {
+        const wide = long * (kind === 'round' ? 0.46 : 0.3);
+        c.moveTo(0, 0);
+        c.bezierCurveTo(long * 0.25, -wide * 1.35, long * 0.8, -wide, long, 0);
+        c.bezierCurveTo(long * 0.8, wide, long * 0.25, wide * 1.35, 0, 0);
+      }
+      c.fill();
+      c.strokeStyle = `rgba(230,235,190,${0.35 * light})`;
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(long * 0.9, 0);
+      c.stroke();
+      c.restore();
+    };
+    c.strokeStyle = '#6a5a44';
+    c.lineWidth = 3;
+    const middle = size / 2;
+    for (let branch = 0; branch < 7; branch++) {
+      const angle = (branch / 7) * Math.PI * 2 + random();
+      const long = 74 + random() * 26;
+      const [ex, ey] = [middle + Math.cos(angle) * long, middle + Math.sin(angle) * long];
+      c.beginPath();
+      c.moveTo(middle, middle);
+      c.lineTo(ex, ey);
+      c.stroke();
+      for (let k = 1; k <= 8; k++) {
+        const t = k / 8;
+        for (const s of [-1, 1])
+          leaf(middle + (ex - middle) * t, middle + (ey - middle) * t, angle + s * (0.6 + random() * 0.6), 25 + random() * 12, 0.62 + random() * 0.38);
+      }
+    }
+  });
+}
+
+/** A round stick from a to b. */
+function stick(a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, sides: number, color: string) {
+  const long = a.distanceTo(b);
+  const g = new THREE.CylinderGeometry(rb, ra, long, sides, 1, true);
+  const places = g.attributes.uv;
+  for (let k = 0; k < places.count; k++) places.setXY(k, places.getX(k) * 0.8, places.getY(k) * long);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+  return painted(g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), color);
+}
+
+/** Trunk, branches and leaves of one tree. */
+function growTree(s: Species, seed: number) {
+  const random = seeded(seed);
+  const wood: THREE.BufferGeometry[] = [];
+  const middle = new THREE.Vector3(0, s.height - s.crown[1], 0);
+  const trunk = [new THREE.Vector3(0, 0, 0)];
+  for (let k = 1; k <= 5; k++)
+    trunk.push(new THREE.Vector3((random() - 0.5) * 0.16 * k * 0.6, (k / 5) * s.height * 0.86, (random() - 0.5) * 0.16 * k * 0.6));
+  const thick = (t: number) => 0.17 * (1 - t * 0.85) + (t === 0 ? 0.05 : 0);
+  for (let k = 0; k < 5; k++) wood.push(stick(trunk[k], trunk[k + 1], thick(k / 5), thick((k + 1) / 5), 9, s.bark));
+  const ends: THREE.Vector3[] = [];
+  for (let k = 0; k < 13; k++) {
+    const t = k / 13;
+    const y = s.clear + t * (s.height * 0.8 - s.clear);
+    const angle = k * 2.4 + random() * 0.6;
+    const from = new THREE.Vector3(0, y, 0);
+    const out = s.crown[0] * (0.62 + random() * 0.25) * Math.sqrt(Math.max(0.15, 1 - ((y + 0.7 - middle.y) / s.crown[1]) ** 2));
+    const to = new THREE.Vector3(Math.cos(angle) * out, y + 0.45 + random() * 0.8, Math.sin(angle) * out);
+    wood.push(stick(from, to, 0.055 * (1.2 - t), 0.014, 5, s.bark));
+    ends.push(to);
+  }
+
+  const leaves: THREE.BufferGeometry[] = [];
+  const paint = new THREE.Color();
+  for (let k = 0; k < s.cards; k++) {
+    // Most leaves grow near the outside of the crown and around the branches.
+    const dir = new THREE.Vector3(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1).normalize();
+    const p = dir.clone().multiplyScalar(0.62 + random() * 0.4).multiply(new THREE.Vector3(s.crown[0], s.crown[1], s.crown[0])).add(middle);
+    if (k % 3 === 0) p.lerp(ends[k % ends.length], 0.7);
+    const size = s.leafSize * (0.75 + random() * 0.5);
+    const card = new THREE.PlaneGeometry(size, size);
+    card.rotateX(random() * Math.PI).rotateY(random() * Math.PI).translate(p.x, p.y, p.z);
+    // Light falls on the crown as on one round body, not on each flat card.
+    const normal = p.clone().sub(middle).divide(new THREE.Vector3(s.crown[0], s.crown[1], s.crown[0])).normalize();
+    for (let v = 0; v < 4; v++) card.attributes.normal.setXYZ(v, normal.x, normal.y * 0.8 + 0.25, normal.z);
+    const inside = p.clone().sub(middle).divide(new THREE.Vector3(s.crown[0], s.crown[1], s.crown[0])).length();
+    paint.set(s.color).multiplyScalar((0.42 + 0.62 * Math.min(1, inside)) * (0.85 + random() * 0.3));
+    leaves.push(painted(card, paint));
+  }
+  return { wood: mergeGeometries(wood)!, leaves: mergeGeometries(leaves)! };
+}
+
+function leafMaterial(kind: Species['leaf']) {
+  const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.75 });
+  const picture = texture(twig(kind), uv());
+  material.colorNode = picture.rgb.mul(vertexColor().rgb).mul(1.5);
+  material.opacityNode = picture.a;
+  material.alphaTest = 0.45;
+  // Wind: the top moves more than the trunk.
+  const sway = sin(LIVE.time.mul(1.3).add(positionWorld.x.mul(0.4)).add(positionWorld.z.mul(0.3)))
+    .add(sin(LIVE.time.mul(3.1).add(positionLocal.x.mul(4)).add(positionLocal.y.mul(3))).mul(0.35));
+  const amount = positionLocal.y.sub(2).max(0).mul(0.008).add(float(0.004));
+  material.positionNode = positionLocal.add(vec3(sway.mul(amount), 0, sway.mul(amount).mul(0.6)));
+  return material;
+}
 
 export function addTrees(scene: THREE.Scene) {
   const random = seeded(21);
-  const places: THREE.Matrix4[] = [];
-  eachApproach((_i, _j, _heading, at) => {
+  const places: THREE.Matrix4[][] = SPECIES.flatMap(() => Array.from({ length: SHAPES_EACH }, () => []));
+  eachApproach((_i, _j, heading, at) => {
+    // One street has one kind of tree.
+    const species = (_i + _j * 2 + heading) % SPECIES.length;
     for (const along of [-30, -46, -62]) {
       if (random() < 0.3) continue;
-      const size = 0.8 + random() * 0.5;
+      const size = 0.72 + random() * 0.24;
       const p = at(along + random() * 4, HALF_ROAD + 1.6);
-      places.push(new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(p));
+      p.y = 0.1;
+      places[species * SHAPES_EACH + Math.floor(random() * SHAPES_EACH)].push(
+        new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(p),
+      );
     }
   });
-  const crown = mergeGeometries([
-    new THREE.IcosahedronGeometry(1.25, 1).translate(0, 4.1, 0),
-    new THREE.IcosahedronGeometry(0.95, 1).translate(0.6, 3.5, 0.4),
-    new THREE.IcosahedronGeometry(0.9, 1).translate(-0.6, 3.6, -0.3),
-  ]);
-  const trunk = new THREE.CylinderGeometry(0.1, 0.15, 3.2, 7).translate(0, 1.6, 0);
-  for (const [geometry, color] of [[crown, '#5f8a3f'], [trunk, '#5d4733']] as const) {
-    const mesh = new THREE.InstancedMesh(geometry, lambert(color), places.length);
-    places.forEach((m, n) => mesh.setMatrixAt(n, m));
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-  }
+  const wood = wallMaterial(surface('bark'), { bumps: 1.4 });
+  SPECIES.forEach((s, n) => {
+    const leaf = leafMaterial(s.leaf);
+    for (let shape = 0; shape < SHAPES_EACH; shape++) {
+      const list = places[n * SHAPES_EACH + shape];
+      if (!list.length) continue;
+      const tree = growTree(s, n * 10 + shape + 1);
+      scene.add(instanced(tree.wood, wood, list), instanced(tree.leaves, leaf, list));
+    }
+  });
 }

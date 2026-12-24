@@ -1,8 +1,8 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { seeded } from '../../core/random';
+import * as THREE from 'three/webgpu';
 import { CORNER, GRID, HALF_ROAD, SPACING, TOWN_SIZE } from '../../core/town';
-import { canvasTexture, lambert } from '../materials';
+import { merged } from '../geometry';
+import { groundMaterial } from '../surfaces/groundMaterial';
+import { surface } from '../surfaces/library';
 
 /** A flat block with rounded corners, from the ground up to `top`. */
 function slab(x0: number, z0: number, x1: number, z1: number, r: number, top: number) {
@@ -19,29 +19,14 @@ function slab(x0: number, z0: number, x1: number, z1: number, r: number, top: nu
   return new THREE.ExtrudeGeometry(s, { depth: top, bevelEnabled: false, curveSegments: 10 }).rotateX(Math.PI / 2).translate(0, top, 0);
 }
 
-function addRoad(scene: THREE.Scene) {
-  const asphalt = canvasTexture(256, 256, (c) => {
-    c.fillStyle = '#54575b';
-    c.fillRect(0, 0, 256, 256);
-    const random = seeded(3);
-    for (let k = 0; k < 9000; k++) {
-      const v = 60 + random() * 60;
-      c.fillStyle = `rgba(${v},${v},${v + 3},.35)`;
-      c.fillRect(random() * 256, random() * 256, 1.5, 1.5);
-    }
-  });
-  asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping;
-  asphalt.repeat.set(80, 80);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), lambert('#ffffff', { map: asphalt }));
-  road.rotation.x = -Math.PI / 2;
-  road.position.set(TOWN_SIZE / 2, 0, TOWN_SIZE / 2);
-  road.receiveShadow = true;
-  scene.add(road);
-}
-
 /** The road surface, the blocks with their pavements, and the land around the town. */
 export function addGround(scene: THREE.Scene) {
-  addRoad(scene);
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2).translate(TOWN_SIZE / 2, 0, TOWN_SIZE / 2),
+    groundMaterial(surface('asphalt'), { puddles: 1, tracks: true }),
+  );
+  road.receiveShadow = true;
+  scene.add(road);
 
   const kerbs: THREE.BufferGeometry[] = [];
   const paving: THREE.BufferGeometry[] = [];
@@ -62,9 +47,10 @@ export function addGround(scene: THREE.Scene) {
   area(far, hi, end, end, 0, [far, hi + 3.5, end, end]);
   area(far, lo, lo, hi, 0, [far, lo - 3.5, lo - 3.5, hi + 3.5]);
   area(hi, lo, end, hi, 0, [hi + 3.5, lo - 3.5, end, hi + 3.5]);
-  for (const [list, color] of [[kerbs, '#b9b7b0'], [paving, '#96938c'], [grass, '#7d9a5a']] as const) {
-    const mesh = new THREE.Mesh(mergeGeometries([...list]), lambert(color));
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-  }
+  const materials = [
+    [kerbs, groundMaterial(surface('plaster'), { tint: '#b4b1aa', puddles: 0.2 })],
+    [paving, groundMaterial(surface('paving'), { puddles: 0.6 })],
+    [grass, groundMaterial(surface('grass'))],
+  ] as const;
+  for (const [parts, material] of materials) scene.add(merged([...parts], material, false));
 }

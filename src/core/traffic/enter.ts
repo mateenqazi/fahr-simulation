@@ -1,4 +1,4 @@
-import type { Vehicle } from '../car';
+import { covers, type Vehicle } from '../car';
 import { BOX, lanePoint, turnDir } from '../town';
 import { arrivesWithin, hasRed, mustGiveWay, sameNode, waysMeet, type Approach } from './priority';
 
@@ -11,10 +11,12 @@ const PATIENCE = 5;
 
 function exitIsFree(me: Approach, vehicles: Vehicle[]) {
   const exit = turnDir(me.heading, me.turn);
-  return [2, 5, 8].every((s) => {
+  // The whole car has to fit behind the junction, with a little space in front.
+  for (let s = 1; s < me.length + 3.5; s += 1.5) {
     const p = lanePoint(me.i, me.j, exit, BOX + s);
-    return !vehicles.some((v) => v.speed < 3 && Math.hypot(v.x - p.x, v.z - p.z) < 2);
-  });
+    if (vehicles.some((v) => v.speed < 3 && covers(v, p))) return false;
+  }
+  return true;
 }
 
 /** `closed` means red light, cars inside or a full exit: this car could not go, so this waiting time does not count for patience. */

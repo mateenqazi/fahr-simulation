@@ -1,6 +1,7 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { BOX, control, CROSSINGS, GRID, HALF_ROAD, SPACING, ZEBRA } from '../../core/town';
-import { lambert } from '../materials';
+import { matt } from '../materials';
+import { instanced } from '../geometry';
 import { eachApproach } from './approaches';
 
 const STRIPE = 0.5;
@@ -32,8 +33,6 @@ export function addMarkings(scene: THREE.Scene) {
       if (vertical) paint(x + across, z, STRIPE, ZEBRA);
       else paint(x, z + across, ZEBRA, STRIPE);
     }
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), lambert('#eceae4'), places.length);
-  places.forEach((m, n) => mesh.setMatrixAt(n, m));
-  mesh.receiveShadow = true;
-  scene.add(mesh);
+  const paintMaterial = matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  scene.add(instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paintMaterial, places, false));
 }

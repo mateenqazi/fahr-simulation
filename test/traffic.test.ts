@@ -6,7 +6,7 @@ import { approachOf, mustGiveWay, Traffic, waysMeet, type Approach } from '../sr
 
 const DT = 1 / 60;
 const at = (i: number, j: number, heading: Approach['heading'], turn: Approach['turn']): Approach =>
-  ({ i, j, heading, turn, distance: 10, speed: 8, entered: false });
+  ({ i, j, heading, turn, distance: 10, speed: 8, length: 4.2, entered: false });
 
 describe('priority', () => {
   it('right before left in the 30 zone', () => {

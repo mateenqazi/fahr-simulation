@@ -1,39 +1,61 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { CarState } from '../../core/car';
+import { LIVE } from '../conditions';
+import type { CarLevel } from '../models/carModel';
 import { buildBody, type CarLights } from './body';
 import { buildCockpit } from './cockpit';
-import { buildMirror } from './mirror';
+import { carPaint } from './materials';
+import { buildMirrors } from './mirrors';
+import type { DashInfo } from './screens';
 
-export type { CarLights };
+export type { CarLights, DashInfo };
 
 /** The eyes of the driver. In the car model, forward is -z and right is +x. */
 export const EYE = new THREE.Vector3(-0.37, 1.24, 0.3);
 
-export function buildCar() {
+const PAINT = '#2d5f8b';
+/** From the seat, the body is only drawn up to the lower edge of the windows. */
+const WINDOW_EDGE = 0.97;
+
+/** The car of the player: body, cockpit, mirrors and headlights. */
+export function buildPlayerCar(levels: CarLevel[]) {
   const group = new THREE.Group();
   const cockpit = buildCockpit();
-  const body = buildBody();
-  const mirror = buildMirror(EYE);
-  cockpit.group.add(mirror.mirror);
-  group.add(cockpit.group, body.group, mirror.camera);
+  const body = buildBody(levels.slice(0, 1), PAINT, false);
+  const mirrors = buildMirrors(EYE, carPaint(PAINT));
+  const bonnet = new THREE.Mesh(levels[0].parts.paint, carPaint(PAINT, levels[0].shade, WINDOW_EDGE));
+  bonnet.castShadow = bonnet.receiveShadow = true;
+  cockpit.group.add(mirrors.inside, bonnet);
+  group.add(cockpit.group, body.group, mirrors.cameras);
+
+  const headlight = new THREE.SpotLight('#fff0d4', 0, 60, 0.62, 0.75, 1.25);
+  headlight.position.set(0, 0.8, -1.9);
+  headlight.target.position.set(0, -0.6, -16);
+  group.add(headlight, headlight.target);
+  let rolled = 0;
 
   return {
     group,
-    update(car: CarState, inside: boolean, lights: CarLights) {
+    mirrors,
+    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo, dt: number) {
       group.position.set(car.x, 0, car.z);
       group.rotation.y = -car.heading;
+      rolled += car.speed * dt;
       cockpit.group.visible = inside;
       body.group.visible = !inside;
-      cockpit.update(car);
-      body.update(car.steer, lights);
+      if (inside) cockpit.update(info, car.steer, dt);
+      else body.update(car.steer, rolled, lights);
+      headlight.intensity = 210 * LIVE.lamps.value;
+    },
+    /** Cockpit and body at the same time, only for preparing the materials. */
+    showAll() {
+      cockpit.group.visible = body.group.visible = true;
     },
     /** Draws the view to the back, without the car itself. */
-    renderMirror(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
-      const parts = [cockpit.group, body.group];
-      const visible = parts.map((p) => p.visible);
-      parts.forEach((p) => (p.visible = false));
-      mirror.render(renderer, scene);
-      parts.forEach((p, n) => (p.visible = visible[n]));
+    renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
+      cockpit.group.visible = false;
+      mirrors.renderNext(renderer, scene);
+      cockpit.group.visible = true;
     },
   };
 }

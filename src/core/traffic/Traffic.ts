@@ -1,4 +1,4 @@
-import { overlap, type CarState, type Vehicle } from '../car';
+import { FLEET, overlap, type CarState, type Vehicle } from '../car';
 import { arms, GRID, turnDir, type Dir } from '../town';
 import { mayEnter } from './enter';
 import { approachOf, type Approach } from './priority';
@@ -20,7 +20,7 @@ function createCars(count: number, random: () => number, keepFree?: Vehicle) {
   const cars: TrafficCar[] = [];
   while (cars.length < count && roads.length) {
     const [{ i, j, dir }] = roads.splice(Math.floor(random() * roads.length), 1);
-    const car = new TrafficCar(i, j, dir, 8 + random() * 50, 0.82 + random() * 0.15, random);
+    const car = new TrafficCar(FLEET[cars.length % FLEET.length], i, j, dir, 8 + random() * 50, 0.82 + random() * 0.15, random);
     if (!keepFree || Math.hypot(car.x - keepFree.x, car.z - keepFree.z) > FREE_AT_START) cars.push(car);
   }
   return cars;

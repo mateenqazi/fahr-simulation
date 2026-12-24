@@ -1,0 +1,61 @@
+import type { CarState } from '../core/car';
+import { CAR } from '../core/car';
+
+/** A weight on a spring that swings a little before it rests. */
+class Spring {
+  value = 0;
+  private speed = 0;
+  constructor(private stiff: number, private damping: number) {}
+
+  pull(target: number, dt: number) {
+    this.speed += ((target - this.value) * this.stiff - this.speed * this.damping) * dt;
+    this.value += this.speed * dt;
+  }
+}
+
+/** How the car leans when it brakes, speeds up or turns, and how it shakes on the road. */
+export class Suspension {
+  private nose = new Spring(95, 11);
+  private side = new Spring(80, 10);
+  private lift = new Spring(160, 9);
+  private way = 0;
+  private lastSpeed = 0;
+
+  /** Positive: the nose is up */
+  get pitch() {
+    return this.nose.value;
+  }
+
+  /** Positive: the car leans to the left */
+  get roll() {
+    return this.side.value;
+  }
+
+  get bounce() {
+    return this.lift.value;
+  }
+
+  reset() {
+    this.nose = new Spring(95, 11);
+    this.side = new Spring(80, 10);
+    this.lift = new Spring(160, 9);
+    this.lastSpeed = 0;
+  }
+
+  update(dt: number, car: CarState) {
+    if (dt <= 0) return;
+    const speed = Math.abs(car.speed);
+    const push = Math.max(-9, Math.min(5, (car.speed - this.lastSpeed) / dt));
+    this.lastSpeed = car.speed;
+    this.way += speed * dt;
+    const sideways = (car.speed * car.speed * Math.tan(car.steer)) / CAR.wheelbase;
+    const bumps = Math.sin(this.way * 1.7) * 0.5 + Math.sin(this.way * 4.3 + 1) * 0.3 + Math.sin(this.way * 9.1) * 0.2;
+    // Small steps keep the springs calm when the picture is slow.
+    const steps = Math.ceil(dt / 0.01);
+    for (let k = 0; k < steps; k++) {
+      this.nose.pull(push * 0.0062, dt / steps);
+      this.side.pull(sideways * 0.0075, dt / steps);
+      this.lift.pull(bumps * 0.0055 * Math.min(1, speed / 10), dt / steps);
+    }
+  }
+}

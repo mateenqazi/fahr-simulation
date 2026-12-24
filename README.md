@@ -20,9 +20,15 @@ Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra cros
 front, signalling, shoulder checks, kerbs, the wrong side of the road and crashes. One serious fault ends the test.
 This is simplified and does not replace driving lessons.
 
+## Picture
+
+Drawn with WebGPU, or with WebGL 2 in browsers without it (`?webgl` in the address tests this). In the menu you choose
+the time (day, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
+lowers or raises the quality by itself. Weather changes what you see, not how the car brakes.
+
 ## Not in it yet
 
-Real streets, overtaking, parking, side mirrors, weather and night.
+Real streets, overtaking and parking.
 
 ## Files
 
@@ -37,13 +43,18 @@ src/
     exam/        examiner, route and result
       checks/    one file for each group of faults
   render/        the picture (three.js)
-    town/        ground, markings, signs, lights, houses, trees, daylight
-    car/         cockpit, body, mirror
-    traffic.ts   the other cars
-    pedestrians.ts  the people
-  audio/         engine, signals, voice
-  app/           screens, keys, displays, one drive
+    View.ts      puts everything together
+    conditions.ts, quality.ts   time, weather and graphics levels
+    surfaces/    asphalt, bricks, plaster, grass: calculated, not loaded
+    sky/         sky, sun, fog, shadows
+    town/        ground, road details, markings, signs, lamps, houses, gardens, trees
+    models/      loads the car and people files and joins their small pieces
+    car/         outside of the cars, cockpit, displays, windscreen, mirrors
+    people/      clothes and walking
+  audio/         engine, rain, signals, voice
+  app/           screens, keys, settings, one drive
   styles/        CSS
+public/          3D models and the texture reader
 test/            tests; helpers/robot.ts is a robot driver
 ```
 
@@ -51,5 +62,6 @@ test/            tests; helpers/robot.ts is a robot driver
 
 To add a fault: put its text in `core/exam/faults.ts` and report it from a file in `core/exam/checks/`.
 
-All graphics and sounds are made in code. The voice is the German system voice of the computer, if there is one.
-three.js (MIT) is the only library that ships with the game.
+The town, the cockpit and the sounds are made in code. The cars and people are free models, see [CREDITS.md](CREDITS.md).
+The voice is the German system voice of the computer, if there is one. three.js (MIT) and its texture reader Basis
+Universal (Apache 2.0) ship with the game.

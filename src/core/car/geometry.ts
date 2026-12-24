@@ -1,3 +1,6 @@
+import type { Size } from './models';
+
+/** The car of the player */
 export const CAR = { length: 4.2, width: 1.8, wheelbase: 2.6 };
 
 export interface CarState {
@@ -23,20 +26,37 @@ export const corners = (car: CarState) =>
   [1, -1].flatMap((a) => [1, -1].map((s) => carPoint(car, (a * CAR.length) / 2, (s * CAR.width) / 2)));
 
 /** A car on the road, whoever drives it. */
-export type Vehicle = Pick<CarState, 'x' | 'z' | 'heading' | 'speed'>;
+export type Vehicle = Pick<CarState, 'x' | 'z' | 'heading' | 'speed'> & { readonly size?: Size };
+
+/** Cars without a size are as large as the one of the player. */
+export const sizeOf = (v: Vehicle): Size => v.size ?? CAR;
+
+/** Prepares the question: is a point below this car, or closer to it than the given metres? */
+export function area(v: Vehicle, ahead = 0, beside = ahead) {
+  const f = forward(v.heading);
+  const { length, width } = sizeOf(v);
+  const [long, wide] = [length / 2 + ahead, width / 2 + beside];
+  return (p: { x: number; z: number }) => {
+    const dx = p.x - v.x;
+    const dz = p.z - v.z;
+    return Math.abs(dx * f.x + dz * f.z) < long && Math.abs(dz * f.x - dx * f.z) < wide;
+  };
+}
+export const covers = (v: Vehicle, p: { x: number; z: number }, ahead = 0, beside = ahead) => area(v, ahead, beside)(p);
 
 /** Do two cars touch? Looks for a side of one car that separates them. */
 export function overlap(a: Vehicle, b: Vehicle) {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
-  if (Math.hypot(dx, dz) > Math.hypot(CAR.length, CAR.width)) return false;
+  if (Math.abs(dx) + Math.abs(dz) > sizeOf(a).length + sizeOf(b).length) return false;
   const cos = Math.abs(Math.cos(a.heading - b.heading));
   const sin = Math.abs(Math.sin(a.heading - b.heading));
-  const [l, w] = [CAR.length / 2, CAR.width / 2];
-  const alongReach = l + l * cos + w * sin;
-  const sideReach = w + w * cos + l * sin;
-  return [a, b].every(({ heading }) => {
-    const f = forward(heading);
-    return Math.abs(dx * f.x + dz * f.z) < alongReach && Math.abs(dz * f.x - dx * f.z) < sideReach;
-  });
+  const apartFrom = (v: Vehicle, other: Vehicle) => {
+    const f = forward(v.heading);
+    const [own, its] = [sizeOf(v), sizeOf(other)];
+    const ahead = (own.length + its.length * cos + its.width * sin) / 2;
+    const beside = (own.width + its.width * cos + its.length * sin) / 2;
+    return Math.abs(dx * f.x + dz * f.z) >= ahead || Math.abs(dz * f.x - dx * f.z) >= beside;
+  };
+  return !apartFrom(a, b) && !apartFrom(b, a);
 }
