@@ -1,9 +1,12 @@
-import { HALF_ROAD, type Crossing, type Dir } from '../town';
+import { HALF_ROAD, type Crossing, type Dir, type Point } from '../town';
 
 const WALK = 1.35;
 /** Where people walk and where they wait, measured from the middle of the road. */
 const PAVEMENT = HALF_ROAD + 2.8;
 const KERB = HALF_ROAD + 0.5;
+
+/** Seconds in front of a standing car before a person gives up */
+const TURN_BACK_AFTER = 2;
 
 type Phase = 'rest' | 'come' | 'wait' | 'cross' | 'leave';
 /** `across` is measured from the middle of the road, `along` from the middle of the zebra. */
@@ -18,6 +21,8 @@ export class Pedestrian {
   /** Metres walked, for the movement of the legs. */
   walked = 0;
   walking = false;
+  /** Does a standing car block the zebra, so that crossing is impossible? */
+  zebraIsBlocked = false;
   private at: Spot;
   private targets: Spot[] = [];
   private facing: Spot = { across: 0, along: 1 };
@@ -42,21 +47,28 @@ export class Pedestrian {
     return Math.atan2(dx, -dz);
   }
 
+  /** The place a short step ahead while crossing */
+  private get next(): Point {
+    const across = this.at.across - this.side * 0.05;
+    const { x, z, vertical } = this.crossing;
+    return vertical ? { x: x + across, z: this.z } : { x: this.x, z: z + across };
+  }
+
   get isOnRoad() {
     return Math.abs(this.at.across) < HALF_ROAD;
   }
 
   /** Does a car in direction `heading` have to let this person cross first? */
   isInWayOf(heading: Dir) {
-    if (this.phase !== 'cross') return this.phase === 'wait';
+    if (this.phase !== 'cross') return this.phase === 'wait' && !this.zebraIsBlocked;
     // Seen by the driver: positive is to the right of the centre line, where the car drives.
     const view = heading < 2 ? 1 : -1;
     const walksLeft = -this.side * view < 0;
     return !walksLeft || this.at.across * view > -0.5;
   }
 
-  /** `mayCross` is asked at the kerb; `isBlocked` while walking on the road. */
-  update(dt: number, mayCross: () => boolean, isBlocked: () => boolean) {
+  /** `mayCross` is asked at the kerb; `isBlocked` for the next step on the road. */
+  update(dt: number, mayCross: () => boolean, isBlocked: (next: Point) => boolean) {
     this.walking = false;
     if (this.phase === 'rest' || this.phase === 'wait') {
       this.timer -= dt;
@@ -65,7 +77,12 @@ export class Pedestrian {
       else if (mayCross()) this.cross();
       return;
     }
-    if (this.phase === 'cross' && isBlocked()) return;
+    if (this.phase === 'cross' && isBlocked(this.next)) {
+      this.timer += dt;
+      if (this.timer > TURN_BACK_AFTER) this.turnBack();
+      return;
+    }
+    if (this.phase === 'cross') this.timer = 0;
     this.walk(dt);
     if (!this.targets.length) this.arrive();
   }
@@ -82,8 +99,15 @@ export class Pedestrian {
     ];
   }
 
+  /** Goes back to the kerb behind, because the way stays blocked. */
+  private turnBack() {
+    this.side = this.side === 1 ? -1 : 1;
+    this.cross();
+  }
+
   private cross() {
     this.phase = 'cross';
+    this.timer = 0;
     this.targets = [{ across: -this.side * KERB, along: this.lane }];
   }
 

@@ -1,10 +1,19 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
+import { pass } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { CarState } from '../core/car';
 import type { Pedestrian } from '../core/pedestrians';
 import type { TrafficCar } from '../core/traffic';
-import { buildCar, type CarLights } from './car';
-import { buildPedestrians } from './pedestrians';
-import { buildTown } from './town';
+import { buildPlayerCar, type CarLights, type DashInfo } from './car';
+import { LIVE, type Conditions } from './conditions';
+import { loadCars, type CarLevels } from './models/carModel';
+import { modelLoader } from './models/load';
+import { loadPeople, type PersonModel } from './models/personModel';
+import { buildPedestrians } from './people';
+import { QualityControl, type QualityChoice } from './quality';
+import { addRain } from './rain';
+import { Sky } from './sky';
+import { addTown } from './town';
 import { buildTraffic } from './traffic';
 import { ViewCamera } from './ViewCamera';
 
@@ -17,49 +26,147 @@ export interface Others {
 /** Draws the town and the car. The app does not need to know three.js. */
 export class View {
   readonly camera = new ViewCamera();
-  private readonly renderer: THREE.WebGLRenderer;
-  private readonly town = buildTown();
-  private readonly car = buildCar();
-  private readonly showTraffic = buildTraffic(this.town.scene);
-  private readonly showPeople = buildPedestrians(this.town.scene);
+  readonly quality = new QualityControl();
+  private readonly scene = new THREE.Scene();
+  private readonly sky = new Sky(this.scene);
+  private readonly moveTown = addTown(this.scene);
+  private readonly rain = addRain(this.scene);
+  private readonly player: ReturnType<typeof buildPlayerCar>;
+  private readonly showTraffic: ReturnType<typeof buildTraffic>;
+  private readonly people: ReturnType<typeof buildPedestrians>;
+  /** The same picture with and without glow around lamps */
+  private readonly glowing: THREE.RenderPipeline;
+  private readonly plain: THREE.RenderPipeline;
+  private readonly picture: ReturnType<typeof pass>;
   private frame = 0;
+  private last = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.town.scene.add(this.car.group);
+  private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[]) {
+    this.player = buildPlayerCar(cars.hatchback);
+    this.showTraffic = buildTraffic(this.scene, cars);
+    this.people = buildPedestrians(this.scene, people);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.scene.add(this.player.group);
+    this.picture = pass(this.scene, this.camera.camera);
+    const color = this.picture.getTextureNode('output');
+    this.glowing = new THREE.RenderPipeline(renderer, color.add(bloom(color, 0.32, 0.5, 1.05)));
+    this.plain = new THREE.RenderPipeline(renderer, color);
     addEventListener('resize', () => this.resize());
-    this.resize();
+    this.applyQuality();
+  }
+
+  /** Uses WebGPU where the browser has it, otherwise WebGL 2. */
+  static async create(canvas: HTMLCanvasElement, forceWebGL = false) {
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
+    await renderer.init();
+    const load = modelLoader(renderer);
+    const [cars, people] = await Promise.all([loadCars(load), loadPeople(load)]);
+    return new View(renderer, cars, people);
+  }
+
+  get backend() {
+    return 'isWebGPUBackend' in this.renderer.backend ? 'WebGPU' : 'WebGL';
+  }
+
+  /**
+   * Draws everything once behind the loading text. The graphics card prepares each material
+   * when it sees it first; without this, the start of a drive would freeze for seconds.
+   */
+  async prepare(car: CarState, info: DashInfo, others: Others) {
+    const lights = { braking: false, signal: 0, blink: false };
+    const rain = this.rain.visible;
+    this.rain.visible = true;
+    this.player.group.visible = true;
+    this.player.update(car, true, lights, { ...info, weather: 'rain' }, 0);
+    this.player.showAll();
+    this.camera.follow(0, car, 0);
+    this.showTraffic(others.cars, 0, 0);
+    this.people.update(others.people, 0, this.camera.camera.position);
+    this.people.showAll();
+    this.moveTown(0, car.x, car.z);
+    this.sky.follow(car.x, car.z);
+
+    // Also what lies outside the view; many materials at the same time are much faster than one by one.
+    const culled: THREE.Object3D[] = [];
+    const lods: THREE.LOD[] = [];
+    this.scene.traverse((o) => {
+      if (o.frustumCulled) culled.push(o);
+      o.frustumCulled = false;
+      if (o instanceof THREE.LOD) {
+        o.autoUpdate = false;
+        o.levels.forEach((l) => (l.object.visible = true));
+        lods.push(o);
+      }
+    });
+    await this.picture.compileAsync(this.renderer);
+    await this.player.mirrors.prepare(this.renderer, this.scene);
+    this.plain.render();
+    this.glowing.render();
+    culled.forEach((o) => (o.frustumCulled = true));
+    lods.forEach((o) => (o.autoUpdate = true));
+    this.camera.inside = true;
+    this.camera.reset();
+    this.rain.visible = rain;
+    const { device } = this.renderer.backend as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } };
+    await device?.queue.onSubmittedWorkDone();
+  }
+
+  setConditions(conditions: Conditions) {
+    this.sky.show(conditions);
+    this.renderer.toneMappingExposure = this.sky.look.exposure;
+    this.rain.visible = conditions.weather === 'rain';
+  }
+
+  setQuality(choice: QualityChoice) {
+    this.quality.choice = choice;
+    this.applyQuality();
   }
 
   /** Calls back before each picture, with the time in seconds. */
   onFrame(callback: (seconds: number) => void) {
-    this.renderer.setAnimationLoop((ms) => callback(ms / 1000));
+    void this.renderer.setAnimationLoop((ms: number) => {
+      const seconds = ms / 1000;
+      if (this.quality.measure(seconds - this.last)) this.applyQuality();
+      this.last = seconds;
+      LIVE.time.value = seconds;
+      callback(seconds);
+    });
   }
 
   /** The town from above, without the car of the player. */
-  drawMenu(seconds: number, others: Others) {
+  drawMenu(dt: number, seconds: number, others: Others) {
     this.camera.circleTown(seconds);
-    this.car.group.visible = false;
-    this.draw(seconds, others, false);
+    this.player.group.visible = false;
+    this.draw(dt, seconds, others, false);
   }
 
-  drawDrive(dt: number, time: number, car: CarState, look: number, lights: CarLights, others: Others) {
+  drawDrive(dt: number, car: CarState, look: number, lights: CarLights, info: DashInfo, others: Others) {
     this.camera.follow(dt, car, look);
-    this.car.group.visible = true;
-    this.car.update(car, this.camera.inside, lights);
-    this.draw(time, others, this.camera.inside);
+    this.player.group.visible = true;
+    this.player.update(car, this.camera.inside, lights, info, dt);
+    this.draw(dt, info.time, others, this.camera.inside);
   }
 
-  private draw(time: number, others: Others, inside: boolean) {
+  private draw(dt: number, time: number, others: Others, inside: boolean) {
     const { camera } = this.camera;
-    this.showTraffic(others.cars, time);
-    this.showPeople(others.people);
-    this.town.update(time, camera.position.x, camera.position.z);
-    // Every second picture is enough for the mirror.
-    if (inside && this.frame++ % 2 === 0) this.car.renderMirror(this.renderer, this.town.scene);
-    this.renderer.render(this.town.scene, camera);
+    const { level } = this.quality;
+    this.showTraffic(others.cars, time, dt);
+    this.people.update(others.people, dt, camera.position);
+    this.moveTown(time, camera.position.x, camera.position.z);
+    this.frame++;
+    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera.position.x, camera.position.z);
+    if (inside && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
+    (level.glow ? this.glowing : this.plain).render();
+  }
+
+  private applyQuality() {
+    const { level } = this.quality;
+    this.renderer.setPixelRatio(level.pixels < 1 ? level.pixels : Math.min(devicePixelRatio, level.pixels));
+    this.sky.shadowSize = level.shadowSize;
+    this.player.mirrors.resize(level.mirrorSize);
+    this.resize();
   }
 
   private resize() {

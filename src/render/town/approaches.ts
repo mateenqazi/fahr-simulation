@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { arms, DIRS, GRID, SPACING, turnDir, type Dir } from '../../core/town';
 
 /** Gives a point `along` metres past the middle of the junction and `right` metres beside the centre line. */

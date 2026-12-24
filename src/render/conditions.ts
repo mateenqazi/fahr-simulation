@@ -1,0 +1,80 @@
+import { uniform } from 'three/tsl';
+
+export type Daytime = 'day' | 'evening' | 'night';
+export type Weather = 'clear' | 'rain' | 'fog';
+export interface Conditions {
+  daytime: Daytime;
+  weather: Weather;
+}
+
+/** How the light looks. Colours are for the sky from top to horizon. */
+export interface Look {
+  zenith: string;
+  middle: string;
+  horizon: string;
+  sun: { color: string; strength: number; from: [number, number, number] };
+  /** Light from the whole sky. */
+  ambient: number;
+  fill: number;
+  /** 0 no clouds, 1 grey sky */
+  clouds: number;
+  cloudColor: string;
+  fog: number;
+  exposure: number;
+  wet: number;
+  /** Street lamps, headlights and windows: 0 off, 1 on */
+  lamps: number;
+}
+
+const DAYTIMES: Record<Daytime, Look> = {
+  day: {
+    zenith: '#2f6fb8', middle: '#7fb2de', horizon: '#d3e2ea',
+    sun: { color: '#fff1da', strength: 3.6, from: [45, 80, 60] },
+    ambient: 0.95, fill: 1.15, clouds: 0.42, cloudColor: '#ffffff', fog: 0.0022, exposure: 0.82, wet: 0, lamps: 0,
+  },
+  evening: {
+    zenith: '#34507f', middle: '#c08a78', horizon: '#f3b57a',
+    sun: { color: '#ffab66', strength: 3.2, from: [-95, 30, 48] },
+    ambient: 0.75, fill: 0.6, clouds: 0.5, cloudColor: '#f2a889', fog: 0.003, exposure: 0.85, wet: 0, lamps: 0.75,
+  },
+  night: {
+    zenith: '#04070f', middle: '#0a1220', horizon: '#1b2433',
+    sun: { color: '#8fb0e0', strength: 0.22, from: [-40, 80, -50] },
+    ambient: 0.5, fill: 0.09, clouds: 0.3, cloudColor: '#1a2230', fog: 0.0045, exposure: 1.15, wet: 0, lamps: 1,
+  },
+};
+
+const GREY: Record<Daytime, [string, string, string]> = {
+  day: ['#8c98a3', '#a7b1b9', '#bcc4c9'],
+  evening: ['#4d5361', '#77767f', '#98908e'],
+  night: ['#05070b', '#0b0f16', '#161c26'],
+};
+
+export function lookOf({ daytime, weather }: Conditions): Look {
+  const base = DAYTIMES[daytime];
+  if (weather === 'clear') return base;
+  const [zenith, middle, horizon] = GREY[daytime];
+  const night = daytime === 'night';
+  const fog = weather === 'fog';
+  return {
+    ...base,
+    // In fog, the whole sky has one colour.
+    zenith: fog ? horizon : zenith, middle: fog ? horizon : middle, horizon,
+    sun: { ...base.sun, strength: base.sun.strength * (weather === 'rain' ? 0.16 : 0.12) },
+    ambient: base.ambient * (night ? 1.1 : 0.9),
+    fill: base.fill * (night ? 1 : 1.3),
+    clouds: fog ? 0 : 1,
+    cloudColor: fog ? horizon : middle,
+    fog: weather === 'rain' ? 0.0075 : night ? 0.022 : 0.028,
+    wet: weather === 'rain' ? 1 : 0.15,
+    lamps: night ? 1 : 0.8,
+  };
+}
+
+/** Values that materials read in each picture. */
+export const LIVE = {
+  wet: uniform(0),
+  lamps: uniform(0),
+  /** Seconds, for wind and rain */
+  time: uniform(0),
+};

@@ -4,7 +4,7 @@ import type { TrafficCar } from '../traffic';
 import { BOX, DIRS, LANE, SPACING } from '../town';
 import { JunctionCheck, type Exit } from './checks/junction';
 import { LaneCheck } from './checks/lane';
-import { PullOverCheck } from './checks/pullOver';
+import { PullOverCheck, standsInTraffic } from './checks/pullOver';
 import { SpeedCheck } from './checks/speed';
 import { TrafficCheck } from './checks/traffic';
 import { ZebraCheck } from './checks/zebra';
@@ -90,8 +90,9 @@ export class Exam {
     this.zebra.update(car, pedestrians);
     if (exit) this.afterJunction(exit, car);
     this.announce(car);
-    const mustWait = !!this.junction.current || this.zebra.isWaiting;
-    if (this.pullOver?.update(dt, car, driver, mustWait)) this.finished = true;
+    if (!this.pullOver) return;
+    const mustWait = !!this.junction.current || this.zebra.isWaiting || standsInTraffic(car, driver, cars);
+    if (this.pullOver.update(dt, car, driver, mustWait)) this.finished = true;
   }
 
   private say(text: Text) {

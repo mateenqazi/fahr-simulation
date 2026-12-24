@@ -15,18 +15,22 @@ export interface Approach {
   /** Metres from the front bumper to the junction. */
   distance: number;
   speed: number;
+  /** Length of the car */
+  length: number;
   /** Inside the junction, or so close that it will not stop any more. */
   entered: boolean;
 }
 
 /** Two lines through a junction with less space than this cannot be used together. */
 const NARROW = 3;
+/** The longest car, for the way out of a junction */
+const LONGEST = 6;
 
 function extended(from: Dir, turn: Quarter) {
   const to = turnDir(from, turn);
   const line = curve(0, 0, from, to);
   const last = line[line.length - 1];
-  for (let s = 1; s <= CAR.length; s++) line.push({ x: last.x + DIRS[to].x * s, z: last.z + DIRS[to].z * s });
+  for (let s = 1; s <= LONGEST; s++) line.push({ x: last.x + DIRS[to].x * s, z: last.z + DIRS[to].z * s });
   return line;
 }
 
@@ -57,6 +61,17 @@ export function mustGiveWay(me: Approach, other: Approach) {
   return mine === 'right' && other.heading === turnDir(me.heading, -1);
 }
 
+/** Does the way of `me` meet a part of a way that another car still has to drive? The points are in the town. */
+export function meetsRest(me: Approach, rest: Point[]) {
+  const way = extended(me.heading, me.turn).map((p) => ({ x: p.x + me.i * SPACING, z: p.z + me.j * SPACING }));
+  return near(way, rest);
+}
+
+/** Red, with or without yellow: driving on is forbidden in any case. */
+export const isRed = (a: Approach, time: number) =>
+  control(a.i, a.j, a.heading) === 'light' && lightState(a.i, a.j, a.heading, time).startsWith('red');
+
+/** Everything but green: a car that can still stop has to stop. */
 export const hasRed = (a: Approach, time: number) =>
   control(a.i, a.j, a.heading) === 'light' && lightState(a.i, a.j, a.heading, time) !== 'green';
 
@@ -73,7 +88,7 @@ export function approachOf(car: CarState, signal: number): Approach | null {
   const describe = (i: number, j: number, distance: number, entered: boolean): Approach => {
     // Without a signal, a car that cannot go straight on may go to either side.
     const turn = hasArm(i, j, turnDir(heading, wish)) ? wish : ([3, 1, 0] as const).find((t) => hasArm(i, j, turnDir(heading, t)))!;
-    return { i, j, heading, turn, distance, speed: Math.max(0, car.speed), entered };
+    return { i, j, heading, turn, distance, speed: Math.max(0, car.speed), length: CAR.length, entered };
   };
   for (const p of [front, car]) {
     const { i, j } = nearestNode(p);

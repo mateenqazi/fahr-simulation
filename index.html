@@ -6,8 +6,10 @@
     <title>Fahrsimulation</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23144e8c'/><path d='M16 6v5m0 4v4m0 4v4' stroke='white' stroke-width='3'/></svg>" />
   </head>
-  <body data-screen="menu">
+  <body data-screen="loading">
     <canvas id="view"></canvas>
+
+    <p id="loading" class="panel">Building the town … The first time can take up to half a minute.</p>
 
     <div id="hud">
       <div id="say">
@@ -33,6 +35,11 @@
         <button id="startFree" class="second">Free drive</button>
       </div>
       <p id="rule"></p>
+      <div class="choices">
+        <label>Time <select id="daytime"><option value="day">Day</option><option value="evening">Evening</option><option value="night">Night</option></select></label>
+        <label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label>
+        <label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+      </div>
       <dl>
         <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
         <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>

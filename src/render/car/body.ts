@@ -1,6 +1,8 @@
-import * as THREE from 'three';
-import { CAR } from '../../core/car';
-import { box, MATERIALS } from './parts';
+import * as THREE from 'three/webgpu';
+import { color, float, positionLocal, smoothstep } from 'three/tsl';
+import { LIVE } from '../conditions';
+import type { CarLevel, CarPart } from '../models/carModel';
+import { CAR_DETAILS, CAR_GLASS, carPaint, FAR_GLASS, HEADLIGHT, lampMaterial } from './materials';
 
 export interface CarLights {
   braking: boolean;
@@ -10,37 +12,71 @@ export interface CarLights {
   blink: boolean;
 }
 
-/** The car seen from outside. */
-export function buildBody(paint: THREE.Material = MATERIALS.paint) {
+/** From these distances in metres, a simpler shape is enough; for cars with two and with three shapes. */
+const DISTANCES: Record<number, number[]> = { 1: [0], 2: [0, 40], 3: [0, 20, 55] };
+const WHEEL_RADIUS = 0.32;
+
+/** The light of the headlights on the road. Without fog: its colour would be added to the road as a pale rectangle. */
+function beam(front: number) {
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const far = positionLocal.z.negate().div(20);
+  const side = positionLocal.x.abs().div(far.mul(4.6).add(0.9));
+  const shine = smoothstep(1, 0.1, side).mul(smoothstep(1, 0.1, far)).mul(smoothstep(0, 0.12, far));
+  material.colorNode = color('#ffe9c4').mul(shine).mul(smoothstep(float(0.5), float(1), LIVE.lamps)).mul(0.2);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(12, 20, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.04, -10), material);
+  mesh.position.z = -front;
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
+/** A car seen from outside. Forward is -z, right is +x. */
+export function buildBody(levels: CarLevel[], paint: string, withBeam = true) {
   const group = new THREE.Group();
-  box(group, paint, CAR.width, 0.55, CAR.length, 0, 0.6, 0);
-  const top = box(group, MATERIALS.glass, 1.5, 0.5, 2.1, 0, 1.12, 0.3);
-  top.scale.x = 0.98;
-  box(group, paint, 1.42, 0.06, 1.8, 0, 1.4, 0.3);
-  const lamp = (color: string) => new THREE.MeshBasicMaterial({ color });
-  const brake = lamp('#6d1410');
-  const amber = [-1, 1].map(() => lamp('#5a3a10'));
-  for (const s of [-1, 1]) {
-    box(group, lamp('#f4f1e2'), 0.36, 0.14, 0.05, 0.62 * s, 0.68, -2.1);
-    box(group, brake, 0.3, 0.14, 0.05, 0.58 * s, 0.72, 2.1);
-    for (const z of [-2.1, 2.1]) box(group, amber[s < 0 ? 0 : 1], 0.12, 0.14, 0.05, 0.81 * s, 0.7, z);
-  }
-  const wheels: THREE.Object3D[] = [];
-  for (const z of [-CAR.wheelbase / 2, CAR.wheelbase / 2])
-    for (const x of [-0.8, 0.8]) {
-      const tyre = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 22).rotateZ(Math.PI / 2), MATERIALS.black);
-      tyre.position.set(x, 0.32, z);
-      tyre.castShadow = true;
-      group.add(tyre);
-      if (z < 0) wheels.push(tyre);
+  const lod = new THREE.LOD();
+  group.add(lod);
+  const tail = lampMaterial('#5c0f0c', '#ff0a04');
+  const amber = [0, 1].map(() => lampMaterial('#7a4a30', '#ff8a12'));
+  const steering: THREE.Object3D[] = [];
+  const rolling: THREE.Object3D[] = [];
+
+  levels.forEach((level, n) => {
+    const last = n === levels.length - 1;
+    const materials: Record<CarPart, THREE.Material> = {
+      paint: carPaint(paint, level.shade), glass: last ? FAR_GLASS : CAR_GLASS, details: CAR_DETAILS,
+      front: HEADLIGHT, rear: tail.material, left: amber[0].material, right: amber[1].material,
+    };
+    const car = new THREE.Group();
+    for (const [part, geometry] of Object.entries(level.parts) as [CarPart, THREE.BufferGeometry][]) {
+      const mesh = new THREE.Mesh(geometry, materials[part]);
+      mesh.castShadow = part === 'paint' || part === 'glass';
+      mesh.receiveShadow = part !== 'glass';
+      car.add(mesh);
     }
+    for (const { geometry, position, steers } of level.wheels) {
+      const pivot = new THREE.Group();
+      pivot.position.copy(position);
+      const wheel = new THREE.Mesh(geometry, CAR_DETAILS);
+      wheel.castShadow = wheel.receiveShadow = true;
+      pivot.add(wheel);
+      car.add(pivot);
+      rolling.push(wheel);
+      if (steers) steering.push(pivot);
+    }
+    lod.addLevel(car, DISTANCES[levels.length][n], 0.06);
+  });
+  if (withBeam) {
+    const box = new THREE.Box3().setFromBufferAttribute(levels[0].parts.paint!.attributes.position as THREE.BufferAttribute);
+    group.add(beam(-box.min.z));
+  }
 
   return {
     group,
-    update(steer: number, { braking, signal, blink }: CarLights) {
-      wheels.forEach((w) => (w.rotation.y = -steer));
-      brake.color.set(braking ? '#ff2a1c' : '#6d1410');
-      amber.forEach((m, n) => m.color.set(blink && signal === (n ? 1 : -1) ? '#ffa51e' : '#5a3a10'));
+    /** `rolled` is the way of the car in metres. */
+    update(steer: number, rolled: number, { braking, signal, blink }: CarLights) {
+      steering.forEach((w) => (w.rotation.y = -steer));
+      rolling.forEach((w) => (w.rotation.x = -rolled / WHEEL_RADIUS));
+      tail.level.value = braking ? 2.2 : LIVE.lamps.value * 0.5;
+      amber.forEach((a, k) => (a.level.value = blink && signal === (k ? 1 : -1) ? 5 : 0));
     },
   };
 }

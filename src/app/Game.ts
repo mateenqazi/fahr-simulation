@@ -1,11 +1,14 @@
-import { engineSound, quiet, speak, startSound, warn } from '../audio';
+import { engineSound, quiet, rainSound, speak, startSound, warn } from '../audio';
 import { MAX_MINOR, type Mode } from '../core/exam';
-import { View } from '../render/View';
+import type { DashInfo } from '../render/car';
+import type { View } from '../render/View';
+import { BOX, DIRS, limitAt, SPACING } from '../core/town';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
 import { Hud } from './Hud';
 import { fillReport } from './report';
+import { connectSettings, type Settings } from './settings';
 
 type Screen = 'menu' | 'drive' | 'pause' | 'report';
 
@@ -13,16 +16,28 @@ type Screen = 'menu' | 'drive' | 'pause' | 'report';
 export class Game {
   screen: Screen = 'menu';
   drive = new Drive('free');
-  private readonly view = new View($<HTMLCanvasElement>('view'));
   private readonly hud = new Hud(warn);
   private readonly controls = new Controls(() => this.screen === 'drive', (action) => this.act(action));
   private last = performance.now() / 1000;
 
-  constructor() {
+  private readonly settings: Settings;
+
+  constructor(private readonly view: View) {
     $('rule').textContent = `You pass with no serious fault and at most ${MAX_MINOR} small ones.`;
     this.connectButtons();
+    this.settings = connectSettings((s) => {
+      view.setConditions(s);
+      view.setQuality(s.quality);
+    });
     addEventListener('keydown', (e) => e.code === 'Escape' && this.togglePause());
     addEventListener('blur', () => this.screen === 'drive' && this.show('pause'));
+  }
+
+  /** Shows the menu when the graphics card is ready. */
+  async open() {
+    const { car, traffic, pedestrians } = this.drive;
+    const info = this.dashInfo({ braking: false, signal: 0, blink: false });
+    await this.view.prepare(car, info, { cars: traffic.cars, people: pedestrians.people });
     this.show('menu');
     this.view.onFrame((seconds) => this.frame(seconds));
   }
@@ -45,6 +60,7 @@ export class Game {
     this.controls.release();
     if (screen === 'drive') return;
     engineSound(0, 0, false);
+    rainSound(false);
     quiet();
   }
 
@@ -90,17 +106,36 @@ export class Game {
     this.hud.update(dt, drive);
     for (const text of drive.exam.speech.splice(0)) speak(text);
     engineSound(drive.car.speed, pedals.throttle, true);
+    rainSound(this.settings.weather === 'rain');
     if (drive.exam.finished) this.finish();
   }
 
   private draw(dt: number, seconds: number) {
-    const { car, exam, indicator, traffic, pedestrians } = this.drive;
+    const { car, indicator, traffic, pedestrians } = this.drive;
     const others = { cars: traffic.cars, people: pedestrians.people };
-    if (this.screen === 'menu') return this.view.drawMenu(seconds, others);
-    this.view.drawDrive(dt, exam.time, car, this.controls.look, {
-      braking: this.controls.pedals.brake > 0,
-      signal: indicator.side,
-      blink: indicator.lit,
-    }, others);
+    if (this.screen === 'menu') return this.view.drawMenu(dt, seconds, others);
+    // In a pause, the picture stands still.
+    const moved = this.screen === 'drive' ? dt : 0;
+    const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit };
+    this.view.drawDrive(moved, car, this.controls.look, lights, this.dashInfo(lights), others);
+  }
+
+  /** What the displays in the car show. */
+  private dashInfo(lights: { braking: boolean; signal: number; blink: boolean }): DashInfo {
+    const { car, exam } = this.drive;
+    const { plan } = exam;
+    const { daytime, weather } = this.settings;
+    const d = plan && DIRS[plan.heading];
+    const metres = plan && d ? (plan.i * SPACING - car.x) * d.x + (plan.j * SPACING - car.z) * d.z - BOX : 0;
+    return {
+      ...lights,
+      x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
+      throttle: this.controls.pedals.throttle,
+      limit: limitAt(car.x, car.z),
+      next: plan?.announced ? { turn: plan.turn, metres } : null,
+      lamps: daytime !== 'day' || weather !== 'clear',
+      daytime, weather,
+      time: exam.time,
+    };
   }
 }

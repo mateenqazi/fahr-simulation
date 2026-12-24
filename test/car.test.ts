@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maxSteer, stepCar, type CarState, type Pedals } from '../src/core/car';
+import { covers, maxSteer, overlap, stepCar, type CarState, type Pedals } from '../src/core/car';
 
 const DT = 1 / 60;
 const car = (more: Partial<CarState> = {}): CarState => ({ x: 102, z: 250, heading: 0, speed: 0, steer: 0, reverse: false, ...more });
@@ -35,5 +35,23 @@ describe('car', () => {
     const c = car({ heading: Math.PI / 2, speed: 10 });
     expect(run(c, { throttle: 1 }, 2)).toBe(true);
     expect(c.speed).toBeLessThan(0.1);
+  });
+});
+
+describe('size', () => {
+  const van = { x: 0, z: 0, heading: 0, speed: 0, size: { length: 6, width: 2 } };
+  const small = (x: number, z: number, heading = 0) => ({ x, z, heading, speed: 0, size: { length: 4, width: 1.8 } });
+  it('long cars touch from farther away', () => {
+    expect(overlap(van, small(0, 4.9))).toBe(true);
+    expect(overlap(van, small(0, 5.1))).toBe(false);
+    expect(overlap(small(0, 0), small(0, 4.1))).toBe(false);
+    expect(overlap(van, small(1.95, 0))).toBe(false);
+    expect(overlap(van, small(0, 3.8, Math.PI / 2))).toBe(true);
+    expect(overlap(van, small(0, 4, Math.PI / 2))).toBe(false);
+  });
+  it('knows which points lie below a car', () => {
+    expect(covers(van, { x: 0.9, z: 2.9 })).toBe(true);
+    expect(covers(van, { x: 1.1, z: 0 })).toBe(false);
+    expect(covers({ ...van, heading: Math.PI / 2 }, { x: 2.9, z: 0 })).toBe(true);
   });
 });

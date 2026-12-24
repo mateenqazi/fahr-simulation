@@ -1,10 +1,10 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { BOX, control, HALF_ROAD, lightState, type Dir, type Light } from '../../core/town';
-import { lambert } from '../materials';
+import { matt } from '../materials';
 import { eachApproach } from './approaches';
 
 type Lamps = { i: number; j: number; heading: Dir; lamps: THREE.Mesh[] };
-const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.MeshBasicMaterial({ color }));
+const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2) }));
 const LAMP_OFF = ['#3a1210', '#3a2c0c', '#0c3019'].map((color) => new THREE.MeshBasicMaterial({ color }));
 const SHOWS: Record<Light, boolean[]> = {
   red: [true, false, false],
@@ -16,7 +16,7 @@ const SHOWS: Record<Light, boolean[]> = {
 /** Returns a function that switches the lamps for a moment in time. */
 export function addTrafficLights(scene: THREE.Scene) {
   const list: Lamps[] = [];
-  const dark = lambert('#24282b');
+  const dark = matt('#24282b', { roughness: 0.6, side: THREE.DoubleSide });
   eachApproach((i, j, heading, at) => {
     if (control(i, j, heading) !== 'light') return;
     const g = new THREE.Group();
@@ -28,7 +28,9 @@ export function addTrafficLights(scene: THREE.Scene) {
     const lamps = [0, 1, 2].map((n) => {
       const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), LAMP_OFF[n]);
       lamp.position.set(0, 3.07 - n * 0.32, 0.235);
-      g.add(lamp);
+      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.2, 16, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), dark);
+      visor.position.set(0, 3.07 - n * 0.32, 0.32);
+      g.add(lamp, visor);
       return lamp;
     });
     g.position.copy(at(-BOX + 0.3, HALF_ROAD + 0.75));

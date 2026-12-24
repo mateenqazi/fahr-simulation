@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { overlap, type CarState } from '../src/core/car';
+import { Pedestrians } from '../src/core/pedestrians';
 import { seeded } from '../src/core/random';
-import { lightState, onRoad } from '../src/core/town';
+import { control, lightState, onRoad } from '../src/core/town';
 import { approachOf, mustGiveWay, Traffic, waysMeet, type Approach } from '../src/core/traffic';
 
 const DT = 1 / 60;
+/** The painted stop line, in metres before the junction */
+const LINE = 0.4;
 const at = (i: number, j: number, heading: Approach['heading'], turn: Approach['turn']): Approach =>
-  ({ i, j, heading, turn, distance: 10, speed: 8, entered: false });
+  ({ i, j, heading, turn, distance: 10, speed: 8, length: 4.2, entered: false });
 
 describe('priority', () => {
   it('right before left in the 30 zone', () => {
@@ -57,22 +60,26 @@ describe('traffic', () => {
       expect(longest, `seed ${seed}`).toBeLessThan(60);
       expect(way / traffic.cars.length).toBeGreaterThan(2500);
     }
-  }, 60000);
-  it('stops at red lights', () => {
-    const traffic = new Traffic(seeded(5));
+  }, 180000);
+  it('never enters a junction on red', () => {
     let entered = 0;
-    const was = traffic.cars.map((c) => c.approach.entered);
-    for (let t = 0; t < 400; t += DT) {
-      traffic.update(DT, t, null);
-      traffic.cars.forEach((c, n) => {
-        const a = c.approach;
-        if (a.entered && !was[n] && a.i === a.j && (a.i === 1 || a.i === 2)) {
-          entered++;
-          expect(lightState(a.i, a.j, a.heading, t)).toBe('green');
-        }
-        was[n] = a.entered;
-      });
+    for (let seed = 1; seed <= 6; seed++) {
+      const traffic = new Traffic(seeded(seed));
+      const people = new Pedestrians(seeded(seed + 9));
+      for (let t = 0; t < 600; t += DT) {
+        const before = traffic.cars.map((c) => c.approach);
+        traffic.update(DT, t, null, (c) => people.distanceToStop(c));
+        people.update(DT, traffic.cars);
+        traffic.cars.forEach((c, n) => {
+          const { i, j, heading } = before[n];
+          // The front bumper passes the painted stop line.
+          if (before[n].distance > LINE && c.approach.distance <= LINE && control(i, j, heading) === 'light') {
+            entered++;
+            expect(['green', 'yellow'], `seed ${seed}, car ${n} at ${t.toFixed(1)}`).toContain(lightState(i, j, heading, t));
+          }
+        });
+      }
     }
-    expect(entered).toBeGreaterThan(5);
-  });
+    expect(entered).toBeGreaterThan(200);
+  }, 180000);
 });

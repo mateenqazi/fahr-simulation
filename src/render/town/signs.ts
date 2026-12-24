@@ -1,16 +1,20 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { BOX, control, CROSSINGS, DIRS, HALF_ROAD, roadLimit, SPACING, ZEBRA, type Dir } from '../../core/town';
-import { lambert } from '../materials';
+import { matt } from '../materials';
 import { eachApproach } from './approaches';
 import { signFaces, type SignKind } from './signFaces';
 
 export function addSigns(scene: THREE.Scene) {
-  const metal = lambert('#8d9296');
+  const metal = matt('#8d9296', { metalness: 0.7, roughness: 0.45 });
   const pole = new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8).translate(0, 1.3, 0);
   const plate = new THREE.PlaneGeometry(0.75, 0.75);
   const back = new THREE.CircleGeometry(0.33, 8);
   const faces = Object.fromEntries(
-    Object.entries(signFaces).map(([name, make]) => [name, new THREE.MeshLambertMaterial({ map: make(), alphaTest: 0.5 })]),
+    Object.entries(signFaces).map(([name, make]) => {
+      const map = make();
+      // Signs throw light back, so they stay readable at night.
+      return [name, new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.16, roughness: 0.5, alphaTest: 0.5 })];
+    }),
   ) as unknown as Record<SignKind, THREE.Material>;
   const put = (kind: SignKind, p: THREE.Vector3, heading: Dir) => {
     const g = new THREE.Group();
