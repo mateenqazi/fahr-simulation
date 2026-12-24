@@ -3,14 +3,16 @@ import { isLeaving, touching } from '../src/app/contact';
 import type { CarState } from '../src/core/car';
 import { TrafficCheck } from '../src/core/exam/checks/traffic';
 import { standsInTraffic } from '../src/core/exam/checks/pullOver';
+import { QUIET } from './helpers/robot';
 import { Pedestrians } from '../src/core/pedestrians';
 import { seeded } from '../src/core/random';
-import { control, lanePoint, lightState, turnDir } from '../src/core/town';
+import { lanePoint, lightState, PRACTICE_TOWN, type Link } from '../src/core/town';
 import { Traffic, type TrafficCar } from '../src/core/traffic';
+import { linkTo } from './helpers/places';
 
 const DT = 1 / 60;
 const car = (more: Partial<CarState> = {}): CarState => ({ x: 102, z: 250, heading: 0, speed: 0, steer: 0, reverse: false, ...more });
-const nobody = { signal: 0, look: 0 } as const;
+const nobody = QUIET;
 
 /** The cars that a test looks for, in a few towns. */
 function* passing(want: (c: TrafficCar) => boolean) {
@@ -23,20 +25,20 @@ function* passing(want: (c: TrafficCar) => boolean) {
   }
 }
 
-/** Reports of the check when the player enters junction (i, j) while `other` is there. */
-function enter(player: CarState, junction: { i: number; j: number; heading: 0 | 1 | 2 | 3 }, other: TrafficCar, time: number, signal: -1 | 0 | 1 = 0) {
+/** Reports of the check when the player enters the junction at the end of `arrived` while `other` is there. */
+function enter(player: CarState, arrived: Link, other: TrafficCar, time: number, signal: -1 | 0 | 1 = 0) {
   const reports: string[] = [];
-  new TrafficCheck((id) => reports.push(id)).update(DT, time, player, { signal, look: 0 }, [other], junction);
+  new TrafficCheck((id) => reports.push(id)).update(DT, time, player, { ...QUIET, signal }, [other], arrived);
   return reports;
 }
 
 describe('giving way', () => {
   // The player drives east from the stop sign at (1, 2); the other car goes straight on to the north.
   const player = car({ x: 88.5, z: 202, heading: Math.PI / 2, speed: 3 });
-  const junction = { i: 1, j: 2, heading: 1 } as const;
+  const arrived = linkTo(1, 2, 1);
   const straightNorth = (c: TrafficCar) => {
     const a = c.approach;
-    return a.i === 1 && a.j === 2 && a.heading === 0 && a.turn === 0 && a.speed > 8 && a.distance < 20;
+    return a.arrival === linkTo(1, 2, 0).arrival && a.turn === 'straight' && a.speed > 8 && a.distance < 20;
   };
 
   it('a car that comes across is a fault, one that is almost gone is not', () => {
@@ -44,7 +46,7 @@ describe('giving way', () => {
     const late = new Set<string>();
     let gone = 0;
     for (const { c, t } of passing(straightNorth)) {
-      const reports = enter(player, junction, c, t);
+      const reports = enter(player, arrived, c, t);
       if (c.z > 215) reports.forEach((r) => early.add(r));
       if (c.isInJunction && c.z < 194) {
         gone++;
@@ -59,16 +61,16 @@ describe('giving way', () => {
   it('turning left on yellow in front of an oncoming car is a fault', () => {
     const oncoming = (c: TrafficCar) => {
       const a = c.approach;
-      return control(a.i, a.j, a.heading) === 'light' && a.turn === 0 && a.speed > 8 && a.entered && !c.isInJunction && a.distance < 15;
+      return a.arrival.control === 'light' && a.turn === 'straight' && a.speed > 8 && a.entered && !c.isInJunction && a.distance < 15;
     };
     let seen = 0;
     for (const { c, t } of passing(oncoming)) {
-      const { i, j, heading: theirs } = c.approach;
-      if (lightState(i, j, theirs, t) !== 'yellow') continue;
+      const { arrival } = c.approach;
+      if (lightState(arrival, t) !== 'yellow') continue;
       seen++;
-      const heading = turnDir(theirs, 2);
-      const me = car({ ...lanePoint(i, j, heading, -11), heading: (heading * Math.PI) / 2, speed: 4 });
-      expect(enter(me, { i, j, heading }, c, t, -1)).toEqual(['giveWay']);
+      const opposite = arrival.node.arms.find((arm) => Math.cos(arm.in.arrival.heading - arrival.heading) < -0.9)!.in;
+      const me = car({ ...lanePoint(opposite, opposite.path.length - 11), speed: 4 });
+      expect(enter(me, opposite, c, t, -1)).toEqual(['giveWay']);
     }
     expect(seen).toBeGreaterThan(0);
   });
@@ -77,12 +79,12 @@ describe('giving way', () => {
 describe('the end of the test', () => {
   const inFront = (z: number, heading = 0) => [{ x: 102, z, heading, speed: 0 } as unknown as TrafficCar];
   it('does not come behind another car or in front of a junction', () => {
-    expect(standsInTraffic(car(), nobody, inFront(243))).toBe(true);
-    expect(standsInTraffic(car({ z: 213 }), nobody, [])).toBe(true);
+    expect(standsInTraffic(car(), nobody, inFront(243), PRACTICE_TOWN.network)).toBe(true);
+    expect(standsInTraffic(car({ z: 213 }), nobody, [], PRACTICE_TOWN.network)).toBe(true);
   });
   it('comes on a free road', () => {
-    expect(standsInTraffic(car(), nobody, [])).toBe(false);
-    expect(standsInTraffic(car(), nobody, inFront(225))).toBe(false);
+    expect(standsInTraffic(car(), nobody, [], PRACTICE_TOWN.network)).toBe(false);
+    expect(standsInTraffic(car(), nobody, inFront(225), PRACTICE_TOWN.network)).toBe(false);
   });
 });
 

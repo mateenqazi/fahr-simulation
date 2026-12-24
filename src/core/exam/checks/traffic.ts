@@ -1,8 +1,8 @@
 import { carPoint, type CarState } from '../../car';
 import {
-  approachOf, arrivesWithin, hasRed, isRed, meetsRest, mustGiveWay, obstacleAhead, sameNode, waysMeet, type TrafficCar,
+  approachOn, arrivesWithin, hasRed, isRed, meetsRest, mustGiveWay, obstacleAhead, sameNode, sameSide, waysMeet, type TrafficCar,
 } from '../../traffic';
-import type { Dir } from '../../town';
+import type { Link } from '../../town';
 import type { ReportFault } from '../faults';
 import type { Driver } from '../types';
 
@@ -18,28 +18,27 @@ export class TrafficCheck {
   private wasInside = false;
   private closeTime = 0;
 
-  constructor(private report: ReportFault) {}
+  /** On a wet road, the way to stop is longer, so the distance has to be larger. */
+  constructor(private report: ReportFault, private grip = 1) {}
 
   update(
     dt: number, time: number, car: CarState, driver: Driver, others: readonly TrafficCar[],
-    junction: { i: number; j: number; heading: Dir } | null,
+    /** The road on which the car has come into the junction where it is now */
+    arrived: Link | null,
   ) {
-    if (junction && !this.wasInside && car.speed > 0.5) this.checkPriority(time, car, driver, others, junction);
-    this.wasInside = !!junction;
+    if (arrived && !this.wasInside && car.speed > 0.5) this.checkPriority(time, car, driver, others, arrived);
+    this.wasInside = !!arrived;
     this.checkDistance(dt, car, others);
   }
 
-  private checkPriority(
-    time: number, car: CarState, driver: Driver, others: readonly TrafficCar[], junction: { i: number; j: number; heading: Dir },
-  ) {
-    const approach = approachOf(car, driver.signal);
-    if (!approach) return;
-    const me = { ...approach, ...junction };
+  private checkPriority(time: number, car: CarState, driver: Driver, others: readonly TrafficCar[], arrived: Link) {
+    const me = approachOn(arrived, car, driver.signal, 0);
+    if (!me) return;
     // Who drives through a red light gets that fault, not this one.
     if (isRed(me, time)) return;
     const ignored = others.some((other) => {
       const o = other.approach;
-      if (!sameNode(me, o) || o.heading === me.heading || !waysMeet(me, o) || !mustGiveWay(me, o)) return false;
+      if (!sameNode(me, o) || sameSide(me, o) || !waysMeet(me, o) || !mustGiveWay(me, o)) return false;
       if (o.speed <= 2 || !arrivesWithin(o, TOO_CLOSE_SECONDS)) return false;
       // On yellow, only cars count that will not stop any more.
       if (hasRed(o, time) && !o.entered) return false;
@@ -52,7 +51,7 @@ export class TrafficCheck {
   private checkDistance(dt: number, car: CarState, others: readonly TrafficCar[]) {
     const ahead = car.speed > 20 / 3.6 && obstacleAhead((s) => ({ ...carPoint(car, s), heading: car.heading }), [...others]);
     const sameWay = ahead && Math.cos(ahead.vehicle.heading - car.heading) > 0.7;
-    const close = sameWay && ahead.gap < car.speed * FOLLOW_SECONDS;
+    const close = sameWay && ahead.gap < (car.speed * FOLLOW_SECONDS) / this.grip;
     this.closeTime = close ? this.closeTime + dt : 0;
     if (this.closeTime > 2) this.report('distance', 10);
   }

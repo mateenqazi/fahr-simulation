@@ -1,5 +1,5 @@
 import { covers, type Vehicle } from '../car';
-import { crossingAhead, CROSSINGS, type Point } from '../town';
+import { crossingAhead, PRACTICE_TOWN, type Point, type Town } from '../town';
 import { Pedestrian } from './Pedestrian';
 
 /** Half the width of a person */
@@ -10,16 +10,16 @@ const STANDING = 0.3;
 const SPACE = { moving: 1, standing: BODY + 0.1 };
 
 /** People step onto the road only when each car stands or can still stop without trouble. */
-function letsPass(car: Vehicle, person: Pedestrian) {
-  const ahead = crossingAhead(car);
+function letsPass(car: Vehicle, person: Pedestrian, town: Town) {
+  const ahead = crossingAhead(car, town);
   if (!ahead || ahead.crossing !== person.crossing) return true;
   if (ahead.distance < 0) return false;
   return car.speed < STANDING || ahead.distance - 1 > (car.speed * car.speed) / 6 + car.speed * 0.8;
 }
 
 /** Does this car stand on the zebra? */
-function standsOn(car: Vehicle, person: Pedestrian) {
-  const ahead = crossingAhead(car);
+function standsOn(car: Vehicle, person: Pedestrian, town: Town) {
+  const ahead = crossingAhead(car, town);
   return Math.abs(car.speed) < STANDING && ahead?.crossing === person.crossing && ahead.distance < 0;
 }
 
@@ -34,8 +34,8 @@ function blocks(car: Vehicle, person: Pedestrian, next: Point) {
 export class Pedestrians {
   readonly people: Pedestrian[];
 
-  constructor(random: () => number = Math.random) {
-    this.people = CROSSINGS.flatMap((crossing) => {
+  constructor(random: () => number = Math.random, private readonly town: Town = PRACTICE_TOWN) {
+    this.people = town.crossings.flatMap((crossing) => {
       const first = new Pedestrian(crossing, random() < 0.5 ? 1 : -1, -0.9, random);
       return random() < 0.6 ? [first, new Pedestrian(crossing, random() < 0.5 ? 1 : -1, 0.9, random)] : [first];
     });
@@ -43,10 +43,10 @@ export class Pedestrians {
 
   update(dt: number, cars: readonly Vehicle[]) {
     for (const person of this.people) {
-      person.zebraIsBlocked = cars.some((car) => standsOn(car, person));
+      person.zebraIsBlocked = cars.some((car) => standsOn(car, person, this.town));
       person.update(
         dt,
-        () => cars.every((car) => letsPass(car, person)),
+        () => cars.every((car) => letsPass(car, person, this.town)),
         (next) => cars.some((car) => blocks(car, person, next)),
       );
     }
@@ -54,9 +54,9 @@ export class Pedestrians {
 
   /** Metres to the zebra if this car has to let somebody cross, otherwise Infinity. */
   distanceToStop(car: Vehicle) {
-    const ahead = crossingAhead(car);
+    const ahead = crossingAhead(car, this.town);
     if (!ahead || ahead.distance < 0) return Infinity;
-    const somebody = this.people.some((p) => p.crossing === ahead.crossing && p.isInWayOf(ahead.heading));
+    const somebody = this.people.some((p) => p.crossing === ahead.crossing && p.isInWayOf(car.heading));
     return somebody ? ahead.distance : Infinity;
   }
 

@@ -1,54 +1,60 @@
 import { sizeOf, type Vehicle } from '../car/geometry';
-import { DIRS, HALF_ROAD, SPACING, turnDir, type Dir } from './grid';
+import { angleBetween, type Point } from './geometry';
+import { HALF_ROAD, type Road } from './network';
+import type { Town } from './Town';
 
-/** A zebra crossing in the middle between two junctions. */
-export interface Crossing {
-  x: number;
-  z: number;
-  /** Does the road run from north to south? */
-  vertical: boolean;
+/** A place on the centre line of a road, with two directions of length 1 */
+export interface RoadPlace extends Point {
+  /** Over the road, to its southern or eastern side */
+  across: Point;
+  /** In the direction of the road */
+  along: Point;
+}
+
+/** A zebra crossing. */
+export interface Crossing extends RoadPlace {
+  road: Road;
+  /** Metres along the centre line of the road */
+  metres: number;
 }
 
 /** How long the zebra is in the direction of the road. */
 export const ZEBRA = 4;
+/** Drivers look out for a zebra from this distance in metres. */
+const VIEW = 50;
 
-/** `line` is the number of the road, `part` the piece of it between two junctions. */
-const crossing = (vertical: boolean, line: number, part: number): Crossing => {
-  const middle = (part + 0.5) * SPACING;
-  return { vertical, x: vertical ? line * SPACING : middle, z: vertical ? middle : line * SPACING };
-};
+/** `across` does not depend on the direction in which the road is drawn. */
+export function placeOn(road: Road, metres: number): RoadPlace {
+  const { x, z } = road.path.pose(metres);
+  const next = road.path.pose(metres + 1);
+  const along = { x: next.x - x, z: next.z - z };
+  const right = { x: -along.z, z: along.x };
+  const across = right.x + right.z > 0 ? right : { x: -right.x, z: -right.z };
+  return { x, z, across, along };
+}
 
-export const CROSSINGS: readonly Crossing[] = [
-  crossing(true, 1, 0),
-  crossing(true, 1, 1),
-  crossing(true, 2, 2),
-  crossing(true, 3, 1),
-  crossing(false, 0, 1),
-  crossing(false, 1, 2),
-  crossing(false, 2, 0),
-  crossing(false, 2, 1),
-];
+export const crossingOn = (road: Road, metres: number): Crossing => ({ road, metres, ...placeOn(road, metres) });
 
 export interface CrossingAhead {
   crossing: Crossing;
-  heading: Dir;
   /** Metres from the front bumper to the zebra; negative while the car is on it. */
   distance: number;
 }
 
-/** The zebra crossing in front of a car or below it, on the same piece of road. */
-export function crossingAhead(car: Vehicle): CrossingAhead | null {
-  const heading = turnDir(Math.round(car.heading / (Math.PI / 2)), 0);
-  const d = DIRS[heading];
+/** The zebra crossing in front of a car or below it, on the same road. */
+export function crossingAhead(car: Vehicle, town: Town): CrossingAhead | null {
   const reach = (ZEBRA + sizeOf(car).length) / 2;
-  for (const crossing of CROSSINGS) {
-    if (crossing.vertical !== (heading % 2 === 0)) continue;
-    const dx = crossing.x - car.x;
-    const dz = crossing.z - car.z;
-    const beside = Math.abs(crossing.vertical ? dx : dz);
-    const ahead = dx * d.x + dz * d.z;
-    if (beside > HALF_ROAD || ahead > SPACING / 2 || ahead < -reach) continue;
-    return { crossing, heading, distance: ahead - reach };
+  for (const crossing of town.crossings) {
+    if ((crossing.x - car.x) ** 2 + (crossing.z - car.z) ** 2 > (VIEW + HALF_ROAD) ** 2) continue;
+    const { path } = crossing.road;
+    const place = path.project(car);
+    if (place.far > HALF_ROAD) continue;
+    const change = Math.abs(angleBetween(path.pose(place.along).heading, car.heading));
+    const sideways = change > Math.PI / 4 && change < (Math.PI * 3) / 4;
+    if (sideways) continue;
+    const ahead = (crossing.metres - place.along) * (change < Math.PI / 2 ? 1 : -1);
+    if (ahead > VIEW || ahead < -reach) continue;
+    return { crossing, distance: ahead - reach };
   }
   return null;
 }

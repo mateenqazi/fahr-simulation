@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { CROSSINGS, SPACING, TOWN_SIZE } from '../../core/town';
-import type { Daytime, Weather } from '../conditions';
+import type { Town } from '../../core/town';
+import type { Daytime, Weather } from '../../core/conditions';
 
 /** Everything that the displays of the car show. */
 export interface DashInfo {
+  /** For the map */
+  town: Town;
   x: number;
   z: number;
   heading: number;
@@ -18,7 +20,12 @@ export interface DashInfo {
   blink: boolean;
   /** The next direction of the examiner */
   next: { turn: 'straight' | 'left' | 'right'; metres: number } | null;
-  lamps: boolean;
+  /** Is it dark or hard to see? Then the map has dark colours. */
+  dark: boolean;
+  /** The low beam of this car */
+  lights: boolean;
+  wipers: boolean;
+  abs: boolean;
   daytime: Daytime;
   weather: Weather;
   /** Seconds since the start of the drive */
@@ -132,14 +139,15 @@ export function drawCluster(c: CanvasRenderingContext2D, d: DashInfo) {
     c.fillStyle = on ? color : '#1c262e';
     c.fillText(text, x, 232);
   };
-  lamp(296, 'LICHT', d.lamps, '#46d680');
-  lamp(384, 'BREMSE', d.braking, '#ff5545');
-  lamp(476, 'WISCHER', d.weather === 'rain', '#6fb9ff');
+  lamp(282, 'LICHT', d.lights, '#46d680');
+  lamp(352, 'BREMSE', d.braking, '#ff5545');
+  lamp(416, 'ABS', d.abs, '#ffb52e');
+  lamp(486, 'WISCHER', d.wipers, '#6fb9ff');
 }
 
 /** A map that turns with the car, and the next direction. 640 x 384 */
 export function drawMap(c: CanvasRenderingContext2D, d: DashInfo) {
-  const dark = d.lamps;
+  const { dark } = d;
   c.fillStyle = dark ? '#15202b' : '#dfe6df';
   c.fillRect(0, 0, 640, 384);
   c.save();
@@ -155,16 +163,11 @@ export function drawMap(c: CanvasRenderingContext2D, d: DashInfo) {
     c.strokeStyle = color;
     c.lineWidth = width;
     c.beginPath();
-    for (let line = 0; line <= TOWN_SIZE; line += SPACING) {
-      c.moveTo(line, 0);
-      c.lineTo(line, TOWN_SIZE);
-      c.moveTo(0, line);
-      c.lineTo(TOWN_SIZE, line);
-    }
+    for (const { path } of d.town.network.roads) path.points.forEach(({ x, z }, n) => (n ? c.lineTo(x, z) : c.moveTo(x, z)));
     c.stroke();
   }
   c.fillStyle = '#e2a93b';
-  for (const z of CROSSINGS) c.fillRect(z.x - 3, z.z - 3, 6, 6);
+  for (const z of d.town.crossings) c.fillRect(z.x - 3, z.z - 3, 6, 6);
   c.restore();
   c.fillStyle = '#2f8cff';
   c.strokeStyle = '#ffffff';

@@ -1,12 +1,23 @@
-import { hitsBuilding } from '../town';
+import { PRACTICE_TOWN, type Town } from '../town';
 import { CAR, corners, forward, type CarState } from './geometry';
 
 export interface Pedals {
   throttle: number;
+  /** 1 is a full brake, harder than the tyres can hold */
   brake: number;
   /** -1 left to 1 right */
   steer: number;
 }
+
+/** What the brakes can do and what dry tyres can hold, in m/s² */
+const BRAKES = 9.5;
+const TYRES = 8.3;
+/** The front wheels alone drive the car, so they slip earlier. */
+const TRACTION = 4.4;
+/** Below this speed in m/s, wheels may lock: the car stands at once. */
+const ABS_FROM = 1.5;
+/** ABS lets the wheels roll again this many times per second, which costs a little braking. */
+const ABS_PULSES = 9;
 
 /** Largest steering angle at this speed. Fast cars cannot turn sharply. */
 export const maxSteer = (speed: number) => Math.min(0.6, Math.atan((CAR.wheelbase * 5) / Math.max(1, speed * speed)));
@@ -14,26 +25,46 @@ export const maxSteer = (speed: number) => Math.min(0.6, Math.atan((CAR.wheelbas
 const approach = (value: number, target: number, step: number) =>
   value < target ? Math.min(target, value + step) : Math.max(target, value - step);
 
-/** Moves the car. Returns true when it has hit a house. */
-export function stepCar(car: CarState, pedals: Pedals, dt: number) {
+/** How strongly the car really brakes. ABS works when the driver wants more than the tyres can hold. */
+function braking(car: CarState, pedal: number, grip: number, dt: number) {
+  const wanted = pedal * BRAKES;
+  const possible = TYRES * grip;
+  const abs = wanted > possible && Math.abs(car.speed) > ABS_FROM;
+  car.abs = abs ? ((car.abs ?? 0) + dt * ABS_PULSES) % 1 || 1 : undefined;
+  if (car.abs === undefined) return Math.min(wanted, possible);
+  return possible * (car.abs < 0.7 ? 1 : 0.82);
+}
+
+/** Moves the car. Returns true when it has hit a house. `grip` is 1 on a dry road. */
+export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, town: Town = PRACTICE_TOWN) {
   const target = pedals.steer * maxSteer(car.speed);
   car.steer = approach(car.steer, target, dt * (pedals.steer ? 0.9 : 1.6));
 
   const sign = car.reverse ? -1 : 1;
   const top = car.reverse ? 6 : 42;
   let v = Math.max(0, car.speed * sign);
-  v += pedals.throttle * 3.4 * Math.max(0, 1 - v / top) * dt;
-  v = Math.max(0, v - (pedals.brake * 8 + 0.25 + 0.0009 * v * v) * dt);
+  const brake = braking(car, pedals.brake, grip, dt);
+  v += Math.min(pedals.throttle * 3.4 * Math.max(0, 1 - v / top), TRACTION * grip) * dt;
+  v = Math.max(0, v - (brake + 0.25 + 0.0009 * v * v) * dt);
   car.speed = v * sign;
 
   const before = { x: car.x, z: car.z, heading: car.heading };
-  car.heading += (car.speed / CAR.wheelbase) * Math.tan(car.steer) * dt;
+  car.heading += turnRate(car, brake, grip) * dt;
   const f = forward(car.heading);
   car.x += f.x * car.speed * dt;
   car.z += f.z * car.speed * dt;
-  if (corners(car).some((p) => hitsBuilding(p.x, p.z))) {
+  if (corners(car).some(town.hitsBuilding)) {
     Object.assign(car, before, { speed: 0 });
     return true;
   }
   return false;
+}
+
+/** Radians per second. Tyres that brake hard hold less to the side, and then the car pushes outwards. */
+function turnRate(car: CarState, brake: number, grip: number) {
+  const wanted = (car.speed / CAR.wheelbase) * Math.tan(car.steer);
+  const share = Math.min(0.8, brake / (TYRES * grip));
+  const sideways = TYRES * grip * Math.sqrt(1 - share * share);
+  const most = sideways / Math.max(0.1, Math.abs(car.speed));
+  return Math.max(-most, Math.min(most, wanted));
 }

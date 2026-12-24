@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Town } from '../../core/town';
 import { addGardens } from './gardens';
 import { addGround } from './ground';
 import { addHouses } from './houses';
@@ -10,16 +11,16 @@ import { addTrafficLights } from './trafficLights';
 import { addTrees } from './trees';
 
 /** Builds the town. Returns a function that moves everything on that changes. */
-export function addTown(scene: THREE.Scene) {
-  addGround(scene);
-  addRoadDetails(scene);
-  addMarkings(scene);
-  addSigns(scene);
-  addHouses(scene);
-  addGardens(scene);
-  addTrees(scene);
-  const switchLights = addTrafficLights(scene);
-  const moveLamps = addStreetLamps(scene);
+export function addTown(scene: THREE.Scene, town: Town) {
+  addGround(scene, town);
+  addRoadDetails(scene, town);
+  addMarkings(scene, town);
+  addSigns(scene, town);
+  addHouses(scene, town);
+  addGardens(scene, town);
+  addTrees(scene, town);
+  const switchLights = addTrafficLights(scene, town);
+  const moveLamps = addStreetLamps(scene, town);
   return (time: number, x: number, z: number) => {
     switchLights(time);
     moveLamps(x, z);

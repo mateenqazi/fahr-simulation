@@ -45,7 +45,7 @@ export function buildPlayerCar(levels: CarLevel[]) {
       body.group.visible = !inside;
       if (inside) cockpit.update(info, car.steer, dt);
       else body.update(car.steer, rolled, lights);
-      headlight.intensity = 210 * LIVE.lamps.value;
+      headlight.intensity = lights.head ? 210 * Math.max(0.15, LIVE.lamps.value) : 0;
     },
     /** Cockpit and body at the same time, only for preparing the materials. */
     showAll() {

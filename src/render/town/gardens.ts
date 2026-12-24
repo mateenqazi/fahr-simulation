@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../core/random';
-import { BUILDINGS, HALF_ROAD } from '../../core/town';
+import { HALF_ROAD, type Town } from '../../core/town';
 import { boxInMetres, instanced, merged, painted } from '../geometry';
 import { matt } from '../materials';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
-import { eachApproach } from './approaches';
+import { eachApproach, hasRoom } from './approaches';
 import { onWall } from './houses/shell';
 import { planHouse } from './houses/plan';
 
@@ -30,10 +30,10 @@ function bin() {
 }
 
 /** Hedges in front of the houses, benches and bins. */
-export function addGardens(scene: THREE.Scene) {
+export function addGardens(scene: THREE.Scene, town: Town) {
   const hedges: THREE.BufferGeometry[] = [];
-  for (const b of BUILDINGS) {
-    const plan = planHouse(b);
+  for (const b of town.buildings) {
+    const plan = planHouse(b, town);
     const front = plan.walls.find((w) => w.isFront);
     if (!front || plan.shop || b.style % 3 === 2) continue;
     const count = Math.max(1, Math.round(front.width / 2.7));
@@ -52,12 +52,12 @@ export function addGardens(scene: THREE.Scene) {
   const random = seeded(99);
   const benches: THREE.Matrix4[] = [];
   const bins: THREE.Matrix4[] = [];
-  eachApproach((_i, _j, heading, at) => {
-    // They look to the road.
-    const turn = (-heading * Math.PI) / 2 - Math.PI / 2;
+  eachApproach(town, (link, at) => {
+    if (!hasRoom(link, 25)) return;
     const put = (list: THREE.Matrix4[], along: number) => {
       const p = at(along, HALF_ROAD + 3.35);
-      list.push(new THREE.Matrix4().makeRotationY(turn).setPosition(p.x, 0.12, p.z));
+      // They look to the road.
+      list.push(new THREE.Matrix4().makeRotationY(-p.heading - Math.PI / 2).setPosition(p.x, 0.12, p.z));
     };
     if (random() < 0.4) put(benches, -20);
     if (random() < 0.55) put(bins, -17.5);

@@ -1,0 +1,61 @@
+import type { ReportFault } from '../faults';
+import type { Driver, Side } from '../types';
+
+type Glance = 'left' | 'right' | 'mirror';
+type Verdict = 'ok' | 'early' | 'late' | 'missing';
+
+/** Seconds before the turn begins in which a look counts. The mirror comes first, then the signal, then the shoulder. */
+const VALID = { shoulder: 6, mirror: 10 };
+
+/** Remembers where the driver looked on the way to a junction and judges it when the car has turned. */
+export class Observation {
+  /** The last look before the car began to turn */
+  private before = new Map<Glance, number>();
+  /** Looks that came only after that */
+  private after = new Set<Glance>();
+  private turnedAt: number | null = null;
+
+  constructor(private report: ReportFault) {}
+
+  /** `turning` says whether the car has begun to turn. */
+  watch(time: number, driver: Driver, turning: boolean) {
+    if (turning) this.turnedAt ??= time;
+    const seen: Glance[] = [];
+    if (driver.look) seen.push(driver.look < 0 ? 'left' : 'right');
+    if (driver.mirror) seen.push('mirror');
+    for (const glance of seen) {
+      if (this.turnedAt === null) this.before.set(glance, time);
+      else this.after.add(glance);
+    }
+  }
+
+  /** Reports what was wrong with the looks for a turn to this side. */
+  judge(time: number, side: Exclude<Side, 0>) {
+    const mirror = this.verdict('mirror', time, VALID.mirror);
+    if (mirror === 'missing') this.report('mirror');
+    if (mirror === 'early') this.report('mirrorEarly');
+    if (mirror === 'late') this.report('mirrorLate');
+
+    const [right, wrong]: Glance[] = side < 0 ? ['left', 'right'] : ['right', 'left'];
+    const shoulder = this.verdict(right, time, VALID.shoulder);
+    if (shoulder === 'ok') return;
+    if (this.verdict(wrong, time, VALID.shoulder) === 'ok') this.report('shoulderWrong');
+    else if (shoulder === 'late') this.report('shoulderLate');
+    else if (shoulder === 'early') this.report('shoulderEarly');
+    else this.report('shoulder');
+  }
+
+  /** Begins anew: a look belongs to the next junction only. */
+  reset() {
+    this.before.clear();
+    this.after.clear();
+    this.turnedAt = null;
+  }
+
+  private verdict(glance: Glance, time: number, valid: number): Verdict {
+    const looked = this.before.get(glance);
+    if (looked !== undefined && (this.turnedAt ?? time) - looked <= valid) return 'ok';
+    if (this.after.has(glance)) return 'late';
+    return looked === undefined ? 'missing' : 'early';
+  }
+}

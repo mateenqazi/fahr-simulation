@@ -1,11 +1,19 @@
 import * as THREE from 'three/webgpu';
 import type { CarState } from '../core/car';
-import { TOWN_SIZE } from '../core/town';
+import type { Point } from '../core/town';
 import { EYE } from './car';
 import { Suspension } from './Suspension';
 
-const MIDDLE = TOWN_SIZE / 2;
 const SHOULDER_ANGLE = 1.75;
+/** Where the mirror in the cabin is, seen from the seat, and how much closer it looks */
+const MIRROR = { yaw: -0.4, pitch: 0.13, zoom: 0.62 };
+
+/** Where the driver looks */
+export interface Eyes {
+  /** Over the left (-1) or right (1) shoulder */
+  look: number;
+  mirror: boolean;
+}
 
 /** The three views: over the town (menu), from the seat, and from behind the car. */
 export class ViewCamera {
@@ -13,6 +21,9 @@ export class ViewCamera {
   readonly suspension = new Suspension();
   inside = true;
   private yaw = 0;
+  /** 0 looks at the road, 1 into the mirror */
+  private glance = 0;
+  private wide = 62;
   private chase: THREE.Vector3 | null = null;
 
   constructor() {
@@ -23,23 +34,32 @@ export class ViewCamera {
     this.camera.aspect = width / height;
     // In a narrow window, look wider so that the mirror stays in view.
     const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(38)) / this.camera.aspect);
-    this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 58, 90);
+    this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 58, 90);
+    this.setAngle(1);
+  }
+
+  private setAngle(share: number) {
+    this.camera.fov = this.wide * share;
     this.camera.updateProjectionMatrix();
   }
 
   reset() {
     this.yaw = 0;
+    this.glance = 0;
     this.chase = null;
     this.suspension.reset();
   }
 
-  circleTown(seconds: number) {
+  circleTown(seconds: number, { x, z }: Point) {
+    this.setAngle(1);
     const angle = seconds / 14;
-    this.camera.position.set(MIDDLE + Math.sin(angle) * 95, 30, MIDDLE + Math.cos(angle) * 95);
-    this.camera.lookAt(MIDDLE, 4, MIDDLE);
+    this.camera.position.set(x + Math.sin(angle) * 95, 30, z + Math.cos(angle) * 95);
+    this.camera.lookAt(x, 4, z);
   }
 
-  follow(dt: number, car: CarState, look: number) {
+  follow(dt: number, car: CarState, { look, mirror }: Eyes) {
+    this.glance += (Number(mirror && !look && this.inside) - this.glance) * Math.min(1, dt * 11);
+    this.setAngle(1 + (MIRROR.zoom - 1) * this.glance);
     this.yaw += (-look * SHOULDER_ANGLE - this.yaw) * Math.min(1, dt * 9);
     this.suspension.update(dt, car);
     if (this.inside) this.sit(car);
@@ -57,7 +77,11 @@ export class ViewCamera {
     this.camera.position.set(car.x + eye.x, eye.y, car.z + eye.z);
     // The driver looks a little into the curve.
     const intoCurve = -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
-    this.camera.rotation.set(-0.075 + pitch * 0.35, -car.heading + this.yaw + intoCurve, roll * 0.45);
+    this.camera.rotation.set(
+      -0.075 + pitch * 0.35 + (MIRROR.pitch + 0.075) * this.glance,
+      -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance,
+      roll * 0.45,
+    );
   }
 
   private followBehind(dt: number, car: CarState) {

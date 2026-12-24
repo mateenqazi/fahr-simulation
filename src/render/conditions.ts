@@ -1,11 +1,6 @@
 import { uniform } from 'three/tsl';
 
-export type Daytime = 'day' | 'evening' | 'night';
-export type Weather = 'clear' | 'rain' | 'fog';
-export interface Conditions {
-  daytime: Daytime;
-  weather: Weather;
-}
+import type { Conditions, Daytime } from '../core/conditions';
 
 /** How the light looks. Colours are for the sky from top to horizon. */
 export interface Look {
@@ -22,7 +17,7 @@ export interface Look {
   fog: number;
   exposure: number;
   wet: number;
-  /** Street lamps, headlights and windows: 0 off, 1 on */
+  /** Street lamps, windows and the lights of the other cars: 0 off, 1 on */
   lamps: number;
 }
 

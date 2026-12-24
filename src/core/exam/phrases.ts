@@ -1,4 +1,5 @@
-import type { Text, Turn } from './types';
+import type { Turn } from '../town';
+import type { Text } from './types';
 
 /** Everything the examiner can say. */
 export const PHRASES: Record<Turn | 'start' | 'stop' | 'free', Text> = {

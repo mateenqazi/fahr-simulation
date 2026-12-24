@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Exam, START, type Mode } from '../src/core/exam';
 import { seeded } from '../src/core/random';
-import { driveExam, DT, type Habits } from './helpers/robot';
+import { driveExam, DT, QUIET, type Habits } from './helpers/robot';
 
 const ids = (exam: Exam) => exam.faults.map((f) => f.id);
 const make = (seed: number, mode: Mode = 'exam') => new Exam(mode, seeded(seed));
@@ -25,7 +25,7 @@ describe('exam', () => {
   it('sees speeding', () => {
     const at = (kmh: number) => {
       const exam = make(1);
-      for (let t = 0; t < 4; t += DT) exam.update(DT, { ...START, z: 250, speed: kmh / 3.6 }, { signal: 0, look: 0 });
+      for (let t = 0; t < 4; t += DT) exam.update(DT, { ...START, z: 250, speed: kmh / 3.6 }, QUIET);
       return ids(exam);
     };
     expect(at(52)).toEqual([]);
@@ -36,7 +36,7 @@ describe('exam', () => {
     const put = (x: number, speed: number, seconds: number) => {
       const exam = make(1);
       const car = { ...START, x, speed };
-      for (let t = 0; t < seconds; t += DT) exam.update(DT, car, { signal: 0, look: 0 });
+      for (let t = 0; t < seconds; t += DT) exam.update(DT, car, QUIET);
       return ids(exam);
     };
     expect(put(98, 5, 3)).toEqual(['wrongSide']);

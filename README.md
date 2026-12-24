@@ -17,14 +17,16 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 ## What it checks
 
 Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in
-front, signalling, shoulder checks, kerbs, the wrong side of the road and crashes. One serious fault ends the test.
-This is simplified and does not replace driving lessons.
+front, signalling, mirror and shoulder checks and their timing (missing, too early, too late, wrong side),
+headlights and wipers, kerbs, the wrong side of the road and crashes. One serious fault ends the test. This is
+simplified and does not replace driving lessons.
 
 ## Picture
 
 Drawn with WebGPU, or with WebGL 2 in browsers without it (`?webgl` in the address tests this). In the menu you choose
 the time (day, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
-lowers or raises the quality by itself. Weather changes what you see, not how the car brakes.
+lowers or raises the quality by itself. In rain, the tyres hold less:
+braking takes about 60% longer, and ABS works earlier.
 
 ## Not in it yet
 
@@ -36,7 +38,9 @@ Real streets, overtaking and parking.
 src/
   main.ts        starts the game
   core/          the rules; no graphics, no browser
-    town/        streets, junction rules, traffic light times, houses
+    conditions.ts   time and weather, and what they mean for driving
+    town/        the road network (junctions, roads, lanes, kerbs), zebra crossings, houses, traffic light times;
+                 practiceTown.ts is the list of junctions and roads that makes the town
     car/         size and movement of the car
     traffic/     other cars: following a lane, giving way, distance
     pedestrians/ people who cross at the zebra crossings
@@ -55,7 +59,7 @@ src/
   app/           screens, keys, settings, one drive
   styles/        CSS
 public/          3D models and the texture reader
-test/            tests; helpers/robot.ts is a robot driver
+test/            tests; helpers/robot.ts is a robot driver, helpers/crookedTown.ts a second town with bent roads
 ```
 
 `core` never imports from the other folders. `render` and `audio` use `core`, and `app` connects everything.

@@ -1,20 +1,22 @@
-import { CAR_MODELS, type CarModel, type Size, type Vehicle } from '../car';
-import { arms, BOX, control, curve, DIRS, lanePoint, limitAt, SPACING, turnDir, type Dir } from '../town';
+import { CAR_MODELS, type CarModel, type ModelSize, type Vehicle } from '../car';
+import { angleBetween, curve, lanePath, Path, turnBetween, type Link, type Network, type Pose, type Turn } from '../town';
 import type { Permission } from './enter';
 import { obstacleAhead } from './gap';
-import { Path, type Pose } from './path';
-import type { Approach, Quarter } from './priority';
+import { wayThrough, type Approach } from './priority';
 
-const STRAIGHT = SPACING - 2 * BOX;
 const COMFORT = 2.5;
 /** For a light that changes, a car brakes harder than usual. */
 const FOR_YELLOW = 3.5;
 const HARDEST = 7;
 const CURVE_SPEED = 4.5;
+/** How hard the passengers are pushed to the side in a bend, in m/s² */
+const SIDEWAYS = 2.2;
 /** Metres between the bumper and the junction or zebra when waiting. */
 const LINE = 1.2;
 const STANDING_GAP = 2;
 const FOLLOW_SECONDS = 1.3;
+/** How fast a driver turns the front wheels, in radians per second */
+const STEER_SPEED = 0.7;
 
 /** The speed from which a car can come down to `speed` within `distance` metres. */
 const before = (distance: number, speed = 0) => Math.sqrt(speed * speed + 2 * COMFORT * Math.max(0, distance));
@@ -27,25 +29,28 @@ export class TrafficCar implements Vehicle {
   speed = 0;
   braking = false;
   waited = 0;
-  readonly size: Size;
+  /** Angle of the front wheels in radians, to the right */
+  steer = 0;
+  readonly size: ModelSize;
 
   private inCurve = false;
   private going = false;
   private stopped = false;
-  private turn: Quarter = 0;
+  private turn: Turn = 'straight';
   private road: Path;
   private way: Path;
   /** The road after the junction; chooseTurn sets it. */
   private next!: Path;
+  private exit!: Link;
 
-  /** The car starts `s` metres after the junction before (i, j). */
+  /** The car starts `s` metres after the last junction before the end of `link`. */
   constructor(
-    readonly model: CarModel,
-    private i: number, private j: number, private dir: Dir, private s: number,
-    private care: number, private random: () => number,
+    readonly model: CarModel, private readonly network: Network,
+    private link: Link, private s: number,
+    private care: number, private random: () => number, private grip = 1,
   ) {
     this.size = CAR_MODELS[model];
-    this.road = this.straight();
+    this.road = lanePath(link);
     this.way = this.chooseTurn();
     this.place();
   }
@@ -53,7 +58,7 @@ export class TrafficCar implements Vehicle {
   get approach(): Approach {
     const rest = this.road.length - this.s - this.size.length / 2;
     return {
-      i: this.i, j: this.j, heading: this.dir, turn: this.turn,
+      arrival: this.link.arrival, exit: this.exit, turn: this.turn, way: wayThrough(this.link, this.exit),
       distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, length: this.size.length,
       entered: this.inCurve || this.going,
     };
@@ -62,8 +67,8 @@ export class TrafficCar implements Vehicle {
   /** -1 left, 0 none, 1 right */
   get signal() {
     const show = this.inCurve || this.road.length - this.s < 35;
-    if (!show || control(this.i, this.j, this.dir) === 'bend') return 0;
-    return this.turn === 1 ? 1 : this.turn === 3 ? -1 : 0;
+    if (!show || this.link.arrival.control === 'bend') return 0;
+    return this.turn === 'right' ? 1 : this.turn === 'left' ? -1 : 0;
   }
 
   get isWaitingAtLine() {
@@ -94,7 +99,7 @@ export class TrafficCar implements Vehicle {
   /** `mustStop` means that the light at the next junction is not green. */
   update(dt: number, others: Vehicle[], ask: () => Permission, toZebra: number, mustStop: boolean) {
     const wanted = Math.min(this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.trafficSpeed(others), this.zebraSpeed(toZebra));
-    const change = Math.max(-HARDEST * dt, Math.min(2.2 * dt, wanted - this.speed));
+    const change = Math.max(-HARDEST * this.grip * dt, Math.min(2.2 * dt, wanted - this.speed));
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);
     this.waited = this.isWaitingAtLine ? this.waited + dt : 0;
@@ -102,19 +107,45 @@ export class TrafficCar implements Vehicle {
     this.s += this.speed * dt;
     this.changePath();
     this.place();
+    this.turnWheels(dt);
+  }
+
+  /** The front wheels follow the bend that lies between the two axles. A standing car does not steer. */
+  private turnWheels(dt: number) {
+    const { wheelbase } = this.size;
+    const bend = angleBetween(this.ahead(-wheelbase / 2).heading, this.ahead(wheelbase / 2).heading);
+    const most = STEER_SPEED * Math.min(1, this.speed) * dt;
+    this.steer += Math.max(-most, Math.min(most, Math.atan(bend) - this.steer));
   }
 
   private roadSpeed() {
-    const cruise = (limitAt(this.x, this.z) / 3.6) * this.care;
-    if (this.inCurve) return this.turn ? CURVE_SPEED : cruise;
-    return this.turn ? Math.min(cruise, before(this.road.length - this.s, CURVE_SPEED)) : cruise;
+    // On a wet road, people drive a little slower.
+    const free = (this.network.limitAt(this) / 3.6) * this.care * (0.75 + 0.25 * this.grip);
+    const cruise = Math.min(free, this.bendSpeed());
+    const slow = this.turn !== 'straight';
+    if (this.inCurve) return slow ? CURVE_SPEED : cruise;
+    return slow ? Math.min(cruise, before(this.road.length - this.s, CURVE_SPEED)) : cruise;
+  }
+
+  /** Slows down in time for bends in the road, and in junctions where the road goes on with a bend. */
+  private bendSpeed() {
+    let speed = Infinity;
+    const look = (path: Path, start: number) => {
+      for (const { at, radius } of path.bends)
+        if (start + at > 0) speed = Math.min(speed, before(start + at, Math.sqrt(SIDEWAYS * this.grip * radius)));
+    };
+    const toWay = this.inCurve ? -this.s : this.road.length - this.s;
+    if (!this.inCurve) look(this.road, -this.s);
+    if (this.turn === 'straight') look(this.way, toWay);
+    look(this.next, toWay + this.way.length);
+    return speed;
   }
 
   private junctionSpeed(ask: () => Permission, notGreen: boolean) {
     if (this.inCurve) return Infinity;
     const { distance } = this.approach;
     const toLine = distance - LINE;
-    const rule = control(this.i, this.j, this.dir);
+    const rule = this.link.arrival.control;
     if (this.speed < 0.15 && toLine < 1) this.stopped = true;
     const mustStop = rule === 'stop' && !this.stopped;
     // The last moment for a comfortable stop is the moment to decide.
@@ -138,7 +169,7 @@ export class TrafficCar implements Vehicle {
     const obstacle = obstacleAhead(this.ahead, others, this.size);
     if (!obstacle) return Infinity;
     const free = obstacle.gap - STANDING_GAP;
-    return Math.min(before(free, obstacle.speed), Math.max(0, free) / FOLLOW_SECONDS);
+    return Math.min(before(free, obstacle.speed), (Math.max(0, free) / FOLLOW_SECONDS) * this.grip);
   }
 
   private zebraSpeed(distance: number) {
@@ -155,11 +186,9 @@ export class TrafficCar implements Vehicle {
     if (this.inCurve && this.s >= this.way.length + this.size.length / 2) {
       // The whole car is out of the junction: it is free for the next one.
       this.s -= this.way.length;
-      this.dir = turnDir(this.dir, this.turn);
-      this.i += DIRS[this.dir].x;
-      this.j += DIRS[this.dir].z;
+      this.link = this.exit;
       this.inCurve = this.going = this.stopped = false;
-      this.road = this.straight();
+      this.road = lanePath(this.link);
       this.way = this.chooseTurn();
     }
   }
@@ -168,17 +197,14 @@ export class TrafficCar implements Vehicle {
     Object.assign(this, this.ahead(0));
   }
 
-  private straight() {
-    const { i, j, dir } = this;
-    return new Path([lanePoint(i, j, dir, -BOX - STRAIGHT), lanePoint(i, j, dir, -BOX)]);
-  }
-
   private chooseTurn() {
-    const { i, j, dir } = this;
-    const open = arms(i, j).filter((d) => d !== turnDir(dir, 2));
-    const exit = open[Math.floor(this.random() * open.length)];
-    this.turn = turnDir(exit, -dir);
-    this.next = new Path([lanePoint(i, j, exit, BOX), lanePoint(i, j, exit, BOX + STRAIGHT)]);
-    return new Path(curve(i, j, dir, exit));
+    const { link } = this;
+    const open = link.to.arms.filter((arm) => arm.out.road !== link.road);
+    const arm = open[Math.floor(this.random() * open.length)];
+    const turn = turnBetween(link.arrival.heading, arm.heading);
+    this.exit = arm.out;
+    this.turn = turn === 'back' ? 'left' : turn;
+    this.next = lanePath(arm.out);
+    return new Path(curve(link, arm.out));
   }
 }

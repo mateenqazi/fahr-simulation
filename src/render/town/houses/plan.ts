@@ -1,4 +1,4 @@
-import { hitsBuilding, type Building } from '../../../core/town';
+import type { Building, Town } from '../../../core/town';
 
 export const FLOOR = 3;
 const WALL_COLORS = ['#efe3c8', '#e2bd92', '#d5dcd6', '#ecd08a', '#f3efe6', '#d9a58c', '#c5d0d8', '#e8e0d2', '#c9d3b4'];
@@ -19,32 +19,44 @@ export interface Wall {
 }
 
 /** What a house looks like. Everything comes from its style number, so it is the same in each drive. */
-export function planHouse(b: Building) {
+export function planHouse(b: Building, town: Town) {
   const n = b.style;
   const pick = <T>(list: T[], factor: number) => list[Math.floor(n * factor) % list.length];
-  const alongX = b.front % 2 === 0;
-  const wall = (dx: number, dz: number): Wall => ({
-    x: b.x + (dx * b.w) / 2,
-    z: b.z + (dz * b.d) / 2,
-    along: { x: dz, z: -dx },
-    out: { x: dx, z: dz },
-    width: dx ? b.d : b.w,
-    isFront: [[0, -1], [1, 0], [0, 1], [-1, 0]][b.front].every((v, k) => v === [dx, dz][k]),
-  });
-  const walls = [wall(1, 0), wall(-1, 0), wall(0, 1), wall(0, -1)].filter(
+  // The house is built for the nearest of the directions north, east, south and west, and then turned by the rest.
+  const quarter = Math.round(b.heading / (Math.PI / 2));
+  const skew = b.heading - (quarter * Math.PI) / 2;
+  const front = (quarter + 4) % 4;
+  const alongX = front % 2 === 0;
+  const [w, d] = alongX ? [b.width, b.depth] : [b.depth, b.width];
+  const [cos, sin] = [Math.cos(skew), Math.sin(skew)];
+  const turned = (x: number, z: number) => ({ x: x * cos - z * sin, z: x * sin + z * cos });
+  const wall = (dx: number, dz: number, side: number): Wall => {
+    const middle = turned((dx * w) / 2, (dz * d) / 2);
+    return {
+      x: b.x + middle.x,
+      z: b.z + middle.z,
+      along: turned(dz, -dx),
+      out: turned(dx, dz),
+      width: dx ? d : w,
+      isFront: side === front,
+    };
+  };
+  const walls = [wall(1, 0, 1), wall(-1, 0, 3), wall(0, 1, 2), wall(0, -1, 0)].filter(
     // A wall against the next house has no windows.
-    (w) => !hitsBuilding(w.x + w.out.x * 1.5, w.z + w.out.z * 1.5),
+    (one) => !town.hitsBuilding({ x: one.x + one.out.x * 1.5, z: one.z + one.out.z * 1.5 }),
   );
   return {
+    /** Size from west to east and from north to south, before it is turned by `skew` */
+    w, d, skew,
     alongX,
-    floors: Math.round(b.h / FLOOR),
+    floors: Math.round(b.height / FLOOR),
     brick: n % 5 === 0,
     wall: n % 5 === 0 ? ['#ffffff', '#e5d0c4', '#cfb8ae'][n % 3] : pick(WALL_COLORS, 1),
     roof: pick(ROOF_COLORS, 0.37),
     door: pick(DOOR_COLORS, 0.71),
-    shutters: n % 4 === 1 && b.h < 11 ? pick(SHUTTER_COLORS, 0.53) : null,
+    shutters: n % 4 === 1 && b.height < 11 ? pick(SHUTTER_COLORS, 0.53) : null,
     shop: n % 10 > 6 ? { name: pick(SHOPS, 0.31), color: pick(SHOP_COLORS, 0.17) } : null,
-    balconies: b.h > 11 && n % 3 === 0,
+    balconies: b.height > 11 && n % 3 === 0,
     dormers: n % 3 !== 1,
     walls,
   };

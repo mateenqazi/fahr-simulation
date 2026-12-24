@@ -160,8 +160,8 @@ export function buildCockpit() {
     update(info: DashInfo, steer: number, dt: number) {
       wheel.rotation.z = -steer * WHEEL_RATIO;
       signalStalk.rotation.z += (info.signal * 0.16 - signalStalk.rotation.z) * Math.min(1, dt * 14);
-      wiperStalk.rotation.z = info.weather === 'rain' ? -0.14 : 0;
-      windscreen.update(info.weather === 'rain');
+      wiperStalk.rotation.z = info.wipers ? -0.14 : 0;
+      windscreen.update(info.weather === 'rain', info.wipers);
       nextDrawing -= dt;
       if (nextDrawing > 0) return;
       nextDrawing = SCREEN_SECONDS;

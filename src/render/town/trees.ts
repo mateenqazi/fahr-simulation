@@ -2,13 +2,13 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float, positionLocal, positionWorld, sin, texture, uv, vec3, vertexColor } from 'three/tsl';
 import { seeded } from '../../core/random';
-import { HALF_ROAD } from '../../core/town';
+import { HALF_ROAD, type Town } from '../../core/town';
 import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
 import { canvasTexture } from '../materials';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
-import { eachApproach } from './approaches';
+import { eachApproach, hasRoom } from './approaches';
 
 interface Species {
   height: number;
@@ -149,19 +149,19 @@ function leafMaterial(kind: Species['leaf']) {
   return material;
 }
 
-export function addTrees(scene: THREE.Scene) {
+export function addTrees(scene: THREE.Scene, town: Town) {
   const random = seeded(21);
   const places: THREE.Matrix4[][] = SPECIES.flatMap(() => Array.from({ length: SHAPES_EACH }, () => []));
-  eachApproach((_i, _j, heading, at) => {
+  eachApproach(town, (link, at) => {
     // One street has one kind of tree.
-    const species = (_i + _j * 2 + heading) % SPECIES.length;
+    const quarter = Math.round(link.arrival.heading / (Math.PI / 2)) + 4;
+    const species = (link.to.style + (quarter % 4)) % SPECIES.length;
     for (const along of [-30, -46, -62]) {
-      if (random() < 0.3) continue;
+      if (!hasRoom(link, 5 - along) || random() < 0.3) continue;
       const size = 0.72 + random() * 0.24;
       const p = at(along + random() * 4, HALF_ROAD + 1.6);
-      p.y = 0.1;
       places[species * SHAPES_EACH + Math.floor(random() * SHAPES_EACH)].push(
-        new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(p),
+        new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(p.x, 0.1, p.z),
       );
     }
   });

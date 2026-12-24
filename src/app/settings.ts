@@ -1,10 +1,8 @@
-import type { Daytime, Weather } from '../render/conditions';
+import type { Conditions } from '../core/conditions';
 import type { QualityChoice } from '../render/quality';
 import { $ } from './dom';
 
-export interface Settings {
-  daytime: Daytime;
-  weather: Weather;
+export interface Settings extends Conditions {
   quality: QualityChoice;
 }
 

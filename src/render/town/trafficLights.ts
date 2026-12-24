@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { BOX, control, HALF_ROAD, lightState, type Dir, type Light } from '../../core/town';
+import { HALF_ROAD, lightState, type Arrival, type Light, type Town } from '../../core/town';
 import { matt } from '../materials';
 import { eachApproach } from './approaches';
 
-type Lamps = { i: number; j: number; heading: Dir; lamps: THREE.Mesh[] };
+type Lamps = { arrival: Arrival; lamps: THREE.Mesh[] };
 const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2) }));
 const LAMP_OFF = ['#3a1210', '#3a2c0c', '#0c3019'].map((color) => new THREE.MeshBasicMaterial({ color }));
 const SHOWS: Record<Light, boolean[]> = {
@@ -14,11 +14,11 @@ const SHOWS: Record<Light, boolean[]> = {
 };
 
 /** Returns a function that switches the lamps for a moment in time. */
-export function addTrafficLights(scene: THREE.Scene) {
+export function addTrafficLights(scene: THREE.Scene, town: Town) {
   const list: Lamps[] = [];
   const dark = matt('#24282b', { roughness: 0.6, side: THREE.DoubleSide });
-  eachApproach((i, j, heading, at) => {
-    if (control(i, j, heading) !== 'light') return;
+  eachApproach(town, ({ arrival, to }, at) => {
+    if (arrival.control !== 'light') return;
     const g = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 10).translate(0, 1.7, 0), dark);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1, 0.25), dark);
@@ -33,14 +33,15 @@ export function addTrafficLights(scene: THREE.Scene) {
       g.add(lamp, visor);
       return lamp;
     });
-    g.position.copy(at(-BOX + 0.3, HALF_ROAD + 0.75));
-    g.rotation.y = (-heading * Math.PI) / 2;
+    const { x, z, heading } = at(-to.reach + 0.3, HALF_ROAD + 0.75);
+    g.position.set(x, 0, z);
+    g.rotation.y = -heading;
     scene.add(g);
-    list.push({ i, j, heading, lamps });
+    list.push({ arrival, lamps });
   });
   return (time: number) => {
     for (const l of list) {
-      const shows = SHOWS[lightState(l.i, l.j, l.heading, time)];
+      const shows = SHOWS[lightState(l.arrival, time)];
       l.lamps.forEach((lamp, n) => (lamp.material = shows[n] ? LAMP_ON[n] : LAMP_OFF[n]));
     }
   };

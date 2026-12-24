@@ -2,41 +2,49 @@ import { describe, expect, it } from 'vitest';
 import { overlap, type CarState } from '../src/core/car';
 import { Pedestrians } from '../src/core/pedestrians';
 import { seeded } from '../src/core/random';
-import { control, lightState, onRoad } from '../src/core/town';
-import { approachOf, mustGiveWay, Traffic, waysMeet, type Approach } from '../src/core/traffic';
+import { lightState, PRACTICE_TOWN, type Turn } from '../src/core/town';
+import { approachOf, mustGiveWay, Traffic, waysMeet, wayThrough, type Approach } from '../src/core/traffic';
+import { exitOf, linkTo, nodeAt, type Quarter } from './helpers/places';
 
 const DT = 1 / 60;
 /** The painted stop line, in metres before the junction */
 const LINE = 0.4;
-const at = (i: number, j: number, heading: Approach['heading'], turn: Approach['turn']): Approach =>
-  ({ i, j, heading, turn, distance: 10, speed: 8, length: 4.2, entered: false });
+function at(i: number, j: number, quarter: Quarter, turn: Turn): Approach {
+  const link = linkTo(i, j, quarter);
+  const exit = exitOf(link, turn);
+  return { arrival: link.arrival, exit, turn, way: wayThrough(link, exit), distance: 10, speed: 8, length: 4.2, entered: false };
+}
 
 describe('priority', () => {
   it('right before left in the 30 zone', () => {
     // Junction (1, 3): from the west to the east, another car comes from the north or the east.
-    const me = at(0, 1, 0, 0);
-    const fromRight = at(0, 1, 3, 3);
+    const me = at(0, 1, 0, 'straight');
+    const fromRight = at(0, 1, 3, 'left');
     expect(mustGiveWay(me, fromRight)).toBe(true);
     expect(mustGiveWay(fromRight, me)).toBe(false);
   });
   it('the stop sign waits for the main road', () => {
-    expect(mustGiveWay(at(1, 2, 1, 0), at(1, 2, 0, 0))).toBe(true);
-    expect(mustGiveWay(at(1, 2, 0, 0), at(1, 2, 1, 0))).toBe(false);
+    expect(mustGiveWay(at(1, 2, 1, 'straight'), at(1, 2, 0, 'straight'))).toBe(true);
+    expect(mustGiveWay(at(1, 2, 0, 'straight'), at(1, 2, 1, 'straight'))).toBe(false);
   });
   it('left turns wait for oncoming cars', () => {
-    expect(mustGiveWay(at(1, 1, 0, 3), at(1, 1, 2, 0))).toBe(true);
-    expect(mustGiveWay(at(1, 1, 2, 0), at(1, 1, 0, 3))).toBe(false);
+    expect(mustGiveWay(at(1, 1, 0, 'left'), at(1, 1, 2, 'straight'))).toBe(true);
+    expect(mustGiveWay(at(1, 1, 2, 'straight'), at(1, 1, 0, 'left'))).toBe(false);
   });
   it('knows which ways meet', () => {
-    expect(waysMeet(at(1, 1, 0, 0), at(1, 1, 2, 0))).toBe(false);
-    expect(waysMeet(at(1, 1, 0, 0), at(1, 1, 1, 0))).toBe(true);
-    expect(waysMeet(at(1, 1, 0, 3), at(1, 1, 2, 0))).toBe(true);
-    expect(waysMeet(at(1, 1, 0, 1), at(1, 1, 2, 1))).toBe(false);
+    expect(waysMeet(at(1, 1, 0, 'straight'), at(1, 1, 2, 'straight'))).toBe(false);
+    expect(waysMeet(at(1, 1, 0, 'straight'), at(1, 1, 1, 'straight'))).toBe(true);
+    expect(waysMeet(at(1, 1, 0, 'left'), at(1, 1, 2, 'straight'))).toBe(true);
+    expect(waysMeet(at(1, 1, 0, 'right'), at(1, 1, 2, 'right'))).toBe(false);
   });
   it('reads the way of the player from the signal', () => {
     const car: CarState = { x: 102, z: 280, heading: 0, speed: 5, steer: 0, reverse: false };
-    expect(approachOf(car, 1)).toMatchObject({ i: 1, j: 2, heading: 0, turn: 1, entered: false });
-    expect(approachOf({ ...car, z: 200 }, 0)).toMatchObject({ i: 1, j: 2, entered: true });
+    const before = approachOf(car, 1, PRACTICE_TOWN.network)!;
+    expect(before.arrival).toBe(linkTo(1, 2, 0).arrival);
+    expect(before).toMatchObject({ turn: 'right', entered: false });
+    const inside = approachOf({ ...car, z: 200 }, 0, PRACTICE_TOWN.network)!;
+    expect(inside.arrival.node).toBe(nodeAt(1, 2));
+    expect(inside.entered).toBe(true);
   });
 });
 
@@ -53,7 +61,7 @@ describe('traffic', () => {
           still[n] = car.speed < 0.1 ? still[n] + DT : 0;
           longest = Math.max(longest, still[n]);
           way += car.speed * DT;
-          if (!onRoad(car.x, car.z)) throw new Error(`seed ${seed}: car ${n} left the road at ${t}`);
+          if (!PRACTICE_TOWN.network.onRoad(car)) throw new Error(`seed ${seed}: car ${n} left the road at ${t}`);
           if (traffic.cars.some((o, m) => m > n && overlap(car, o))) throw new Error(`seed ${seed}: crash of car ${n} at ${t.toFixed(1)} near ${car.x.toFixed()},${car.z.toFixed()}`);
         });
       }
@@ -71,11 +79,11 @@ describe('traffic', () => {
         traffic.update(DT, t, null, (c) => people.distanceToStop(c));
         people.update(DT, traffic.cars);
         traffic.cars.forEach((c, n) => {
-          const { i, j, heading } = before[n];
+          const { arrival } = before[n];
           // The front bumper passes the painted stop line.
-          if (before[n].distance > LINE && c.approach.distance <= LINE && control(i, j, heading) === 'light') {
+          if (before[n].distance > LINE && c.approach.distance <= LINE && arrival.control === 'light') {
             entered++;
-            expect(['green', 'yellow'], `seed ${seed}, car ${n} at ${t.toFixed(1)}`).toContain(lightState(i, j, heading, t));
+            expect(['green', 'yellow'], `seed ${seed}, car ${n} at ${t.toFixed(1)}`).toContain(lightState(arrival, t));
           }
         });
       }

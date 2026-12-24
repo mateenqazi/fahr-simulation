@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { color, float, hash, instanceIndex, mix, positionLocal, smoothstep, step, vec3 } from 'three/tsl';
-import { BUILDINGS } from '../../../core/town';
+import type { Town } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { instanced, merged } from '../../geometry';
 import { matt } from '../../materials';
@@ -26,15 +26,15 @@ function glassMaterial() {
 }
 
 /** All houses. Equal parts are drawn together, so that the picture stays fast. */
-export function addHouses(scene: THREE.Scene) {
+export function addHouses(scene: THREE.Scene, town: Town) {
   const parts = { plaster: [], brick: [], trim: [], roof: [], extra: [] } as Record<string, THREE.BufferGeometry[]>;
   const places = { window: [], shutter: [], balcony: [], door: [], frame: [] } as Record<string, THREE.Matrix4[]>;
   const colors = { shutter: [] as string[], door: [] as string[] };
   const boards = new Map<string, { name: string; color: string; parts: THREE.BufferGeometry[] }>();
   const rooms: THREE.BufferGeometry[][] = [[], [], []];
 
-  for (const b of BUILDINGS) {
-    const plan = planHouse(b);
+  for (const b of town.buildings) {
+    const plan = planHouse(b, town);
     const wallList = plan.brick ? parts.brick : parts.plaster;
     wallList.push(walls(b, plan), gables(b, plan));
     parts.brick.push(chimney(b, plan));
