@@ -61,6 +61,17 @@ export function mustGiveWay(me: Approach, other: Approach) {
   return mine === 'right' && other.heading === turnDir(me.heading, -1);
 }
 
+/** Does the way of `me` meet a part of a way that another car still has to drive? The points are in the town. */
+export function meetsRest(me: Approach, rest: Point[]) {
+  const way = extended(me.heading, me.turn).map((p) => ({ x: p.x + me.i * SPACING, z: p.z + me.j * SPACING }));
+  return near(way, rest);
+}
+
+/** Red, with or without yellow: driving on is forbidden in any case. */
+export const isRed = (a: Approach, time: number) =>
+  control(a.i, a.j, a.heading) === 'light' && lightState(a.i, a.j, a.heading, time).startsWith('red');
+
+/** Everything but green: a car that can still stop has to stop. */
 export const hasRed = (a: Approach, time: number) =>
   control(a.i, a.j, a.heading) === 'light' && lightState(a.i, a.j, a.heading, time) !== 'green';
 

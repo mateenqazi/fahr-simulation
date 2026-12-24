@@ -16,9 +16,9 @@ export interface CarLights {
 const DISTANCES: Record<number, number[]> = { 1: [0], 2: [0, 40], 3: [0, 20, 55] };
 const WHEEL_RADIUS = 0.32;
 
-/** The light of the headlights on the road. */
+/** The light of the headlights on the road. Without fog: its colour would be added to the road as a pale rectangle. */
 function beam(front: number) {
-  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const far = positionLocal.z.negate().div(20);
   const side = positionLocal.x.abs().div(far.mul(4.6).add(0.9));
   const shine = smoothstep(1, 0.1, side).mul(smoothstep(1, 0.1, far)).mul(smoothstep(0, 0.12, far));

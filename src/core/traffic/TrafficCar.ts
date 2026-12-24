@@ -7,6 +7,8 @@ import type { Approach, Quarter } from './priority';
 
 const STRAIGHT = SPACING - 2 * BOX;
 const COMFORT = 2.5;
+/** For a light that changes, a car brakes harder than usual. */
+const FOR_YELLOW = 3.5;
 const HARDEST = 7;
 const CURVE_SPEED = 4.5;
 /** Metres between the bumper and the junction or zebra when waiting. */
@@ -68,6 +70,18 @@ export class TrafficCar implements Vehicle {
     return this.speed < 0.2 && !this.inCurve && this.approach.distance < LINE + 2;
   }
 
+  get isInJunction() {
+    return this.inCurve;
+  }
+
+  /** The part of its way through the junction that is still to come after `seconds`. */
+  wayAfter(seconds: number): Pose[] {
+    const points: Pose[] = [];
+    const end = this.way.length - (this.inCurve ? this.s : this.s - this.road.length);
+    for (let m = this.speed * seconds; m <= end; m++) points.push(this.ahead(m));
+    return points;
+  }
+
   /** The place after a number of metres on its way. */
   readonly ahead = (metres: number): Pose => {
     const s = this.s + metres;
@@ -77,8 +91,9 @@ export class TrafficCar implements Vehicle {
     return inWay <= this.way.length ? this.way.pose(inWay) : this.next.pose(inWay - this.way.length);
   };
 
-  update(dt: number, others: Vehicle[], ask: () => Permission, toZebra: number) {
-    const wanted = Math.min(this.roadSpeed(), this.junctionSpeed(ask), this.trafficSpeed(others), this.zebraSpeed(toZebra));
+  /** `mustStop` means that the light at the next junction is not green. */
+  update(dt: number, others: Vehicle[], ask: () => Permission, toZebra: number, mustStop: boolean) {
+    const wanted = Math.min(this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.trafficSpeed(others), this.zebraSpeed(toZebra));
     const change = Math.max(-HARDEST * dt, Math.min(2.2 * dt, wanted - this.speed));
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);
@@ -95,14 +110,19 @@ export class TrafficCar implements Vehicle {
     return this.turn ? Math.min(cruise, before(this.road.length - this.s, CURVE_SPEED)) : cruise;
   }
 
-  private junctionSpeed(ask: () => Permission) {
-    if (this.inCurve || this.going) return Infinity;
-    const toLine = this.approach.distance - LINE;
+  private junctionSpeed(ask: () => Permission, notGreen: boolean) {
+    if (this.inCurve) return Infinity;
+    const { distance } = this.approach;
+    const toLine = distance - LINE;
     const rule = control(this.i, this.j, this.dir);
     if (this.speed < 0.15 && toLine < 1) this.stopped = true;
     const mustStop = rule === 'stop' && !this.stopped;
     // The last moment for a comfortable stop is the moment to decide.
     const decide = toLine < (this.speed * this.speed) / (2 * COMFORT) + 1.5;
+    // A car that was held up decides again, and one that can still stop does so when the light changes.
+    const canStop = distance > (this.speed * this.speed) / (2 * FOR_YELLOW) + 0.2;
+    if (this.going && (!decide || (notGreen && canStop))) this.going = false;
+    if (this.going) return Infinity;
     if (decide && !mustStop) {
       const permission = rule === 'bend' ? 'go' : ask();
       if (permission === 'closed') this.waited = 0;

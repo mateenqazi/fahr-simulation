@@ -1,5 +1,6 @@
 import { tick } from '../audio';
 import { stepCar, type CarState, type Pedals } from '../core/car';
+import { isLeaving, touching } from './contact';
 import { Exam, START, type Mode, type Side } from '../core/exam';
 import { Pedestrians } from '../core/pedestrians';
 import { Traffic, type Player } from '../core/traffic';
@@ -47,15 +48,10 @@ export class Drive {
   private move(pedals: Pedals) {
     const before = { ...this.car };
     if (stepCar(this.car, pedals, STEP)) this.exam.crash();
-    const touched = this.touching(this.car);
-    // Who already touches somebody may move, so that nobody gets stuck.
-    if (!touched || this.touching(before)) return;
-    if (Math.abs(this.car.speed) > 0.3) this.exam.crash(touched);
+    const touched = touching(this.car, this.traffic, this.pedestrians);
+    // Who already touches somebody may move away, so that nobody gets stuck.
+    if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
+    if (Math.abs(this.car.speed) > 0.3) this.exam.crash(touched.kind);
     Object.assign(this.car, before, { speed: 0 });
-  }
-
-  private touching(car: CarState) {
-    if (this.traffic.hit(car)) return 'car';
-    return this.pedestrians.hit(car) ? 'person' : null;
   }
 }

@@ -35,6 +35,8 @@ const SLOW = 1 / 45;
 const SMOOTH = 1 / 55;
 const CHECK_SECONDS = 1.5;
 const CLIMB_AFTER = 8;
+/** A lower level helps when a picture takes at most this part of the time before. */
+const HELPS = 0.9;
 
 /** Chooses the graphics. With `auto` it measures the speed and goes down or up one step at a time. */
 export class QualityControl {
@@ -44,6 +46,10 @@ export class QualityControl {
   private pictures = 0;
   private seconds = 0;
   private smoothFor = 0;
+  /** What it was like before going down, until it is clear whether that helps. */
+  private trial: { step: number; ceiling: number; each: number } | null = null;
+  /** Seconds for one picture that no level can improve, for example because the screen allows only 30 per second. */
+  private limit = 0;
 
   constructor(public choice: QualityChoice = 'auto') {}
 
@@ -61,17 +67,29 @@ export class QualityControl {
     const each = this.seconds / this.pictures;
     this.smoothFor = each < SMOOTH ? this.smoothFor + this.seconds : 0;
     this.pictures = this.seconds = 0;
-    if (each > SLOW && this.step > 0) {
+    const before = this.step;
+    this.decide(each);
+    return this.step !== before;
+  }
+
+  private decide(each: number) {
+    if (this.trial && each < this.trial.each * HELPS) this.trial = null;
+    if (each <= SLOW) this.limit = 0;
+    const slow = each > Math.max(SLOW, this.limit / HELPS);
+    if (slow && this.step > 0) {
+      this.trial ??= { step: this.step, ceiling: this.ceiling, each };
       this.step--;
       this.ceiling = this.step;
       this.smoothFor = 0;
-      return true;
-    }
-    if (this.smoothFor > CLIMB_AFTER && this.step < this.ceiling) {
+    } else if (slow && this.trial) {
+      // Even the lowest level is not faster, so the graphics are not the reason: back to the better picture.
+      this.step = this.trial.step;
+      this.ceiling = this.trial.ceiling;
+      this.limit = each;
+      this.trial = null;
+    } else if (this.smoothFor > CLIMB_AFTER && this.step < this.ceiling) {
       this.step++;
       this.smoothFor = 0;
-      return true;
     }
-    return false;
   }
 }

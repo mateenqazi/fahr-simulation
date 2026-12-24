@@ -1,7 +1,7 @@
 import { FLEET, overlap, type CarState, type Vehicle } from '../car';
 import { arms, GRID, turnDir, type Dir } from '../town';
 import { mayEnter } from './enter';
-import { approachOf, type Approach } from './priority';
+import { approachOf, hasRed, type Approach } from './priority';
 import { TrafficCar } from './TrafficCar';
 
 export const CAR_COUNT = 10;
@@ -45,7 +45,7 @@ export class Traffic {
         if (playerApproach) approaches.push(playerApproach);
         return mayEnter(car.approach, approaches, vehicles, time, car.waited);
       };
-      car.update(dt, vehicles, ask, stopFor(car));
+      car.update(dt, vehicles, ask, stopFor(car), hasRed(car.approach, time));
     }
   }
 

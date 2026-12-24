@@ -2,15 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { QualityControl } from '../src/render/quality';
 import { Suspension } from '../src/render/Suspension';
 
-const run = (q: QualityControl, fps: number, seconds: number) => {
-  for (let t = 0; t < seconds; t += 1 / fps) q.measure(1 / fps);
+/** Lets time pass on a computer whose speed depends on the level. */
+const run = (q: QualityControl, fps: number | ((pixels: number) => number), seconds: number) => {
+  for (let t = 0; t < seconds; ) {
+    const each = 1 / (typeof fps === 'number' ? fps : fps(q.level.pixels));
+    q.measure(each);
+    t += each;
+  }
 };
 
 describe('graphics quality', () => {
   it('goes down on a slow computer until it is lowest', () => {
     const q = new QualityControl('auto');
-    run(q, 20, 20);
+    run(q, (pixels) => 28 / pixels, 20);
     expect(q.level.quality).toBe('low');
+    expect(q.level.pixels).toBe(0.7);
   });
   it('goes up on a fast computer', () => {
     const q = new QualityControl('auto');
@@ -19,10 +25,15 @@ describe('graphics quality', () => {
   });
   it('does not climb again to a level that was too slow', () => {
     const q = new QualityControl('auto');
-    run(q, 20, 1.6);
-    const { pixels } = q.level;
-    run(q, 60, 60);
-    expect(q.level.pixels).toBe(pixels);
+    run(q, (pixels) => (pixels > 1 ? 30 : 60), 60);
+    expect(q.level).toMatchObject({ quality: 'medium', pixels: 1 });
+  });
+  it('keeps the good picture when the screen allows only 30 per second, and climbs when it allows more', () => {
+    const q = new QualityControl('auto');
+    run(q, 30, 30);
+    expect(q.level).toMatchObject({ quality: 'medium', pixels: 1.4 });
+    run(q, 60, 40);
+    expect(q.level.quality).toBe('high');
   });
   it('keeps a level that the person has chosen, and ignores long breaks', () => {
     const q = new QualityControl('high');

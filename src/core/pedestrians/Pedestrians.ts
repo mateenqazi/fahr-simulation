@@ -1,16 +1,33 @@
 import { covers, type Vehicle } from '../car';
-import { crossingAhead, CROSSINGS } from '../town';
+import { crossingAhead, CROSSINGS, type Point } from '../town';
 import { Pedestrian } from './Pedestrian';
 
 /** Half the width of a person */
 const BODY = 0.25;
+/** Below this speed in m/s, a car stands */
+const STANDING = 0.3;
+/** People keep this distance in metres to cars that move and to cars that stand. */
+const SPACE = { moving: 1, standing: BODY + 0.1 };
 
 /** People step onto the road only when each car stands or can still stop without trouble. */
 function letsPass(car: Vehicle, person: Pedestrian) {
   const ahead = crossingAhead(car);
   if (!ahead || ahead.crossing !== person.crossing) return true;
   if (ahead.distance < 0) return false;
-  return car.speed < 0.3 || ahead.distance - 1 > (car.speed * car.speed) / 6 + car.speed * 0.8;
+  return car.speed < STANDING || ahead.distance - 1 > (car.speed * car.speed) / 6 + car.speed * 0.8;
+}
+
+/** Does this car stand on the zebra? */
+function standsOn(car: Vehicle, person: Pedestrian) {
+  const ahead = crossingAhead(car);
+  return Math.abs(car.speed) < STANDING && ahead?.crossing === person.crossing && ahead.distance < 0;
+}
+
+/** Is this car in the way of the next step? Walking away from a car is always possible. */
+function blocks(car: Vehicle, person: Pedestrian, next: Point) {
+  const space = Math.abs(car.speed) < STANDING ? SPACE.standing : SPACE.moving;
+  const far = (p: Point) => Math.hypot(p.x - car.x, p.z - car.z);
+  return covers(car, next, space) && far(next) < far(person);
 }
 
 /** All people in the town. */
@@ -26,10 +43,11 @@ export class Pedestrians {
 
   update(dt: number, cars: readonly Vehicle[]) {
     for (const person of this.people) {
+      person.zebraIsBlocked = cars.some((car) => standsOn(car, person));
       person.update(
         dt,
         () => cars.every((car) => letsPass(car, person)),
-        () => cars.some((car) => Math.abs(car.speed) > 0.3 && covers(car, person, 1)),
+        (next) => cars.some((car) => blocks(car, person, next)),
       );
     }
   }
