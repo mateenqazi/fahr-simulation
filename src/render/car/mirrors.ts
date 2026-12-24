@@ -1,7 +1,12 @@
 import * as THREE from 'three/webgpu';
+import { plate } from '../geometry';
 import { matt } from '../materials';
 
+/** When the small picture of the right mirror is shown: only while the real one is out of sight, always, or never */
+export type MirrorChoice = 'auto' | 'always' | 'off';
+
 interface Mirror {
+  glass: THREE.Mesh;
   target: THREE.RenderTarget;
   camera: THREE.PerspectiveCamera;
   shape: number;
@@ -17,7 +22,7 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
   const black = matt('#0e1011', { roughness: 0.5 });
   let turn = 0;
 
-  const make = (plate: THREE.BufferGeometry, shape: number, at: [number, number, number], from: [number, number, number], angle: number, width: number, housing: THREE.Material): Mirror => {
+  const make = (glass: THREE.BufferGeometry, shape: number, at: [number, number, number], from: [number, number, number], angle: number, width: number, housing: THREE.Material): Mirror => {
     const target = new THREE.RenderTarget(512, Math.round(512 / shape), { samples: 4, type: THREE.HalfFloatType });
     const { texture } = target;
     // A mirror swaps left and right.
@@ -28,12 +33,12 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
     texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.y = -1;
     texture.offset.y = 1;
-    const mesh = new THREE.Mesh(plate, new THREE.MeshBasicMaterial({ map: texture, color: '#dfe3e6', fog: false }));
+    const mesh = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ map: texture, color: '#dfe3e6', fog: false }));
     mesh.position.set(...at);
     mesh.lookAt(eye);
     inside.add(mesh);
     // The housing lies behind the glass, seen from the driver.
-    const { max } = plate.boundingBox!;
+    const { max } = glass.boundingBox!;
     const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), housing);
     shell.scale.set(max.x * 1.14, max.y * 1.2, housing === black ? 0.022 : 0.07);
     shell.position.set(0, 0, -shell.scale.z * 1.04);
@@ -42,22 +47,7 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
     camera.position.set(...from);
     camera.rotation.y = Math.PI + angle;
     cameras.add(camera);
-    return { target, camera, shape };
-  };
-
-  /** A plate with round corners. */
-  const plate = (w: number, h: number, r: number) => {
-    const s = new THREE.Shape();
-    s.moveTo(-w / 2 + r, -h / 2);
-    s.lineTo(w / 2 - r, -h / 2).absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0, false);
-    s.lineTo(w / 2, h / 2 - r).absarc(w / 2 - r, h / 2 - r, r, 0, Math.PI / 2, false);
-    s.lineTo(-w / 2 + r, h / 2).absarc(-w / 2 + r, h / 2 - r, r, Math.PI / 2, Math.PI, false);
-    s.lineTo(-w / 2, -h / 2 + r).absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5, false);
-    const g = new THREE.ShapeGeometry(s, 6);
-    const { position, uv } = g.attributes;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getX(k) / w + 0.5, position.getY(k) / h + 0.5);
-    g.computeBoundingBox();
-    return g;
+    return { glass: mesh, target, camera, shape };
   };
 
   const mirrors = [
@@ -73,6 +63,8 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
   return {
     inside,
     cameras,
+    /** The glass of the right mirror */
+    right: mirrors[2].glass,
     resize(width: number) {
       for (const m of mirrors) m.target.setSize(width, Math.round(width / m.shape));
     },

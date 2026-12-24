@@ -5,7 +5,7 @@ import type { CarState } from '../core/car';
 import type { Pedestrian } from '../core/pedestrians';
 import { PRACTICE_TOWN, type Town } from '../core/town';
 import type { TrafficCar } from '../core/traffic';
-import { buildPlayerCar, type CarLights, type DashInfo } from './car';
+import { buildPlayerCar, type CarLights, type DashInfo, type MirrorChoice } from './car';
 import type { Conditions } from '../core/conditions';
 import { LIVE } from './conditions';
 import { loadCars, type CarLevels } from './models/carModel';
@@ -52,7 +52,7 @@ export class View {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.scene.add(this.player.group);
+    this.scene.add(this.player.group, this.player.mirrorView.group);
     this.picture = pass(this.scene, this.camera.camera);
     const color = this.picture.getTextureNode('output');
     this.glowing = new THREE.RenderPipeline(renderer, color.add(bloom(color, 0.32, 0.5, 1.05)));
@@ -128,6 +128,10 @@ export class View {
     this.applyQuality();
   }
 
+  setMirrorView(choice: MirrorChoice) {
+    this.player.mirrorView.choice = choice;
+  }
+
   /** Calls back before each picture, with the time in seconds. */
   onFrame(callback: (seconds: number) => void) {
     void this.renderer.setAnimationLoop((ms: number) => {
@@ -142,7 +146,7 @@ export class View {
   /** The town from above, without the car of the player. */
   drawMenu(dt: number, seconds: number, others: Others) {
     this.camera.circleTown(seconds, this.town.middle);
-    this.player.group.visible = false;
+    this.player.group.visible = this.player.mirrorView.group.visible = false;
     this.draw(dt, seconds, others, false);
   }
 
@@ -150,6 +154,7 @@ export class View {
     this.camera.follow(dt, car, eyes);
     this.player.group.visible = true;
     this.player.update(car, this.camera.inside, lights, info, dt);
+    this.player.mirrorView.update(this.camera.camera, this.camera.inside);
     this.draw(dt, info.time, others, this.camera.inside);
   }
 
@@ -161,8 +166,9 @@ export class View {
     this.moveTown(time, camera.position.x, camera.position.z);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera.position.x, camera.position.z);
-    if (inside && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
     (level.glow ? this.glowing : this.plain).render();
+    // After the large picture: that one draws the shadows, and in the mirrors the own car is missing.
+    if (inside && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
   }
 
   private applyQuality() {

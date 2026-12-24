@@ -3,12 +3,13 @@ import type { CarState } from '../../core/car';
 import { LIVE } from '../conditions';
 import type { CarLevel } from '../models/carModel';
 import { buildBody, type CarLights } from './body';
-import { buildCockpit } from './cockpit';
+import { buildCockpit, type DashInfo } from './cockpit';
 import { carPaint } from './materials';
-import { buildMirrors } from './mirrors';
-import type { DashInfo } from './screens';
+import { buildMirrors, type MirrorChoice } from './mirrors';
+import { MirrorView } from './MirrorView';
 
-export type { CarLights, DashInfo };
+export { HUB } from './cockpit';
+export type { CarLights, DashInfo, MirrorChoice };
 
 /** The eyes of the driver. In the car model, forward is -z and right is +x. */
 export const EYE = new THREE.Vector3(-0.37, 1.24, 0.3);
@@ -32,11 +33,14 @@ export function buildPlayerCar(levels: CarLevel[]) {
   headlight.position.set(0, 0.8, -1.9);
   headlight.target.position.set(0, -0.6, -16);
   group.add(headlight, headlight.target);
+  const mirrorView = new MirrorView(mirrors.right);
   let rolled = 0;
 
   return {
     group,
     mirrors,
+    /** Belongs to the picture, not to the car */
+    mirrorView,
     update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo, dt: number) {
       group.position.set(car.x, 0, car.z);
       group.rotation.y = -car.heading;
@@ -49,13 +53,15 @@ export function buildPlayerCar(levels: CarLevel[]) {
     },
     /** Cockpit and body at the same time, only for preparing the materials. */
     showAll() {
-      cockpit.group.visible = body.group.visible = true;
+      cockpit.group.visible = body.group.visible = mirrorView.group.visible = true;
     },
     /** Draws the view to the back, without the car itself. */
     renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
-      cockpit.group.visible = false;
+      const { visible } = mirrorView.group;
+      cockpit.group.visible = mirrorView.group.visible = false;
       mirrors.renderNext(renderer, scene);
       cockpit.group.visible = true;
+      mirrorView.group.visible = visible;
     },
   };
 }

@@ -60,3 +60,23 @@ export function net(rows: Point[][], skip: (row: number, column: number) => bool
   g.computeVertexNormals();
   return g;
 }
+
+/** A flat plate with round corners; its picture covers it once. */
+export function plate(w: number, h: number, r: number) {
+  const g = new THREE.ShapeGeometry(roundedShape(w, h, r), 6);
+  const { position, uv } = g.attributes;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getX(k) / w + 0.5, position.getY(k) / h + 0.5);
+  g.computeBoundingBox();
+  return g;
+}
+
+/** The outline of a rectangle with round corners around the middle */
+export function roundedShape(w: number, h: number, r: number) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, -h / 2);
+  s.lineTo(w / 2 - r, -h / 2).absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(w / 2, h / 2 - r).absarc(w / 2 - r, h / 2 - r, r, 0, Math.PI / 2, false);
+  s.lineTo(-w / 2 + r, h / 2).absarc(-w / 2 + r, h / 2 - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(-w / 2, -h / 2 + r).absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5, false);
+  return s;
+}

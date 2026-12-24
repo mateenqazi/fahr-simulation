@@ -6,6 +6,8 @@ type Verdict = 'ok' | 'early' | 'late' | 'missing';
 
 /** Seconds before the turn begins in which a look counts. The mirror comes first, then the signal, then the shoulder. */
 const VALID = { shoulder: 6, mirror: 10 };
+/** Advice comes again these seconds earlier, because the turn itself is still a few metres away. */
+const SPARE = { shoulder: 2, mirror: 4 };
 
 /** Remembers where the driver looked on the way to a junction and judges it when the car has turned. */
 export class Observation {
@@ -43,6 +45,14 @@ export class Observation {
     else if (shoulder === 'late') this.report('shoulderLate');
     else if (shoulder === 'early') this.report('shoulderEarly');
     else this.report('shoulder');
+  }
+
+  /** Would the looks so far be right for a turn that begins in a moment? */
+  isReady(time: number, side: Exclude<Side, 0>) {
+    return {
+      mirror: this.verdict('mirror', time, VALID.mirror - SPARE.mirror) === 'ok',
+      shoulder: this.verdict(side < 0 ? 'left' : 'right', time, VALID.shoulder - SPARE.shoulder) === 'ok',
+    };
   }
 
   /** Begins anew: a look belongs to the next junction only. */

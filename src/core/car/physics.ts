@@ -14,6 +14,8 @@ const BRAKES = 9.5;
 const TYRES = 8.3;
 /** The front wheels alone drive the car, so they slip earlier. */
 const TRACTION = 4.4;
+/** The parking brake works on the rear wheels only. It is a little stronger than the engine. */
+const HANDBRAKE = 4.6;
 /** Below this speed in m/s, wheels may lock: the car stands at once. */
 const ABS_FROM = 1.5;
 /** ABS lets the wheels roll again this many times per second, which costs a little braking. */
@@ -43,7 +45,7 @@ export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, tow
   const sign = car.reverse ? -1 : 1;
   const top = car.reverse ? 6 : 42;
   let v = Math.max(0, car.speed * sign);
-  const brake = braking(car, pedals.brake, grip, dt);
+  const brake = Math.max(braking(car, pedals.brake, grip, dt), car.handbrake ? HANDBRAKE * grip : 0);
   v += Math.min(pedals.throttle * 3.4 * Math.max(0, 1 - v / top), TRACTION * grip) * dt;
   v = Math.max(0, v - (brake + 0.25 + 0.0009 * v * v) * dt);
   car.speed = v * sign;

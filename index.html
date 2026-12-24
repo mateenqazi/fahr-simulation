@@ -17,14 +17,19 @@
         <p aria-live="polite"><b id="sayDe" lang="de"></b><span id="sayEn"></span></p>
         <small id="progress"></small>
       </div>
-      <div id="toast" role="status"><b id="toastDe" lang="de"></b><span id="toastEn"></span></div>
+      <ul id="notes" role="status"></ul>
+      <p id="hint"><kbd id="hintKey"></kbd><span id="hintText"></span></p>
       <div id="dash">
         <span id="left" class="signal" aria-label="Left signal">◀</span>
-        <div><strong id="speed">0</strong><small>km/h</small></div>
-        <span id="gear">D</span>
+        <div><strong id="speed">0</strong><small>km/h · <span id="gear">D</span></small></div>
         <span id="limit" aria-label="Speed limit">50</span>
-        <span id="switches"><b id="lights">LICHT</b><b id="wipers">WISCHER</b><b id="abs">ABS</b></span>
         <span id="right" class="signal" aria-label="Right signal">▶</span>
+        <span id="lamps">
+          <svg id="handbrake" viewBox="-24 -20 48 40" role="img" aria-label="Parking brake"><circle r="13"/><path d="M-15-13a20 20 0 0 0 0 26M15-13a20 20 0 0 1 0 26"/><text y="6.5">P</text></svg>
+          <svg id="abs" viewBox="-24 -20 48 40" role="img" aria-label="ABS"><circle r="13"/><path d="M-15-13a20 20 0 0 0 0 26M15-13a20 20 0 0 1 0 26"/><text y="4" class="small">ABS</text></svg>
+          <svg id="lights" viewBox="-24 -20 48 40" role="img" aria-label="Headlights"><path d="M3-13c21 0 21 26 0 26zM-4-11l-16 5M-4-4l-16 5M-4 3l-16 5M-4 10l-16 5"/></svg>
+          <svg id="wipers" viewBox="-24 -20 48 40" role="img" aria-label="Wipers"><path d="M-20-4Q0-22 20-4L12 13Q0 4-12 13zM6 15L-6-9"/></svg>
+        </span>
       </div>
     </div>
 
@@ -40,6 +45,8 @@
         <label>Time <select id="daytime"><option value="day">Day</option><option value="evening">Evening</option><option value="night">Night</option></select></label>
         <label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label>
         <label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <label>Driving hints <select id="hints"><option value="on">On</option><option value="off">Off</option></select></label>
+        <label>Extra right mirror <select id="mirrorView"><option value="auto">Automatic</option><option value="always">Always</option><option value="off">Off</option></select></label>
       </div>
       <dl>
         <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
@@ -48,6 +55,7 @@
         <div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div>
         <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Look over left, right shoulder (<kbd>Y</kbd> on a German keyboard)</dd></div>
         <div><dt><kbd>Space</kbd></dt><dd>Brake hard</dd></div>
+        <div><dt><kbd>H</kbd></dt><dd>Parking brake: release it before you start</dd></div>
         <div><dt><kbd>L</kbd> <kbd>P</kbd></dt><dd>Headlights, wipers: needed in the dark, rain or fog</dd></div>
         <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
         <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>

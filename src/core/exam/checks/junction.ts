@@ -25,8 +25,8 @@ export interface Exit {
 export class JunctionCheck {
   private visit: Visit | null = null;
   /** The road at whose end the car has stopped */
-  private stoppedFor: Link | null = null;
-  private readonly observation: Observation;
+  stoppedFor: Link | null = null;
+  readonly observation: Observation;
 
   constructor(private report: ReportFault, private network: Network) {
     this.observation = new Observation(report);

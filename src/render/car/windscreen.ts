@@ -39,7 +39,8 @@ function dropPicture() {
 export function buildWindscreen() {
   const group = new THREE.Group();
   // Local y runs up the glass, local z looks to the driver.
-  group.position.set(0, 0.96, -1.01);
+  // A little in front of the mirror in the cabin
+  group.position.set(0, 0.96, -1.09);
   group.rotation.x = 1.0;
 
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
