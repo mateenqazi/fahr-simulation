@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fahrsimulation</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23144e8c'/><path d='M16 6v5m0 4v4m0 4v4' stroke='white' stroke-width='3'/></svg>" />
+  </head>
+  <body data-screen="menu">
+    <canvas id="view"></canvas>
+
+    <div id="hud">
+      <div id="say">
+        <span id="arrow" aria-hidden="true"></span>
+        <p aria-live="polite"><b id="sayDe" lang="de"></b><span id="sayEn"></span></p>
+        <small id="progress"></small>
+      </div>
+      <div id="toast" role="status"><b id="toastDe" lang="de"></b><span id="toastEn"></span></div>
+      <div id="dash">
+        <span id="left" class="signal" aria-label="Left signal">◀</span>
+        <div><strong id="speed">0</strong><small>km/h</small></div>
+        <span id="gear">D</span>
+        <span id="limit" aria-label="Speed limit">50</span>
+        <span id="right" class="signal" aria-label="Right signal">▶</span>
+      </div>
+    </div>
+
+    <main id="menu" class="panel">
+      <h1>Fahrsimulation</h1>
+      <p>Practise for the German driving test in a small town. The examiner speaks German; the English text is on the screen.</p>
+      <div class="buttons">
+        <button id="startExam">Start the test</button>
+        <button id="startFree" class="second">Free drive</button>
+      </div>
+      <p id="rule"></p>
+      <dl>
+        <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
+        <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
+        <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div>
+        <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Look over left, right shoulder (<kbd>Y</kbd> on a German keyboard)</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Brake hard</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
+        <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>
+        <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+      </dl>
+    </main>
+
+    <section id="pause" class="panel">
+      <h2>Paused</h2>
+      <div class="buttons">
+        <button id="resume">Continue</button>
+        <button id="end" class="second">End the drive</button>
+      </div>
+    </section>
+
+    <section id="report" class="panel">
+      <h2 id="verdict"></h2>
+      <p id="verdictEn"></p>
+      <p id="summary"></p>
+      <ul id="faults"></ul>
+      <div class="buttons">
+        <button id="again">Drive again</button>
+        <button id="toMenu" class="second">Menu</button>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
