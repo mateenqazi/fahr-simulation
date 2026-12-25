@@ -3,6 +3,7 @@
 // The game is flat and knows streets with one or two lanes for each direction. Avenues with two sides become one street,
 // roundabouts and crossings on bridges become normal junctions, and junctions that lie close together become one.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { architecture } from './architecture.mjs';
 import { forbiddenTurns } from './turnRestrictions.mjs';
 import { districtStarts } from './districts.mjs';
 import { createServer } from 'vite';
@@ -922,9 +923,11 @@ const area = (s) => s.reduce((sum, p, k) => sum + p.x * s[(k + 1) % s.length].z 
 const MODERN = new Set(['office', 'commercial', 'hotel', 'retail', 'university', 'hospital', 'school', 'public', 'industrial', 'warehouse', 'supermarket', 'train_station', 'civic']);
 const HOUSES = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow']);
 const SMALL = new Set(['garage', 'garages', 'shed', 'service', 'carport', 'hut', 'greenhouse', 'kiosk', 'allotment_house']);
+const buildings = architecture(from);
 const squares = new Map();
+const squareKey = (p) => `${Math.floor(p.x / SQUARE)}_${Math.floor(p.z / SQUARE)}`;
 const squareOf = (p) => {
-  const key = `${Math.floor(p.x / SQUARE)}_${Math.floor(p.z / SQUARE)}`;
+  const key = squareKey(p);
   if (!squares.has(key)) squares.set(key, { blocks: [], trees: [] });
   return squares.get(key);
 };
@@ -941,6 +944,7 @@ for (const e of all) {
     shape.forEach((p, n) => { if (dist(p, shape[0]) > dist(shape[k], shape[0])) k = n; });
     shape = [...simplify(shape.slice(0, k + 1), 0.35).slice(0, -1), ...simplify([...shape.slice(k), shape[0]], 0.35).slice(0, -1)];
     if (shape.length < 3) continue;
+    const original = shape;
     const size = Math.abs(area(shape));
     let touched = false;
     shape = shape.map((p) => {
@@ -972,9 +976,12 @@ for (const e of all) {
     const height = Math.min(300, known || (levels || usual) * (modern ? 3.4 : small ? 2.7 : 3.2) + (small ? 0.2 : 0.6));
     count.all++;
     count.tallest = Math.max(count.tallest, height);
-    squareOf(shape[0]).blocks.push([small && !(levels > 1) ? 's' : modern ? 'm' : 'o', +height.toFixed(1), e.id % 1000, ...shape.flatMap((p) => [Math.round(p.x * 10), Math.round(p.z * 10)])]);
+    const blocks = squareOf(shape[0]).blocks;
+    blocks.push([small && !(levels > 1) ? 's' : modern ? 'm' : 'o', +height.toFixed(1), e.id % 1000, ...shape.flatMap((p) => [Math.round(p.x * 10), Math.round(p.z * 10)])]);
+    buildings.add(squareKey(shape[0]), blocks.length - 1, blocks.at(-1), e, original, size);
   }
 }
+log('architecture:', buildings.report());
 log('buildings:', JSON.stringify(count));
 
 // ---------- trees
@@ -1049,7 +1056,7 @@ const write = (name, data) => {
   writeFileSync(`${to}/${name}.json`, text);
 };
 write('districts', districts.map((d) => d.name));
-write('streets', { square: SQUARE, squares: [...squares.keys()], districts, junctions, roads, crossings, restrictions });
+write('streets', { square: SQUARE, squares: [...squares.keys()], districts, junctions, roads, crossings, restrictions, architecture: buildings.details, skyline: buildings.skyline });
 write('land', land);
 for (const [key, s] of squares) write(key, s);
 log(`written: ${squares.size + 3} files, ${(bytes / 1e6).toFixed(1)} MB`);

@@ -1,4 +1,4 @@
-import { Vector2 } from 'three/webgpu';
+import { Color, Vector2 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
 import type { Conditions, Daytime } from '../core/conditions';
@@ -69,6 +69,8 @@ export function lookOf({ daytime, weather }: Conditions): Look {
 
 /** Values that materials read in each picture. */
 export const LIVE = {
+  horizon: uniform(new Color(DAYTIMES.day.horizon)),
+  haze: uniform(DAYTIMES.day.fog),
   wet: uniform(0),
   lamps: uniform(0),
   /** Seconds, for wind and rain */

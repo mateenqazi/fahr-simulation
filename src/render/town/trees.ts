@@ -5,7 +5,7 @@ import { seeded } from '../../core/random';
 import { isInside, type Land } from '../../core/town';
 import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
-import { canvasTexture } from '../materials';
+import { canvasTexture, matt } from '../materials';
 import { once, onceShape } from '../once';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
@@ -179,7 +179,36 @@ function woods({ town, land, seed }: Part, x0: number, z0: number, size: number)
   return found;
 }
 
-export function addTrees(scene: THREE.Object3D, part: Part) {
+/** Fill some empty residential courtyards, leaving the pavements, junctions and water clear. */
+function courtyardTrees({ blocks, town, land }: Part) {
+  const trees: { x: number; z: number }[] = [];
+  const water = land.filter(l => l.kind === 'water');
+  for (const { kind, style, outline, tower } of blocks) {
+    if (kind !== 'old' || tower || style % 3 !== 0) continue;
+    const i = style % outline.length;
+    const a = outline[i], b = outline[(i + 1) % outline.length];
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    if (d < 7) continue;
+    const x = (a.x + b.x) / 2 + (b.z - a.z) * 4.5 / d;
+    const z = (a.z + b.z) / 2 - (b.x - a.x) * 4.5 / d;
+    const p = { x, z, heading: 0 };
+    const { far, road } = town.network.locate(p);
+    if (far < road.half + 6 || town.network.junctionAt(p) || isTight(town, p, 2.65)) continue;
+    if (water.some(w => isInside(p, w.rings[0])) || trees.some(t => Math.hypot(x - t.x, z - t.z) < 5)) continue;
+    trees.push({ x, z });
+  }
+  return trees;
+}
+
+/** Distant trees share a low-poly trunk and layered crown, without transparent leaf cards. */
+function distantTree() {
+  const trunk = painted(new THREE.CylinderGeometry(0.1, 0.19, 4.5, 5).translate(0, 2.25, 0).toNonIndexed(), '#685343');
+  const crown = (x: number, y: number, r: number, tint: string) =>
+    painted(new THREE.IcosahedronGeometry(r, 0).scale(1, 1.25, 1).translate(x, y, 0), tint);
+  return mergeGeometries([trunk, crown(-0.56, 4.55, 1.72, '#3e5e2e'), crown(0.58, 4.7, 1.66, '#547839'), crown(0, 5.95, 1.35, '#6c8841')])!;
+}
+
+export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Group) {
   const { town } = part;
   const random = seeded(21 + part.seed);
   const places: THREE.Matrix4[][] = SPECIES.flatMap(() => Array.from({ length: SHAPES_EACH }, () => []));
@@ -199,9 +228,14 @@ export function addTrees(scene: THREE.Object3D, part: Part) {
   });
   const { squares } = town;
   const corner = part.square;
-  for (const { x, z } of [...part.trees, ...(squares && corner ? woods(part, corner.x, corner.z, squares.size) : [])]) {
+  for (const { x, z } of [...part.trees, ...(squares && corner ? woods(part, corner.x, corner.z, squares.size) : []), ...courtyardTrees(part)]) {
     const size = 0.85 + random() * 0.55;
     places[Math.floor(random() * places.length)].push(new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(x, 0.1, z));
+  }
+  if (distant) {
+    const tree = onceShape('distant tree', distantTree);
+    const paint = once('distant foliage', () => matt('#ffffff', { vertexColors: true, roughness: 0.9 }));
+    distant.add(instanced(tree, paint, places.flat(), false));
   }
   const wood = once('bark', () => wallMaterial(surface('bark'), { bumps: 1.4 }));
   SPECIES.forEach((s, n) => {

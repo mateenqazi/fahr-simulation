@@ -61,6 +61,7 @@ export class View {
   private last = 0;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
+    if (town.squares?.skyline?.length) this.camera.camera.far = 3200;
     this.streets = addTown(this.scene, town);
     this.showParked = addParkedCars(this.scene, town, cars);
     this.rain = addRain(this.scene);
@@ -182,9 +183,9 @@ export class View {
     this.entry.group.visible = false;
     this.isMoving = false;
     LIVE.motion.value.set(0, 0);
-    this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size);
+    this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size, !!this.town.squares?.skyline?.length);
     this.player.group.visible = this.player.mirrorView.group.visible = false;
-    this.draw(dt, seconds, others, false);
+    this.draw(dt, seconds, others, false, !!this.town.squares);
   }
 
   drawDrive(dt: number, car: CarState, eyes: Eyes, lights: CarLights, info: DashInfo, others: Others) {
@@ -207,7 +208,7 @@ export class View {
     this.draw(dt, info.time, others, this.camera.inside);
   }
 
-  private draw(dt: number, time: number, others: Others, inside: boolean) {
+  private draw(dt: number, time: number, others: Others, inside: boolean, overview = false) {
     const { camera } = this.camera;
     const { level } = this.quality;
     this.showTraffic(others.cars, time, dt, others.behind);
@@ -215,7 +216,7 @@ export class View {
     this.streets.update(time, camera.position.x, camera.position.z);
     this.showParked(camera.position.x, camera.position.z);
     this.frame++;
-    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera);
+    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, overview ? this.town.start : null);
     // A resized render target is blank. Fill all three before showing the cockpit.
     const refresh = inside && this.refreshMirrors;
     if (refresh) this.player.renderMirror(this.renderer, this.scene, true);

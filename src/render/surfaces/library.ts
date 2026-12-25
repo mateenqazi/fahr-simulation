@@ -17,7 +17,7 @@ function asphalt() {
     const wide = layers(noise, u, v, 4, 4);
     const stone = step(0.55, 0.85, stones);
     // Bright stones would flicker under a moving car.
-    const c = 96 + (wide - 0.5) * 26 + stone * 17 + (fine - 0.5) * 15;
+    const c = 90 + (wide - 0.5) * 24 + stone * 15 + (fine - 0.5) * 14;
     return { height: stone * 2.2 + fine * 1.1, color: grey(c, 1, 0, -1), rough: 0.93 - stone * 0.12 };
   });
 }
@@ -35,7 +35,7 @@ function paving() {
     const tint = noise(column * 3.7 + 0.5, row * 5.3 + 0.5, 64);
     const wide = layers(noise, u, v, 6, 4);
     const fine = noise(u * 400, v * 400, 400);
-    const c = 138 + (tint - 0.5) * 34 + (wide - 0.5) * 34 + (fine - 0.5) * 22 - joint * 62;
+    const c = 148 + (tint - 0.5) * 23 + (wide - 0.5) * 24 + (fine - 0.5) * 22 - joint * 51;
     return { height: -joint * 5 + fine * 0.5 + tint * 0.8, color: grey(c, 3, 0, -7), rough: 0.9 };
   });
 }
@@ -49,7 +49,7 @@ function grass() {
     const dry = step(0.55, 0.75, wide);
     return {
       height: blades * 14,
-      color: [mix(68, 112, dry) * light, mix(98, 116, dry) * light, mix(38, 56, dry) * light],
+      color: [mix(65, 87, dry) * light, mix(96, 108, dry) * light, mix(48, 57, dry) * light],
       rough: 0.95,
     };
   });
