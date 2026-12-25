@@ -64,10 +64,12 @@ export class ViewCamera {
     this.suspension.reset();
   }
 
-  circleTown(seconds: number, { x, z }: Point) {
+  circleTown(seconds: number, { x, z }: Point, size: number) {
     this.setAngle(1);
-    const angle = seconds / 14;
-    this.camera.position.set(x + Math.sin(angle) * 95, 30, z + Math.cos(angle) * 95);
+    // Over a large town, the way is longer and higher.
+    const wide = Math.max(1, Math.min(2.2, size / 500));
+    const angle = seconds / 14 / wide;
+    this.camera.position.set(x + Math.sin(angle) * 95 * wide, 30 * wide, z + Math.cos(angle) * 95 * wide);
     this.camera.lookAt(x, 4, z);
   }
 

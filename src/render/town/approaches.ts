@@ -11,3 +11,7 @@ export function eachApproach({ network }: Town, visit: (link: Link, at: Place) =
 
 /** Is a place this many metres before the junction still on the road and behind the junction before? */
 export const hasRoom = (link: Link, metres: number) => metres < link.path.length - link.from.reach;
+
+/** Is there a building at this place or close to it? */
+export const isTight = (town: Town, { x, z }: Pose, space = 0.8) =>
+  [[0, 0], [space, 0], [-space, 0], [0, space], [0, -space]].some(([dx, dz]) => town.hitsBuilding({ x: x + dx, z: z + dz }));

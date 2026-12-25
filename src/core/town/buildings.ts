@@ -1,5 +1,6 @@
 import type { Point } from './geometry';
 
+/** A house on a rectangle. */
 export interface Building extends Point {
   /** The direction to which the front looks, in radians */
   heading: number;
@@ -10,13 +11,48 @@ export interface Building extends Point {
   style: number;
 }
 
+/** A real building on a ground plan of any shape. */
+export interface Block {
+  /** The corners, seen from above with the clock */
+  outline: Point[];
+  height: number;
+  /** `modern` buildings have flat roofs and glass, `shed` stands for garages and other small ones. */
+  kind: 'old' | 'modern' | 'shed';
+  style: number;
+}
+
+export function isInside(p: Point, shape: readonly Point[]) {
+  let inside = false;
+  for (let k = 0, m = shape.length - 1; k < shape.length; m = k++) {
+    const [a, b] = [shape[k], shape[m]];
+    if (a.z > p.z !== b.z > p.z && p.x < ((b.x - a.x) * (p.z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+const CELL = 25;
+
 /** Prepares the question whether a point is inside a building. */
-export function wallsOf(buildings: readonly Building[]) {
-  const list = buildings.map((b) => ({ ...b, fx: Math.sin(b.heading), fz: -Math.cos(b.heading), far: Math.hypot(b.width, b.depth) / 2 }));
-  return (p: Point) =>
-    list.some((b) => {
-      const [x, z] = [p.x - b.x, p.z - b.z];
-      if (Math.abs(x) > b.far || Math.abs(z) > b.far) return false;
-      return Math.abs(x * b.fx + z * b.fz) < b.depth / 2 && Math.abs(z * b.fx - x * b.fz) < b.width / 2;
-    });
+export function wallsOf(buildings: readonly Building[], blocks: readonly Block[] = []) {
+  const shapes: Point[][] = [
+    ...buildings.map((b) => {
+      const [cos, sin] = [Math.cos(b.heading) / 2, Math.sin(b.heading) / 2];
+      return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([w, d]) => ({
+        x: b.x + w * b.width * cos - d * b.depth * sin, z: b.z + w * b.width * sin + d * b.depth * cos,
+      }));
+    }),
+    ...blocks.map((b) => b.outline),
+  ];
+  // Only the buildings in the same square have to be asked.
+  const cells = new Map<number, Point[][]>();
+  const key = (x: number, z: number) => Math.floor(x / CELL) * 100000 + Math.floor(z / CELL);
+  for (const shape of shapes) {
+    const [xs, zs] = [shape.map((p) => p.x), shape.map((p) => p.z)];
+    for (let x = Math.floor(Math.min(...xs) / CELL); x <= Math.max(...xs) / CELL; x++)
+      for (let z = Math.floor(Math.min(...zs) / CELL); z <= Math.max(...zs) / CELL; z++) {
+        const k = key(x * CELL, z * CELL);
+        cells.set(k, [...(cells.get(k) ?? []), shape]);
+      }
+  }
+  return (p: Point) => !!cells.get(key(p.x, p.z))?.some((shape) => isInside(p, shape));
 }

@@ -9,7 +9,7 @@
   <body data-screen="loading">
     <canvas id="view"></canvas>
 
-    <p id="loading" class="panel">Building the town … The first time can take up to half a minute.</p>
+    <p id="loading" class="panel">Building the streets … The first time can take up to half a minute.</p>
 
     <div id="hud">
       <div id="say">
@@ -18,6 +18,7 @@
         <small id="progress"></small>
       </div>
       <ul id="notes" role="status"></ul>
+      <small id="mapCredit" class="credit">© OpenStreetMap contributors</small>
       <p id="hint"><kbd id="hintKey"></kbd><span id="hintText"></span></p>
       <div id="dash">
         <span id="left" class="signal" aria-label="Left signal">◀</span>
@@ -35,13 +36,14 @@
 
     <main id="menu" class="panel">
       <h1>Fahrsimulation</h1>
-      <p>Practise for the German driving test in a small town. The examiner speaks German; the English text is on the screen.</p>
+      <p>Practise for the German driving test on the real streets of Frankfurt, or in a small practice town. The examiner speaks German; the English text is on the screen.</p>
       <div class="buttons">
         <button id="startExam">Start the test</button>
         <button id="startFree" class="second">Free drive</button>
       </div>
       <p id="rule"></p>
       <div class="choices">
+        <label>Place <select id="place"><option value="frankfurt">Frankfurt Westend</option><option value="practice">Practice town</option></select></label>
         <label>Time <select id="daytime"><option value="day">Day</option><option value="evening">Evening</option><option value="night">Night</option></select></label>
         <label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label>
         <label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
@@ -62,6 +64,7 @@
         <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
       </dl>
+      <p class="credit">Map data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, simplified for this game</p>
     </main>
 
     <section id="pause" class="panel">

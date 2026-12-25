@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { HALF_ROAD, ZEBRA, type Pose, type Town } from '../../core/town';
+import { instanced } from '../geometry';
 import { matt } from '../materials';
 import { eachApproach, hasRoom } from './approaches';
 import { signFaces, type SignKind } from './signFaces';
@@ -19,19 +20,12 @@ export function addSigns(scene: THREE.Scene, town: Town) {
       return [name, new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.16, roughness: 0.5, alphaTest: 0.5 })];
     }),
   ) as unknown as Record<SignKind, THREE.Material>;
+  const places: THREE.Matrix4[] = [];
+  const byKind = new Map<SignKind, THREE.Matrix4[]>();
   const put = (kind: SignKind, { x, z, heading }: Pose) => {
-    const g = new THREE.Group();
-    const post = new THREE.Mesh(pole, metal);
-    post.castShadow = true;
-    const front = new THREE.Mesh(plate, faces[kind]);
-    front.position.set(0, 2.35, 0.05);
-    const rear = new THREE.Mesh(back, metal);
-    rear.position.set(0, 2.35, 0.03);
-    rear.rotation.y = Math.PI;
-    g.add(post, front, rear);
-    g.position.set(x, 0, z);
-    g.rotation.y = -heading;
-    scene.add(g);
+    const place = new THREE.Matrix4().makeRotationY(-heading).setPosition(x, 0, z);
+    places.push(place);
+    byKind.set(kind, [...(byKind.get(kind) ?? []), place]);
   };
   for (const { road, metres } of town.crossings)
     road.links.forEach(({ path }, n) => {
@@ -41,9 +35,23 @@ export function addSigns(scene: THREE.Scene, town: Town) {
   eachApproach(town, (link, at) => {
     const { control } = link.arrival;
     const { reach } = link.to;
-    if (control === 'stop') put('stop', at(-reach - 0.6, BESIDE));
-    if (control === 'priority' && hasRoom(link, reach + 8)) put('priority', at(-reach - 8, BESIDE));
+    const { road, from } = link;
     // The start of this road, just after the junction before.
-    if (link.road.limit === 30) put('thirty', link.path.beside(link.from.reach + 5, BESIDE));
+    const start = (metres: number, right = BESIDE) => link.path.beside(from.reach + metres, right);
+    if (link.closed) {
+      if (from.arms.length > 1) for (const side of [-1, 1]) put(road.closed ? 'closed' : 'noEntry', start(0.6, side * BESIDE));
+      return;
+    }
+    if (road.oneway && from.arms.length > 1) put('oneWay', start(1.2));
+    if (control === 'stop') put('stop', at(-reach - 0.6, BESIDE));
+    if (control === 'yield') put('yield', at(-reach - 0.6, BESIDE));
+    if (control === 'priority' && hasRoom(link, reach + 8)) put('priority', at(-reach - 8, BESIDE));
+    // In a large 30 zone, only the streets that lead into it have the sign.
+    const isInZone = road.plain && from.arms.every((arm) => arm.out.road.limit === 30);
+    if (road.limit === 30 && !isInZone) put('thirty', start(5));
   });
+  const front = plate.clone().translate(0, 2.35, 0.05);
+  const rear = back.clone().rotateY(Math.PI).translate(0, 2.35, 0.03);
+  scene.add(instanced(pole, metal, places), instanced(rear, metal, places, false));
+  for (const [kind, list] of byKind) scene.add(instanced(front, faces[kind], list, false));
 }

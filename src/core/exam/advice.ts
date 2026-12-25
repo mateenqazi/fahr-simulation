@@ -8,7 +8,7 @@ import type { Driver } from './types';
 
 /** What a driving instructor would say at this moment. */
 export type Advice =
-  | 'handbrake' | 'tooFast' | 'person' | 'redLight' | 'stopSign' | 'lights' | 'wipers' | 'wipersOff'
+  | 'handbrake' | 'tooFast' | 'person' | 'redLight' | 'stopSign' | 'giveWay' | 'lights' | 'wipers' | 'wipersOff'
   | 'mirror' | 'signalLeft' | 'signalRight' | 'signalOff' | 'slowForTurn' | 'lookLeft' | 'lookRight' | 'pullOver';
 
 /** The same tolerance in km/h as in the test */
@@ -47,6 +47,7 @@ function atJunction({ town, junction, time }: Exam, car: CarState): Advice | nul
   if (metres < 0 || metres > stopWay(car.speed)) return null;
   const { control } = link.arrival;
   if (control === 'light' && lightState(link.arrival, time).startsWith('red')) return 'redLight';
+  if (control === 'yield' && car.speed > 6) return 'giveWay';
   return control === 'stop' && junction.stoppedFor !== link ? 'stopSign' : null;
 }
 

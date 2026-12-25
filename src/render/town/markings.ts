@@ -16,6 +16,7 @@ export function addMarkings(scene: THREE.Scene, town: Town) {
 
   for (const road of town.network.roads) {
     const { path, links } = road;
+    if (road.oneway || road.plain) continue;
     const zebras = town.crossings.filter((c) => c.road === road);
     const end = path.length - links[0].to.reach - 1;
     for (let s = links[0].from.reach + 2; s < end; s += 2 * DASH) {
@@ -26,10 +27,19 @@ export function addMarkings(scene: THREE.Scene, town: Town) {
       paint(p, p.heading, 0.14, DASH);
     }
   }
-  eachApproach(town, ({ arrival, to }, at) => {
-    if (!['stop', 'light'].includes(arrival.control)) return;
-    const p = at(-to.reach - 0.4, HALF_ROAD / 2);
-    paint(p, p.heading, HALF_ROAD - 0.3, 0.5);
+  eachApproach(town, ({ arrival, to, closed, road }, at) => {
+    if (closed) return;
+    const [middle, wide] = road.oneway ? [0, 2 * HALF_ROAD - 0.6] : [HALF_ROAD / 2, HALF_ROAD - 0.3];
+    if (['stop', 'light'].includes(arrival.control)) {
+      const p = at(-to.reach - 0.4, middle);
+      paint(p, p.heading, wide, 0.5);
+    }
+    // Where one has to give way, the line has gaps.
+    if (arrival.control === 'yield')
+      for (let right = middle - wide / 2 + 0.35; right < middle + wide / 2; right += 0.95) {
+        const p = at(-to.reach - 0.4, right);
+        paint(p, p.heading, 0.55, 0.4);
+      }
   });
   for (const { road, metres } of town.crossings)
     for (let right = -HALF_ROAD + STRIPE; right < HALF_ROAD; right += 2 * STRIPE) {

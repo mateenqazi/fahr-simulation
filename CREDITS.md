@@ -20,6 +20,13 @@ is here so that everybody can find the originals.
 The files are unchanged. The game gives the cars other paint and turn signals, and the people other clothes, while it runs.
 The number at the end of a name is the level of detail; 0 is the finest.
 
+## Map
+
+`data/frankfurt-osm.json` and `src/core/town/frankfurt.json` (made from it) contain data from
+[OpenStreetMap](https://www.openstreetmap.org), © OpenStreetMap contributors, licence
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), downloaded through overpass-api.de on 25 December 2026. The
+licence asks that this credit stays visible in the game, and that changed versions of the data stay under the same licence.
+
 ## Code
 
 - [three.js](https://threejs.org), MIT

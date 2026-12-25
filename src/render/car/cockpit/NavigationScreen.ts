@@ -79,7 +79,7 @@ export class NavigationScreen {
 
   private draw(d: DashInfo) {
     const c = this.screen.context;
-    const { network, crossings, buildings } = d.town;
+    const { network, crossings, buildings, blocks } = d.town;
     c.fillStyle = COLORS.land;
     c.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -97,6 +97,12 @@ export class NavigationScreen {
       c.rotate(b.heading);
       c.fillRect(-b.width / 2, -b.depth / 2, b.width, b.depth);
       c.restore();
+    }
+    for (const { outline } of blocks) {
+      if (Math.hypot(outline[0].x - d.x, outline[0].z - d.z) > 190) continue;
+      c.beginPath();
+      for (const { x, z } of outline) c.lineTo(x, z);
+      c.fill();
     }
     for (const { path } of network.roads) line(c, path.points, 11.5, COLORS.edge);
     for (const { path } of network.roads) line(c, path.points, 9, COLORS.road);
@@ -128,6 +134,8 @@ export class NavigationScreen {
       const p = path.pose(path.length * 0.25);
       const [dx, dz] = [p.x - d.x, p.z - d.z];
       const [x, y] = [CAR.x + (dx * cos - dz * sin) * ZOOM, CAR.y + (dx * sin + dz * cos) * ZOOM];
+      // A name that is longer than its street would lie on the next one.
+      if (name.length * 14 > path.length * ZOOM) continue;
       if (!name || x < -60 || y < 40 || x > WIDTH + 60 || y > HEIGHT + 60 || Math.hypot(x - CAR.x, y - CAR.y) < 60) continue;
       let angle = p.heading - d.heading - Math.PI / 2;
       if (Math.cos(angle) < -0.01) angle += Math.PI;

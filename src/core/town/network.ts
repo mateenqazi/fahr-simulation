@@ -6,15 +6,16 @@ export const LANE = HALF_ROAD / 2;
 /** Radius of the kerb at the corners of junctions */
 export const CORNER = 5;
 
-export type Control = 'light' | 'stop' | 'priority' | 'right' | 'bend';
+export type Control = 'light' | 'stop' | 'yield' | 'priority' | 'right' | 'bend';
 export type Turn = 'straight' | 'right' | 'left';
 
 /** A junction, or a bend where only two roads meet. */
 export interface NodeDefinition extends Point {
   /** `right` means right before left. */
   control: 'light' | 'signs' | 'right';
-  /** For `signs`: the neighbours whose roads have priority. The others get a stop sign. */
+  /** For `signs`: the neighbours whose roads have priority. The others get a stop sign, or with `yield` a give-way sign. */
   priority?: readonly number[];
+  minor?: 'stop' | 'yield';
   /** For `light`: the neighbours that get green first, and the seconds by which the lights are shifted. */
   first?: readonly number[];
   shift?: number;
@@ -29,6 +30,12 @@ export interface RoadDefinition {
   via?: readonly Point[];
   /** The name of the street */
   name?: string;
+  /** Cars may only drive from `from` to `to`. */
+  oneway?: boolean;
+  /** Directions that lead out of the map. A street that is closed in both directions gets a barrier. */
+  closed?: 'forth' | 'back' | 'both';
+  /** No centre line, as usual in 30 zones */
+  plain?: boolean;
   /** km/h */
   limit: number;
 }
@@ -46,6 +53,9 @@ export interface Road {
   id: number;
   name: string;
   limit: number;
+  oneway: boolean;
+  plain: boolean;
+  closed: boolean;
   /** The centre line */
   path: Path;
   /** Both directions: along the centre line and back */
@@ -60,6 +70,10 @@ export interface Link {
   to: Node;
   /** The centre line in this direction */
   path: Path;
+  /** The wrong direction of a one-way street, or a closed one */
+  closed: boolean;
+  /** Metres from the centre line to the middle of the lane */
+  lane: number;
   arrival: Arrival;
 }
 
@@ -110,7 +124,7 @@ export class Network {
   readonly nodes: Node[];
   readonly roads: Road[];
   readonly links: Link[];
-  private readonly cells = new Map<number, Road[]>();
+  private readonly cells = new Map<number, { roads: Road[]; nodes: Node[] }>();
 
   constructor(nodes: readonly NodeDefinition[], roads: readonly RoadDefinition[]) {
     this.nodes = nodes.map((n, id) => ({ id, x: n.x, z: n.z, arms: [], reach: 0, corners: [], style: n.style ?? id }));
@@ -123,9 +137,9 @@ export class Network {
   private makeRoad(id: number, r: RoadDefinition): Road {
     const [a, b] = [this.nodes[r.from], this.nodes[r.to]];
     const path = new Path(smooth([{ x: a.x, z: a.z }, ...(r.via ?? []), { x: b.x, z: b.z }]));
-    const road = { id, name: r.name ?? '', limit: r.limit, path } as Road;
+    const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path } as Road;
     const link = (n: 0 | 1, start: Node, end: Node, line: Path) =>
-      ({ id: id * 2 + n, road, from: start, to: end, path: line }) as Link;
+      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), lane: road.oneway ? 0 : LANE }) as Link;
     road.links = [link(0, a, b, path), link(1, b, a, path.reversed())];
     a.arms.push({ heading: 0, out: road.links[0], in: road.links[1] });
     b.arms.push({ heading: 0, out: road.links[1], in: road.links[0] });
@@ -163,7 +177,7 @@ export class Network {
       const control = (): Control => {
         if (arms.length <= 2) return 'bend';
         if (definition.control !== 'signs') return definition.control;
-        return definition.priority?.includes(neighbour) ? 'priority' : 'stop';
+        return definition.priority?.includes(neighbour) ? 'priority' : definition.minor ?? 'stop';
       };
       link.arrival = {
         node,
@@ -175,13 +189,14 @@ export class Network {
   }
 
   /** The roads near a point. The town is divided into squares, so that not every road has to be asked. */
-  private near(p: Point): Road[] {
+  private near(p: Point): { roads: Road[]; nodes: Node[] } {
     const [i, j] = [Math.floor(p.x / 20), Math.floor(p.z / 20)];
     const key = i * 100000 + j;
     let list = this.cells.get(key);
     if (!list) {
       const middle = { x: i * 20 + 10, z: j * 20 + 10 };
-      list = this.roads.filter((r) => distanceTo(r, middle) < 32);
+      const roads = this.roads.filter((r) => distanceTo(r, middle) < 32);
+      list = { roads, nodes: this.nodes.filter((n) => Math.hypot(n.x - middle.x, n.z - middle.z) < n.reach * 1.6 + 25) };
       this.cells.set(key, list);
     }
     return list;
@@ -222,7 +237,7 @@ export class Network {
 
   /** The road on which a point lies, or the nearest one. `right` is seen in the direction of the centre line. */
   locate(p: Point) {
-    const roads = this.near(p);
+    const { roads } = this.near(p);
     let best: { road: Road; along: number; right: number; far: number } | null = null;
     for (const road of roads.length ? roads : this.roads) {
       const place = road.path.project(p);
@@ -245,7 +260,7 @@ export class Network {
   /** Speed limit in km/h. Where roads cross, the higher one counts. */
   limitAt(p: Point) {
     let limit = 0;
-    for (const { path, limit: own } of this.near(p)) {
+    for (const { path, limit: own } of this.near(p).roads) {
       const { along, far } = path.project(p);
       const margin = HALF_ROAD + CORNER;
       if (far < margin && along > -margin && along < path.length + margin) limit = Math.max(limit, own);
@@ -254,13 +269,12 @@ export class Network {
   }
 
   onRoad(p: Point) {
-    const roads = this.near(p);
+    const { roads, nodes } = this.near(p);
     for (const { path } of roads) {
       const { along, far } = path.project(p);
       if (far <= HALF_ROAD && along >= 0 && along <= path.length) return true;
     }
-    const node = roads.length ? this.nearestNode(p) : null;
-    if (node)
+    for (const node of nodes)
       for (const { shape, round } of node.corners)
         if (insideConvex(p, shape) && !(round && Math.hypot(p.x - round.x, p.z - round.z) <= round.radius)) return true;
     return false;

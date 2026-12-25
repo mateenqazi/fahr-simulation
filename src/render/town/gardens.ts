@@ -6,7 +6,7 @@ import { boxInMetres, instanced, merged, painted } from '../geometry';
 import { matt } from '../materials';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
-import { eachApproach, hasRoom } from './approaches';
+import { eachApproach, hasRoom, isTight } from './approaches';
 import { onWall } from './houses/shell';
 import { planHouse } from './houses/plan';
 
@@ -47,7 +47,7 @@ export function addGardens(scene: THREE.Scene, town: Town) {
       hedges.push(painted(boxInMetres(w, height, 0.5).translate(0, height / 2 + 0.1, 0).applyMatrix4(onWall(front, middle, 0, 1.1)), '#ffffff'));
     }
   }
-  scene.add(merged(hedges, wallMaterial(surface('hedge'), { bumps: 1.6 })));
+  if (hedges.length) scene.add(merged(hedges, wallMaterial(surface('hedge'), { bumps: 1.6 })));
 
   const random = seeded(99);
   const benches: THREE.Matrix4[] = [];
@@ -56,6 +56,7 @@ export function addGardens(scene: THREE.Scene, town: Town) {
     if (!hasRoom(link, 25)) return;
     const put = (list: THREE.Matrix4[], along: number) => {
       const p = at(along, HALF_ROAD + 3.35);
+      if (isTight(town, at(along, HALF_ROAD + 4))) return;
       // They look to the road.
       list.push(new THREE.Matrix4().makeRotationY(-p.heading - Math.PI / 2).setPosition(p.x, 0.12, p.z));
     };

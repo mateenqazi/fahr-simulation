@@ -13,8 +13,8 @@ export interface Plan {
 
 export const TURN_SIDE: Record<Turn, Side> = { straight: 0, right: 1, left: -1 };
 
-/** The roads on which a car can go on, without turning back */
-export const exitsOf = (link: Link) => link.to.arms.map((arm) => arm.out).filter((out) => out.road !== link.road);
+/** The roads on which a car may go on, without turning back */
+export const exitsOf = (link: Link) => link.to.arms.map((arm) => arm.out).filter((out) => out.road !== link.road && !out.closed);
 
 /** Chooses the next direction for a driver on this road. Bends need no direction. */
 export function planRoute(link: Link, random: () => number): Plan {

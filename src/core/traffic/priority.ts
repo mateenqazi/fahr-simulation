@@ -1,6 +1,6 @@
 import { CAR, carPoint, type CarState } from '../car';
 import {
-  angleBetween, curveBetween, LANE, lanePoint, lightState, turnBetween,
+  angleBetween, curveBetween, lanePoint, lightState, turnBetween,
   type Arrival, type Link, type Network, type Node, type Point, type Pose, type Turn,
 } from '../town';
 
@@ -73,8 +73,9 @@ export function mustGiveWay(me: Approach, other: Approach) {
   const mine = me.arrival.control;
   const theirs = other.arrival.control;
   if (mine === 'bend') return false;
-  if (mine === 'stop' && theirs === 'priority') return true;
-  if (mine === 'priority' && theirs === 'stop') return false;
+  const isMinor = (control: string) => control === 'stop' || control === 'yield';
+  if (isMinor(mine) && theirs === 'priority') return true;
+  if (mine === 'priority' && isMinor(theirs)) return false;
   const side = turnBetween(me.arrival.heading, other.arrival.heading);
   if (side === 'back') return me.turn === 'left' && other.turn !== 'left';
   // Who comes from the right drives to the left, seen from here.
@@ -95,7 +96,9 @@ export const arrivesWithin = (a: Approach, seconds: number, minSpeed = 0) => a.d
 /** The exit that fits to the signal. Without one, a car that cannot go straight on may go to either side. */
 function exitFor(arrival: Arrival, signal: number) {
   const wish: Turn = signal > 0 ? 'right' : signal < 0 ? 'left' : 'straight';
-  const exits = arrival.node.arms.map((arm) => ({ exit: arm.out, turn: turnBetween(arrival.heading, arm.heading) }));
+  const exits = arrival.node.arms
+    .map((arm) => ({ exit: arm.out, turn: turnBetween(arrival.heading, arm.heading) }))
+    .sort((a, b) => Number(a.exit.closed) - Number(b.exit.closed));
   for (const turn of [wish, 'left', 'right', 'straight'] as const) {
     const found = exits.find((e) => e.turn === turn);
     if (found) return { exit: found.exit, turn };
@@ -127,7 +130,8 @@ function approachInside(node: Node, car: CarState, signal: number): Approach | n
     if (leaving >= best!.change - 1e-6) continue;
     // As if there were a road opposite of this one
     const [dx, dz] = [Math.sin(arm.heading), -Math.cos(arm.heading)];
-    const start = { x: node.x - dx * node.reach - dz * LANE, z: node.z - dz * node.reach + dx * LANE, heading: arm.heading };
+    const { lane } = arm.out;
+    const start = { x: node.x - dx * node.reach - dz * lane, z: node.z - dz * node.reach + dx * lane, heading: arm.heading };
     best = { arrival: { ...arm.in.arrival, heading: arm.heading }, start, key: `out${arm.out.id}`, change: leaving };
   }
   const { arrival, start, key } = best!;

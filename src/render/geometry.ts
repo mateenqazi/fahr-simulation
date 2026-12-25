@@ -42,6 +42,21 @@ export function instanced(geometry: THREE.BufferGeometry, material: THREE.Materi
   return mesh;
 }
 
+/** The same for many places in a large town: one mesh for each square of 250 metres, so that those behind the driver are left out. */
+export function inSquares(geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], shadow = true) {
+  const squares = new Map<string, THREE.Matrix4[]>();
+  for (const place of places) {
+    const key = `${Math.floor(place.elements[12] / 250)},${Math.floor(place.elements[14] / 250)}`;
+    squares.set(key, [...(squares.get(key) ?? []), place]);
+  }
+  return [...squares.values()].map((list) => {
+    const mesh = instanced(geometry, material, list, shadow);
+    mesh.computeBoundingSphere();
+    mesh.frustumCulled = true;
+    return mesh;
+  });
+}
+
 export type Point = [number, number, number];
 
 /** A net of points becomes a smooth surface. `skip` leaves holes. */

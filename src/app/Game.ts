@@ -1,30 +1,35 @@
 import { engineSound, quiet, rainSound, speak, startSound, warn } from '../audio';
 import { MAX_MINOR, routeAhead, type Mode } from '../core/exam';
 import type { CarLights, DashInfo } from '../render/car';
+import type { Town } from '../core/town';
 import type { View } from '../render/View';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
 import { Hud } from './Hud';
 import { fillReport } from './report';
-import { connectSettings, type Settings } from './settings';
+import { connectSettings, loadSettings, type Settings } from './settings';
 
 type Screen = 'menu' | 'drive' | 'pause' | 'report';
 
 /** Connects everything: screens, keys, the drive, the picture and the sound. */
 export class Game {
   screen: Screen = 'menu';
-  drive = new Drive('free');
+  drive: Drive;
   private readonly hud = new Hud(warn);
   private readonly controls = new Controls(() => this.screen === 'drive', (action) => this.act(action));
   private last = performance.now() / 1000;
 
   private readonly settings: Settings;
 
-  constructor(private readonly view: View) {
+  constructor(private readonly view: View, private readonly town: Town) {
+    this.drive = new Drive('free', undefined, town);
+    for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
     $('rule').textContent = `You pass with no serious fault and at most ${MAX_MINOR} small ones.`;
     this.connectButtons();
+    const { place } = loadSettings();
     this.settings = connectSettings((s) => {
+      if (s.place !== place) return location.reload();
       view.setConditions(s);
       view.setQuality(s.quality);
       view.setMirrorView(s.mirrorView);
@@ -49,7 +54,7 @@ export class Game {
     $('end').onclick = () => this.finish();
     $('again').onclick = () => this.start(this.drive.mode);
     $('toMenu').onclick = () => {
-      this.drive = new Drive('free');
+      this.drive = new Drive('free', undefined, this.town);
       this.show('menu');
     };
   }
@@ -66,7 +71,7 @@ export class Game {
 
   private start(mode: Mode) {
     startSound();
-    this.drive = new Drive(mode, this.settings);
+    this.drive = new Drive(mode, this.settings, this.town);
     this.view.camera.reset();
     this.hud.reset();
     this.show('drive');

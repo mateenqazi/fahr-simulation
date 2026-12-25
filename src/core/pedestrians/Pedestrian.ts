@@ -97,7 +97,11 @@ export class Pedestrian {
   }
 
   private farAway() {
-    return (this.random() < 0.5 ? -1 : 1) * (8 + this.random() * 16);
+    const along = (this.random() < 0.5 ? -1 : 1) * (8 + this.random() * 16);
+    // The pavement ends at the next junction.
+    const { road: { path, links }, metres } = this.crossing;
+    const [back, front] = [metres - links[0].from.reach - 2, path.length - metres - links[0].to.reach - 2];
+    return Math.max(-back, Math.min(front, along));
   }
 
   private come() {

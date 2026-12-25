@@ -1,5 +1,5 @@
 import { covers, type Vehicle } from '../car';
-import { crossingAhead, PRACTICE_TOWN, type Point, type Town } from '../town';
+import { crossingAhead, PRACTICE_TOWN, type CrossingAhead, type Point, type Town } from '../town';
 import { Pedestrian } from './Pedestrian';
 
 /** Half the width of a person */
@@ -9,19 +9,22 @@ const STANDING = 0.3;
 /** People keep this distance in metres to cars that move and to cars that stand. */
 const SPACE = { moving: 1, standing: BODY + 0.1 };
 
+/** A car and the zebra crossing that it will reach next */
+interface Coming {
+  car: Vehicle;
+  ahead: CrossingAhead | null;
+}
+
 /** People step onto the road only when each car stands or can still stop without trouble. */
-function letsPass(car: Vehicle, person: Pedestrian, town: Town) {
-  const ahead = crossingAhead(car, town);
+function letsPass({ car, ahead }: Coming, person: Pedestrian) {
   if (!ahead || ahead.crossing !== person.crossing) return true;
   if (ahead.distance < 0) return false;
   return car.speed < STANDING || ahead.distance - 1 > (car.speed * car.speed) / 6 + car.speed * 0.8;
 }
 
 /** Does this car stand on the zebra? */
-function standsOn(car: Vehicle, person: Pedestrian, town: Town) {
-  const ahead = crossingAhead(car, town);
-  return Math.abs(car.speed) < STANDING && ahead?.crossing === person.crossing && ahead.distance < 0;
-}
+const standsOn = ({ car, ahead }: Coming, person: Pedestrian) =>
+  Math.abs(car.speed) < STANDING && ahead?.crossing === person.crossing && ahead.distance < 0;
 
 /** Is this car in the way of the next step? Walking away from a car is always possible. */
 function blocks(car: Vehicle, person: Pedestrian, next: Point) {
@@ -42,11 +45,12 @@ export class Pedestrians {
   }
 
   update(dt: number, cars: readonly Vehicle[]) {
+    const coming = cars.map((car) => ({ car, ahead: crossingAhead(car, this.town) }));
     for (const person of this.people) {
-      person.zebraIsBlocked = cars.some((car) => standsOn(car, person, this.town));
+      person.zebraIsBlocked = coming.some((c) => standsOn(c, person));
       person.update(
         dt,
-        () => cars.every((car) => letsPass(car, person, this.town)),
+        () => coming.every((c) => letsPass(c, person)),
         (next) => cars.some((car) => blocks(car, person, next)),
       );
     }
@@ -56,7 +60,7 @@ export class Pedestrians {
   distanceToStop(car: Vehicle) {
     const ahead = crossingAhead(car, this.town);
     if (!ahead || ahead.distance < 0) return Infinity;
-    const somebody = this.people.some((p) => p.crossing === ahead.crossing && p.isInWayOf(car.heading));
+    const somebody = this.people.some((p) => p.crossing === ahead.crossing && p.isInWayOf(ahead.heading));
     return somebody ? ahead.distance : Infinity;
   }
 

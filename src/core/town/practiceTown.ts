@@ -96,6 +96,7 @@ function buildings() {
 }
 
 export const PRACTICE_TOWN = new Town({
+  name: 'Practice town',
   network: new Network(nodes(), roads()),
   buildings: buildings(),
   crossings: [

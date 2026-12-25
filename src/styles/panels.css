@@ -28,3 +28,5 @@ dl div { display: grid; grid-template-columns: 5rem 1fr; }
 #faults li { display: grid; padding: 0.6rem 0.8rem; border-radius: 8px; background: #fdf0cc; }
 #faults li.serious { background: #f9d9d9; }
 #faults span { font-size: 0.9rem; }
+.credit { font-size: 0.8rem; }
+.panel .credit a { color: var(--blue); }
