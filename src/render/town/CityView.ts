@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { facesOf, type Barrier, type Box, type Crossing, type Face, type Node, type Point, type Road, type Square, type Town } from '../../core/town';
 import { discard } from '../once';
 import { addBlocks } from './blocks';
+import { addNames } from './names';
 import { addSkyline } from './blocks/skyline';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
@@ -189,6 +190,8 @@ export class CityView implements TownView {
     piece.heads = addStreetLamps(small, part);
     yield;
     addTrees(small, part, piece.distant);
+    yield;
+    addNames(small, part);
     yield;
     piece.windows = yield* addBlocks(group, part);
   }

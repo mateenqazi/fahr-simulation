@@ -23,6 +23,8 @@ export interface Architecture {
   brick?: boolean;
   shop?: boolean;
   tower?: boolean;
+  /** A church or a historic public building: high rooms, tall windows and a large roof */
+  grand?: boolean;
 }
 
 export interface Tower {

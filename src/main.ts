@@ -12,7 +12,7 @@ async function start() {
   const settings = loadSettings();
   openLoading(settings);
   // The picture part is large; the page shows its first text without waiting for it.
-  const [{ View }, town, districts] = await Promise.all([import('./render/View'), loadTown(settings.place), loadDistricts()]);
+  const [{ View }, town, districts] = await Promise.all([import('./render/View'), loadTown(settings.place, settings.street), loadDistricts()]);
   fillPlaces(districts);
   // With ?webgl in the address, the older technique can be tested in a new browser.
   const forceWebGL = new URLSearchParams(location.search).has('webgl');

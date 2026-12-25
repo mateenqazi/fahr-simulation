@@ -16,6 +16,12 @@ export interface Land {
   rings: Point[][];
 }
 
+/** Something with a real name by which people know the area */
+export interface Landmark extends Point {
+  kind: 'church' | 'school' | 'hospital' | 'culture' | 'public' | 'tower' | 'park';
+  name: string;
+}
+
 /** What stands in one square of a large town */
 export interface Square {
   key: string;
@@ -46,6 +52,7 @@ export interface TownDefinition {
   start: { from: number; to: number; along: number };
   squares?: Squares;
   land?: Land[];
+  landmarks?: Landmark[];
   /** Do cars stand on both sides of the one-way streets? */
   hasParkedCars?: boolean;
   /** How many cars drive around */
@@ -68,7 +75,7 @@ function barriersOf(network: Network): Barrier[] {
 /** Metres without parked cars before junctions and zebra crossings, as the law wants it, and the place for one car */
 const FREE = { junction: 6, zebra: 8, start: 11 };
 const PLACE = 6.3;
-/** Metres that buildings reach from their first corner; in Frankfurt, 66 of 122,698 are longer. */
+/** Metres that buildings reach from their first corner; in Frankfurt, 80 of 122,713 are longer. */
 const LONG = 200;
 
 /** A place to drive in. Everything else in the program asks it and knows nothing about its shape. */
@@ -95,10 +102,11 @@ export class Town {
   private readonly solid: (p: Point) => boolean;
   private readonly crossingGrid = new Grid<Crossing>(60);
   private readonly landGrid = new Grid<Land>(500);
+  private readonly landmarkGrid = new Grid<Landmark>(200);
   private readonly parking = new Map<Road, ParkedCar[]>();
   private readonly hasParkedCars: boolean;
 
-  constructor({ name, network, buildings, crossings, start, squares, land = [], hasParkedCars = false, cars = 10, credit = '' }: TownDefinition) {
+  constructor({ name, network, buildings, crossings, start, squares, land = [], landmarks = [], hasParkedCars = false, cars = 10, credit = '' }: TownDefinition) {
     this.name = name;
     this.credit = credit;
     this.land = land;
@@ -114,6 +122,7 @@ export class Town {
       const [xs, zs] = [l.rings[0].map((p) => p.x), l.rings[0].map((p) => p.z)];
       this.landGrid.add(l, [{ x: Math.min(...xs), z: Math.min(...zs) }, { x: Math.max(...xs), z: Math.max(...zs) }]);
     }
+    for (const l of landmarks) this.landmarkGrid.add(l, [l]);
     this.barriers = barriersOf(network);
     this.solid = wallsOf([...buildings, ...this.barriers.map((b) => ({ ...b, depth: 0.3, height: 1, style: 0 }))]);
     const link = network.links.find((l) => l.from.id === start.from && l.to.id === start.to)!;
@@ -142,6 +151,11 @@ export class Town {
   /** Water, forests and parks near a place */
   landNear(p: Point, radius: number): Set<Land> {
     return this.landGrid.near(p, radius);
+  }
+
+  /** Known places around a point */
+  landmarksNear(p: Point, radius: number): Landmark[] {
+    return [...this.landmarkGrid.near(p, radius)].filter((l) => Math.hypot(l.x - p.x, l.z - p.z) < radius);
   }
 
   /** The cars that stand beside this road; always the same ones */

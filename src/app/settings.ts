@@ -1,4 +1,5 @@
 import type { Conditions } from '../core/conditions';
+import { findStreet, streetNames, type Town } from '../core/town';
 import { districtName, FIRST_PLACE } from '../core/town/districtNames';
 import type { MirrorChoice } from '../render/car';
 import type { QualityChoice } from '../render/quality';
@@ -8,6 +9,8 @@ import { PRACTICE } from './towns';
 export interface Settings extends Conditions {
   /** Where one drives: a district of Frankfurt, or `practice`. Another place needs a new start of the page. */
   place: string;
+  /** A street of Frankfurt in which the drive begins; empty for the usual place in the district */
+  street: string;
   quality: QualityChoice;
   /** Tells the driver what to do next */
   hints: 'on' | 'off';
@@ -16,7 +19,7 @@ export interface Settings extends Conditions {
 }
 
 /** The first one is the choice at the beginning. */
-const CHOICES: { [K in keyof Omit<Settings, 'place'>]: readonly Settings[K][] } = {
+const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Settings[K][] } = {
   daytime: ['day', 'evening', 'night'],
   weather: ['clear', 'rain', 'fog'],
   quality: ['auto', 'low', 'medium', 'high'],
@@ -35,7 +38,8 @@ export function loadSettings(): Settings {
   const known = <K extends keyof typeof CHOICES>(key: K) => CHOICES[key].find((c) => c === saved[key]) ?? CHOICES[key][0];
   // Unknown districts are replaced when the list of the districts is there.
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
-  return { place, daytime: known('daytime'), weather: known('weather'), quality: known('quality'), hints: known('hints'), mirrorView: known('mirrorView') };
+  const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
+  return { place, street, daytime: known('daytime'), weather: known('weather'), quality: known('quality'), hints: known('hints'), mirrorView: known('mirrorView') };
 }
 
 /** Writes the districts into the choice of the place. */
@@ -46,24 +50,48 @@ export function fillPlaces(districts: readonly string[]) {
   $('place').replaceChildren(group, new Option('Practice town', PRACTICE));
 }
 
+/** The field for the street helps with the names and says when there is no such street. */
+function connectStreet(town: Town, settings: Settings, save: () => void) {
+  const [field, help] = [$<HTMLInputElement>('street'), $('streetHelp')];
+  $('streetField').toggleAttribute('hidden', settings.place === PRACTICE);
+  // A street from another version of the map
+  if (settings.street && town.start.link.road.name !== settings.street) settings.street = '';
+  field.value = settings.street;
+  $('streetNames').replaceChildren(...streetNames(town.network).map((name) => new Option(name)));
+  field.onchange = () => {
+    const found = findStreet(town.network, field.value);
+    const isKnown = !!found && streetNames(town.network).includes(found);
+    help.textContent = field.value.trim() && !isKnown ? 'This street is not in the game. Please choose one from the list.' : '';
+    if ((field.value.trim() && !isKnown) || (found ?? '') === settings.street) return;
+    settings.street = found ?? '';
+    save();
+  };
+}
+
 /** Connects the choices in the menu with the settings and remembers them. */
-export function connectSettings(onChange: (settings: Settings) => void) {
+export function connectSettings(town: Town, onChange: (settings: Settings) => void) {
   const settings = loadSettings();
+  const save = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(settings));
+    } catch {
+      // Not remembered, but it works for this visit.
+    }
+    onChange(settings);
+  };
   const connect = <K extends keyof Settings>(key: K) => {
     const select = $<HTMLSelectElement>(key);
     if (key === 'place' && !Array.from(select.options).some((o) => o.value === settings.place)) settings.place = FIRST_PLACE;
     select.value = settings[key];
     select.onchange = () => {
       settings[key] = select.value as Settings[K];
-      try {
-        localStorage.setItem(KEY, JSON.stringify(settings));
-      } catch {
-        // Not remembered, but it works for this visit.
-      }
-      onChange(settings);
+      // The street belongs to the place before.
+      if (key === 'place') settings.street = '';
+      save();
     };
   };
   connect('place');
+  connectStreet(town, settings, save);
   connect('daytime');
   connect('weather');
   connect('quality');

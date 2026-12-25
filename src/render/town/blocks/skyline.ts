@@ -8,6 +8,8 @@ import { once } from '../../once';
 import { Surfaces } from './surfaces';
 
 const GLASS = ['#749db7', '#b9c9d0', '#548396', '#d2bdab', '#889eaa', '#738594'];
+/** No camera is ever this high, in metres. The menu shows the town from 66 metres. */
+export const ABOVE_ALL_CAMERAS = 80;
 const metal = new THREE.Color('#bec6c7');
 const slate = new THREE.Color('#49555e');
 
@@ -41,7 +43,8 @@ export function towerGeometry(towers: Tower[]) {
     const scaled = (k: number) => outline.map(p => ({ x: centre.x + (p.x - centre.x) * k, z: centre.z + (p.z - centre.z) * k }));
     const cap = (ring: Point[], bottom: number, top: number, tint = metal) => {
       shell(trim, ring, bottom, top, tint);
-      trim.flat(ring, top, tint);
+      // Nobody can look down on a higher roof.
+      if (top < ABOVE_ALL_CAMERAS) trim.flat(ring, top, tint);
     };
     const mast = (from: number, to: number) => {
       cap(circle(centre, 1.15, 8), from, from + (to - from) * 0.4);

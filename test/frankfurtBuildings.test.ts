@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { Block, CityFiles } from '../src/core/town';
 import { sidesOf } from '../src/render/town/blocks/plan';
 import { drawRoof, roofPlan } from '../src/render/town/blocks/roofs';
-import { towerGeometry } from '../src/render/town/blocks/skyline';
+import { ViewCamera } from '../src/render/ViewCamera';
+import { ABOVE_ALL_CAMERAS, towerGeometry } from '../src/render/town/blocks/skyline';
 import { Surfaces } from '../src/render/town/blocks/surfaces';
 import { frankfurt } from './helpers/city';
 
@@ -60,6 +61,19 @@ describe('Frankfurt roof geometry', () => {
 });
 
 describe('Frankfurt architecture data', () => {
+  it('leaves out only the roofs of towers that no camera can see', () => {
+    const view = new ViewCamera();
+    view.circleTown(3, { x: 0, z: 0 }, 900, true);
+    expect(view.camera.position.y).toBeLessThan(ABOVE_ALL_CAMERAS - 5);
+    const outline = [{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 20, z: 20 }, { x: 0, z: 20 }];
+    const roofs = (height: number) => {
+      const { normal } = towerGeometry([{ crown: 'office', style: 2, height, outline }]).trim.build().attributes;
+      return Array.from({ length: normal.count }, (_, k) => normal.getY(k)).filter((y) => y > 0.9).length;
+    };
+    expect(roofs(70)).toBeGreaterThan(0);
+    expect(roofs(120)).toBe(0);
+  });
+
   it('shares each wall diagonal and keeps the winding of neighbouring roof triangles', () => {
     const faces = new Surfaces();
     const corners = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]];
