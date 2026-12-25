@@ -24,12 +24,17 @@ function againstTraffic(car: CarState, network: Network) {
 export class LaneCheck {
   private wrongTime = 0;
   private againstTime = 0;
+  private wasOnRoad = true;
 
   constructor(private report: ReportFault, private network: Network) {}
 
   update(dt: number, car: CarState) {
-    if (!this.network.onRoad(car)) this.report('offRoad', 6);
-    else if (corners(car).some((p) => !this.network.onRoad(p))) this.report('kerb', 6);
+    const isOnRoad = this.network.onRoad(car);
+    if (isOnRoad) {
+      if (corners(car).some((p) => !this.network.onRoad(p))) this.report('kerb', 6);
+    } else if (this.wasOnRoad) this.report('offRoad', 6);
+    // A car that stays beside the road has left it only once.
+    this.wasOnRoad = isOnRoad;
 
     this.wrongTime = onWrongSide(car, this.network) ? this.wrongTime + dt : 0;
     if (this.wrongTime > 2) this.report('wrongSide', 8);

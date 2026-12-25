@@ -41,12 +41,19 @@ dl div { display: grid; grid-template-columns: 5rem 1fr; }
 }
 #faults .serious button { background: #f9d9d9; }
 #faults button[aria-pressed='true'] { border-color: var(--blue); }
+/* Inside of the button, because the list cuts off what is outside of it, and dark enough for the pale colours */
+#faults button:focus-visible { outline-color: #8a5a00; outline-offset: -5px; }
 #faults i { grid-row: 1 / 3; display: grid; place-items: center; min-width: 1.7rem; height: 1.7rem; border-radius: 999px; background: #8a5a00; color: #fff; font: 700 0.85rem system-ui; }
 #faults .serious i { background: var(--red); }
 #faults span { font-size: 0.9rem; }
 
 /* The result on the left, the map on the right */
-#report { width: min(66rem, calc(100vw - 2rem)); grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.6fr); gap: 1.75rem; align-items: start; }
+#report {
+  /* The upper edge stays where it is when the explanation appears: nothing may move under the mouse. */
+  --top: max(1rem, (100vh - 44rem) / 2);
+  top: var(--top); transform: translateX(-50%); max-height: calc(100vh - var(--top) - 1rem);
+  width: min(66rem, calc(100vw - 2rem)); grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.6fr); gap: 1.75rem; align-items: start;
+}
 #result, #replay { display: grid; gap: 0.9rem; align-content: start; }
 #faults { max-height: min(24rem, 45vh); overflow: auto; }
 #verdictEn:empty { display: none; }
@@ -62,7 +69,7 @@ dl div { display: grid; grid-template-columns: 5rem 1fr; }
 #explain div:last-child dt { color: #1b7a3d; }
 .overview #replayButtons, .overview #explain { display: none; }
 @media (max-width: 860px) {
-  #report { grid-template-columns: minmax(0, 1fr); }
+  #report { --top: 1rem; grid-template-columns: minmax(0, 1fr); }
   #explain dl { grid-template-columns: 1fr; }
 }
 .credit { font-size: 0.8rem; }

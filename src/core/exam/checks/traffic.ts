@@ -36,7 +36,7 @@ export class TrafficCheck {
     if (!me) return;
     // Who drives through a red light gets that fault, not this one.
     if (isRed(me, time)) return;
-    const ignored = others.some((other) => {
+    const ignored = others.filter((other) => {
       const o = other.approach;
       if (!sameNode(me, o) || sameSide(me, o) || !waysMeet(me, o) || !mustGiveWay(me, o)) return false;
       if (o.speed <= 2 || !arrivesWithin(o, TOO_CLOSE_SECONDS)) return false;
@@ -45,7 +45,9 @@ export class TrafficCheck {
       // Who is almost out of the junction is not in anybody's way.
       return !other.isInJunction || meetsRest(me, other.wayAfter(TO_REACH_SECONDS));
     });
-    if (ignored) this.report('giveWay', 3);
+    // The one that arrives first is the one to show.
+    const [first] = ignored.sort((a, b) => a.approach.distance - b.approach.distance);
+    if (first) this.report('giveWay', 3, { car: first });
   }
 
   private checkDistance(dt: number, car: CarState, others: readonly TrafficCar[]) {

@@ -1,4 +1,4 @@
-import type { Block, Land, Point, Town } from '../core/town';
+import { isNear, type Block, type Land, type Point, type Town } from '../core/town';
 
 type Context = CanvasRenderingContext2D;
 
@@ -43,10 +43,10 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
     c.fillRect(-b.width / 2, -b.depth / 2, b.width, b.depth);
     c.restore();
   }
-  for (const { outline } of blocks) {
-    if (Math.abs(outline[0].x - at.x) > reach || Math.abs(outline[0].z - at.z) > reach) continue;
+  for (const block of blocks) {
+    if (!isNear(block, at, reach)) continue;
     c.beginPath();
-    for (const { x, z } of outline) c.lineTo(x, z);
+    for (const { x, z } of block.outline) c.lineTo(x, z);
     c.fill();
   }
   const roads = [...town.network.roadsNear(at, reach)];
