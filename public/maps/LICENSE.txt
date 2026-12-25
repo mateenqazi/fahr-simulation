@@ -3,6 +3,11 @@ Frankfurt am Main map data for Fahrsimulation
 Contains information from OpenStreetMap, © OpenStreetMap contributors.
 https://www.openstreetmap.org/copyright
 
+Selected building and roof heights are derived from the Hessen INSPIRE
+3D building survey (LoD2) by the Hessisches Landesamt für Bodenmanagement
+und Geoinformation, under Datenlizenz Deutschland – Zero – Version 2.0.
+https://www.govdata.de/dl-de/zero-2-0
+
 The Frankfurt database in frankfurt/ is a derivative database made
 available under the Open Database License (ODbL) 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/

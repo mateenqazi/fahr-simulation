@@ -25,8 +25,9 @@ describe('Frankfurt roof geometry', () => {
       for (const geometry of roof({ ...house, roof: form })) {
         for (const attribute of Object.values(geometry.attributes)) expect(attribute.array.every(Number.isFinite)).toBe(true);
         const p = geometry.attributes.position;
-        for (let i = 0; i < p.count; i += 3) {
-          const [a, b, c] = [i, i + 1, i + 2].map(n => new THREE.Vector3().fromBufferAttribute(p, n));
+        const index = geometry.getIndex();
+        for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+          const [a, b, c] = [i, i + 1, i + 2].map(n => new THREE.Vector3().fromBufferAttribute(p, index?.getX(n) ?? n));
           peak = Math.max(peak, a.y, b.y, c.y);
           const normal = b.sub(a).cross(c.sub(a));
           expect(normal.y).toBeGreaterThanOrEqual(-1e-6);
@@ -72,6 +73,35 @@ describe('Frankfurt architecture data', () => {
     expect(roofs(70)).toBeGreaterThan(0);
     expect(roofs(120)).toBe(0);
   });
+
+  it('shares each wall diagonal and keeps the winding of neighbouring roof triangles', () => {
+    const faces = new Surfaces();
+    const corners = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]];
+    const uv = corners.map(p => p.slice(0, 2));
+    const normal = [0, 0, 1];
+    const paint = new THREE.Color('white');
+    faces.triangle(corners.slice(0, 3), uv.slice(0, 3), normal, paint);
+    faces.quad(corners, uv, normal, paint);
+    faces.triangle(corners.slice(1), uv.slice(1), normal, paint);
+    const geometry = faces.build();
+    expect(geometry.attributes.position.count).toBe(10);
+    expect(Array.from(geometry.index!.array)).toEqual([0, 1, 2, 3, 4, 5, 3, 5, 6, 7, 8, 9]);
+  });
+
+  it('grounds every tower on its mapped corners, including the Europaturm pedestal', () => {
+    for (const tower of frankfurt().squares!.skyline!) {
+      const { glass, trim } = towerGeometry([tower]);
+      const body = tower.crown === 'europa' ? trim : glass;
+      const positions = body.build().attributes.position;
+      const base = new Set<string>();
+      for (let i = 0; i < positions.count; i++) {
+        if (positions.getY(i) === 0) base.add(`${positions.getX(i)},${positions.getZ(i)}`);
+      }
+      const corners = tower.outline.map(p => `${Math.fround(p.x)},${Math.fround(p.z)}`);
+      expect(base).toEqual(new Set(corners));
+    }
+  });
+
   it('pairs each skyline mesh with one collision footprint and keeps the skyline compact', async () => {
     const town = frankfurt();
     const towers = town.squares!.skyline!;
@@ -96,7 +126,9 @@ describe('Frankfurt architecture data', () => {
     for (const batch of [glass, trim]) {
       const geometry = batch.build();
       for (const a of Object.values(geometry.attributes)) expect(a.array.every(Number.isFinite)).toBe(true);
-      expect(geometry.attributes.position.count).toBeLessThan(40000);
+      const count = geometry.attributes.position.count;
+      expect(geometry.index?.array.every(i => i < count)).toBe(true);
+      expect(count).toBeLessThan(40000);
     }
   });
 });

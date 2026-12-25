@@ -20,7 +20,7 @@ async function draw(name,eye,target,daytime='day',weather='clear') {
   cam.position.set(...eye);cam.lookAt(...target);
   await town.loadAround(cam.position,720)
   view.update(0,eye[0],eye[2]);view.finish();view.update(0,eye[0],eye[2])
-  sky.show({daytime,weather});sky.follow(cam,eye[1]>40 ? {x,z} : null);renderer.toneMappingExposure=sky.look.exposure;
+  sky.show({daytime,weather});sky.follow(cam,eye[1]>40 ? town.start : null);renderer.toneMappingExposure=sky.look.exposure;
   await renderer.compileAsync(scene,cam);renderer.render(scene,cam)
   document.querySelector('span').textContent=name+' '+renderer.info.render.drawCalls+' draws';
 }
