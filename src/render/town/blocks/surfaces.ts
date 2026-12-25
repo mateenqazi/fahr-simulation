@@ -7,19 +7,28 @@ export class Surfaces {
   private readonly normal: number[] = [];
   private readonly uv: number[] = [];
   private readonly color: number[] = [];
+  private readonly indices: number[] = [];
 
-  triangle(points: number[][], uvs: number[][], [nx, ny, nz]: number[], { r, g, b }: THREE.Color) {
+  private vertices(points: number[][], uvs: number[][], [nx, ny, nz]: number[], { r, g, b }: THREE.Color) {
+    const start = this.position.length / 3;
     points.forEach((p, k) => {
       this.position.push(p[0], p[1], p[2]);
       this.normal.push(nx, ny, nz);
       this.uv.push(uvs[k][0], uvs[k][1]);
       this.color.push(r, g, b);
     });
+    return start;
   }
 
-  quad(p: number[][], uvs: number[][], normal: number[], paint: THREE.Color) {
-    this.triangle([p[0], p[1], p[2]], [uvs[0], uvs[1], uvs[2]], normal, paint);
-    this.triangle([p[0], p[2], p[3]], [uvs[0], uvs[2], uvs[3]], normal, paint);
+  triangle(points: number[][], uvs: number[][], normal: number[], paint: THREE.Color) {
+    const a = this.vertices(points, uvs, normal, paint);
+    this.indices.push(a, a + 1, a + 2);
+  }
+
+  /** Share the diagonal within one face. Adjacent walls still have separate normals and UVs. */
+  quad(points: number[][], uvs: number[][], normal: number[], paint: THREE.Color) {
+    const a = this.vertices(points, uvs, normal, paint);
+    this.indices.push(a, a + 1, a + 2, a, a + 2, a + 3);
   }
 
   /** A flat shape that looks up */
@@ -56,6 +65,7 @@ export class Surfaces {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.color, 3));
+    if (this.indices.length > this.position.length / 3) g.setIndex(this.indices);
     return g;
   }
 }
