@@ -21,6 +21,19 @@ export interface Block {
   style: number;
 }
 
+const boxes = new WeakMap<Block, readonly [left: number, right: number, top: number, bottom: number]>();
+
+/** Does any part of this building lie in the square that reaches `radius` metres around a place? */
+export function isNear(block: Block, p: Point, radius: number) {
+  let box = boxes.get(block);
+  if (!box) {
+    const [xs, zs] = [block.outline.map((c) => c.x), block.outline.map((c) => c.z)];
+    boxes.set(block, (box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]));
+  }
+  const [left, right, top, bottom] = box;
+  return left < p.x + radius && right > p.x - radius && top < p.z + radius && bottom > p.z - radius;
+}
+
 export function isInside(p: Point, shape: readonly Point[]) {
   let inside = false;
   for (let k = 0, m = shape.length - 1; k < shape.length; m = k++) {

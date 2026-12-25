@@ -38,7 +38,7 @@ export class Observation {
   judge(time: number, side: Exclude<Side, 0>) {
     const mirror = this.verdict('mirror', time, VALID.mirror);
     if (mirror === 'missing') this.report('mirror');
-    if (mirror === 'early') this.report('mirrorEarly');
+    if (mirror === 'early') this.report('mirrorEarly', 0, { looked: this.before.get('mirror') });
     if (mirror === 'late') this.report('mirrorLate');
 
     const [right, wrong]: Glance[] = side < 0 ? ['left', 'right'] : ['right', 'left'];
@@ -46,7 +46,7 @@ export class Observation {
     if (shoulder === 'ok') return;
     if (this.verdict(wrong, time, VALID.shoulder) === 'ok') this.report('shoulderWrong');
     else if (shoulder === 'late') this.report('shoulderLate');
-    else if (shoulder === 'early') this.report('shoulderEarly');
+    else if (shoulder === 'early') this.report('shoulderEarly', 0, { looked: this.before.get(right) });
     else this.report('shoulder');
   }
 

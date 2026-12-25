@@ -9,6 +9,8 @@ import { Traffic, type Player } from '../core/traffic';
 import { Indicator } from './Indicator';
 
 const STEP = 1 / 120;
+/** Slower than this in m/s, a car leans against something, but does not crash into it. */
+const CRASH_FROM = 0.3;
 
 /** One drive from start to result: the car, its indicator, the others on the road and the exam. */
 export class Drive {
@@ -67,11 +69,11 @@ export class Drive {
 
   private move(pedals: Pedals) {
     const before = { ...this.car };
-    if (stepCar(this.car, pedals, STEP, this.grip, this.town)) this.exam.crash();
+    if (stepCar(this.car, pedals, STEP, this.grip, this.town) && Math.abs(before.speed) > CRASH_FROM) this.exam.crash();
     const touched = touching(this.car, this.traffic, this.pedestrians);
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
-    if (Math.abs(this.car.speed) > 0.3) this.exam.crash(touched.kind);
+    if (Math.abs(this.car.speed) > CRASH_FROM) this.exam.crash(touched.kind);
     Object.assign(this.car, before, { speed: 0 });
   }
 }

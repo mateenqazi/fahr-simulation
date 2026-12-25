@@ -8,8 +8,10 @@ import type { Driver, Side } from './types';
 const EVERY = 0.1;
 const BEFORE = 8;
 const AFTER = 2;
-/** Some drivers wait long in a junction before they turn: seconds that are kept for them */
+/** Some drivers wait long, in a junction or after a look that came too early: seconds that are kept for them */
 const LONGEST = 60;
+/** Seconds before the end of such a look at which the scene begins */
+const BEFORE_LOOK = 1.5;
 /** Metres between two points of the whole way */
 const STEP = 4;
 /** Cars and people farther away than this do not matter for a fault. */
@@ -40,6 +42,8 @@ export class Recorder {
   readonly track: Point[] = [];
   readonly scenes = new Map<Fault, Frame[]>();
   private recent: Frame[] = [];
+  /** The cars at the last moment, in the order of their numbers */
+  private cars: readonly TrafficCar[] = [];
   /** The faults whose seconds afterwards are still missing */
   private open: Fault[] = [];
   private wait = 0;
@@ -48,6 +52,7 @@ export class Recorder {
   private mirror = false;
 
   update(dt: number, time: number, car: CarState, driver: Driver, cars: readonly TrafficCar[], people: readonly Point[]) {
+    this.cars = cars;
     const last = this.track.at(-1);
     if (!last || Math.hypot(car.x - last.x, car.z - last.z) >= STEP) this.track.push({ x: car.x, z: car.z });
     this.look = driver.look || this.look;
@@ -72,9 +77,17 @@ export class Recorder {
     });
   }
 
-  /** `moment` is the time at which the fault really happened; some are only noticed later. */
-  mark(fault: Fault, moment: number) {
-    this.scenes.set(fault, this.recent.filter((f) => f.time >= moment - BEFORE));
+  /** The number of a car in the frames */
+  numberOf(car: TrafficCar) {
+    const n = this.cars.indexOf(car);
+    return n < 0 ? undefined : n;
+  }
+
+  /** Keeps the seconds before the fault. A look that came too early has to be among them. */
+  mark(fault: Fault) {
+    const { place, looked = Infinity } = fault;
+    const from = Math.min(place.time - BEFORE, looked - BEFORE_LOOK);
+    this.scenes.set(fault, this.recent.filter((f) => f.time >= from));
     this.open.push(fault);
   }
 }
