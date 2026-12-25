@@ -32,6 +32,10 @@ export interface Others {
   behind?: number;
 }
 
+/** What takes long before the first picture. The work waits for the answer, so that the page can show the step. */
+export type PrepareStep = 'cars' | 'streets' | 'materials' | 'mirrors';
+export type OnStep = (step: PrepareStep) => Promise<void> | void;
+
 /** Draws the town and the car. The app does not need to know three.js. */
 export class View {
   readonly camera = new ViewCamera();
@@ -79,12 +83,14 @@ export class View {
   }
 
   /** Uses WebGPU where the browser has it, otherwise WebGL 2. */
-  static async create(canvas: HTMLCanvasElement, forceWebGL = false, town: Town = PRACTICE_TOWN) {
+  static async create(canvas: HTMLCanvasElement, forceWebGL = false, town: Town = PRACTICE_TOWN, onStep: OnStep = () => {}) {
+    await onStep('cars');
     // From 5 centimetres to 900 metres: only the reversed depth is exact enough, so that far walls and roofs do not flicker.
     const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, reversedDepthBuffer: true });
     await renderer.init();
     const load = modelLoader(renderer);
     const [cars, people] = await Promise.all([loadCars(load), loadPeople(load)]);
+    await onStep('streets');
     return new View(renderer, cars, people, town);
   }
 
@@ -93,10 +99,10 @@ export class View {
   }
 
   /**
-   * Draws everything once behind the loading text. The graphics card prepares each material
+   * Draws everything once behind the loading screen. The graphics card prepares each material
    * when it sees it first; without this, the start of a drive would freeze for seconds.
    */
-  async prepare(car: CarState, info: DashInfo, others: Others) {
+  async prepare(car: CarState, info: DashInfo, others: Others, onStep: OnStep = () => {}) {
     this.isReady = true;
     const lights = { braking: false, signal: 0, blink: false, head: true };
     const rain = this.rain.visible;
@@ -112,6 +118,7 @@ export class View {
     this.streets.finish();
     this.showParked(car.x, car.z);
     this.sky.follow(this.camera.camera);
+    await onStep('materials');
 
     // Also what lies outside the view; many materials at the same time are much faster than one by one.
     const culled: THREE.Object3D[] = [];
@@ -130,6 +137,7 @@ export class View {
     this.entry.group.visible = false;
     // This picture shows a mirror: it must not be in sight while the mirrors are drawn.
     this.player.mirrorView.group.visible = false;
+    await onStep('mirrors');
     await this.player.mirrors.prepare(this.renderer, this.scene);
     this.player.mirrorView.group.visible = true;
     this.plain.render();

@@ -93,6 +93,9 @@ the time (day, evening, night), the weather (clear, rain, fog) and the graphics.
 lowers or raises the quality by itself; it raises it only while the car stands. In rain, the tyres hold less:
 braking takes about 60% longer, and ABS works earlier.
 
+While the town is built, a small red car drives through Frankfurt, a traffic light and a bar show the progress,
+and tips explain German traffic rules (`src/app/loading.ts`, `src/styles/loading`).
+
 ## Not in it yet
 
 Real roundabouts, streets with more than two lanes for each direction, motorways, bridges with a height, trams, overtaking on streets with one lane, and parking.
