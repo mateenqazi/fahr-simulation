@@ -51,7 +51,7 @@ describe('the whole city of Frankfurt', () => {
       expect(start.link.closed).toBe(false);
       expect(network.onRoad(start)).toBe(true);
     }
-  }, 180000);
+  });
 
   it('keeps the prohibited left into Siesmayerstraße out of directions and reports the turn', () => {
     const incoming = network.links.find((l) => !l.closed && l.road.name === 'Bockenheimer Landstraße' &&
@@ -134,7 +134,7 @@ describe('the whole city of Frankfurt', () => {
     const before = [...town.loaded.keys()];
     await town.loadAround({ x: town.start.x + 5000, z: town.start.z }, 500);
     expect(before.some((key) => town.loaded.has(key))).toBe(false);
-  }, 180000);
+  });
 
   for (const [seed, name] of [[1, 'Westend Süd'], [2, 'Innenstadt'], [3, 'Bornheim'], [4, 'Sachsenhausen'], [5, 'Höchst'], [6, 'Gallus']] as const)
     it(`has traffic without crashes or jams in ${name}`, () => {
@@ -166,5 +166,5 @@ describe('the whole city of Frankfurt', () => {
       expect(way / traffic.cars.length).toBeGreaterThan(800);
       // They stay around the driver.
       for (const car of traffic.cars) expect(Math.hypot(car.x - here.start.x, car.z - here.start.z)).toBeLessThan(560);
-    }, 180000);
+    });
 });

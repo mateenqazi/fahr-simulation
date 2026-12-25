@@ -68,7 +68,7 @@ describe('traffic', () => {
       expect(longest, `seed ${seed}`).toBeLessThan(60);
       expect(way / traffic.cars.length).toBeGreaterThan(2500);
     }
-  }, 180000);
+  });
   it('never enters a junction on red', () => {
     let entered = 0;
     for (let seed = 1; seed <= 6; seed++) {
@@ -89,5 +89,5 @@ describe('traffic', () => {
       }
     }
     expect(entered).toBeGreaterThan(200);
-  }, 180000);
+  });
 });

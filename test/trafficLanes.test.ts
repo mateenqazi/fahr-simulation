@@ -51,7 +51,7 @@ describe('other cars on large streets', () => {
       }
       expect(sides.left).toBeGreaterThan(5);
       expect(sides.right).toBeGreaterThan(5);
-    }, 180000);
+    });
 
   it('drive around somebody who stands in the lane', () => {
     for (let seed = 1; seed <= 20; seed++)
@@ -64,7 +64,7 @@ describe('other cars on large streets', () => {
         }
         for (const other of traffic.cars) expect(network.linkOf(other, other.heading).link === WIDE && WIDE.path.project(other).along < 150, `seed ${seed}, lane ${lane}`).toBe(false);
       }
-  }, 180000);
+  });
 
   it('stay behind somebody in a street with one lane', () => {
     for (let seed = 1; seed <= 10; seed++) {
@@ -77,7 +77,7 @@ describe('other cars on large streets', () => {
         expect(along).toBeLessThan(130);
       }
     }
-  }, 180000);
+  });
 });
 
 describe('a person in this traffic', () => {
@@ -122,7 +122,7 @@ describe('a person in this traffic', () => {
       }
     // It does happen that somebody changes into the lane in front.
     expect(before).toBeGreaterThan(10);
-  }, 180000);
+  });
 
   it('goes first when both want to go to the same side', () => {
     /** How many of 40 faster cars pass a slow person who drives in front of them? */
@@ -143,7 +143,7 @@ describe('a person in this traffic', () => {
     };
     expect(passing(0)).toBeGreaterThan(20);
     expect(passing(-1)).toBe(0);
-  }, 180000);
+  });
 
   describe('is let in', () => {
     const [CALM, HASTY] = [0.85, 0.95];

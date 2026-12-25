@@ -63,7 +63,7 @@ describe('a careful driver', () => {
     for (const conditions of weathers)
       for (let seed = 1; seed <= 8; seed++)
         expect({ conditions, ...driveInTraffic(seed, {}, conditions) }).toEqual({ conditions, seed, faults: [], finished: true, passed: 8 });
-  }, 180000);
+  });
   it('gets faults without lights and wipers', () => {
     const { faults } = driveInTraffic(2, { equipment: false }, weathers[0]);
     expect(faults).toContain('lights');

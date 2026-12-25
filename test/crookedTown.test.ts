@@ -33,7 +33,7 @@ describe('a town without a grid', () => {
       }
       expect(way / traffic.cars.length, `seed ${seed}`).toBeGreaterThan(1500);
     }
-  }, 180000);
+  });
 
   const drive = (seed: number, habits: Partial<Habits> = {}) =>
     driveExam(
@@ -46,12 +46,12 @@ describe('a town without a grid', () => {
       const exam = drive(seed);
       expect({ seed, faults: exam.faults.map((f) => f.id), passed: !!exam.passed }).toEqual({ seed, faults: [], passed: true });
     }
-  }, 180000);
+  });
 
   it('finds the faults of a careless driver', () => {
     const faults = (habits: Partial<Habits>) => new Set(Array.from({ length: 6 }, (_, seed) => drive(seed, habits).faults.map((f) => f.id)).flat());
     expect(faults({ signal: false })).toContain('signal');
     expect(faults({ look: false })).toContain('shoulder');
     expect(faults({ stop: false })).toContain('stop');
-  }, 180000);
+  });
 });

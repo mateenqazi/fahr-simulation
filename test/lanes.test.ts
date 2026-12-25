@@ -113,7 +113,7 @@ describe('two lanes with traffic', () => {
       }
       // Cars really use both lanes next to each other.
       expect(beside).toBeGreaterThan(20);
-    }, 180000);
+    });
 
   const drive = (seed: number, habits: Partial<Habits> = {}, watch?: (exam: Exam) => void) => {
     const exam = new Exam('exam', seeded(seed), undefined, town);
@@ -130,13 +130,13 @@ describe('two lanes with traffic', () => {
       expect({ seed, faults: exam.faults.map((f) => f.id), finished: exam.finished }).toEqual({ seed, faults: [], finished: true });
     }
     expect(changes).toBeGreaterThan(15);
-  }, 180000);
+  });
   it('finds the faults of careless drivers', () => {
     const faults = (habits: Partial<Habits>) => new Set(Array.from({ length: 10 }, (_, seed) => drive(seed, habits).faults.map((f) => f.id)).flat());
     expect(faults({ look: false })).toContain('laneShoulder');
     expect(faults({ mirror: false })).toContain('laneMirror');
     expect(faults({ signal: false })).toContain('laneSignal');
-  }, 180000);
+  });
 
   it('leads into the right lane with its hints', () => {
     const given = new Set<Advice>();
@@ -150,5 +150,5 @@ describe('two lanes with traffic', () => {
         };
       });
     for (const advice of ['changeLeft', 'changeRight', 'signalLeft', 'signalRight', 'lookLeft', 'mirror'] as const) expect(given).toContain(advice);
-  }, 180000);
+  });
 });
