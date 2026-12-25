@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { buildWindscreen } from '../windscreen';
 import { buildDashboard, CLUSTER_AT, NAVIGATION_AT } from './Dashboard';
 import type { DashInfo } from './info';
+import { buildIgnition } from './Ignition';
 import { InstrumentCluster } from './InstrumentCluster';
 import { Parts } from './InteriorMaterials';
 import { NavigationScreen } from './NavigationScreen';
@@ -12,7 +13,7 @@ export type { DashInfo };
 /** Steering wheel turns for one turn of the front wheels */
 const WHEEL_RATIO = 7;
 /** The middle of the steering wheel */
-export const HUB = new THREE.Vector3(-0.37, 0.9, -0.29);
+const HUB = new THREE.Vector3(-0.37, 0.891, -0.312);
 
 /** The levers behind the steering wheel */
 function buildStalk(side: number) {
@@ -27,6 +28,7 @@ function buildStalk(side: number) {
 export function buildCockpit() {
   const group = new THREE.Group();
   const dashboard = buildDashboard();
+  const ignition = buildIgnition();
   const cluster = new InstrumentCluster();
   cluster.group.position.set(CLUSTER_AT.x, CLUSTER_AT.y, CLUSTER_AT.z);
   cluster.group.rotation.x = CLUSTER_AT.tilt;
@@ -37,24 +39,25 @@ export function buildCockpit() {
 
   const column = new THREE.Group();
   column.position.copy(HUB);
-  column.rotation.x = -0.42;
+  column.rotation.x = -0.34;
   const wheel = buildSteeringWheel();
   const [signalStalk, wiperStalk] = [buildStalk(-1), buildStalk(1)];
   const cover = new Parts().add('plastic', '#17191b', new THREE.CylinderGeometry(0.045, 0.058, 0.2, 28).rotateX(Math.PI / 2).translate(0, -0.01, -0.125)).build();
   column.add(wheel, signalStalk, wiperStalk, cover);
 
   const windscreen = buildWindscreen();
-  group.add(dashboard.group, cluster.group, navigation.mesh, column, windscreen.group);
+  group.add(ignition.group, dashboard.group, cluster.group, navigation.mesh, column, windscreen.group);
 
   return {
-    group,
+    group, wheel,
     update(info: DashInfo, steer: number, dt: number) {
       wheel.rotation.z = -steer * WHEEL_RATIO;
       signalStalk.rotation.z += (info.signal * 0.16 - signalStalk.rotation.z) * Math.min(1, dt * 14);
       wiperStalk.rotation.z = info.wipers ? -0.14 : 0;
-      dashboard.showHandbrake(info.handbrake);
+      ignition.update(info.entry);
+      dashboard.showHandbrake(info.handbrake && (!info.entry || info.entry.power > 0));
       windscreen.update(info.weather === 'rain', info.wipers);
-      // The needles move in every picture; texts and map decide themselves when they have something new.
+      // The displays update independently of the wheel and stalks.
       cluster.update(dt, info);
       navigation.update(dt, info);
     },

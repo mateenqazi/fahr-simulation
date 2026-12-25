@@ -1,8 +1,10 @@
+import type { Entry } from '../../../core/entry';
 import type { Daytime, Weather } from '../../../core/conditions';
 import type { Point, Town, Turn } from '../../../core/town';
 
 /** Everything that the displays of the car show. */
 export interface DashInfo {
+  entry?: Entry;
   /** For the map */
   town: Town;
   /** The way ahead, for the map */

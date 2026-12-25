@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { plate, roundedShape } from '../../geometry';
+import { roundedShape } from '../../geometry';
 import { canvasTexture } from '../../materials';
+import { BRONZE, pad } from './Cabin';
 import { labelMaterial } from './InteriorLighting';
 import { contactShadows, Parts } from './InteriorMaterials';
 
@@ -61,37 +62,17 @@ export function buildKeys(keys: Key[], height = 0.0028) {
   return group;
 }
 
-/** A double triangle with a line: the next (1) or the previous (-1) song */
-const skip = (side: 1 | -1): Draw => (c) => {
-  for (const x of [-22, 4]) {
-    c.beginPath();
-    c.moveTo(side * (x - 8), -22);
-    c.lineTo(side * (x + 18), 0);
-    c.lineTo(side * (x - 8), 22);
-    c.fill();
-  }
-  c.fillRect(side > 0 ? 24 : -32, -22, 8, 44);
-};
-
-const PANEL = { x: 0.113, y: 0.002, w: 0.07, h: 0.043 };
-
-/** Two panels with four keys each, sunk into the spokes */
+// Smooth thumb rollers sit beside the backlit switches.
 export function buildSteeringButtons(z: number) {
-  const group = new THREE.Group();
-  const panels = new Parts();
-  const keys: Key[] = [];
-  const labels: Record<string, (string | Draw)[]> = { left: ['RES', '+', 'SET', '−'], right: ['VOL +', skip(1), 'VOL −', skip(-1)] };
-  const around: THREE.BufferGeometry[] = [];
-  for (const [side, s] of [['left', -1], ['right', 1]] as const) {
-    panels.add('gloss', '#0a0b0c', plate(PANEL.w, PANEL.h, 0.009).translate(s * PANEL.x, PANEL.y, z));
-    const ring = roundedShape(PANEL.w + 0.004, PANEL.h + 0.004, 0.011);
-    ring.holes.push(new THREE.Path(roundedShape(PANEL.w, PANEL.h, 0.009).getPoints(6)));
-    // The edge stands higher than the panel: it looks sunk.
-    panels.add('chrome', '#8f959a', new THREE.ExtrudeGeometry(ring, { depth: 0.0012, bevelEnabled: false, curveSegments: 6 }).translate(s * PANEL.x, PANEL.y, z));
-    around.push(new THREE.PlaneGeometry(PANEL.w * 1.22, PANEL.h * 1.35).translate(s * PANEL.x, PANEL.y - 0.001, z - 0.0004));
-    labels[side].forEach((label, n) =>
-      keys.push({ label, x: s * PANEL.x + (n % 2 ? 0.0165 : -0.0165), y: PANEL.y + (n < 2 ? 0.0098 : -0.0098), z: z + 0.0002, w: 0.031, h: 0.0175 }));
+  const panels = new Parts(), keys: Key[] = [];
+  for (const s of [-1, 1]) {
+    panels.add('gloss', '#0d1318', pad(0.08, 0.043, 0.009, 0.004).translate(s * 0.107, 0, z));
+    panels.add('aluminium', BRONZE, new THREE.CylinderGeometry(0.0075, 0.0075, 0.024, 24)
+      .rotateZ(Math.PI / 2).translate(s * 0.126, 0, z + 0.005));
+    const labels = s < 0 ? ['SET', 'RES'] : ['+', '−'];
+    labels.forEach((label, i) => keys.push({ label, x: s * 0.091, y: 0.0095 - i * 0.019, z: z + 0.0045, w: 0.032, h: 0.016 }));
   }
-  group.add(contactShadows(around, 0.6), panels.build(), buildKeys(keys));
+  const group = panels.build();
+  group.add(buildKeys(keys));
   return group;
 }

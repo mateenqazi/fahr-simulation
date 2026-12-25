@@ -17,7 +17,6 @@ export class Hud {
   private notes: { item: HTMLElement; left: number }[] = [];
   private hint: Advice | null = null;
   private hintFor = 0;
-  private place = '';
 
   constructor(private onFault: () => void) {}
 
@@ -29,21 +28,14 @@ export class Hud {
   }
 
   update(dt: number, drive: Drive, driver: Driver, withHints: boolean) {
+    // Keep the glass clear throughout a mirror or shoulder check.
+    $('hint').classList.toggle('glancing', driver.mirror || !!driver.look);
     this.showDashboard(drive);
     this.showExaminer(drive.exam);
     this.showFaults(dt, drive.exam.faults);
     this.hintFor += dt;
     if (this.hintFor < HINT_SECONDS) return;
     this.showHint(withHints ? adviceFor(drive.exam, drive.car, driver, drive.pedestrians, drive.traffic.cars) : null);
-  }
-
-  /** Keeps the small dashboard on the steering wheel. When the wheel is out of sight, it goes to the lower edge. */
-  placeOnWheel(hub: { x: number; y: number } | null) {
-    const { x, y } = hub ?? { x: 0.5, y: 0.91 };
-    const place = `translate(${(x * 100).toFixed(2)}vw, ${(Math.min(y, 0.94) * 100).toFixed(2)}vh) translate(-50%, -50%)`;
-    if (place === this.place) return;
-    this.place = place;
-    $('dash').style.transform = place;
   }
 
   private showDashboard({ car, indicator, lights, town, wipers }: Drive) {

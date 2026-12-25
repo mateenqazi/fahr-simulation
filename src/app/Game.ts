@@ -1,4 +1,5 @@
 import { engineSound, quiet, rainSound, speak, startSound, warn } from '../audio';
+import { entryAt } from '../core/entry';
 import { EXAM_JUNCTIONS, MAX_MINOR, routeAhead, type Mode, type Plan } from '../core/exam';
 import type { CarLights, DashInfo } from '../render/car';
 import { exitsByLane, turnsOfLane, type Town } from '../core/town';
@@ -14,7 +15,7 @@ import { connectSettings, type Settings } from './settings';
 const lanesOf = ({ link, exit }: Plan) =>
   exitsByLane(link).map((exits, lane) => ({ turns: turnsOfLane(link, lane), fits: exits.includes(exit) })).reverse();
 
-type Screen = 'menu' | 'drive' | 'pause' | 'report';
+type Screen = 'menu' | 'entry' | 'drive' | 'pause' | 'report';
 
 /** Connects everything: screens, keys, the drive, the picture and the sound. */
 export class Game {
@@ -23,6 +24,8 @@ export class Game {
   private readonly hud = new Hud(warn);
   private readonly report = new Report();
   private readonly controls = new Controls(() => this.screen === 'drive', (action) => this.act(action));
+  private entryTime = 0;
+  private pausedFrom: 'entry' | 'drive' = 'drive';
   private last = performance.now() / 1000;
 
   private readonly settings: Settings;
@@ -40,8 +43,17 @@ export class Game {
       view.setQuality(s.quality);
       view.setMirrorView(s.mirrorView);
     });
-    addEventListener('keydown', (e) => e.code === 'Escape' && this.togglePause());
-    addEventListener('blur', () => this.screen === 'drive' && this.show('pause'));
+    addEventListener('keydown', (e) => {
+      if (e.repeat || e.metaKey || e.ctrlKey) return;
+      if (e.code === 'Escape') this.togglePause();
+      if (this.screen === 'entry' && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        this.beginDriving();
+      }
+    });
+    addEventListener('blur', () => {
+      if (this.screen === 'drive' || this.screen === 'entry') this.togglePause();
+    });
   }
 
   /** Shows the menu when the graphics card is ready. */
@@ -56,8 +68,12 @@ export class Game {
   private connectButtons() {
     $('startExam').onclick = () => this.start('exam');
     $('startFree').onclick = () => this.start('free');
-    $('resume').onclick = () => this.show('drive');
-    $('end').onclick = () => this.finish();
+    $('skipEntry').onclick = () => this.beginDriving();
+    $('resume').onclick = () => this.show(this.pausedFrom);
+    $('end').onclick = () => {
+      if (this.pausedFrom === 'entry') this.show('menu');
+      else this.finish();
+    };
     $('again').onclick = () => this.start(this.drive.mode);
     $('toMenu').onclick = () => {
       this.drive = new Drive('free', undefined, this.town);
@@ -68,6 +84,10 @@ export class Game {
   private show(screen: Screen) {
     this.screen = screen;
     document.body.dataset.screen = screen;
+    const entering = screen === 'entry' || (screen === 'pause' && this.pausedFrom === 'entry');
+    document.body.toggleAttribute('data-entering', entering);
+    if (!entering) $('view').style.removeProperty('opacity');
+    if (screen === 'pause') $('end').textContent = entering ? 'Back to menu' : 'End the drive';
     this.controls.release();
     if (screen !== 'report') this.report.close();
     if (screen === 'drive') return;
@@ -80,8 +100,18 @@ export class Game {
     startSound();
     this.drive = new Drive(mode, this.settings, this.town);
     this.view.camera.reset();
+    this.view.camera.inside = true;
+    document.body.dataset.camera = 'inside';
     this.hud.reset();
+    this.entryTime = 0;
+    this.show('entry');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.beginDriving();
+  }
+
+  private beginDriving() {
+    if (this.screen !== 'entry') return;
     this.show('drive');
+    this.hud.update(0, this.drive, this.drive.driver(this.controls), this.settings.hints === 'on');
   }
 
   private finish() {
@@ -92,8 +122,10 @@ export class Game {
   }
 
   private togglePause() {
-    if (this.screen === 'drive') this.show('pause');
-    else if (this.screen === 'pause') this.show('drive');
+    if (this.screen === 'drive' || this.screen === 'entry') {
+      this.pausedFrom = this.screen;
+      this.show('pause');
+    } else if (this.screen === 'pause') this.show(this.pausedFrom);
   }
 
   private act(action: Action) {
@@ -114,7 +146,14 @@ export class Game {
   private frame(seconds: number) {
     const dt = Math.min(0.1, Math.max(0, seconds - this.last));
     this.last = seconds;
-    if (this.screen === 'drive') this.advance(dt);
+    if (this.screen === 'entry') {
+      this.entryTime += dt;
+      const shot = entryAt(this.entryTime);
+      $('view').style.opacity = String(1 - shot.fade);
+      engineSound(0, shot.sweep, shot.running);
+      rainSound(this.settings.weather === 'rain');
+      if (shot.finished) this.beginDriving();
+    } else if (this.screen === 'drive') this.advance(dt);
     if (this.screen === 'menu') this.drive.moveOthers(dt, seconds, null);
     this.draw(dt, seconds);
   }
@@ -135,10 +174,13 @@ export class Game {
     const others = { cars: traffic.cars, people: pedestrians.people };
     if (this.screen === 'menu') return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
-    const moved = this.screen === 'drive' ? dt : 0;
+    const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;
     const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
-    this.view.drawDrive(moved, car, this.controls, lights, this.dashInfo(lights), others);
-    this.hud.placeOnWheel(this.view.camera.hubOnScreen(car));
+    const info = this.dashInfo(lights);
+    if (this.screen === 'entry' || (this.screen === 'pause' && this.pausedFrom === 'entry')) {
+      info.entry = entryAt(this.entryTime);
+    }
+    this.view.drawDrive(moved, car, this.controls, lights, info, others);
   }
 
   /** What the displays in the car show. */

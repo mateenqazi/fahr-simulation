@@ -2,12 +2,12 @@ import * as THREE from 'three/webgpu';
 import { color, float, uv, smoothstep } from 'three/tsl';
 import { LIVE } from '../../conditions';
 
-const AMBIENT = '#4fb4ff';
+const AMBIENT = '#51f4d0';
 
 /** Thin lines of light in the dashboard and the doors. By day they are almost off. */
 export function ambientLine(geometry: THREE.BufferGeometry) {
   const material = new THREE.MeshBasicNodeMaterial({ fog: false, side: THREE.DoubleSide });
-  material.colorNode = color(AMBIENT).mul(LIVE.lamps.mul(0.7).add(0.02));
+  material.colorNode = color(AMBIENT).mul(LIVE.lamps.mul(0.52).add(0.26));
   return new THREE.Mesh(geometry, material);
 }
 
