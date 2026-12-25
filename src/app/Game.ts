@@ -3,7 +3,7 @@ import { entryAt } from '../core/entry';
 import { EXAM_JUNCTIONS, MAX_MINOR, routeAhead, type Mode, type Plan } from '../core/exam';
 import type { CarLights, DashInfo } from '../render/car';
 import { exitsByLane, turnsOfLane, type Town } from '../core/town';
-import type { View } from '../render/View';
+import type { OnStep, View } from '../render/View';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
@@ -57,10 +57,10 @@ export class Game {
   }
 
   /** Shows the menu when the graphics card is ready. */
-  async open() {
+  async open(onStep: OnStep = () => {}) {
     const { car, traffic, pedestrians } = this.drive;
     const info = this.dashInfo({ braking: false, signal: 0, blink: false, head: false });
-    await this.view.prepare(car, info, { cars: traffic.cars, people: pedestrians.people });
+    await this.view.prepare(car, info, { cars: traffic.cars, people: pedestrians.people }, onStep);
     this.show('menu');
     this.view.onFrame((seconds) => this.frame(seconds));
   }
@@ -170,8 +170,8 @@ export class Game {
   }
 
   private draw(dt: number, seconds: number) {
-    const { car, indicator, traffic, pedestrians } = this.drive;
-    const others = { cars: traffic.cars, people: pedestrians.people };
+    const { shown: car, behind, indicator, traffic, pedestrians } = this.drive;
+    const others = { cars: traffic.cars, people: pedestrians.people, behind: this.screen === 'menu' ? 0 : behind };
     if (this.screen === 'menu') return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;

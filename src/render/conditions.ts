@@ -1,4 +1,4 @@
-import { Color } from 'three/webgpu';
+import { Color, Vector2 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
 import type { Conditions, Daytime } from '../core/conditions';
@@ -75,4 +75,6 @@ export const LIVE = {
   lamps: uniform(0),
   /** Seconds, for wind and rain */
   time: uniform(0),
+  /** Metres in x and z by which the ground goes by in one picture */
+  motion: uniform(new Vector2()),
 };

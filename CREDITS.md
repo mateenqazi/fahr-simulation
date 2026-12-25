@@ -3,8 +3,7 @@
 ## 3D models
 
 All from [tevy.dev](https://tevy.dev), licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain),
-version 1, downloaded on 24 December 2026 and checked against the published checksums. CC0 asks for no credit; this list
-is here so that everybody can find the originals.
+version 1, downloaded on 24 December 2026. All 23 GLB files match the SHA-256 checksums in the original model pages.
 
 | In the game | Original |
 |---|---|
@@ -18,14 +17,17 @@ is here so that everybody can find the originals.
 | `public/models/people/dog-walker-*.glb` | [Dog Walker](https://tevy.dev/models/dog-walker) |
 
 The files are unchanged. The game gives the cars other paint and turn signals, and the people other clothes, while it runs.
-The number at the end of a name is the level of detail; 0 is the finest.
+The suffix counts detail levels starting at 0. For the sedan, local levels 0 and 1 correspond to source levels 1 and 2.
 
-## Map
+## Frankfurt map
 
-The files in `public/maps/frankfurt` contain data from [OpenStreetMap](https://www.openstreetmap.org),
-© OpenStreetMap contributors, licence [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), downloaded through
-overpass-api.de on 25 December 2026. The licence asks that this credit stays visible in the game, and that changed versions
-of the data stay under the same licence.
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracts were obtained through
+Overpass on 25 December 2026. The derived Frankfurt database in [public/maps/frankfurt](public/maps/frankfurt)
+is distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The [importer](tools/importCity.mjs) converts coordinates, simplifies roads and intersections, derives starting
+positions and groups scenery into squares. See the [map notice](public/maps/LICENSE.txt) for the file format.
+The **Credits and licenses** page offers the complete database for the running release as a gzip-compressed JSON file.
 
 ## Building heights and roofs
 
@@ -39,7 +41,22 @@ map database remains under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/
 The simulator generates the facade, glass, roof and shop textures, vegetation and simplified landmark
 crowns locally. Shop signs are fictional. No third-party imagery or proprietary 3D tiles are included.
 
-## Code
+## Sound
 
-- [three.js](https://threejs.org), MIT
-- [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder in `public/basis`, copied from three.js, Apache 2.0
+The simulator synthesizes engine, rain and signal sounds with Web Audio. Spoken instructions use the browser’s
+speech synthesis API and an available system voice.
+
+## Software distributed with the site
+
+| Component | License and notices |
+|---|---|
+| [three.js](https://threejs.org/) | [MIT](public/licenses/three.txt) |
+| [Earcut 3.0.2](https://github.com/mapbox/earcut/tree/v3.0.2) via three.js | [ISC](public/licenses/earcut.txt) |
+| [meshoptimizer decoder](https://github.com/zeux/meshoptimizer/tree/v1.3) via three.js | [MIT](public/licenses/meshoptimizer.txt) |
+| [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder in `public/basis` via three.js | [Apache 2.0](public/licenses/Apache-2.0.txt) and [NOTICE](public/licenses/basis-NOTICE.txt) |
+| [ktx-parse](https://github.com/donmccurdy/ktx-parse) via the KTX2 loader | [MIT](public/licenses/ktx-parse.txt) |
+| [zstddec](https://github.com/donmccurdy/zstddec) and Zstandard via the KTX2 loader | [MIT and BSD](public/licenses/zstddec.txt) |
+| [Vite](https://vite.dev/) runtime helpers | [MIT](public/licenses/vite.txt) |
+
+These notices apply to their respective components. When updating dependencies or replacing models, check the
+upstream notices and the links on the [credits page](public/credits.html).

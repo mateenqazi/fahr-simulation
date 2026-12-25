@@ -1,9 +1,14 @@
 import * as THREE from 'three/webgpu';
 import type { Conditions } from '../../core/conditions';
+import type { Point } from '../../core/town';
 import { LIVE, lookOf, type Look } from '../conditions';
 import { skyPicture } from './skyPicture';
 
 const SHADOW_AREA = 60;
+/** Metres by which this area lies in front of the camera: shadows should not appear close ahead. */
+const AHEAD = 28;
+/** The same for the view from above in the menu */
+const OVERVIEW_AREA = 205;
 
 /** Sky, sun, fog and shadows for each time of day and each weather. */
 export class Sky {
@@ -49,24 +54,34 @@ export class Sky {
     LIVE.lamps.value = look.lamps;
   }
 
-  /** Keeps the shadows around a point and lets them be drawn again. */
-  follow(x: number, z: number, overview = false) {
-    // At menu altitude the useful shadow is on the neighbourhood ahead of the camera.
-    // Keep the smaller, sharper shadow map area while driving.
-    const area = overview ? 205 : SHADOW_AREA;
-    const camera = this.sun.shadow.camera;
-    if (camera.right !== area) {
-      Object.assign(camera, { left: -area, right: area, top: area, bottom: -area, far: overview ? 800 : 260 });
-      camera.updateProjectionMatrix();
+  /**
+   * Keeps the shadows in front of the camera and lets them be drawn again. From above, in the menu, they lie around
+   * `overview` and reach farther; while driving, the smaller area is sharper.
+   */
+  follow(camera: THREE.Camera, overview: Point | null = null) {
+    const { shadow, position, target } = this.sun;
+    const area = overview ? OVERVIEW_AREA : SHADOW_AREA;
+    if (shadow.camera.right !== area) {
+      Object.assign(shadow.camera, { left: -area, right: area, top: area, bottom: -area, far: overview ? 800 : 260 });
+      shadow.camera.updateProjectionMatrix();
     }
     const fog = this.scene.fog as THREE.FogExp2;
     fog.density = this.look.fog * (overview && this.look.fog <= 0.003 ? 0.68 : 1);
     LIVE.haze.value = fog.density;
-    const from = new THREE.Vector3(...this.look.sun.from).normalize().multiplyScalar(overview ? 400 : 130);
-    // Whole steps keep the shadow edges from flickering.
-    const [sx, sz] = [Math.round(x / 4) * 4, Math.round(z / 4) * 4];
-    this.sun.position.set(sx + from.x, from.y, sz + from.z);
-    this.sun.target.position.set(sx, 0, sz);
-    this.sun.shadow.needsUpdate = true;
+
+    const from = new THREE.Vector3(...this.look.sun.from).normalize();
+    const middle = overview
+      ? new THREE.Vector3(overview.x, 0, overview.z)
+      : camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(AHEAD).add(camera.position).setY(0);
+    // Seen from the sun, the area moves by whole pixels of the shadow picture. Otherwise all edges would shimmer.
+    const right = new THREE.Vector3(0, 1, 0).cross(from).normalize();
+    const pixel = (2 * area) / shadow.mapSize.width;
+    for (const axis of [right, from.clone().cross(right)]) {
+      const along = middle.dot(axis);
+      middle.addScaledVector(axis, Math.round(along / pixel) * pixel - along);
+    }
+    position.copy(middle).addScaledVector(from, overview ? 400 : 130);
+    target.position.copy(middle);
+    shadow.needsUpdate = true;
   }
 }

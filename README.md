@@ -21,6 +21,13 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 at the same time. The check `CI passed` is green only when all of them are. On `main`, it also keeps the finished website for
 14 days. It publishes nothing. To run one part here: `npm test -- --shard=1/4`.
 
+## Credits and distribution
+
+Publish the complete `dist/` directory. The menu links to **Credits and licenses** in both driving locations.
+The build includes the third-party notices and a separate download of the Frankfurt map under
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The map archive is only requested when a visitor
+chooses to download it. See [CREDITS.md](CREDITS.md) for sources and license terms.
+
 ## What it checks
 
 Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in
@@ -95,8 +102,11 @@ the shoulder. Nothing of this is saved.
 
 Drawn with WebGPU, or with WebGL 2 in browsers without it (`?webgl` in the address tests this). In the menu you choose
 the time (day, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
-lowers or raises the quality by itself. In rain, the tyres hold less:
+lowers or raises the quality by itself; it raises it only while the car stands. In rain, the tyres hold less:
 braking takes about 60% longer, and ABS works earlier.
+
+While the town is built, a small red car drives through Frankfurt, a traffic light and a bar show the progress,
+and tips explain German traffic rules (`src/app/loading.ts`, `src/styles/loading`).
 
 ## Not in it yet
 

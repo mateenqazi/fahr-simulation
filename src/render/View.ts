@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { pass, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { buildEntryScene } from './EntryScene';
 import type { CarState } from '../core/car';
@@ -21,11 +21,20 @@ import { addParkedCars } from './town/parkedCars';
 import { buildTraffic } from './traffic';
 import { ViewCamera, type Eyes } from './ViewCamera';
 
+/** Seconds for which the eye sees the ground go by in one picture */
+const EXPOSURE = 1 / 55;
+
 /** Everybody besides the player. */
 export interface Others {
   cars: readonly TrafficCar[];
   people: readonly Pedestrian[];
+  /** The picture shows them this many seconds before their present place. */
+  behind?: number;
 }
+
+/** What takes long before the first picture. The work waits for the answer, so that the page can show the step. */
+export type PrepareStep = 'cars' | 'streets' | 'materials' | 'mirrors';
+export type OnStep = (step: PrepareStep) => Promise<void> | void;
 
 /** Draws the town and the car. The app does not need to know three.js. */
 export class View {
@@ -46,6 +55,8 @@ export class View {
   private readonly picture: ReturnType<typeof pass>;
   private isReady = false;
   private frame = 0;
+  /** Does the car of the player drive? */
+  private isMoving = false;
   private refreshMirrors = true;
   private last = 0;
 
@@ -65,18 +76,22 @@ export class View {
     this.scene.add(this.player.group, this.player.mirrorView.group);
     this.picture = pass(this.scene, this.camera.camera);
     const color = this.picture.getTextureNode('output');
-    this.glowing = new THREE.RenderPipeline(renderer, color.add(bloom(color, 0.32, 0.5, 1.05)));
-    this.plain = new THREE.RenderPipeline(renderer, color);
+    // The soft edges of leaves and signs must not make the picture transparent.
+    this.glowing = new THREE.RenderPipeline(renderer, vec4(color.add(bloom(color, 0.32, 0.5, 1.05)).rgb, 1));
+    this.plain = new THREE.RenderPipeline(renderer, vec4(color.rgb, 1));
     addEventListener('resize', () => this.resize());
     this.applyQuality();
   }
 
   /** Uses WebGPU where the browser has it, otherwise WebGL 2. */
-  static async create(canvas: HTMLCanvasElement, forceWebGL = false, town: Town = PRACTICE_TOWN) {
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
+  static async create(canvas: HTMLCanvasElement, forceWebGL = false, town: Town = PRACTICE_TOWN, onStep: OnStep = () => {}) {
+    await onStep('cars');
+    // From 5 centimetres to 900 metres: only the reversed depth is exact enough, so that far walls and roofs do not flicker.
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, reversedDepthBuffer: true });
     await renderer.init();
     const load = modelLoader(renderer);
     const [cars, people] = await Promise.all([loadCars(load), loadPeople(load)]);
+    await onStep('streets');
     return new View(renderer, cars, people, town);
   }
 
@@ -85,10 +100,10 @@ export class View {
   }
 
   /**
-   * Draws everything once behind the loading text. The graphics card prepares each material
+   * Draws everything once behind the loading screen. The graphics card prepares each material
    * when it sees it first; without this, the start of a drive would freeze for seconds.
    */
-  async prepare(car: CarState, info: DashInfo, others: Others) {
+  async prepare(car: CarState, info: DashInfo, others: Others, onStep: OnStep = () => {}) {
     this.isReady = true;
     const lights = { braking: false, signal: 0, blink: false, head: true };
     const rain = this.rain.visible;
@@ -103,7 +118,8 @@ export class View {
     this.streets.update(0, car.x, car.z);
     this.streets.finish();
     this.showParked(car.x, car.z);
-    this.sky.follow(car.x, car.z);
+    this.sky.follow(this.camera.camera);
+    await onStep('materials');
 
     // Also what lies outside the view; many materials at the same time are much faster than one by one.
     const culled: THREE.Object3D[] = [];
@@ -122,6 +138,7 @@ export class View {
     this.entry.group.visible = false;
     // This picture shows a mirror: it must not be in sight while the mirrors are drawn.
     this.player.mirrorView.group.visible = false;
+    await onStep('mirrors');
     await this.player.mirrors.prepare(this.renderer, this.scene);
     this.player.mirrorView.group.visible = true;
     this.plain.render();
@@ -154,7 +171,7 @@ export class View {
   onFrame(callback: (seconds: number) => void) {
     void this.renderer.setAnimationLoop((ms: number) => {
       const seconds = ms / 1000;
-      if (this.quality.measure(seconds - this.last)) this.applyQuality();
+      if (this.quality.measure(seconds - this.last, !this.isMoving)) this.applyQuality();
       this.last = seconds;
       LIVE.time.value = seconds;
       callback(seconds);
@@ -164,6 +181,8 @@ export class View {
   /** The town from above, without the car of the player. */
   drawMenu(dt: number, seconds: number, others: Others) {
     this.entry.group.visible = false;
+    this.isMoving = false;
+    LIVE.motion.value.set(0, 0);
     this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size, !!this.town.squares?.skyline?.length);
     this.player.group.visible = this.player.mirrorView.group.visible = false;
     this.draw(dt, seconds, others, false, !!this.town.squares);
@@ -178,6 +197,9 @@ export class View {
       return this.draw(dt, info.time, others, false);
     }
     this.camera.follow(dt, car, eyes);
+    this.isMoving = Math.abs(car.speed) > 0.3;
+    // The same time for every picture, so that the road does not get sharp and soft in turns.
+    LIVE.motion.value.set(Math.sin(car.heading), -Math.cos(car.heading)).multiplyScalar(Math.min(1, Math.abs(car.speed) * EXPOSURE));
     if (entry) this.camera.settle(entry.settle);
     this.player.group.visible = true;
     this.player.update(car, this.camera.inside, lights, info, dt);
@@ -189,15 +211,12 @@ export class View {
   private draw(dt: number, time: number, others: Others, inside: boolean, overview = false) {
     const { camera } = this.camera;
     const { level } = this.quality;
-    this.showTraffic(others.cars, time, dt);
-    this.people.update(others.people, dt, camera.position);
+    this.showTraffic(others.cars, time, dt, others.behind);
+    this.people.update(others.people, dt, camera.position, others.behind);
     this.streets.update(time, camera.position.x, camera.position.z);
     this.showParked(camera.position.x, camera.position.z);
     this.frame++;
-    if (this.frame % level.shadowEvery === 0) {
-      const centre = overview ? this.town.start : camera.position;
-      this.sky.follow(centre.x, centre.z, overview);
-    }
+    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, overview ? this.town.start : null);
     // A resized render target is blank. Fill all three before showing the cockpit.
     const refresh = inside && this.refreshMirrors;
     if (refresh) this.player.renderMirror(this.renderer, this.scene, true);

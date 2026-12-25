@@ -1,6 +1,6 @@
 /* The body names the screen; each screen shows its own parts. */
 .panel, #hud { display: none; }
-[data-screen='loading'] #loading, [data-screen='menu'] #menu, [data-screen='pause'] #pause, [data-screen='report'] #report { display: grid; }
+[data-screen='menu'] #menu, [data-screen='pause'] #pause, [data-screen='report'] #report { display: grid; }
 [data-screen='drive'] #hud, [data-screen='pause']:not([data-entering]) #hud { display: block; }
 
 [data-entering] { background: #070b10; }
@@ -23,7 +23,6 @@
 h1 { font-size: 2rem; letter-spacing: -0.02em; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
-#loading { width: auto; }
 #rule { font-size: 0.9rem; }
 .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
 .choices label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 600; }
@@ -72,5 +71,7 @@ dl div { display: grid; grid-template-columns: 5rem 1fr; }
   #report { --top: 1rem; grid-template-columns: minmax(0, 1fr); }
   #explain dl { grid-template-columns: 1fr; }
 }
+#menu footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; font-size: 0.8rem; }
 .credit { font-size: 0.8rem; }
-.panel .credit a { color: var(--blue); }
+.credit a { color: inherit; pointer-events: auto; }
+.panel .credit a, #menu footer a { color: var(--blue); }

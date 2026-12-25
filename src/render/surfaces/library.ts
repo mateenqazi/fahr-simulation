@@ -16,7 +16,8 @@ function asphalt() {
     const fine = noise(u * 610 + 9, v * 610, 610);
     const wide = layers(noise, u, v, 4, 4);
     const stone = step(0.55, 0.85, stones);
-    const c = 86 + (wide - 0.5) * 25 + stone * 28 + (fine - 0.5) * 23;
+    // Bright stones would flicker under a moving car.
+    const c = 90 + (wide - 0.5) * 24 + stone * 15 + (fine - 0.5) * 14;
     return { height: stone * 2.2 + fine * 1.1, color: grey(c, 1, 0, -1), rough: 0.93 - stone * 0.12 };
   });
 }

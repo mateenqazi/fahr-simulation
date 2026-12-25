@@ -143,6 +143,8 @@ function leafMaterial(kind: Species['leaf']) {
   material.colorNode = picture.rgb.mul(vertexColor().rgb).mul(1.5);
   material.opacityNode = picture.a;
   material.alphaTest = 0.45;
+  // Soft edges; hard ones flicker.
+  material.alphaToCoverage = true;
   // Wind: the top moves more than the trunk.
   const sway = sin(LIVE.time.mul(1.3).add(positionWorld.x.mul(0.4)).add(positionWorld.z.mul(0.3)))
     .add(sin(LIVE.time.mul(3.1).add(positionLocal.x.mul(4)).add(positionLocal.y.mul(3))).mul(0.35));

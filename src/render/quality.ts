@@ -20,7 +20,7 @@ const level = (quality: Quality, pixels: number): Level => ({
   pixels,
   shadowSize: { low: 1024, medium: 2048, high: 4096 }[quality],
   shadowEvery: quality === 'low' ? 2 : 1,
-  mirrorEvery: { low: 3, medium: 2, high: 1 }[quality],
+  mirrorEvery: { low: 2, medium: 1, high: 1 }[quality],
   mirrorSize: { low: 256, medium: 384, high: 512 }[quality],
   glow: quality !== 'low',
 });
@@ -46,6 +46,8 @@ export class QualityControl {
   private pictures = 0;
   private seconds = 0;
   private smoothFor = 0;
+  /** Slow checks one after the other */
+  private slowChecks = 0;
   /** What it was like before going down, until it is clear whether that helps. */
   private trial: { step: number; ceiling: number; each: number } | null = null;
   /** Seconds for one picture that no level can improve, for example because the screen allows only 30 per second. */
@@ -57,8 +59,11 @@ export class QualityControl {
     return this.choice === 'auto' ? LADDER[this.step] : FIXED[this.choice];
   }
 
-  /** Counts one picture. Returns true when the level has changed. */
-  measure(seconds: number) {
+  /**
+   * Counts one picture. Returns true when the level has changed. A better picture waits until it `mayClimb`: while
+   * driving, the change would be seen as a jump.
+   */
+  measure(seconds: number, mayClimb = true) {
     // A long break is a hidden tab or loading, not a slow computer.
     if (this.choice !== 'auto' || seconds <= 0 || seconds > 0.5) return false;
     this.pictures++;
@@ -68,14 +73,17 @@ export class QualityControl {
     this.smoothFor = each < SMOOTH ? this.smoothFor + this.seconds : 0;
     this.pictures = this.seconds = 0;
     const before = this.step;
-    this.decide(each);
+    this.decide(each, mayClimb);
     return this.step !== before;
   }
 
-  private decide(each: number) {
+  private decide(each: number, mayClimb: boolean) {
     if (this.trial && each < this.trial.each * HELPS) this.trial = null;
     if (each <= SLOW) this.limit = 0;
     const slow = each > Math.max(SLOW, this.limit / HELPS);
+    this.slowChecks = slow ? this.slowChecks + 1 : 0;
+    // One slow moment, for example while streets are loaded, is no reason.
+    if (slow && !this.trial && this.slowChecks < 2) return;
     if (slow && this.step > 0) {
       this.trial ??= { step: this.step, ceiling: this.ceiling, each };
       this.step--;
@@ -87,7 +95,7 @@ export class QualityControl {
       this.ceiling = this.trial.ceiling;
       this.limit = each;
       this.trial = null;
-    } else if (this.smoothFor > CLIMB_AFTER && this.step < this.ceiling) {
+    } else if (mayClimb && this.smoothFor > CLIMB_AFTER && this.step < this.ceiling) {
       this.step++;
       this.smoothFor = 0;
     }
