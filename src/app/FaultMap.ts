@@ -1,0 +1,465 @@
+import { CAR } from '../core/car';
+import { BEFORE_TURN, frameAt, STEPS, type Exam, type Fault, type Frame } from '../core/exam';
+import { laneAt, lanePoint, lightState, WIDE_LANE, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
+import { drawLine, drawPill, drawTown, type MapColors } from '../render/mapDrawing';
+
+const COLORS: MapColors = { land: '#e7ebe4', block: '#cfd4d2', edge: '#bcc5c8', road: '#ffffff', zebra: '#8d999f', water: '#a6cbe6', forest: '#bfd6b6', park: '#d3e5c8' };
+const INK = '#10202e';
+const BLUE = '#144e8c';
+const RED = '#c1121c';
+const GREEN = '#1b7a3d';
+const AMBER = '#8a5a00';
+const FONT = 'system-ui, sans-serif';
+
+/** Free pixels around the whole route */
+const MARGIN = 36;
+/** Pixels for each metre: at most for the whole route, and for one fault */
+const WHOLE = 3;
+const CLOSE = { least: 3, most: 8 };
+/** Seconds for which the last picture of a replay stays */
+const REST = 1.5;
+/** While the car stands, the replay runs faster. */
+const STANDING = { speed: 0.2, faster: 5 };
+const PIN = 12;
+/** Small cars are hard to see: they are drawn a little larger when the scene is wide. */
+const LARGER = { below: 5, by: 1.4 };
+const BLINK = 0.7;
+
+interface Sight {
+  /** The middle of the picture, in metres */
+  x: number;
+  z: number;
+  scale: number;
+}
+
+/** What should be done before a turn, and where */
+interface Step extends Point {
+  text: string;
+}
+
+function boxOf(points: readonly Point[]) {
+  const [xs, zs] = [points.map((p) => p.x), points.map((p) => p.z)];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  return { x: (left + right) / 2, z: (top + bottom) / 2, w: right - left, h: bottom - top };
+}
+
+type Pixel = { x: number; y: number };
+
+/** The nearest place for a pin that does not cover another one and lies in the picture */
+function freePlace(at: Pixel, taken: readonly Pixel[], { clientWidth, clientHeight }: HTMLCanvasElement): Pixel {
+  for (let ring = 0; ring < 6; ring++)
+    for (let k = 0; k < Math.max(1, ring * 8); k++) {
+      const angle = (k * Math.PI) / 4 / Math.max(1, ring);
+      const p = { x: at.x + Math.sin(angle) * ring * 25, y: at.y - Math.cos(angle) * ring * 25 };
+      if (p.x < PIN || p.y < PIN || p.x > clientWidth - PIN || p.y > clientHeight - PIN) continue;
+      if (taken.every((t) => Math.hypot(t.x - p.x, t.y - p.y) > 2 * PIN)) return p;
+    }
+  return at;
+}
+
+/** The places before a turn for the mirror, the signal and the shoulder check */
+export function stepsBefore({ id, place: { link, x, z } }: Fault): Step[] {
+  if (!BEFORE_TURN.has(id) || id === 'forbiddenTurn' || id === 'turnLane' || id === 'signalWrong') return [];
+  const lane = laneAt(link, link.path.project({ x, z }).right);
+  const steps = [['Mirror', STEPS.mirror], ['Signal', STEPS.signal], ['Shoulder', STEPS.shoulder]] as const;
+  return steps.flatMap(([text, metres]) => {
+    const along = link.path.length - link.to.reach - metres;
+    return along < link.from.reach ? [] : [{ text, ...lanePoint(link, along, lane) }];
+  });
+}
+
+/** A map on the result page: the whole route with a pin for each fault, or the replay of one fault. */
+export class FaultMap {
+  private readonly context: CanvasRenderingContext2D;
+  /** The town does not change while a replay runs: it is drawn once. */
+  private readonly ground = document.createElement('canvas');
+  private exam: Exam | null = null;
+  private fault: Fault | null = null;
+  private frames: readonly Frame[] = [];
+  private sight: Sight = { x: 0, z: 0, scale: 1 };
+  private pins: { fault: Fault; x: number; y: number }[] = [];
+  private playing = false;
+  /** Seconds since the beginning of the scene */
+  private clock = 0;
+  private last = 0;
+  private request = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement, onChoose: (fault: Fault) => void) {
+    this.context = canvas.getContext('2d')!;
+    const pinAt = (e: MouseEvent) => this.pins.find((p) => Math.hypot(p.x - e.offsetX, p.y - e.offsetY) < PIN + 4);
+    canvas.addEventListener('click', (e) => {
+      const pin = pinAt(e);
+      if (pin) onChoose(pin.fault);
+    });
+    canvas.addEventListener('mousemove', (e) => (canvas.style.cursor = pinAt(e) ? 'pointer' : ''));
+    new ResizeObserver(() => this.exam && this.show(this.fault, true)).observe(canvas);
+  }
+
+  get isPlaying() {
+    return this.playing;
+  }
+
+  open(exam: Exam) {
+    this.exam = exam;
+  }
+
+  close() {
+    cancelAnimationFrame(this.request);
+    this.exam = this.fault = null;
+    this.playing = false;
+  }
+
+  togglePlaying() {
+    if (!this.fault) return false;
+    this.play(!this.playing);
+    return this.playing;
+  }
+
+  /** Shows one fault, or with null the whole route. With `keep`, the replay goes on where it was. */
+  show(fault: Fault | null, keep = false) {
+    const { canvas, exam } = this;
+    if (!exam || !canvas.clientWidth) return;
+    const time = (this.frames[0]?.time ?? 0) + this.clock;
+    this.fault = fault;
+    this.frames = (fault && exam.recorder.scenes.get(fault)) || [];
+    this.pins = [];
+    const sharp = devicePixelRatio || 1;
+    for (const c of [canvas, this.ground]) {
+      c.width = Math.round(canvas.clientWidth * sharp);
+      c.height = Math.round(canvas.clientHeight * sharp);
+    }
+    this.sight = fault ? this.sightOf(fault) : this.wholeRoute(exam);
+    // A long scene begins where the car comes into the picture.
+    const first = this.frames.findIndex((f) => this.isVisible(f));
+    this.frames = this.frames.slice(Math.max(0, first));
+    this.drawGround(exam.town, [...exam.town.loaded.values()].flatMap((s) => s.blocks));
+    if (fault) void this.addHouses(exam.town, fault);
+    if (keep) {
+      this.clock = Math.max(0, time - (this.frames[0]?.time ?? time));
+      return this.draw();
+    }
+    // Without moving pictures, the scene begins at the fault itself.
+    const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.clock = isCalm && fault && this.frames.length ? fault.time - this.frames[0].time : 0;
+    this.play(!!fault && !isCalm);
+  }
+
+  /** Houses far behind the driver are not loaded any more. */
+  private async addHouses(town: Town, fault: Fault) {
+    const blocks = await town.blocksNear(this.sight, this.reach);
+    if (this.fault !== fault || !blocks.length) return;
+    this.drawGround(town, blocks);
+    this.draw();
+  }
+
+  private play(on: boolean) {
+    cancelAnimationFrame(this.request);
+    this.playing = on && this.frames.length > 1;
+    this.last = performance.now();
+    this.draw();
+    if (this.playing) this.request = requestAnimationFrame(this.step);
+  }
+
+  private readonly step = (now: number) => {
+    const stands = this.clock < this.duration && Math.abs(frameAt(this.frames, this.frames[0].time + this.clock).speed) < STANDING.speed;
+    this.clock += Math.min(0.1, Math.max(0, now - this.last) / 1000) * (stands ? STANDING.faster : 1);
+    this.last = now;
+    if (this.clock > this.duration + REST) this.clock = 0;
+    this.draw();
+    this.request = requestAnimationFrame(this.step);
+  };
+
+  private get duration() {
+    return this.frames.length ? this.frames[this.frames.length - 1].time - this.frames[0].time : 0;
+  }
+
+  /** Metres from the middle of the picture to its corners */
+  private get reach() {
+    return Math.hypot(this.canvas.clientWidth, this.canvas.clientHeight) / 2 / this.sight.scale;
+  }
+
+  private fit(points: readonly Point[], margin: number, least: number, most: number): Sight {
+    const { x, z, w, h } = boxOf(points);
+    const { clientWidth, clientHeight } = this.canvas;
+    const scale = Math.min((clientWidth - 2 * margin) / Math.max(w, 1), (clientHeight - 2 * margin) / Math.max(h, 1));
+    return { x, z, scale: Math.min(most, Math.max(least, scale)) };
+  }
+
+  private wholeRoute({ recorder, faults }: Exam) {
+    return this.fit([...recorder.track, ...faults.map((f) => f.place)], MARGIN, 0, WHOLE);
+  }
+
+  private sightOf(fault: Fault) {
+    const sight = this.fit([...this.frames, ...stepsBefore(fault), fault.place], 50, CLOSE.least, CLOSE.most);
+    // A long scene does not fit: then the fault itself is in the middle.
+    return sight.scale > CLOSE.least ? sight : { ...sight, x: fault.place.x, z: fault.place.z };
+  }
+
+  private toScreen({ x, z }: Point) {
+    const { sight, canvas } = this;
+    return { x: (x - sight.x) * sight.scale + canvas.clientWidth / 2, y: (z - sight.z) * sight.scale + canvas.clientHeight / 2 };
+  }
+
+  private isVisible(p: Point) {
+    const { x, y } = this.toScreen(p);
+    return x > 0 && y > 0 && x < this.canvas.clientWidth && y < this.canvas.clientHeight;
+  }
+
+  /** From now on, the drawing is in metres. */
+  private inMetres(c: CanvasRenderingContext2D, draw: () => void) {
+    const { scale, x, z } = this.sight;
+    c.save();
+    c.translate(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
+    c.scale(scale, scale);
+    c.translate(-x, -z);
+    draw();
+    c.restore();
+  }
+
+  private drawGround(town: Town, blocks: Block[]) {
+    const c = this.ground.getContext('2d')!;
+    const { clientWidth, clientHeight } = this.canvas;
+    const sharp = this.ground.width / clientWidth;
+    c.setTransform(sharp, 0, 0, sharp, 0, 0);
+    c.fillStyle = COLORS.land;
+    c.fillRect(0, 0, clientWidth, clientHeight);
+    const isClose = !!this.fault;
+    this.inMetres(c, () => {
+      drawTown(c, town, this.sight, this.reach, COLORS, isClose || this.sight.scale > 0.8 ? blocks : [], 3 / this.sight.scale);
+      if (isClose) this.drawLines(c, town);
+    });
+    if (isClose) this.drawNames(c, town);
+  }
+
+  /** Centre lines, lane lines, stop lines and signs */
+  private drawLines(c: CanvasRenderingContext2D, town: Town) {
+    c.lineCap = 'butt';
+    for (const { path, links: [there, back], oneway, plain } of town.network.roadsNear(this.sight, this.reach)) {
+      const [from, to] = [there.from.reach + 1, path.length - there.to.reach - 1];
+      const along = (right: number) => {
+        const points: Point[] = [];
+        for (let s = from; s < to; s += 3) points.push(path.beside(s, right));
+        return [...points, path.beside(to, right)];
+      };
+      if (to <= from) continue;
+      const isWide = there.lanes.length > 1;
+      c.setLineDash([3, 3]);
+      if (isWide) for (const right of oneway ? [0] : [-WIDE_LANE, WIDE_LANE]) drawLine(c, along(right), 0.2, '#9aa5aa');
+      if (isWide) c.setLineDash([]);
+      if (!oneway && !plain) drawLine(c, along(0), isWide ? 0.45 : 0.2, '#7f8b91');
+      c.setLineDash([]);
+      for (const link of [there, back]) if (link && !link.closed) this.drawControl(c, link);
+    }
+  }
+
+  private drawControl(c: CanvasRenderingContext2D, link: Link) {
+    const { control } = link.arrival;
+    if (!['stop', 'yield', 'light'].includes(control)) return;
+    const { half, oneway } = link.road;
+    const end = link.path.length - link.to.reach - 0.4;
+    c.setLineDash(control === 'yield' ? [0.8, 0.5] : []);
+    drawLine(c, [link.path.beside(end, oneway ? -half : 0), link.path.beside(end, half)], 0.6, '#5d696f');
+    c.setLineDash([]);
+    if (control === 'light') return;
+    const { x, z } = link.path.beside(end, half + 2.2);
+    const corners = control === 'stop' ? 8 : 3;
+    c.beginPath();
+    for (let k = 0; k < corners; k++) {
+      const angle = control === 'stop' ? ((k + 0.5) * Math.PI) / 4 : Math.PI / 2 + (k * Math.PI * 2) / 3;
+      c.lineTo(x + Math.cos(angle) * 1.5, z + Math.sin(angle) * 1.5);
+    }
+    c.closePath();
+    c.fillStyle = control === 'stop' ? RED : '#ffffff';
+    c.strokeStyle = control === 'stop' ? '#ffffff' : RED;
+    c.lineWidth = 0.4;
+    c.fill();
+    c.stroke();
+  }
+
+  private drawNames(c: CanvasRenderingContext2D, town: Town) {
+    c.font = `600 12px ${FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    const written: { x: number; y: number }[] = [];
+    for (const { name, path } of town.network.roadsNear(this.sight, this.reach)) {
+      if (!name || c.measureText(name).width > path.length * this.sight.scale) continue;
+      const place = path.pose(path.length / 2);
+      const { x, y } = this.toScreen(place);
+      if (x < 0 || y < 0 || x > this.canvas.clientWidth || y > this.canvas.clientHeight || written.some((w) => Math.hypot(w.x - x, w.y - y) < 60)) continue;
+      written.push({ x, y });
+      let angle = place.heading - Math.PI / 2;
+      if (Math.cos(angle) < -0.01) angle += Math.PI;
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 4;
+      c.strokeText(name, 0, 0);
+      c.fillStyle = '#4b5a64';
+      c.fillText(name, 0, 0);
+      c.restore();
+    }
+  }
+
+  private draw() {
+    const { context: c, exam, fault, ground, canvas } = this;
+    if (!exam) return;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(ground, 0, 0);
+    const sharp = canvas.width / canvas.clientWidth;
+    c.setTransform(sharp, 0, 0, sharp, 0, 0);
+    if (fault) this.drawScene(c, fault);
+    else this.drawRoute(c, exam);
+  }
+
+  private drawRoute(c: CanvasRenderingContext2D, { recorder: { track }, faults }: Exam) {
+    this.inMetres(c, () => {
+      c.lineCap = c.lineJoin = 'round';
+      drawLine(c, track, 4 / this.sight.scale, BLUE);
+    });
+    const start = track[0] && this.toScreen(track[0]);
+    if (start) this.label(c, start.x, start.y + 18, 'Start', BLUE);
+    this.pins = [];
+    const taken = start ? [{ x: start.x - 10, y: start.y + 18 }, { x: start.x + 10, y: start.y + 18 }] : [];
+    const places = faults.map((f) => this.toScreen(f.place));
+    for (const place of places) {
+      const at = freePlace(place, taken, this.canvas);
+      taken.push(at);
+      this.pins.push({ fault: faults[this.pins.length], ...at });
+      // A line leads from the pin to the real place.
+      c.beginPath();
+      c.moveTo(place.x, place.y);
+      c.lineTo(at.x, at.y);
+      c.strokeStyle = INK;
+      c.lineWidth = 1.5;
+      c.stroke();
+    }
+    this.pins.forEach((pin, n) => this.pin(c, pin, n + 1, pin.fault.serious));
+  }
+
+  private pin(c: CanvasRenderingContext2D, { x, y }: { x: number; y: number }, number: number, serious: boolean) {
+    c.beginPath();
+    c.arc(x, y, PIN, 0, 2 * Math.PI);
+    c.fillStyle = serious ? RED : AMBER;
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 2;
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.font = `700 12px ${FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(String(number), x, y + 0.5);
+  }
+
+  /** Words on a coloured plate, with their middle at this place */
+  private label(c: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {
+    c.font = `600 12px ${FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const w = c.measureText(text).width + 14;
+    drawPill(c, x - w / 2, y - 10, w, 20, 10, color);
+    c.fillStyle = '#ffffff';
+    c.fillText(text, x, y + 0.5);
+  }
+
+  private drawScene(c: CanvasRenderingContext2D, fault: Fault) {
+    const { frames, exam } = this;
+    const { place } = fault;
+    const now = frames.length ? frameAt(frames, frames[0].time + Math.min(this.clock, this.duration)) : null;
+    this.inMetres(c, () => {
+      c.lineCap = c.lineJoin = 'round';
+      if (frames.length > 1) drawLine(c, frames, 0.7, 'rgba(20, 78, 140, 0.4)');
+      if (!now) return;
+      for (const node of exam!.town.network.nodesNear(this.sight, this.reach))
+        for (const { in: link } of node.arms) if (!link.closed && link.arrival.control === 'light') this.drawLight(c, link, now.time);
+      for (const { x, z } of now.people.values()) {
+        c.beginPath();
+        c.arc(x, z, 0.7, 0, 2 * Math.PI);
+        c.fillStyle = '#7a2f8f';
+        c.fill();
+      }
+      for (const car of now.cars.values()) this.drawCar(c, car, car, car.signal, now.time, '#5d696f');
+      this.drawCar(c, now, CAR, now.signal, now.time, BLUE);
+    });
+    for (const step of stepsBefore(fault)) {
+      const { x, y } = this.toScreen(step);
+      c.beginPath();
+      c.arc(x, y, 5, 0, 2 * Math.PI);
+      c.fillStyle = GREEN;
+      c.fill();
+      // Beside the road, on the right of the driver
+      const heading = place.link.arrival.heading;
+      const far = (place.link.road.half + 2) * this.sight.scale;
+      this.label(c, x + Math.cos(heading) * (far + 20), y + Math.sin(heading) * (far + 8), step.text, GREEN);
+    }
+    const at = this.toScreen(place);
+    // While the car is there, the ring grows.
+    const near = now ? Math.max(0, 1 - Math.abs(now.time - fault.time) / 0.6) : 0;
+    c.beginPath();
+    c.arc(at.x, at.y, 18 + 8 * near, 0, 2 * Math.PI);
+    c.strokeStyle = fault.serious ? RED : AMBER;
+    c.lineWidth = 3;
+    c.stroke();
+    // The number stands on the left of the driver; the marks are on the right.
+    this.pin(c, { x: at.x - Math.cos(place.heading) * 34, y: at.y - Math.sin(place.heading) * 34 }, exam!.faults.indexOf(fault) + 1, fault.serious);
+    if (now) this.drawActions(c, now);
+  }
+
+  private drawLight(c: CanvasRenderingContext2D, link: Link, time: number) {
+    const state = lightState(link.arrival, time);
+    const { x, z } = link.path.beside(link.path.length - link.to.reach, link.road.half + 2);
+    c.beginPath();
+    c.arc(x, z, 1.2, 0, 2 * Math.PI);
+    c.fillStyle = state === 'green' ? '#1fa34a' : state === 'yellow' ? '#f0b400' : '#e0261b';
+    c.strokeStyle = INK;
+    c.lineWidth = 0.4;
+    c.fill();
+    c.stroke();
+  }
+
+  private drawCar(c: CanvasRenderingContext2D, { x, z, heading }: Pose, { length, width }: { length: number; width: number }, signal: number, time: number, color: string) {
+    c.save();
+    c.translate(x, z);
+    c.rotate(heading);
+    if (this.sight.scale < LARGER.below) c.scale(LARGER.by, LARGER.by);
+    c.fillStyle = color;
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 0.25;
+    c.beginPath();
+    c.roundRect(-width / 2, -length / 2, width, length, 0.5);
+    c.fill();
+    c.stroke();
+    // The windscreen shows where the front is.
+    c.fillStyle = '#cfe4f5';
+    c.fillRect(-width / 2 + 0.25, -length / 2 + length * 0.22, width - 0.5, length * 0.16);
+    if (signal && time % BLINK < BLINK / 2) {
+      c.fillStyle = '#ff9a00';
+      for (const end of [-1, 1]) {
+        c.beginPath();
+        c.arc((signal * width) / 2, (end * length) / 2.3, 0.5, 0, 2 * Math.PI);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  /** What the driver does at this moment, in the lower left corner */
+  private drawActions(c: CanvasRenderingContext2D, { speed, signal, look, mirror }: Frame) {
+    const side = (s: number) => (s < 0 ? 'left' : 'right');
+    const actions = [
+      [`${Math.round(Math.abs(speed) * 3.6)} km/h`, INK],
+      ...(signal ? [[`Signal ${side(signal)}`, '#a85f00']] : []),
+      ...(mirror ? [['Mirror', BLUE]] : []),
+      ...(look ? [[`Shoulder ${side(look)}`, BLUE]] : []),
+    ];
+    c.font = `600 12px ${FONT}`;
+    let x = 10;
+    for (const [text, color] of actions) {
+      const w = c.measureText(text).width + 14;
+      this.label(c, x + w / 2, this.canvas.clientHeight - 20, text, color);
+      x += w + 6;
+    }
+  }
+}

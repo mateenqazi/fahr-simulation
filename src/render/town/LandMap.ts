@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { positionWorld, texture, uniform } from 'three/tsl';
 import type { Land, Point, Town } from '../../core/town';
+import { fillLand } from '../mapDrawing';
 
 /** Pixels and metres of a side; one pixel is two metres wide. */
 const PIXELS = 1024;
@@ -51,15 +52,4 @@ export class LandMap {
     c.strokeRect(0, 0, PIXELS, PIXELS);
     this.picture.needsUpdate = true;
   }
-}
-
-/** Fills an area and leaves its islands free. */
-export function fillLand(c: CanvasRenderingContext2D, { rings }: Land, color: string) {
-  c.fillStyle = color;
-  c.beginPath();
-  for (const ring of rings) {
-    ring.forEach(({ x, z }, n) => (n ? c.lineTo(x, z) : c.moveTo(x, z)));
-    c.closePath();
-  }
-  c.fill('evenodd');
 }

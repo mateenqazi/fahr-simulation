@@ -1,5 +1,6 @@
-import type { Exam, Fault } from '../core/exam';
+import { explain, type Exam, type Fault } from '../core/exam';
 import { $, element } from './dom';
+import { FaultMap } from './FaultMap';
 
 export function verdict(exam: Exam) {
   if (exam.mode === 'free') return { title: 'Drive finished', text: '', look: '' };
@@ -9,37 +10,75 @@ export function verdict(exam: Exam) {
 }
 
 function summary(exam: Exam) {
-  const minutes = Math.floor(exam.time / 60);
-  const seconds = String(Math.floor(exam.time % 60)).padStart(2, '0');
   const count = exam.faults.length;
-  return `${exam.passed} junctions · ${minutes}:${seconds} min · ${count} ${count === 1 ? 'fault' : 'faults'}`;
+  return `${exam.passed} junctions · ${clock(exam.time)} min · ${count} ${count === 1 ? 'fault' : 'faults'}`;
 }
 
-/** The same faults together, serious ones first. */
-function grouped(faults: readonly Fault[]) {
-  const groups = new Map<string, { fault: Fault; count: number }>();
-  for (const fault of faults) {
-    const group = groups.get(fault.id);
-    if (group) group.count++;
-    else groups.set(fault.id, { fault, count: 1 });
+const clock = (time: number) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
+
+/** The result page: all faults in their order, a map with their places, and what was right */
+export class Report {
+  private readonly map = new FaultMap($<HTMLCanvasElement>('faultMap'), (fault) => this.choose(fault));
+  private items = new Map<Fault, HTMLButtonElement>();
+
+  constructor() {
+    $('replayAll').onclick = () => this.choose(null);
+    $('replayPlay').onclick = () => this.showPlaying(this.map.togglePlaying());
   }
-  return [...groups.values()].sort((a, b) => Number(b.fault.serious) - Number(a.fault.serious));
-}
 
-function faultItem({ fault, count }: { fault: Fault; count: number }) {
-  const item = element('li', '');
-  if (fault.serious) item.className = 'serious';
-  item.append(element('b', fault.de + (count > 1 ? ` (${count}×)` : '')), element('span', fault.en));
-  return item;
-}
+  show(exam: Exam) {
+    const { title, text, look } = verdict(exam);
+    $('verdict').textContent = title;
+    $('verdict').className = look;
+    $('verdictEn').textContent = text;
+    $('summary').textContent = summary(exam);
+    $('faultsHelp').hidden = !exam.faults.length;
+    this.items = new Map(exam.faults.map((fault, n) => [fault, this.button(fault, n + 1)]));
+    const rows = [...this.items].map(([fault, button]) => {
+      const row = element('li', '');
+      row.classList.toggle('serious', fault.serious);
+      row.append(button);
+      return row;
+    });
+    $('faults').replaceChildren(...(rows.length ? rows : [element('li', 'No faults.')]));
+    this.map.open(exam);
+    this.choose(null);
+  }
 
-/** Fills the result page. */
-export function fillReport(exam: Exam) {
-  const { title, text, look } = verdict(exam);
-  $('verdict').textContent = title;
-  $('verdict').className = look;
-  $('verdictEn').textContent = text;
-  $('summary').textContent = summary(exam);
-  const items = grouped(exam.faults).map(faultItem);
-  $('faults').replaceChildren(...(items.length ? items : [element('li', 'No faults.')]));
+  /** The replay does not run on behind other screens. */
+  close() {
+    this.map.close();
+  }
+
+  private button(fault: Fault, number: number) {
+    const button = element('button', '') as HTMLButtonElement;
+    const de = element('span', fault.de);
+    de.lang = 'de';
+    button.append(element('i', String(number)), element('b', fault.en), de);
+    button.onclick = () => this.choose(fault);
+    return button;
+  }
+
+  /** Shows one fault, or with null the whole route. */
+  private choose(fault: Fault | null) {
+    for (const [other, button] of this.items) button.setAttribute('aria-pressed', String(other === fault));
+    $('replay').classList.toggle('overview', !fault);
+    this.map.show(fault);
+    this.showPlaying(this.map.isPlaying);
+    $('faultMap').setAttribute('aria-label', fault ? `Replay of the fault: ${fault.en}` : 'Map of your drive with the places of all faults');
+    if (!fault) return;
+    this.items.get(fault)!.scrollIntoView({ block: 'nearest' });
+    const { happened, right } = explain(fault);
+    const { link, speed } = fault.place;
+    $('explainTitle').textContent = fault.en;
+    $('explainPlace').textContent = [link.road.name, `${clock(fault.time)} min`, `${Math.round(Math.abs(speed) * 3.6)} km/h`].filter(Boolean).join(' · ');
+    $('explainHappened').textContent = happened;
+    $('explainRight').textContent = right;
+    // On a small screen, the map is below the list.
+    $('replay').scrollIntoView({ block: 'nearest' });
+  }
+
+  private showPlaying(isPlaying: boolean) {
+    $('replayPlay').textContent = isPlaying ? 'Pause' : 'Play';
+  }
 }

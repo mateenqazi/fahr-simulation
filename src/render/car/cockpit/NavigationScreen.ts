@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import type { Point, Road } from '../../../core/town';
+import type { Road } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { plate } from '../../geometry';
-import { fillLand } from '../../town/LandMap';
+import { drawLine, drawPill, drawTown } from '../../mapDrawing';
 import { drawLaneArrow } from '../../town/laneArrows';
 import { FONT, type DashInfo } from './info';
 import { Screen } from './Screen';
@@ -17,24 +17,9 @@ const SECONDS = 1 / 12;
 const ZOOM = 3.3;
 const CAR = { x: WIDTH / 2, y: 400 };
 
-const COLORS = { land: '#101f33', block: '#1a3050', edge: '#0a1626', road: '#4d657f', route: '#2f8dff', routeEdge: '#0b4fae', name: '#c9d6e2', water: '#1c5f96', forest: '#12302a', park: '#143629' };
+const COLORS = { land: '#101f33', block: '#1a3050', edge: '#0a1626', road: '#4d657f', route: '#2f8dff', routeEdge: '#0b4fae', name: '#c9d6e2', water: '#1c5f96', forest: '#12302a', park: '#143629', zebra: '#aebccb' };
 
 type Context = CanvasRenderingContext2D;
-
-function line(c: Context, points: readonly Point[], width: number, color: string) {
-  c.strokeStyle = color;
-  c.lineWidth = width;
-  c.beginPath();
-  points.forEach(({ x, z }, n) => (n ? c.lineTo(x, z) : c.moveTo(x, z)));
-  c.stroke();
-}
-
-function pill(c: Context, x: number, y: number, w: number, h: number, r: number, color: string) {
-  c.fillStyle = color;
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.fill();
-}
 
 /** An arrow for the next direction, 100 high, around the point 0, 0 */
 function drawTurn(c: Context, turn: 'straight' | 'left' | 'right') {
@@ -81,11 +66,9 @@ export class NavigationScreen {
 
   private draw(d: DashInfo) {
     const c = this.screen.context;
-    const { network, buildings, loaded } = d.town;
+    const { network, loaded } = d.town;
     /** Metres from the car to the corners of the screen */
     const reach = 190;
-    const roads = [...network.roadsNear(d, reach)];
-    const crossings = d.town.crossingsNear(d, reach);
     c.fillStyle = COLORS.land;
     c.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -94,33 +77,9 @@ export class NavigationScreen {
     c.scale(ZOOM, ZOOM);
     c.rotate(-d.heading);
     c.translate(-d.x, -d.z);
-    c.lineCap = c.lineJoin = 'round';
-    for (const land of d.town.landNear(d, reach)) fillLand(c, land, COLORS[land.kind]);
-    c.fillStyle = COLORS.block;
-    for (const b of buildings) {
-      if (Math.hypot(b.x - d.x, b.z - d.z) > 220) continue;
-      c.save();
-      c.translate(b.x, b.z);
-      c.rotate(b.heading);
-      c.fillRect(-b.width / 2, -b.depth / 2, b.width, b.depth);
-      c.restore();
-    }
-    for (const { blocks } of loaded.values())
-      for (const { outline } of blocks) {
-        if (Math.abs(outline[0].x - d.x) > reach || Math.abs(outline[0].z - d.z) > reach) continue;
-        c.beginPath();
-        for (const { x, z } of outline) c.lineTo(x, z);
-        c.fill();
-      }
-    for (const { path, half } of roads) line(c, path.points, 2 * half + 3.5, COLORS.edge);
-    for (const { path, half } of roads) line(c, path.points, 2 * half + 1, COLORS.road);
-    // Zebra crossings: short light bars across the road
-    c.lineCap = 'butt';
-    for (const { x, z, across } of crossings)
-      line(c, [-4, 4].map((s) => ({ x: x + across.x * s, z: z + across.z * s })), 2.4, '#aebccb');
-    c.lineCap = 'round';
-    line(c, d.route, 7, COLORS.routeEdge);
-    line(c, d.route, 5, COLORS.route);
+    drawTown(c, d.town, d, reach, COLORS, [...loaded.values()].flatMap((square) => square.blocks));
+    drawLine(c, d.route, 7, COLORS.routeEdge);
+    drawLine(c, d.route, 5, COLORS.route);
     c.restore();
 
     const here = network.locate(d).road;
@@ -185,13 +144,13 @@ export class NavigationScreen {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const w = c.measureText(name).width + 56;
-    pill(c, WIDTH / 2 - w / 2, 18, w, 54, 27, 'rgba(6,14,25,.9)');
+    drawPill(c, WIDTH / 2 - w / 2, 18, w, 54, 27, 'rgba(6,14,25,.9)');
     c.fillStyle = '#ffffff';
     c.fillText(name, WIDTH / 2, 47);
   }
 
   private drawNext(c: Context, { turn, metres, lanes }: NonNullable<DashInfo['next']>) {
-    pill(c, 20, 18, 168, lanes.length > 1 ? 330 : 206, 24, 'rgba(17,94,201,.96)');
+    drawPill(c, 20, 18, 168, lanes.length > 1 ? 330 : 206, 24, 'rgba(17,94,201,.96)');
     // The lanes from left to right; those for this direction are white.
     if (lanes.length > 1)
       lanes.forEach(({ turns, fits }, n) => {

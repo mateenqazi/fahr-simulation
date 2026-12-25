@@ -18,7 +18,7 @@ export type Advice =
 /** km/h that are right for a turn */
 export const TURN_SPEED = 15;
 /** Metres before a junction from which each step makes sense: first the mirror, then the signal, then the shoulder */
-const FROM = { mirror: 60, signal: 50, slow: 25, shoulder: 14 };
+export const STEPS = { mirror: 60, signal: 50, slow: 25, shoulder: 14 };
 
 /** Metres after which a car stands that begins to brake softly in about a second */
 const stopWay = (speed: number) => speed * 1.2 + (speed * speed) / 6 + 6;
@@ -84,11 +84,11 @@ function forTurn(exam: Exam, car: CarState, driver: Driver): Advice | null {
   if (!plan?.announced || metres === null || junction.arrived) return null;
   const toLine = metres - CAR.length / 2;
   const side = TURN_SIDE[plan.turn];
-  if (!side) return driver.signal && (toLine < FROM.signal || plan.link.lanes.length > 1) ? 'signalOff' : null;
+  if (!side) return driver.signal && (toLine < STEPS.signal || plan.link.lanes.length > 1) ? 'signalOff' : null;
   const done = junction.observation.isReady(time, side);
-  if (toLine < FROM.mirror && !done.mirror) return 'mirror';
-  if (toLine < FROM.signal && driver.signal !== side) return side < 0 ? 'signalLeft' : 'signalRight';
-  if (toLine < FROM.slow && car.speed * 3.6 > TURN_SPEED + 5) return 'slowForTurn';
-  if (toLine < FROM.shoulder && !done.shoulder) return side < 0 ? 'lookLeft' : 'lookRight';
+  if (toLine < STEPS.mirror && !done.mirror) return 'mirror';
+  if (toLine < STEPS.signal && driver.signal !== side) return side < 0 ? 'signalLeft' : 'signalRight';
+  if (toLine < STEPS.slow && car.speed * 3.6 > TURN_SPEED + 5) return 'slowForTurn';
+  if (toLine < STEPS.shoulder && !done.shoulder) return side < 0 ? 'lookLeft' : 'lookRight';
   return null;
 }

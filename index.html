@@ -76,13 +76,34 @@
     </section>
 
     <section id="report" class="panel">
-      <h2 id="verdict"></h2>
-      <p id="verdictEn"></p>
-      <p id="summary"></p>
-      <ul id="faults"></ul>
-      <div class="buttons">
-        <button id="again">Drive again</button>
-        <button id="toMenu" class="second">Menu</button>
+      <div id="result">
+        <h2 id="verdict"></h2>
+        <p id="verdictEn"></p>
+        <p id="summary"></p>
+        <p id="faultsHelp">Choose a fault to see it again and what was right.</p>
+        <ol id="faults"></ol>
+        <div class="buttons">
+          <button id="again">Drive again</button>
+          <button id="toMenu" class="second">Menu</button>
+        </div>
+      </div>
+      <div id="replay">
+        <div id="mapFrame">
+          <canvas id="faultMap" role="img" aria-label="Map of your drive"></canvas>
+          <small class="credit">© OpenStreetMap contributors</small>
+        </div>
+        <div id="replayButtons" class="buttons">
+          <button id="replayPlay" class="second">Pause</button>
+          <button id="replayAll" class="second">Whole route</button>
+        </div>
+        <div id="explain" aria-live="polite">
+          <h3 id="explainTitle"></h3>
+          <small id="explainPlace"></small>
+          <dl>
+            <div><dt>What happened</dt><dd id="explainHappened"></dd></div>
+            <div><dt>What was right</dt><dd id="explainRight"></dd></div>
+          </dl>
+        </div>
       </div>
     </section>
 
