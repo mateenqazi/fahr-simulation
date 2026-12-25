@@ -23,7 +23,7 @@ function toTexture(data: Uint8ClampedArray, size: number, srgb: boolean) {
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 8;
+  texture.anisotropy = 16;
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   return texture;

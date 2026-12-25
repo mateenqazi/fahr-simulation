@@ -8,7 +8,7 @@ import type { CarLevel, CarLevels } from '../models/carModel';
 const COLORS = ['#1c2024', '#e4e4df', '#767d83', '#d5d8da', '#2b2f33', '#27466e', '#ecebe5', '#8f1f1b', '#4b5258', '#2f4a3a', '#a9adb0'];
 /** Cars are drawn up to this distance in metres; nearer than `FINE`, with a better model. */
 const VISIBLE = 190;
-const FINE = 26;
+const FINE = 40;
 /** The lists are made anew when the driver has moved this far. */
 const STEP = 5;
 
@@ -41,7 +41,7 @@ export function addParkedCars(scene: THREE.Scene, town: Town, models: CarLevels)
   const pools = Object.fromEntries((Object.keys(models) as CarModel[]).map((model) => {
     const levels = models[model];
     const far = buildPool(scene, levels[levels.length - 1], 160);
-    return [model, { far, fine: levels.length > 2 ? buildPool(scene, levels[levels.length - 2], 12) : far }];
+    return [model, { far, fine: levels.length > 2 ? buildPool(scene, levels[levels.length - 2], 40) : far }];
   })) as Record<CarModel, { far: Pool; fine: Pool }>;
   const all = [...new Set(Object.values(pools).flatMap((p) => [p.far, p.fine]))];
   const place = new THREE.Matrix4();

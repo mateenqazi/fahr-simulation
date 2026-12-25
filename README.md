@@ -90,7 +90,7 @@ the shoulder. Nothing of this is saved.
 
 Drawn with WebGPU, or with WebGL 2 in browsers without it (`?webgl` in the address tests this). In the menu you choose
 the time (day, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
-lowers or raises the quality by itself. In rain, the tyres hold less:
+lowers or raises the quality by itself; it raises it only while the car stands. In rain, the tyres hold less:
 braking takes about 60% longer, and ABS works earlier.
 
 ## Not in it yet

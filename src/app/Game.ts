@@ -170,8 +170,8 @@ export class Game {
   }
 
   private draw(dt: number, seconds: number) {
-    const { car, indicator, traffic, pedestrians } = this.drive;
-    const others = { cars: traffic.cars, people: pedestrians.people };
+    const { shown: car, behind, indicator, traffic, pedestrians } = this.drive;
+    const others = { cars: traffic.cars, people: pedestrians.people, behind: this.screen === 'menu' ? 0 : behind };
     if (this.screen === 'menu') return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;

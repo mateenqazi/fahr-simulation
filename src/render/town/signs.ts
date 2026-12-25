@@ -14,7 +14,7 @@ const face = (kind: SignKind) =>
   once(`sign ${kind}`, () => {
     const map = signFaces[kind]();
     // Signs throw light back, so they stay readable at night.
-    return new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.16, roughness: 0.5, alphaTest: 0.5 });
+    return new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.16, roughness: 0.5, alphaTest: 0.5, alphaToCoverage: true });
   });
 
 export function addSigns(scene: THREE.Object3D, part: Part) {

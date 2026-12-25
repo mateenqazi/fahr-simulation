@@ -1,6 +1,7 @@
 import { HALF_ROAD, placeOn, type Crossing, type Point } from '../town';
 
-const WALK = 1.35;
+/** Metres per second */
+export const WALK = 1.35;
 /** Where people walk and where they wait, measured from the middle of the road. */
 const PAVEMENT = HALF_ROAD + 2.8;
 const KERB = HALF_ROAD + 0.5;

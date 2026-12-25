@@ -70,7 +70,7 @@ export function addLaneArrows(scene: THREE.Object3D, part: Part) {
         c.fillStyle = c.strokeStyle = '#dcdad2';
         drawLaneArrow(c, turns, 256, 576);
       });
-      return matt('#ffffff', { map, alphaTest: 0.5, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      return matt('#ffffff', { map, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     });
     scene.add(instanced(flat, material, places, false));
   }

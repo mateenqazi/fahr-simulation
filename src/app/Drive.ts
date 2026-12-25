@@ -23,14 +23,35 @@ export class Drive {
   lights = false;
   wipers = false;
   private readonly grip: number;
+  /** Seconds that are not simulated yet: less than one step */
   private rest = 0;
+  /** The car one step ago */
+  private previous: CarState;
 
   constructor(readonly mode: Mode, conditions: Conditions = CLEAR_DAY, readonly town: Town = PRACTICE_TOWN) {
     this.car = { ...startIn(town), handbrake: true };
+    this.previous = { ...this.car };
     this.grip = gripOf(conditions);
     this.exam = new Exam(mode, Math.random, conditions, town);
     this.traffic = new Traffic(Math.random, this.car, this.grip, undefined, town);
     this.pedestrians = new Pedestrians(Math.random, town);
+  }
+
+  /** The picture shows the moment this many seconds before the last step. Then everything moves evenly, however many steps fit into one picture. */
+  get behind() {
+    return Math.max(0, STEP - this.rest);
+  }
+
+  /** The car at that moment */
+  get shown(): CarState {
+    const { car, previous, rest } = this;
+    // The car was put somewhere else, for example back after a crash.
+    if (Math.hypot(car.x - previous.x, car.z - previous.z) > 1) return car;
+    const mix = (a: number, b: number) => a + (b - a) * Math.min(1, rest / STEP);
+    return {
+      ...car, x: mix(previous.x, car.x), z: mix(previous.z, car.z), heading: mix(previous.heading, car.heading),
+      speed: mix(previous.speed, car.speed), steer: mix(previous.steer, car.steer),
+    };
   }
 
   toggleReverse() {
@@ -52,6 +73,7 @@ export class Drive {
     this.rest += dt;
     while (this.rest >= STEP && !this.exam.finished) {
       this.rest -= STEP;
+      this.previous = { ...this.car };
       this.move(pedals);
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
       this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians });

@@ -11,7 +11,7 @@ export function buildPedestrians(scene: THREE.Scene, models: PersonModel[]) {
   const persons: Person[] = [];
   return {
     /** Without a camera, everybody is there, for preparing the materials. */
-    update(people: readonly Pedestrian[], dt: number, camera: THREE.Vector3 | null) {
+    update(people: readonly Pedestrian[], dt: number, camera: THREE.Vector3 | null, behind = 0) {
       people.forEach((_, n) => (persons[n] ??= new Person(n, models[n % models.length])));
       persons.forEach((person, n) => {
         const p = people[n];
@@ -19,7 +19,7 @@ export function buildPedestrians(scene: THREE.Scene, models: PersonModel[]) {
         // A figure has many parts. Those that nobody sees are not even in the scene.
         if (!isNear) return person.group.removeFromParent();
         if (!person.group.parent) scene.add(person.group);
-        person.move(p, dt, camera ?? person.group.position);
+        person.move(p, dt, camera ?? person.group.position, behind);
       });
     },
     showAll() {
