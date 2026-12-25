@@ -33,6 +33,10 @@ const FIXED: Record<Quality, Level> = { low: LADDER[1], medium: LADDER[3], high:
 
 const SLOW = 1 / 45;
 const SMOOTH = 1 / 55;
+/** While driving, only a picture that is really slow is a reason to change what one sees. */
+const SLOW_DRIVING = 1 / 35;
+/** This part of the pictures, the slowest ones, does not count: a single stop says nothing about the graphics. */
+const HITCHES = 0.1;
 const CHECK_SECONDS = 1.5;
 const CLIMB_AFTER = 8;
 /** A lower level helps when a picture takes at most this part of the time before. */
@@ -43,7 +47,7 @@ export class QualityControl {
   private step = 3;
   /** The highest step that this computer has not failed at. */
   private ceiling = LADDER.length - 1;
-  private pictures = 0;
+  private readonly times: number[] = [];
   private seconds = 0;
   private smoothFor = 0;
   /** Slow checks one after the other */
@@ -60,27 +64,28 @@ export class QualityControl {
   }
 
   /**
-   * Counts one picture. Returns true when the level has changed. A better picture waits until it `mayClimb`: while
-   * driving, the change would be seen as a jump.
+   * Counts one picture. Returns true when the level has changed. While the car `drives`, a change would be seen as a
+   * jump: a better picture waits until it stands, and a simpler one comes only when it is really needed.
    */
-  measure(seconds: number, mayClimb = true) {
+  measure(seconds: number, drives = false) {
     // A long break is a hidden tab or loading, not a slow computer.
     if (this.choice !== 'auto' || seconds <= 0 || seconds > 0.5) return false;
-    this.pictures++;
+    this.times.push(seconds);
     this.seconds += seconds;
     if (this.seconds < CHECK_SECONDS) return false;
-    const each = this.seconds / this.pictures;
+    const usual = this.times.sort((a, b) => a - b).slice(0, Math.ceil(this.times.length * (1 - HITCHES)));
+    const each = usual.reduce((sum, t) => sum + t, 0) / usual.length;
     this.smoothFor = each < SMOOTH ? this.smoothFor + this.seconds : 0;
-    this.pictures = this.seconds = 0;
+    this.times.length = this.seconds = 0;
     const before = this.step;
-    this.decide(each, mayClimb);
+    this.decide(each, drives);
     return this.step !== before;
   }
 
-  private decide(each: number, mayClimb: boolean) {
+  private decide(each: number, drives: boolean) {
     if (this.trial && each < this.trial.each * HELPS) this.trial = null;
     if (each <= SLOW) this.limit = 0;
-    const slow = each > Math.max(SLOW, this.limit / HELPS);
+    const slow = each > Math.max(drives ? SLOW_DRIVING : SLOW, this.limit / HELPS);
     this.slowChecks = slow ? this.slowChecks + 1 : 0;
     // One slow moment, for example while streets are loaded, is no reason.
     if (slow && !this.trial && this.slowChecks < 2) return;
@@ -95,7 +100,7 @@ export class QualityControl {
       this.ceiling = this.trial.ceiling;
       this.limit = each;
       this.trial = null;
-    } else if (mayClimb && this.smoothFor > CLIMB_AFTER && this.step < this.ceiling) {
+    } else if (!drives && this.smoothFor > CLIMB_AFTER && this.step < this.ceiling) {
       this.step++;
       this.smoothFor = 0;
     }

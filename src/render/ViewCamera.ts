@@ -62,13 +62,14 @@ export class ViewCamera {
     this.suspension.reset();
   }
 
-  circleTown(seconds: number, { x, z }: Point, size: number) {
+  circleTown(seconds: number, { x, z }: Point, size: number, skyline = false) {
     this.setAngle(1);
     // Over a large town, the way is longer and higher.
     const wide = Math.max(1, Math.min(2.2, size / 500));
-    const angle = seconds / 14 / wide;
+    // In Frankfurt start north of the district, facing the bank towers over the roofs.
+    const angle = seconds / 14 / wide + (skyline ? Math.PI : 0);
     this.camera.position.set(x + Math.sin(angle) * 95 * wide, 30 * wide, z + Math.cos(angle) * 95 * wide);
-    this.camera.lookAt(x, 4, z);
+    this.camera.lookAt(x, skyline ? 22 : 4, z);
   }
 
   follow(dt: number, car: CarState, { look, mirror }: Eyes) {

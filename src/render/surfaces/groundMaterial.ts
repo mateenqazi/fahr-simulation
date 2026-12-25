@@ -33,7 +33,10 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   const wide = texture(surface.color, place.div(surface.metres * 9.7)).g;
   const shape = blurred(surface.shape);
 
-  const base = near.rgb.mul(color(tint)).mul(wide.mul(0.9).add(float(0.72)));
+  // Blend a rotated field into lawns so the dry patches do not repeat in rows.
+  const oblique = vec2(place.x.mul(0.8).add(place.y.mul(0.6)), place.y.mul(0.8).sub(place.x.mul(0.6)));
+  const detail = land ? mix(near.rgb, texture(surface.color, oblique.div(13.71)).rgb, 0.48) : near.rgb;
+  const base = detail.mul(color(tint)).mul(wide.mul(0.9).add(float(0.72)));
 
   const flat = smoothstep(0.9, 1, normalWorldGeometry.y);
   // Low places fill with water when it rains.

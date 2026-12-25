@@ -15,8 +15,8 @@ import { addTrafficLights } from './trafficLights';
 import { addTrees } from './trees';
 
 export interface TownView {
-  /** Moves everything on that changes; x and z are the place of the camera. */
-  update(time: number, x: number, z: number): void;
+  /** Moves everything on that changes; x and z are the place of the camera. When the picture `isLate`, building new streets waits. */
+  update(time: number, x: number, z: number, isLate?: boolean): void;
   /** Builds everything around the start at once, before the first picture. */
   finish(): void;
 }
@@ -47,8 +47,9 @@ export function addTown(scene: THREE.Scene, town: Town): TownView {
   const part: Part = { town, seed: 0, nodes: network.nodes, roads: network.roads, crossings, buildings, blocks: [], trees: [], barriers, land };
   addAsphalt(group, town);
   const shapes = new LandShapes(town);
-  for (const face of facesOf(network)) shapes.add(face);
-  shapes.build(group);
+  // The small town is built at once.
+  for (const face of facesOf(network)) for (const _ of shapes.add(face));
+  for (const _ of shapes.build(group));
   addStreets(group, part);
   addHouses(group, town);
   addGardens(group, part);

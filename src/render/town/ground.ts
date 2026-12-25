@@ -118,24 +118,32 @@ export class LandShapes {
     ];
   }
 
-  add(face: Face) {
+  /** Works in small steps, so that the picture does not stop while driving. */
+  *add(face: Face): Generator<void> {
     const paving = outline(face, KERB, CORNER - KERB);
     const lines = [outline(face, 0, CORNER), paving, lawnOf(face, paving)];
-    this.layers.forEach(({ top, slabs }, k) => lines[k] && slabs.push(slab(face, this.town, lines[k]!, lines[k + 1] ?? null, top)));
+    for (const [k, { top, slabs }] of this.layers.entries()) {
+      yield;
+      if (lines[k]) slabs.push(slab(face, this.town, lines[k], lines[k + 1] ?? null, top));
+    }
   }
 
   /** The part of wide land in one square */
-  addWide(land: WideLand, box: Box) {
-    this.layers.forEach(({ top, slabs }, k) => {
+  *addWide(land: WideLand, box: Box): Generator<void> {
+    for (const [k, { top, slabs }] of this.layers.entries()) {
+      yield;
       const line = cutOut(land[k], box);
-      if (line.length < 3) return;
+      if (line.length < 3) continue;
       const shape = new THREE.Shape(line.map((p) => new THREE.Vector2(p.x, p.z)));
       slabs.push(withoutCuts(new THREE.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, top, 0), box));
-    });
+    }
   }
 
-  build(scene: THREE.Object3D) {
-    for (const { material, slabs } of this.layers) if (slabs.length) scene.add(merged(slabs, material, false));
+  *build(scene: THREE.Object3D): Generator<void> {
+    for (const { material, slabs } of this.layers) {
+      if (slabs.length) scene.add(merged(slabs, material, false));
+      yield;
+    }
   }
 }
 

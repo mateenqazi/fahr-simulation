@@ -11,8 +11,29 @@ export interface Building extends Point {
   style: number;
 }
 
+/** Optional OSM tags and measurements from the Frankfurt importer. */
+export interface Architecture {
+  roof?: 'flat' | 'gabled' | 'hipped' | 'mansard' | 'skillion' | 'pyramidal';
+  across?: boolean;
+  /** Height to the ridge, and the height of the roof alone, in metres. */
+  total?: number;
+  rise?: number;
+  wallColor?: string;
+  roofColor?: string;
+  brick?: boolean;
+  shop?: boolean;
+  tower?: boolean;
+}
+
+export interface Tower {
+  crown: 'office' | 'messe' | 'main' | 'commerzbank' | 'westend' | 'europa';
+  height: number;
+  style: number;
+  outline: Point[];
+}
+
 /** A real building on a ground plan of any shape. */
-export interface Block {
+export interface Block extends Architecture {
   /** The corners, seen from above with the clock */
   outline: Point[];
   height: number;

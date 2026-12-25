@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { facesOf, type Barrier, type Box, type Crossing, type Face, type Node, type Point, type Road, type Square, type Town } from '../../core/town';
 import { discard } from '../once';
 import { addBlocks } from './blocks';
+import { addSkyline } from './blocks/skyline';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
 import { addStreets, freeze, type TownView } from './index';
@@ -16,7 +17,7 @@ const VISIBLE = 720;
 /** The squares are chosen anew when the driver has moved this far. */
 const STEP = 40;
 /** Milliseconds in each picture for building new squares */
-const BUDGET = 4;
+const BUDGET = 2;
 /** Farther away than this, the small things of a square are not drawn. */
 const SMALL = 470;
 /** Land that is wider than this does not belong to one square. */
@@ -30,6 +31,7 @@ interface Piece {
   group: THREE.Group;
   /** Signs, markings, lamps and other things that nobody sees from far away */
   small: THREE.Group;
+  distant: THREE.Group;
   /** Steps that are still to do */
   work: Iterator<void> | null;
   lights: (time: number) => void;
@@ -57,6 +59,7 @@ export class CityView implements TownView {
   constructor(private readonly scene: THREE.Scene, private readonly town: Town) {
     const { network, crossings, barriers } = town;
     this.map = new LandMap(town);
+    addSkyline(scene, town.squares?.skyline ?? []);
     const put = <K extends keyof Items>(kind: K, p: Point, item: Items[K][number]) => (this.itemsOf(town.squareAt(p).join('_'))[kind] as unknown[]).push(item);
     for (const node of network.nodes) put('nodes', node, node as Node);
     for (const road of network.roads) put('roads', road.path.pose(road.path.length / 2), road as Road);
@@ -87,20 +90,21 @@ export class CityView implements TownView {
     return items;
   }
 
-  update(time: number, x: number, z: number) {
+  update(time: number, x: number, z: number, isLate = false) {
     if (Math.hypot(x - this.last.x, z - this.last.z) > STEP) {
       this.last = { x, z };
       void this.town.loadAround(this.last, VISIBLE);
     }
     this.map.update({ x, z });
     this.choose();
-    this.work(BUDGET);
+    if (!isLate) this.work(BUDGET);
     const heads: THREE.Vector3[] = [];
     for (const piece of this.pieces.values()) {
       piece.windows(x, z);
       const far = Math.hypot(piece.middle.x - x, piece.middle.z - z);
-      piece.small.visible = far < SMALL;
-      if (far > SMALL) continue;
+      piece.small.visible = far < SMALL + (piece.small.visible ? 20 : 0);
+      piece.distant.visible = !piece.small.visible;
+      if (!piece.small.visible) continue;
       piece.lights(time);
       heads.push(...piece.heads);
     }
@@ -129,9 +133,10 @@ export class CityView implements TownView {
   private begin(square: Square): Piece {
     const half = this.town.squares!.size / 2;
     const piece: Piece = {
-      middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), work: null, lights: () => {}, heads: [], windows: () => {},
+      middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), distant: new THREE.Group(), work: null, lights: () => {}, heads: [], windows: () => {},
     };
-    piece.group.add(piece.small);
+    piece.distant.visible = false;
+    piece.group.add(piece.small, piece.distant);
     piece.work = this.build(square, piece);
     this.queue.push(piece);
     return piece;
@@ -167,24 +172,23 @@ export class CityView implements TownView {
     };
     const shapes = new LandShapes(town, map);
     for (const face of faces) {
-      shapes.add(face);
+      yield* shapes.add(face);
       yield;
     }
     const box: Box = [square.x, square.x + size, square.z, square.z + size];
     for (const w of this.wide) {
       if (w.box[0] > box[1] || w.box[1] < box[0] || w.box[2] > box[3] || w.box[3] < box[2]) continue;
-      shapes.addWide((w.land ??= wideLand(w.face, town)), box);
+      yield* shapes.addWide((w.land ??= wideLand(w.face, town)), box);
       yield;
     }
-    shapes.build(group);
-    yield;
+    yield* shapes.build(group);
     addStreets(small, part);
     yield;
     addGardens(small, part);
     piece.lights = addTrafficLights(small, part);
     piece.heads = addStreetLamps(small, part);
     yield;
-    addTrees(group, part);
+    addTrees(small, part, piece.distant);
     yield;
     piece.windows = yield* addBlocks(group, part);
   }

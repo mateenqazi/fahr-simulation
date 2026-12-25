@@ -29,6 +29,18 @@ The [importer](tools/importCity.mjs) converts coordinates, simplifies roads and 
 positions and groups scenery into squares. See the [map notice](public/maps/LICENSE.txt) for the file format.
 The **Credits and licenses** page offers the complete database for the running release as a gzip-compressed JSON file.
 
+## Building heights and roofs
+
+The [Hessen INSPIRE 3D building survey, LoD2](https://www.geoportal.hessen.de/mapbender/php/mod_inspireDownloadFeed.php?id=06184092-4b18-48e5-aa23-fb3a3ef572f7&type=SERVICE&generateFrom=wfs&wfsid=831)
+is provided by the Hessisches Landesamt für Bodenmanagement und Geoinformation under
+[Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0).
+The 25 December 2026 import derives total heights and roof rises from selected 3D surfaces. It matches
+them to OpenStreetMap footprints near district starts and in central Frankfurt. The combined Frankfurt
+map database remains under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The simulator generates the facade, glass, roof and shop textures, vegetation and simplified landmark
+crowns locally. Shop signs are fictional. No third-party imagery or proprietary 3D tiles are included.
+
 ## Sound
 
 The simulator synthesizes engine, rain and signal sounds with Web Audio. Spoken instructions use the browser’s

@@ -23,6 +23,8 @@ import { ViewCamera, type Eyes } from './ViewCamera';
 
 /** Seconds for which the eye sees the ground go by in one picture */
 const EXPOSURE = 1 / 55;
+/** Seconds after which a picture comes late */
+const LATE = 1 / 45;
 
 /** Everybody besides the player. */
 export interface Others {
@@ -57,10 +59,14 @@ export class View {
   private frame = 0;
   /** Does the car of the player drive? */
   private isMoving = false;
+  /** The picture before took too long. What can wait does so once, so that the drive stays smooth. */
+  private isLate = false;
+  private hasGlow = true;
   private refreshMirrors = true;
   private last = 0;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
+    if (town.squares?.skyline?.length) this.camera.camera.far = 3200;
     this.streets = addTown(this.scene, town);
     this.showParked = addParkedCars(this.scene, town, cars);
     this.rain = addRain(this.scene);
@@ -170,7 +176,8 @@ export class View {
   onFrame(callback: (seconds: number) => void) {
     void this.renderer.setAnimationLoop((ms: number) => {
       const seconds = ms / 1000;
-      if (this.quality.measure(seconds - this.last, !this.isMoving)) this.applyQuality();
+      if (this.quality.measure(seconds - this.last, this.isMoving)) this.applyQuality();
+      this.isLate = seconds - this.last > LATE && !this.isLate;
       this.last = seconds;
       LIVE.time.value = seconds;
       callback(seconds);
@@ -182,9 +189,9 @@ export class View {
     this.entry.group.visible = false;
     this.isMoving = false;
     LIVE.motion.value.set(0, 0);
-    this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size);
+    this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size, !!this.town.squares?.skyline?.length);
     this.player.group.visible = this.player.mirrorView.group.visible = false;
-    this.draw(dt, seconds, others, false);
+    this.draw(dt, seconds, others, false, !!this.town.squares);
   }
 
   drawDrive(dt: number, car: CarState, eyes: Eyes, lights: CarLights, info: DashInfo, others: Others) {
@@ -207,21 +214,23 @@ export class View {
     this.draw(dt, info.time, others, this.camera.inside);
   }
 
-  private draw(dt: number, time: number, others: Others, inside: boolean) {
+  private draw(dt: number, time: number, others: Others, inside: boolean, overview = false) {
     const { camera } = this.camera;
     const { level } = this.quality;
     this.showTraffic(others.cars, time, dt, others.behind);
     this.people.update(others.people, dt, camera.position, others.behind);
-    this.streets.update(time, camera.position.x, camera.position.z);
+    this.streets.update(time, camera.position.x, camera.position.z, this.isLate);
     this.showParked(camera.position.x, camera.position.z);
     this.frame++;
-    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera);
+    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, overview ? this.town.start : null);
     // A resized render target is blank. Fill all three before showing the cockpit.
     const refresh = inside && this.refreshMirrors;
     if (refresh) this.player.renderMirror(this.renderer, this.scene, true);
     this.refreshMirrors = !inside;
-    (level.glow ? this.glowing : this.plain).render();
-    if (inside && !refresh && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
+    // While driving, the glow does not come or go.
+    if (!this.isMoving) this.hasGlow = level.glow;
+    (this.hasGlow ? this.glowing : this.plain).render();
+    if (inside && !refresh && !this.isLate && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
   }
 
   private applyQuality() {

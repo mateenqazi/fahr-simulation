@@ -1,5 +1,5 @@
 import { districtName, FIRST_PLACE } from './districtNames';
-import type { Block } from './buildings';
+import type { Architecture, Block, Tower } from './buildings';
 import type { Point } from './geometry';
 import { Network, type NodeDefinition, type RoadDefinition } from './network';
 import { Town, type Land, type Square } from './Town';
@@ -8,6 +8,8 @@ import { Town, type Land, type Square } from './Town';
 export interface CityFiles {
   streets: {
     square: number;
+    architecture?: Record<string, Record<number, Architecture>>;
+    skyline?: [Tower['crown'], number, number, ...number[]][];
     squares: string[];
     districts: { name: string; from: number; to: number; along: number }[];
     junctions: NodeDefinition[];
@@ -40,11 +42,14 @@ export function createCity({ streets, land, square }: CityFiles, district: strin
     start: begin,
     squares: {
       size: streets.square,
+      skyline: streets.skyline?.map(([crown, height, style, ...outline]) => ({ crown, height, style, outline: pairs(outline, 10) })),
       has: (key) => known.has(key),
       load: async (key): Promise<Pick<Square, 'blocks' | 'trees'>> => {
         const { blocks, trees } = await square(key);
         return {
-          blocks: blocks.map(([kind, height, style, ...outline]) => ({ kind: KINDS[kind], height, style, outline: pairs(outline, 10) })),
+          blocks: blocks.map(([kind, height, style, ...outline], i) => ({
+            kind: KINDS[kind], height, style, outline: pairs(outline, 10), ...streets.architecture?.[key]?.[i],
+          })),
           trees: pairs(trees, 10),
         };
       },
