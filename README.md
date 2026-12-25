@@ -50,7 +50,9 @@ node --max-old-space-size=6000 tools/importCity.mjs data/city public/maps/frankf
 
 Large streets (about 83 km) have two lanes for each direction, all others one. It is simplified: an avenue with two sides
 becomes one street without a strip in the middle, streets with three or more lanes have two, and there is no zebra crossing
-on a large street. The other cars stay in their lane. Which lane leads where is not from the map: the right one goes
+on a large street. The other cars change the lane too: for their next turn, or to pass somebody who is slow or stands. They
+signal for two seconds first, wait for a gap, and let you go first when you signal to the same side.
+When you signal into their lane, the calmer drivers (more than half) slow down and make room for some seconds. Which lane leads where is not from the map: the right one goes
 straight on and right, the left one straight on and left. Everything is flat: where one street crosses another on a bridge or in a tunnel, there is a normal junction, and
 roundabouts are normal junctions too. Motorways and a few narrow corners are omitted. Only explicit zebra crossings
 are included. The examiner, lane arrows and traffic share the same turn restrictions. The importer skips conditional
@@ -73,7 +75,7 @@ braking takes about 60% longer, and ABS works earlier.
 
 ## Not in it yet
 
-Real roundabouts, streets with more than two lanes for each direction, motorways, bridges with a height, trams, overtaking and parking.
+Real roundabouts, streets with more than two lanes for each direction, motorways, bridges with a height, trams, overtaking on streets with one lane, and parking.
 
 ## Files
 
@@ -85,7 +87,7 @@ src/
     town/        the road network (junctions, roads, lanes, kerbs), zebra crossings, houses, traffic light times;
                  practiceTown.ts and city.ts are the two places
     car/         size and movement of the car
-    traffic/     other cars: following a lane, giving way, distance
+    traffic/     other cars: following and changing a lane, giving way, distance
     pedestrians/ people who cross at the zebra crossings
     exam/        examiner, route and result
       checks/    one file for each group of faults

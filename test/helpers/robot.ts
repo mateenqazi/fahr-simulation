@@ -1,9 +1,9 @@
 import { CAR, stepCar, type CarState, type Pedals } from '../../src/core/car';
 import { CLEAR_DAY, gripOf, needsLights, needsWipers } from '../../src/core/conditions';
-import { laneIsFree, startIn, TURN_SIDE, type Driver, type Exam, type Side } from '../../src/core/exam';
+import { startIn, TURN_SIDE, type Driver, type Exam, type Side } from '../../src/core/exam';
 import { curve, exitsByLane, exitsOf, laneInto, lanePath, lanePoint, lanesFor, lightState, Path, PRACTICE_TOWN, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
 import type { Pedestrians } from '../../src/core/pedestrians';
-import { approachOn, mayEnter, obstacleAhead, wayThrough, type Traffic } from '../../src/core/traffic';
+import { approachOn, laneIsFree, mayEnter, obstacleAhead, wayThrough, type Traffic } from '../../src/core/traffic';
 
 export const DT = 1 / 60;
 

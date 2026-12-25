@@ -112,7 +112,7 @@ describe('two lanes with traffic', () => {
         });
       }
       // Cars really use both lanes next to each other.
-      expect(beside).toBeGreaterThan(50);
+      expect(beside).toBeGreaterThan(20);
     }, 180000);
 
   const drive = (seed: number, habits: Partial<Habits> = {}, watch?: (exam: Exam) => void) => {

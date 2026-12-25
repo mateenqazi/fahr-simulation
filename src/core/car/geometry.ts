@@ -33,6 +33,8 @@ export const corners = (car: CarState) =>
 /** A car on the road, whoever drives it. */
 export type Vehicle = Pick<CarState, 'x' | 'z' | 'heading' | 'speed'> & {
   readonly size?: Size;
+  /** -1 left, 0 none, 1 right */
+  readonly signal?: number;
   /** The road behind the next junction, if it is known, and the metres to its beginning */
   readonly onto?: { link: Link; metres: number };
 };
