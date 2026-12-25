@@ -17,5 +17,5 @@ describe('the exam in Frankfurt', () => {
       const exam = new Exam('exam', seeded(seed), undefined, town);
       driveExam(exam, {}, new Traffic(seeded(seed + 100), startIn(town), 1, undefined, town), new Pedestrians(seeded(seed + 200), town), undefined, 1200, town);
       expect({ faults: exam.faults.map((f) => f.id), result: exam.result }).toEqual({ faults: [], result: 'passed' });
-    }, 180000);
+    });
 });

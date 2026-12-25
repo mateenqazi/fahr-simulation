@@ -15,6 +15,12 @@ npm run dev
 
 Open the address that appears in the terminal. `npm test` runs the tests, `npm run build` makes the files for a website in `dist`.
 
+## Pipeline
+
+`.github/workflows/ci.yml` checks every pull request, and `main` after each merge: types, build, and all tests in four parts
+at the same time. The check `CI passed` is green only when all of them are. On `main`, it also keeps the finished website for
+14 days. It publishes nothing. To run one part here: `npm test -- --shard=1/4`.
+
 ## What it checks
 
 Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in

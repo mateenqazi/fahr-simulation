@@ -28,7 +28,7 @@ describe('wide land that is cut into squares', () => {
       }
     expect(all).toBeGreaterThan(1e6);
     expect(wrong / all).toBeLessThan(0.002);
-  }, 180000);
+  });
 
   it('has no walls where it is cut, because they would stand on the roads', () => {
     const box: Box = [0, 400, 0, 400];

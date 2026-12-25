@@ -1,0 +1,74 @@
+# Checks every pull request, and main after each merge.
+# Nothing is published: on main, the finished website is kept as a file of the run.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the checks of the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Types and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Keep the website
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: website
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+
+  # The traffic tests drive for hours of game time. Each part takes its share of the files.
+  tests:
+    name: Tests ${{ matrix.part }} of 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/4
+
+  # One name for the protection of main, whatever the number of parts
+  passed:
+    name: CI passed
+    if: always()
+    needs: [build, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          BUILD: ${{ needs.build.result }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          echo "Build: $BUILD, tests: $TESTS"
+          [ "$BUILD" = success ] && [ "$TESTS" = success ]

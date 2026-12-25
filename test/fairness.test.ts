@@ -105,7 +105,7 @@ describe('a car that stands on a zebra', () => {
         });
       }
     }
-  }, 180000);
+  });
 
   it('people do not walk into it', () => {
     for (let seed = 1; seed <= 8; seed++) {

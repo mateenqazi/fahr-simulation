@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "vitest run --testTimeout=180000",
+    "test": "vitest run --testTimeout=600000",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

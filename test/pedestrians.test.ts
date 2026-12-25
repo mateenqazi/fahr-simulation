@@ -75,5 +75,5 @@ describe('pedestrians', () => {
       }
       expect(stops).toBeGreaterThan(0);
     }
-  }, 180000);
+  });
 });
