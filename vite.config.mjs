@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { defineConfig } from 'vite';
+
+const download = 'maps/frankfurt.json.gz';
+
+// Make the exact ODbL database for each release available as one download.
+// Use the game's square index so a missing tile fails the build.
+function mapDownload() {
+  const read = (file) => readFileSync(new URL('./public/maps/' + file, import.meta.url), 'utf8');
+  const streets = JSON.parse(read('frankfurt/streets.json'));
+  const files = { 'streets.json': streets };
+  for (const key of ['districts', 'land', ...streets.squares]) {
+    files[key + '.json'] = JSON.parse(read('frankfurt/' + key + '.json'));
+  }
+  return gzipSync(JSON.stringify({ notice: read('LICENSE.txt'), files }));
+}
+
+export default defineConfig({
+  plugins: [{
+    name: 'frankfurt-map-download',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: download, source: mapDownload() });
+    },
+    configureServer(server) {
+      server.middlewares.use(server.config.base + download, (_request, response) => {
+        response.setHeader('Content-Type', 'application/gzip');
+        response.end(mapDownload());
+      });
+    },
+  }],
+});

@@ -49,7 +49,7 @@
     </section>
 
     <div id="entry">
-      <small class="credit">© OpenStreetMap contributors</small>
+      <small class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
       <button id="skipEntry">Skip intro <kbd>Space</kbd></button>
     </div>
 
@@ -60,7 +60,7 @@
         <small id="progress"></small>
       </div>
       <ul id="notes" role="status"></ul>
-      <small id="mapCredit" class="credit">© OpenStreetMap contributors</small>
+      <small id="mapCredit" class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
       <p id="hint"><kbd id="hintKey"></kbd><span id="hintText"></span></p>
       <div id="dash">
         <span id="left" class="signal" aria-label="Left signal">◀</span>
@@ -106,7 +106,10 @@
         <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
       </dl>
-      <p class="credit">Map data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, simplified for this game</p>
+      <footer>
+        <span class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · ODbL 1.0</span>
+        <a href="%BASE_URL%credits.html" target="_blank" rel="noopener">Credits and licenses</a>
+      </footer>
     </main>
 
     <section id="pause" class="panel">
@@ -132,7 +135,7 @@
       <div id="replay">
         <div id="mapFrame">
           <canvas id="faultMap" role="img" aria-label="Map of your drive"></canvas>
-          <small class="credit">© OpenStreetMap contributors</small>
+          <small class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
         </div>
         <div id="replayButtons" class="buttons">
           <button id="replayPlay" class="second">Pause</button>
