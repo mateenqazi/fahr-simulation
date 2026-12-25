@@ -27,6 +27,18 @@ The files in `public/maps/frankfurt` contain data from [OpenStreetMap](https://w
 overpass-api.de on 25 December 2026. The licence asks that this credit stays visible in the game, and that changed versions
 of the data stay under the same licence.
 
+## Building heights and roofs
+
+The [Hessen INSPIRE 3D building survey, LoD2](https://www.geoportal.hessen.de/mapbender/php/mod_inspireDownloadFeed.php?id=06184092-4b18-48e5-aa23-fb3a3ef572f7&type=SERVICE&generateFrom=wfs&wfsid=831)
+is provided by the Hessisches Landesamt für Bodenmanagement und Geoinformation under
+[Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0).
+The 25 December 2026 import derives total heights and roof rises from selected 3D surfaces. It matches
+them to OpenStreetMap footprints near district starts and in central Frankfurt. The combined Frankfurt
+map database remains under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The simulator generates the facade, glass, roof and shop textures, vegetation and simplified landmark
+crowns locally. Shop signs are fictional. No third-party imagery or proprietary 3D tiles are included.
+
 ## Code
 
 - [three.js](https://threejs.org), MIT

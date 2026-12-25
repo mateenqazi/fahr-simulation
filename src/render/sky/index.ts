@@ -43,13 +43,26 @@ export class Sky {
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.set(look.horizon);
     fog.density = look.fog;
+    LIVE.horizon.value.copy(fog.color);
+    LIVE.haze.value = look.fog;
     LIVE.wet.value = look.wet;
     LIVE.lamps.value = look.lamps;
   }
 
   /** Keeps the shadows around a point and lets them be drawn again. */
-  follow(x: number, z: number) {
-    const from = new THREE.Vector3(...this.look.sun.from).normalize().multiplyScalar(130);
+  follow(x: number, z: number, overview = false) {
+    // At menu altitude the useful shadow is on the neighbourhood ahead of the camera.
+    // Keep the smaller, sharper shadow map area while driving.
+    const area = overview ? 205 : SHADOW_AREA;
+    const camera = this.sun.shadow.camera;
+    if (camera.right !== area) {
+      Object.assign(camera, { left: -area, right: area, top: area, bottom: -area, far: overview ? 800 : 260 });
+      camera.updateProjectionMatrix();
+    }
+    const fog = this.scene.fog as THREE.FogExp2;
+    fog.density = this.look.fog * (overview && this.look.fog <= 0.003 ? 0.68 : 1);
+    LIVE.haze.value = fog.density;
+    const from = new THREE.Vector3(...this.look.sun.from).normalize().multiplyScalar(overview ? 400 : 130);
     // Whole steps keep the shadow edges from flickering.
     const [sx, sz] = [Math.round(x / 4) * 4, Math.round(z / 4) * 4];
     this.sun.position.set(sx + from.x, from.y, sz + from.z);

@@ -1,6 +1,6 @@
 import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
-import { isNear, wallsOf, type Block, type Building } from './buildings';
+import { isNear, wallsOf, type Block, type Building, type Tower } from './buildings';
 import { crossingOn, type Crossing } from './crossings';
 import type { Point, Pose } from './geometry';
 import { Grid } from './Grid';
@@ -28,6 +28,8 @@ export interface Square {
 
 /** Large towns are loaded in squares. */
 export interface Squares {
+  /** Tall silhouettes remain visible beyond the loaded streets. */
+  skyline?: Tower[];
   /** Length of a side in metres */
   size: number;
   has(key: string): boolean;

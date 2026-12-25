@@ -24,7 +24,7 @@ export function sidesOf(block: Block, town: Town): Side[] {
   const sides = outline.map((from, k): Side => {
     const to = outline[(k + 1) % outline.length];
     const width = Math.hypot(to.x - from.x, to.z - from.z);
-    const along = { x: (to.x - from.x) / width, z: (to.z - from.z) / width };
+    const along = { x: (to.x - from.x) / (width || 1), z: (to.z - from.z) / (width || 1) };
     // The corners go with the clock, so the house is on the right.
     const out = { x: along.z, z: -along.x };
     const count = width < 1.9 ? 0 : Math.max(1, Math.floor((width - 0.6) / BAY[kind]));
@@ -52,7 +52,7 @@ export function smaller(outline: readonly Point[], inside: number): Point[] | nu
   const count = outline.length;
   const lines = outline.map((a, k) => {
     const b = outline[(k + 1) % count];
-    const long = Math.hypot(b.x - a.x, b.z - a.z);
+    const long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     const [x, z] = [(b.x - a.x) / long, (b.z - a.z) / long];
     return { x: a.x - z * inside, z: a.z + x * inside, dx: x, dz: z };
   });

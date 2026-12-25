@@ -41,7 +41,8 @@ names, one-way directions and speed limits, the traffic lights, the zebra crossi
 river, forests and parks come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap
 contributors, licence ODbL).
 
-The streets of the whole city load at the start, the houses only around the car, in squares of 400 metres
+The street network, building details and 84 skyline silhouettes load at the start. The full neighbourhood
+loads around the car in squares of 400 metres
 (`public/maps/frankfurt`). This tool makes these files from the downloaded data in `data/city`, which is not in Git because
 it is too large (about 110 MB). Alongside the original street and scenery extracts, the importer needs two
 additional Overpass JSON responses in `data/city/layers`. They are only required to rebuild the map.
@@ -51,6 +52,8 @@ The browser reads the generated files locally.
 mkdir -p data/city/layers
 curl -fsSG --data-urlencode data@tools/districts.overpassql https://overpass-api.de/api/interpreter -o data/city/layers/areas.json
 curl -fsSG --data-urlencode data@tools/turns.overpassql https://overpass-api.de/api/interpreter -o data/city/layers/turns.json
+# Refresh measured heights near the district starts and in the central skyline area.
+python3 tools/frankfurtSurvey.py
 node --max-old-space-size=6000 tools/importCity.mjs data/city public/maps/frankfurt
 ```
 
@@ -63,8 +66,17 @@ straight on and right, the left one straight on and left. Everything is flat: wh
 roundabouts are normal junctions too. Motorways and a few narrow corners are omitted. Only explicit zebra crossings
 are included. The examiner, lane arrows and traffic share the same turn restrictions. The importer skips conditional
 rules, turns spanning several junctions and cases where the original roads cannot be matched reliably or enforcing
-the rule would leave no simulated exit. About two thirds of the buildings use estimated heights. The colours, roofs and doors of all houses, the parked
-cars and most of the trees are invented.
+the rule would leave no simulated exit. The renderer uses mapped roof shapes, orientation, colours and materials where available.
+
+The included map combines OpenStreetMap with 8,360 matched heights from the open Hessen LoD2 survey.
+Survey coverage is concentrated around district starts and the central skyline. The importer keeps mapped
+heights first, then accepts a survey match only when the footprint bounds and area agree. Elsewhere it
+estimates dimensions from floors, building type and size. Complex roofs are simplified. Building finishes
+without source tags, storefronts, landmark crowns and extra garden trees are artistic approximations.
+
+The survey script reads the existing district list, queries the state service and stores compact records in
+`data/city/layers/frankfurt-heights.json`. Without that file the importer falls back to OpenStreetMap alone.
+Normal builds and drives need no external map service, API key or survey download. See [data credits](CREDITS.md).
 
 ## Help while driving
 
