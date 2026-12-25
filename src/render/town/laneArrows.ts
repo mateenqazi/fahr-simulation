@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { turnsOfLane, type Turn } from '../../core/town';
+import { turnsOfLane, ZEBRA, type Turn } from '../../core/town';
 import { instanced } from '../geometry';
 import { canvasTexture, matt } from '../materials';
 import { once, onceShape } from '../once';
@@ -46,18 +46,26 @@ export function drawLaneArrow(c: CanvasRenderingContext2D, turns: readonly Turn[
   }
 }
 
-/** White arrows on large streets show which lane leads where. */
+/** White arrows show mapped turns, restrictions and lane choices on wide streets. */
 export function addLaneArrows(scene: THREE.Object3D, part: Part) {
   const byKind = new Map<string, { turns: Turn[]; places: THREE.Matrix4[] }>();
   eachApproach(part, (link, at) => {
-    if (link.closed || (link.lanes.length < 2 && !link.forbidden) || link.arrival.control === 'bend') return;
+    if (link.closed || (link.lanes.length < 2 && !link.forbidden && !link.arrival.turnLanes) || link.arrival.control === 'bend') return;
+    // A short approach still needs a visible arrow before the stop line.
+    const free = link.path.length - link.from.reach - link.to.reach;
+    const short = link.arrival.turnLanes && free <= PLACES[0] + 8;
+    const offsets = short ? [free / 2] : PLACES;
+    const range = link.to.reach + PLACES[PLACES.length - 1] + ZEBRA + SIZE.h;
+    const zebras = [...part.town.crossingsNear(link.to, range)].filter(c => c.road === link.road);
     link.lanes.forEach((right, lane) => {
       const turns = turnsOfLane(link, lane);
       const kind = turns.join('+');
       if (!byKind.has(kind)) byKind.set(kind, { turns, places: [] });
-      for (const metres of PLACES) {
+      for (const metres of offsets) {
         const before = link.to.reach + metres;
-        if (!hasRoom(link, before + 8)) continue;
+        if (!hasRoom(link, before + (short ? SIZE.h / 2 + 1 : 8))) continue;
+        const along = link.road.links[0] === link ? link.path.length - before : before;
+        if (zebras.some(c => Math.abs(c.metres - along) < (SIZE.h + ZEBRA) / 2 + 0.5)) continue;
         const { x, z, heading } = at(-before, right);
         byKind.get(kind)!.places.push(new THREE.Matrix4().makeRotationY(-heading).setPosition(x, 0.012, z));
       }

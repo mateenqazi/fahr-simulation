@@ -313,7 +313,7 @@ export class TrafficCar implements Vehicle {
     const { distance } = this.approach;
     const toLine = distance - LINE;
     const rule = this.link.arrival.control;
-    if (this.speed < 0.15 && toLine < 1) this.stopped = true;
+    if (this.speed === 0 && toLine < 1) this.stopped = true;
     const mustStop = rule === 'stop' && !this.stopped;
     // The last moment for a comfortable stop is the moment to decide.
     const decide = toLine < (this.speed * this.speed) / (2 * COMFORT) + 1.5;

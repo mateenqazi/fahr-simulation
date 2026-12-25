@@ -214,7 +214,7 @@ class Robot {
     const rule = arrival.control;
     if (rule === 'light') return this.habits.lights && lightState(arrival, this.exam.time) !== 'green';
     if (rule !== 'stop' || !this.habits.stop || this.halted) return false;
-    this.halted = this.car.speed < 0.1 && toBox < 4.5;
+    this.halted = this.car.speed === 0 && toBox < 2.5;
     return true;
   }
 

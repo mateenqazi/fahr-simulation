@@ -25,6 +25,10 @@ export interface NodeDefinition extends Point {
   /** For `signs`: the neighbours whose roads have priority. The others get a stop sign, or with `yield` a give-way sign. */
   priority?: readonly number[];
   minor?: 'stop' | 'yield';
+  /** Neighbours with individual STOP signs, even when other side roads only give way. */
+  stops?: readonly number[];
+  /** Incoming neighbour to permitted turns, starting with the driver's rightmost lane. */
+  turnLanes?: Record<number, Turn[][]>;
   /** For `light`: the neighbours that get green first, and the seconds by which the lights are shifted. */
   first?: readonly number[];
   shift?: number;
@@ -57,6 +61,7 @@ export interface Arrival {
   /** Direction of travel at the junction */
   heading: number;
   control: Control;
+  turnLanes?: readonly (readonly Turn[])[];
   light: { shift: number; second: boolean } | null;
 }
 
@@ -235,12 +240,14 @@ export class Network {
       const control = (): Control => {
         if (arms.length <= 2) return 'bend';
         if (definition.control !== 'signs') return definition.control;
+        if (definition.stops?.includes(neighbour)) return 'stop';
         return definition.priority?.includes(neighbour) ? 'priority' : definition.minor ?? 'stop';
       };
       link.arrival = {
         node,
         heading: link.path.pose(link.path.length).heading,
         control: control(),
+        turnLanes: definition.turnLanes?.[neighbour],
         light: definition.control === 'light' ? { shift: definition.shift ?? 0, second: !definition.first?.includes(neighbour) } : null,
       };
     }
