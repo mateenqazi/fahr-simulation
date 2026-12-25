@@ -7,6 +7,7 @@ import { laneOf } from './checks/laneChange';
 import { isSpeeding } from './checks/speed';
 import type { Exam } from './Exam';
 import { TURN_SIDE } from './route';
+import { STEPS } from './steps';
 import type { Driver } from './types';
 
 /** What a driving instructor would say at this moment. */
@@ -17,8 +18,6 @@ export type Advice =
 
 /** km/h that are right for a turn */
 export const TURN_SPEED = 15;
-/** Metres before a junction from which each step makes sense: first the mirror, then the signal, then the shoulder */
-export const STEPS = { mirror: 60, signal: 50, slow: 25, shoulder: 14 };
 
 /** Metres after which a car stands that begins to brake softly in about a second */
 const stopWay = (speed: number) => speed * 1.2 + (speed * speed) / 6 + 6;

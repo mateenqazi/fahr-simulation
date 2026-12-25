@@ -35,7 +35,7 @@ export interface Surroundings {
   pedestrians?: Pedestrians;
 }
 
-const CRASHES = { house: 'crash', car: 'crashCar', person: 'zebra' } as const;
+const CRASHES = { house: 'crash', car: 'crashCar', person: 'crashPerson' } as const;
 
 /** Gives directions, runs all checks and decides the result. It knows nothing about graphics. */
 export class Exam {
@@ -65,11 +65,11 @@ export class Exam {
   readonly recorder = new Recorder();
   /** The car at the last moment */
   private car: CarState;
-  private readonly report: ReportFault = (id, pause) => {
+  private readonly report: ReportFault = (id, pause, { car, looked } = {}) => {
     if (this.finished) return;
-    const fault = this.faultList.add(id, this.time, this.placeOf(id), pause);
+    const fault = this.faultList.add(id, this.time, this.placeOf(id), pause, { other: car && this.recorder.numberOf(car), looked });
     if (!fault) return;
-    this.recorder.mark(fault, (BEFORE_TURN.has(id) && this.junction.entry?.time) || this.time);
+    this.recorder.mark(fault);
     if (this.mode === 'exam' && this.failed) this.outcome = 'failed';
   };
   private readonly speed: SpeedCheck;
@@ -136,8 +136,9 @@ export class Exam {
 
   private placeOf(id: FaultId): FaultPlace {
     const { junction, town: { network } } = this;
-    const { x, z, heading, speed } = (BEFORE_TURN.has(id) && junction.entry?.car) || this.car;
-    return { x, z, heading, speed, limit: network.limitAt({ x, z }), link: junction.arrived ?? network.linkOf({ x, z }, heading).link };
+    const { car, time } = (BEFORE_TURN.has(id) && junction.entry) || { car: this.car, time: this.time };
+    const { x, z, heading, speed } = car;
+    return { x, z, heading, speed, time, limit: network.limitAt({ x, z }), link: junction.arrived ?? network.linkOf({ x, z }, heading).link };
   }
 
   private say(text: Text) {

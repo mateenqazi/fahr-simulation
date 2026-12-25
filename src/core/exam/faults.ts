@@ -1,4 +1,5 @@
 import type { Link, Pose } from '../town';
+import type { TrafficCar } from '../traffic';
 import type { Text } from './types';
 
 const FAULTS = {
@@ -33,7 +34,8 @@ const FAULTS = {
   crash: { serious: true, de: 'Zusammenstoß mit einem Haus oder einer Absperrung', en: 'Hit a building or a barrier' },
   crashCar: { serious: true, de: 'Zusammenstoß mit einem Auto', en: 'Hit another car' },
   giveWay: { serious: true, de: 'Vorfahrt missachtet', en: 'Did not give way' },
-  zebra: { serious: true, de: 'Am Zebrastreifen nicht angehalten', en: 'Did not stop for a person at the zebra crossing' },
+  crashPerson: { serious: true, de: 'Zusammenstoß mit einer Person', en: 'Hit a person' },
+  zebra: { serious: true, de: 'Fußgänger am Zebrastreifen nicht vorgelassen', en: 'Did not let a person cross first at the zebra crossing' },
   distance: { serious: false, de: 'Zu dicht aufgefahren', en: 'Drove too close to the car in front' },
   pullOverMirror: { serious: false, de: 'Vor dem Anhalten nicht in den Spiegel geschaut', en: 'Did not check the mirror before pulling over' },
   pullOver: { serious: false, de: 'Beim Anhalten nicht rechts geblinkt', en: 'Did not signal right when pulling over' },
@@ -46,8 +48,10 @@ export const BEFORE_TURN: ReadonlySet<FaultId> = new Set<FaultId>([
   'signal', 'signalWrong', 'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'forbiddenTurn', 'turnLane',
 ]);
 
-/** Where a fault happened */
+/** Where and when a fault happened */
 export interface FaultPlace extends Pose {
+  /** Seconds since the start. A fault at a turn is only noticed later, behind the junction. */
+  time: number;
   /** m/s */
   speed: number;
   /** Speed limit in km/h */
@@ -56,25 +60,36 @@ export interface FaultPlace extends Pose {
   link: Link;
 }
 
-export interface Fault extends Text {
+/** What a check knows about a fault besides the car itself. The replay shows it. */
+export interface Evidence {
+  /** The other car */
+  car?: TrafficCar;
+  /** The moment of a look that came too early, in seconds since the start */
+  looked?: number;
+}
+
+export interface Fault extends Text, Pick<Evidence, 'looked'> {
   id: FaultId;
   serious: boolean;
+  /** When it was noticed, in seconds since the start */
   time: number;
   place: FaultPlace;
+  /** The number of the other car in the frames of the recorder */
+  other?: number;
 }
 
 /** Writes a fault down. With `pause`, the same fault does not count again for that many seconds. */
-export type ReportFault = (id: FaultId, pause?: number) => void;
+export type ReportFault = (id: FaultId, pause?: number, evidence?: Evidence) => void;
 
 export class FaultList {
   readonly items: Fault[] = [];
   private quietUntil: Partial<Record<FaultId, number>> = {};
 
   /** Returns null when this fault was noted a moment ago. */
-  add(id: FaultId, time: number, place: FaultPlace, pause = 0): Fault | null {
+  add(id: FaultId, time: number, place: FaultPlace, pause = 0, more: Pick<Fault, 'other' | 'looked'> = {}): Fault | null {
     if (time < (this.quietUntil[id] ?? -1)) return null;
     this.quietUntil[id] = time + pause;
-    const fault = { id, time, place, ...FAULTS[id] };
+    const fault = { id, time, place, ...more, ...FAULTS[id] };
     this.items.push(fault);
     return fault;
   }

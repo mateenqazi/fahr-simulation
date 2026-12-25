@@ -1,6 +1,6 @@
 import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
-import { wallsOf, type Block, type Building } from './buildings';
+import { isNear, wallsOf, type Block, type Building } from './buildings';
 import { crossingOn, type Crossing } from './crossings';
 import type { Point, Pose } from './geometry';
 import { Grid } from './Grid';
@@ -66,6 +66,8 @@ function barriersOf(network: Network): Barrier[] {
 /** Metres without parked cars before junctions and zebra crossings, as the law wants it, and the place for one car */
 const FREE = { junction: 6, zebra: 8, start: 11 };
 const PLACE = 6.3;
+/** Metres that buildings reach from their first corner; in Frankfurt, 66 of 122,698 are longer. */
+const LONG = 200;
 
 /** A place to drive in. Everything else in the program asks it and knows nothing about its shape. */
 export class Town {
@@ -197,7 +199,9 @@ export class Town {
   async blocksNear(p: Point, radius: number): Promise<Block[]> {
     if (!this.squares) return [];
     const { has, load } = this.squares;
-    const [[left, top], [right, bottom]] = [this.squareAt({ x: p.x - radius, z: p.z - radius }), this.squareAt({ x: p.x + radius, z: p.z + radius })];
+    // A building belongs to the square of its first corner, and may reach far into the next one.
+    const wide = radius + LONG;
+    const [[left, top], [right, bottom]] = [this.squareAt({ x: p.x - wide, z: p.z - wide }), this.squareAt({ x: p.x + wide, z: p.z + wide })];
     const lists: (Block[] | Promise<Block[]>)[] = [];
     for (let i = left; i <= right; i++)
       for (let j = top; j <= bottom; j++) {
@@ -206,8 +210,7 @@ export class Town {
         if (there) lists.push(there.blocks);
         else if (has(key)) lists.push(load(key).then(({ blocks }) => blocks, () => []));
       }
-    const near = ({ outline: [corner] }: Block) => Math.abs(corner.x - p.x) < radius && Math.abs(corner.z - p.z) < radius;
-    return (await Promise.all(lists)).flat().filter(near);
+    return (await Promise.all(lists)).flat().filter((block) => isNear(block, p, radius));
   }
 
   private loadSquare(i: number, j: number): Promise<void> {

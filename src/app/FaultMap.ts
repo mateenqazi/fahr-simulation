@@ -1,6 +1,6 @@
-import { CAR } from '../core/car';
-import { BEFORE_TURN, frameAt, STEPS, type Exam, type Fault, type Frame } from '../core/exam';
-import { laneAt, lanePoint, lightState, WIDE_LANE, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
+import { CAR, sizeOf, type Size } from '../core/car';
+import { BEFORE_TURN, frameAt, stepsOn, type Exam, type Fault, type Frame } from '../core/exam';
+import { laneAt, lanePoint, lightState, WIDE_LANE, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
 import { drawLine, drawPill, drawTown, type MapColors } from '../render/mapDrawing';
 
 const COLORS: MapColors = { land: '#e7ebe4', block: '#cfd4d2', edge: '#bcc5c8', road: '#ffffff', zebra: '#8d999f', water: '#a6cbe6', forest: '#bfd6b6', park: '#d3e5c8' };
@@ -9,20 +9,26 @@ const BLUE = '#144e8c';
 const RED = '#c1121c';
 const GREEN = '#1b7a3d';
 const AMBER = '#8a5a00';
+const GREY = '#5d696f';
 const FONT = 'system-ui, sans-serif';
 
-/** Free pixels around the whole route */
-const MARGIN = 36;
-/** Pixels for each metre: at most for the whole route, and for one fault */
+/** Free pixels around the whole route, and around a scene with its names */
+const MARGIN = { whole: 36, scene: 50 };
+/**
+ * Pixels for each metre: at most for the whole route, and for one fault. A scene that does not fit goes below `least`
+ * only for what matters, and never below `far`.
+ */
 const WHOLE = 3;
-const CLOSE = { least: 3, most: 8 };
+const CLOSE = { far: 1, least: 3, most: 8 };
 /** Seconds for which the last picture of a replay stays */
 const REST = 1.5;
 /** While the car stands, the replay runs faster. */
 const STANDING = { speed: 0.2, faster: 5 };
+/** Seconds for which a look stays on the screen, and before it, in which the replay does not run faster: a short look would flash by. */
+const LOOK = { stays: 1, ahead: 0.3 };
 const PIN = 12;
-/** Small cars are hard to see: they are drawn a little larger when the scene is wide. */
-const LARGER = { below: 5, by: 1.4 };
+/** Small cars are hard to see: the wider the scene, the larger they are drawn. */
+const larger = (scale: number) => (scale < 2 ? 2 : scale < 5 ? 1.4 : 1);
 const BLINK = 0.7;
 
 interface Sight {
@@ -32,9 +38,10 @@ interface Sight {
   scale: number;
 }
 
-/** What should be done before a turn, and where */
-interface Step extends Point {
+/** Something on the road that belongs to a fault, with its name */
+interface Mark extends Pose {
   text: string;
+  color: string;
 }
 
 function boxOf(points: readonly Point[]) {
@@ -57,15 +64,12 @@ function freePlace(at: Pixel, taken: readonly Pixel[], { clientWidth, clientHeig
   return at;
 }
 
+const NAMES = { mirror: 'Mirror', signal: 'Signal', shoulder: 'Shoulder' };
 /** The places before a turn for the mirror, the signal and the shoulder check */
-export function stepsBefore({ id, place: { link, x, z } }: Fault): Step[] {
+export function stepsBefore({ id, place: { link, x, z } }: Fault): Mark[] {
   if (!BEFORE_TURN.has(id) || id === 'forbiddenTurn' || id === 'turnLane' || id === 'signalWrong') return [];
   const lane = laneAt(link, link.path.project({ x, z }).right);
-  const steps = [['Mirror', STEPS.mirror], ['Signal', STEPS.signal], ['Shoulder', STEPS.shoulder]] as const;
-  return steps.flatMap(([text, metres]) => {
-    const along = link.path.length - link.to.reach - metres;
-    return along < link.from.reach ? [] : [{ text, ...lanePoint(link, along, lane) }];
-  });
+  return stepsOn(link).map(({ step, along }) => ({ text: NAMES[step], color: GREEN, ...lanePoint(link, along, lane) }));
 }
 
 /** A map on the result page: the whole route with a pin for each fault, or the replay of one fault. */
@@ -76,6 +80,9 @@ export class FaultMap {
   private exam: Exam | null = null;
   private fault: Fault | null = null;
   private frames: readonly Frame[] = [];
+  /** The right places for the steps before a turn, and the place of a look that came too early */
+  private steps: readonly Mark[] = [];
+  private look: readonly Mark[] = [];
   private sight: Sight = { x: 0, z: 0, scale: 1 };
   private pins: { fault: Fault; x: number; y: number }[] = [];
   private playing = false;
@@ -122,6 +129,8 @@ export class FaultMap {
     const time = (this.frames[0]?.time ?? 0) + this.clock;
     this.fault = fault;
     this.frames = (fault && exam.recorder.scenes.get(fault)) || [];
+    this.steps = fault ? stepsBefore(fault) : [];
+    this.look = fault ? this.lookOf(fault) : [];
     this.pins = [];
     const sharp = devicePixelRatio || 1;
     for (const c of [canvas, this.ground]) {
@@ -140,7 +149,7 @@ export class FaultMap {
     }
     // Without moving pictures, the scene begins at the fault itself.
     const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.clock = isCalm && fault && this.frames.length ? fault.time - this.frames[0].time : 0;
+    this.clock = isCalm && fault && this.frames.length ? Math.max(0, fault.place.time - this.frames[0].time) : 0;
     this.play(!!fault && !isCalm);
   }
 
@@ -161,13 +170,20 @@ export class FaultMap {
   }
 
   private readonly step = (now: number) => {
-    const stands = this.clock < this.duration && Math.abs(frameAt(this.frames, this.frames[0].time + this.clock).speed) < STANDING.speed;
-    this.clock += Math.min(0.1, Math.max(0, now - this.last) / 1000) * (stands ? STANDING.faster : 1);
+    this.clock += Math.min(0.1, Math.max(0, now - this.last) / 1000) * (this.isBoring() ? STANDING.faster : 1);
     this.last = now;
     if (this.clock > this.duration + REST) this.clock = 0;
     this.draw();
     this.request = requestAnimationFrame(this.step);
   };
+
+  /** The car stands, and the driver does not look anywhere. */
+  private isBoring() {
+    if (this.clock >= this.duration) return false;
+    const time = this.frames[0].time + this.clock;
+    if (Math.abs(frameAt(this.frames, time).speed) >= STANDING.speed) return false;
+    return !this.frames.some((f) => (f.mirror || f.look) && f.time > time - LOOK.stays && f.time < time + LOOK.ahead);
+  }
 
   private get duration() {
     return this.frames.length ? this.frames[this.frames.length - 1].time - this.frames[0].time : 0;
@@ -178,21 +194,39 @@ export class FaultMap {
     return Math.hypot(this.canvas.clientWidth, this.canvas.clientHeight) / 2 / this.sight.scale;
   }
 
-  private fit(points: readonly Point[], margin: number, least: number, most: number): Sight {
+  /** Shows all points. In a very small picture, the margin is smaller: some room for the map always remains. */
+  private fit(points: readonly Point[], margin: number, most: number): Sight {
     const { x, z, w, h } = boxOf(points);
     const { clientWidth, clientHeight } = this.canvas;
-    const scale = Math.min((clientWidth - 2 * margin) / Math.max(w, 1), (clientHeight - 2 * margin) / Math.max(h, 1));
-    return { x, z, scale: Math.min(most, Math.max(least, scale)) };
+    const scale = (pixels: number, metres: number) => (pixels - 2 * Math.min(margin, pixels / 4)) / Math.max(metres, 1);
+    return { x, z, scale: Math.min(most, scale(clientWidth, w), scale(clientHeight, h)) };
   }
 
   private wholeRoute({ recorder, faults }: Exam) {
-    return this.fit([...recorder.track, ...faults.map((f) => f.place)], MARGIN, 0, WHOLE);
+    return this.fit([...recorder.track, ...faults.map((f) => f.place)], MARGIN.whole, WHOLE);
   }
 
-  private sightOf(fault: Fault) {
-    const sight = this.fit([...this.frames, ...stepsBefore(fault), fault.place], 50, CLOSE.least, CLOSE.most);
-    // A long scene does not fit: then the fault itself is in the middle.
-    return sight.scale > CLOSE.least ? sight : { ...sight, x: fault.place.x, z: fault.place.z };
+  private sightOf(fault: Fault): Sight {
+    const { place } = fault;
+    const needed = [place, ...this.steps, ...this.otherCar(fault)];
+    const sight = this.fit([...this.frames, ...needed], MARGIN.scene, CLOSE.most);
+    if (sight.scale >= CLOSE.least) return sight;
+    // A long scene does not fit: then only what matters for the fault is sure to be in the picture, and an early look if possible.
+    const smaller = [[...needed, ...this.look], needed].map((points) => this.fit(points, MARGIN.scene, CLOSE.least));
+    return smaller.find(({ scale }) => scale >= CLOSE.far) ?? { x: place.x, z: place.z, scale: CLOSE.least };
+  }
+
+  /** The way of the other car, in the seconds just before and after the fault */
+  private otherCar({ other, place }: Fault): Point[] {
+    if (other === undefined) return [];
+    return this.frames.flatMap(({ time, cars }) => (Math.abs(time - place.time) < 1 && cars.get(other)) || []);
+  }
+
+  /** Where the driver was at a look that came too early; none if the recorder has forgotten it already */
+  private lookOf({ looked }: Fault): Mark[] {
+    if (looked === undefined || !this.frames.length || looked < this.frames[0].time) return [];
+    const { x, z, heading } = frameAt(this.frames, looked);
+    return [{ text: 'Your look', color: AMBER, x, z, heading }];
   }
 
   private toScreen({ x, z }: Point) {
@@ -226,7 +260,10 @@ export class FaultMap {
     const isClose = !!this.fault;
     this.inMetres(c, () => {
       drawTown(c, town, this.sight, this.reach, COLORS, isClose || this.sight.scale > 0.8 ? blocks : [], 3 / this.sight.scale);
-      if (isClose) this.drawLines(c, town);
+      if (!isClose) return;
+      this.drawLines(c, town);
+      for (const car of town.parkedNear(this.sight, this.reach)) this.drawCar(c, car, sizeOf(car), '#9aa5aa');
+      for (const barrier of town.barriers) this.drawBarrier(c, barrier);
     });
     if (isClose) this.drawNames(c, town);
   }
@@ -252,13 +289,25 @@ export class FaultMap {
     }
   }
 
+  /** A red and white board across the street */
+  private drawBarrier(c: CanvasRenderingContext2D, { x, z, heading, width }: Barrier) {
+    const [dx, dz] = [(Math.cos(heading) * width) / 2, (Math.sin(heading) * width) / 2];
+    const board = [{ x: x - dx, z: z - dz }, { x: x + dx, z: z + dz }];
+    c.lineCap = 'butt';
+    drawLine(c, board, 1.2, INK);
+    drawLine(c, board, 0.8, '#ffffff');
+    c.setLineDash([0.8, 0.8]);
+    drawLine(c, board, 0.8, RED);
+    c.setLineDash([]);
+  }
+
   private drawControl(c: CanvasRenderingContext2D, link: Link) {
     const { control } = link.arrival;
     if (!['stop', 'yield', 'light'].includes(control)) return;
     const { half, oneway } = link.road;
     const end = link.path.length - link.to.reach - 0.4;
     c.setLineDash(control === 'yield' ? [0.8, 0.5] : []);
-    drawLine(c, [link.path.beside(end, oneway ? -half : 0), link.path.beside(end, half)], 0.6, '#5d696f');
+    drawLine(c, [link.path.beside(end, oneway ? -half : 0), link.path.beside(end, half)], 0.6, GREY);
     c.setLineDash([]);
     if (control === 'light') return;
     const { x, z } = link.path.beside(end, half + 2.2);
@@ -380,23 +429,20 @@ export class FaultMap {
         c.fillStyle = '#7a2f8f';
         c.fill();
       }
-      for (const car of now.cars.values()) this.drawCar(c, car, car, car.signal, now.time, '#5d696f');
-      this.drawCar(c, now, CAR, now.signal, now.time, BLUE);
+      const by = larger(this.sight.scale);
+      const blinks = now.time % BLINK < BLINK / 2;
+      for (const [n, car] of now.cars) this.drawCar(c, car, car, n === fault.other ? INK : GREY, by, blinks ? car.signal : 0);
+      this.drawCar(c, now, CAR, BLUE, by, blinks ? now.signal : 0);
     });
-    for (const step of stepsBefore(fault)) {
-      const { x, y } = this.toScreen(step);
-      c.beginPath();
-      c.arc(x, y, 5, 0, 2 * Math.PI);
-      c.fillStyle = GREEN;
-      c.fill();
-      // Beside the road, on the right of the driver
-      const heading = place.link.arrival.heading;
-      const far = (place.link.road.half + 2) * this.sight.scale;
-      this.label(c, x + Math.cos(heading) * (far + 20), y + Math.sin(heading) * (far + 8), step.text, GREEN);
+    this.drawMarks(c, place.link.road.half);
+    const other = fault.other !== undefined && now?.cars.get(fault.other);
+    if (other) {
+      const { x, y } = this.toScreen(other);
+      this.label(c, x, y - 24, 'Had priority', INK);
     }
     const at = this.toScreen(place);
     // While the car is there, the ring grows.
-    const near = now ? Math.max(0, 1 - Math.abs(now.time - fault.time) / 0.6) : 0;
+    const near = now ? Math.max(0, 1 - Math.abs(now.time - place.time) / 0.6) : 0;
     c.beginPath();
     c.arc(at.x, at.y, 18 + 8 * near, 0, 2 * Math.PI);
     c.strokeStyle = fault.serious ? RED : AMBER;
@@ -405,6 +451,36 @@ export class FaultMap {
     // The number stands on the left of the driver; the marks are on the right.
     this.pin(c, { x: at.x - Math.cos(place.heading) * 34, y: at.y - Math.sin(place.heading) * 34 }, exam!.faults.indexOf(fault) + 1, fault.serious);
     if (now) this.drawActions(c, now);
+  }
+
+  /** Points on the road. Their names stand beside it, on the right of the driver, and never on each other. */
+  private drawMarks(c: CanvasRenderingContext2D, half: number) {
+    const { clientWidth, clientHeight } = this.canvas;
+    const names: Pixel[] = [];
+    for (const mark of [...this.steps, ...this.look]) {
+      const { x, y } = this.toScreen(mark);
+      const [dx, dy] = [Math.cos(mark.heading), Math.sin(mark.heading)];
+      const far = (half + 2) * this.sight.scale;
+      const name = { x: x + dx * (far + 20), y: y + dy * (far + 8) };
+      while (names.some((n) => Math.abs(n.x - name.x) < 66 && Math.abs(n.y - name.y) < 22)) {
+        name.x += dx * 22;
+        name.y += dy * 22;
+      }
+      names.push(name);
+      name.x = Math.min(clientWidth - 36, Math.max(36, name.x));
+      name.y = Math.min(clientHeight - 12, Math.max(12, name.y));
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(name.x, name.y);
+      c.strokeStyle = mark.color;
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.beginPath();
+      c.arc(x, y, 5, 0, 2 * Math.PI);
+      c.fillStyle = mark.color;
+      c.fill();
+      this.label(c, name.x, name.y, mark.text, mark.color);
+    }
   }
 
   private drawLight(c: CanvasRenderingContext2D, link: Link, time: number) {
@@ -419,11 +495,12 @@ export class FaultMap {
     c.stroke();
   }
 
-  private drawCar(c: CanvasRenderingContext2D, { x, z, heading }: Pose, { length, width }: { length: number; width: number }, signal: number, time: number, color: string) {
+  /** `signal` is the side on which the lamps are lit now. */
+  private drawCar(c: CanvasRenderingContext2D, { x, z, heading }: Pose, { length, width }: Size, color: string, by = 1, signal = 0) {
     c.save();
     c.translate(x, z);
     c.rotate(heading);
-    if (this.sight.scale < LARGER.below) c.scale(LARGER.by, LARGER.by);
+    c.scale(by, by);
     c.fillStyle = color;
     c.strokeStyle = '#ffffff';
     c.lineWidth = 0.25;
@@ -434,7 +511,7 @@ export class FaultMap {
     // The windscreen shows where the front is.
     c.fillStyle = '#cfe4f5';
     c.fillRect(-width / 2 + 0.25, -length / 2 + length * 0.22, width - 0.5, length * 0.16);
-    if (signal && time % BLINK < BLINK / 2) {
+    if (signal) {
       c.fillStyle = '#ff9a00';
       for (const end of [-1, 1]) {
         c.beginPath();
@@ -446,20 +523,33 @@ export class FaultMap {
   }
 
   /** What the driver does at this moment, in the lower left corner */
-  private drawActions(c: CanvasRenderingContext2D, { speed, signal, look, mirror }: Frame) {
+  private drawActions(c: CanvasRenderingContext2D, { time, speed, signal }: Frame) {
     const side = (s: number) => (s < 0 ? 'left' : 'right');
+    const looks = [
+      ['Mirror', this.lastLook(time, (f) => f.mirror)],
+      ['Shoulder left', this.lastLook(time, (f) => f.look < 0)],
+      ['Shoulder right', this.lastLook(time, (f) => f.look > 0)],
+    ] as const;
     const actions = [
-      [`${Math.round(Math.abs(speed) * 3.6)} km/h`, INK],
-      ...(signal ? [[`Signal ${side(signal)}`, '#a85f00']] : []),
-      ...(mirror ? [['Mirror', BLUE]] : []),
-      ...(look ? [[`Shoulder ${side(look)}`, BLUE]] : []),
+      { text: `${Math.round(Math.abs(speed) * 3.6)} km/h`, color: INK, share: 1 },
+      ...(signal ? [{ text: `Signal ${side(signal)}`, color: '#a85f00', share: 1 }] : []),
+      ...looks.flatMap(([text, share]) => (share > 0 ? [{ text, color: BLUE, share }] : [])),
     ];
     c.font = `600 12px ${FONT}`;
     let x = 10;
-    for (const [text, color] of actions) {
+    for (const { text, color, share } of actions) {
       const w = c.measureText(text).width + 14;
+      c.globalAlpha = share;
       this.label(c, x + w / 2, this.canvas.clientHeight - 20, text, color);
       x += w + 6;
     }
+    c.globalAlpha = 1;
+  }
+
+  /** How strongly the name of a look is drawn: 1 while the driver looks there, then less for a moment, so that also a short one can be read. */
+  private lastLook(time: number, isThere: (frame: Frame) => boolean) {
+    let since = Infinity;
+    for (const frame of this.frames) if (frame.time <= time && isThere(frame)) since = time - frame.time;
+    return since > LOOK.stays ? 0 : 1 - (0.6 * since) / LOOK.stays;
   }
 }
