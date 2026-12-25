@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { HALF_ROAD, WIDE_LANE, ZEBRA, type Point, type Road } from '../../core/town';
+import { HALF_ROAD, isAllowed, WIDE_LANE, ZEBRA, type Point, type Road } from '../../core/town';
 import { matt } from '../materials';
 import { instanced } from '../geometry';
 import { once, onceShape } from '../once';
@@ -58,8 +58,9 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
       paint(p, p.heading, 0.14, DASH);
     }
   }
-  eachApproach(part, ({ arrival, to, closed, road }, at) => {
-    if (closed) return;
+  eachApproach(part, (link, at) => {
+    if (!isAllowed(link)) return;
+    const { arrival, to, road } = link;
     const { half } = road;
     const [middle, wide] = road.oneway ? [0, 2 * half - 0.6] : [half / 2, half - 0.3];
     if (['stop', 'light'].includes(arrival.control)) {

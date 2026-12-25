@@ -94,6 +94,9 @@ export interface Link {
   arrival: Arrival;
 }
 
+/** May a driver go this way? The other cars do not use the ways into dead ends, but they are allowed: lights, signs and lines belong there. */
+export const isAllowed = ({ closed, isDeadEnd }: Link) => !closed || isDeadEnd;
+
 /** A road seen from one of its nodes. */
 export interface Arm {
   /** The direction away from the node */
