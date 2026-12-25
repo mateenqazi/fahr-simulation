@@ -1,5 +1,5 @@
 import { corners, type CarState } from '../../car';
-import { angleBetween, HALF_ROAD, type Network } from '../../town';
+import { angleBetween, type Network } from '../../town';
 import type { ReportFault } from '../faults';
 
 const CENTRE_LINE = -0.4;
@@ -10,12 +10,14 @@ function onWrongSide(car: CarState, network: Network) {
   if (link.road.oneway) return false;
   const sideways = Math.cos(angleBetween(link.path.pose(along).heading, car.heading)) <= 0.8;
   // Offset to the right of the centre line, seen by the driver.
-  return !sideways && Math.abs(right) < HALF_ROAD && right < CENTRE_LINE;
+  return !sideways && Math.abs(right) < link.road.half && right < CENTRE_LINE;
 }
 
 /** Does the car drive against the direction of a one-way street? */
 function againstTraffic(car: CarState, network: Network) {
-  return car.speed > 0.5 && !network.junctionAt(car) && network.linkOf(car, car.heading).link.closed;
+  if (car.speed <= 0.5 || network.junctionAt(car)) return false;
+  const { link } = network.linkOf(car, car.heading);
+  return link.closed && !link.isDeadEnd;
 }
 
 /** Watches the kerb, the edge of the road and the centre line. */

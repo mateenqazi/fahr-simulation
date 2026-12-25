@@ -1,6 +1,6 @@
 # Fahrsimulation
 
-A small driving test simulator for the browser. You drive on the real streets of Frankfurt Westend or through a small
+A small driving test simulator for the browser. You drive on the real streets of Frankfurt or through a small
 practice town; an examiner gives directions in
 German and notes your mistakes.
 
@@ -18,23 +18,45 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 ## What it checks
 
 Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in
-front, signalling, mirror and shoulder checks and their timing (missing, too early, too late, wrong side),
-headlights, wipers and the parking brake, kerbs, the wrong side of the road and crashes. One serious fault ends the test. This is
-simplified and does not replace driving lessons.
+front, changing the lane on large streets (signal, mirror, shoulder, enough room, the right lane for a turn), signalling, mirror and shoulder checks and their timing (missing, too early, too late, wrong side),
+headlights, wipers and the parking brake, kerbs, prohibited turns, the wrong side of the road and crashes.
+
+To pass, complete eight junctions and pull over on the right. Check the mirror, signal right, align the car
+within 70 cm of the kerb and stop for 1.5 seconds clear of junctions, crossings, parked cars and queues.
+The exam ends after one serious fault or six minor faults. Ending it manually gives an incomplete result.
+These are simulator rules. The game does not replace driving lessons.
 
 ## The map of Frankfurt
 
-The streets, their names, one-way directions and speed limits, the traffic lights, the zebra crossings and the ground
-plans of the houses come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors,
-licence ODbL). `data/frankfurt-osm.json` is the file from there; this turns it into the map of the game:
+Choose a starting road in any of Frankfurt's 46 districts, including Flughafen and both parts of Sachsenhausen.
+The importer checks each starting point against the district boundary and keeps it away from zebra crossings.
+The simplified map includes about 970 km of drivable streets and 122,000 buildings. The streets, their
+names, one-way directions and speed limits, the traffic lights, the zebra crossings, the ground plans of the houses, the
+river, forests and parks come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap
+contributors, licence ODbL).
+
+The streets of the whole city load at the start, the houses only around the car, in squares of 400 metres
+(`public/maps/frankfurt`). This tool makes these files from the downloaded data in `data/city`, which is not in Git because
+it is too large (about 110 MB). Alongside the original street and scenery extracts, the importer needs two
+additional Overpass JSON responses in `data/city/layers`. They are only required to rebuild the map.
+The browser reads the generated files locally.
 
 ```bash
-node tools/importMap.mjs data/frankfurt-osm.json src/core/town/frankfurt.json
+mkdir -p data/city/layers
+curl -fsSG --data-urlencode data@tools/districts.overpassql https://overpass-api.de/api/interpreter -o data/city/layers/areas.json
+curl -fsSG --data-urlencode data@tools/turns.overpassql https://overpass-api.de/api/interpreter -o data/city/layers/turns.json
+node --max-old-space-size=6000 tools/importCity.mjs data/city public/maps/frankfurt
 ```
 
-It is simplified: all streets have the same width and one lane for each direction, turn restrictions are left out, and
-streets that lead out of the map are closed. The heights of about two thirds of the houses are not known and guessed. The
-colours, roofs and doors of all houses, the parked cars and most of the trees are invented.
+Large streets (about 83 km) have two lanes for each direction, all others one. It is simplified: an avenue with two sides
+becomes one street without a strip in the middle, streets with three or more lanes have two, and there is no zebra crossing
+on a large street. The other cars stay in their lane. Which lane leads where is not from the map: the right one goes
+straight on and right, the left one straight on and left. Everything is flat: where one street crosses another on a bridge or in a tunnel, there is a normal junction, and
+roundabouts are normal junctions too. Motorways and a few narrow corners are omitted. Only explicit zebra crossings
+are included. The examiner, lane arrows and traffic share the same turn restrictions. The importer skips conditional
+rules, turns spanning several junctions and cases where the original roads cannot be matched reliably or enforcing
+the rule would leave no simulated exit. About two thirds of the buildings use estimated heights. The colours, roofs and doors of all houses, the parked
+cars and most of the trees are invented.
 
 ## Help while driving
 
@@ -51,7 +73,7 @@ braking takes about 60% longer, and ABS works earlier.
 
 ## Not in it yet
 
-Roundabouts, streets with several lanes, trams, overtaking and parking.
+Real roundabouts, streets with more than two lanes for each direction, motorways, bridges with a height, trams, overtaking and parking.
 
 ## Files
 
@@ -61,7 +83,7 @@ src/
   core/          the rules; no graphics, no browser
     conditions.ts   time and weather, and what they mean for driving
     town/        the road network (junctions, roads, lanes, kerbs), zebra crossings, houses, traffic light times;
-                 practiceTown.ts and frankfurt.ts are the two places
+                 practiceTown.ts and city.ts are the two places
     car/         size and movement of the car
     traffic/     other cars: following a lane, giving way, distance
     pedestrians/ people who cross at the zebra crossings
@@ -74,7 +96,7 @@ src/
     surfaces/    asphalt, bricks, plaster, grass: calculated, not loaded
     sky/         sky, sun, fog, shadows
     town/        ground, road details, markings, signs, lamps, houses, gardens, trees, parked cars;
-                 blocks/ draws real buildings from their ground plans
+                 blocks/ draws real buildings from their ground plans, CityView.ts what is around the car
     models/      loads the car and people files and joins their small pieces
     car/         outside of the cars, windscreen, mirrors
       cockpit/   dashboard, steering wheel and its keys, instruments, navigation, materials and light inside
@@ -82,9 +104,8 @@ src/
   audio/         engine, rain, signals, voice
   app/           screens, keys, settings, one drive
   styles/        CSS
-tools/           importMap.mjs makes the map of Frankfurt
-data/            the file from OpenStreetMap
-public/          3D models and the texture reader
+tools/           importCity.mjs makes the map of Frankfurt
+public/          the map (maps/frankfurt), 3D models and the texture reader
 test/            tests; helpers/robot.ts is a robot driver, helpers/crookedTown.ts a second town with bent roads
 ```
 

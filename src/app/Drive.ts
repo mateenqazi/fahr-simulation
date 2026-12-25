@@ -53,7 +53,7 @@ export class Drive {
       this.move(pedals);
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
       this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians });
-      this.indicator.update(STEP, this.car.steer);
+      this.indicator.update(STEP, this.car, this.exam.laneChange.changed);
     }
   }
 
@@ -61,6 +61,7 @@ export class Drive {
   moveOthers(dt: number, time: number, player: Player | null) {
     const { traffic, pedestrians } = this;
     traffic.update(dt, time, player, (car) => pedestrians.distanceToStop(car));
+    if (player) pedestrians.follow(player.car);
     pedestrians.update(dt, player ? [...traffic.cars, player.car] : traffic.cars);
   }
 

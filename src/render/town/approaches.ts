@@ -1,11 +1,12 @@
 import type { Link, Pose, Town } from '../../core/town';
+import type { Part } from './part';
 
 /** Gives the place `along` metres past the middle of the junction and `right` metres beside the centre line. */
 type Place = (along: number, right: number) => Pose;
 
 /** Calls back for each road that reaches a junction, seen by a driver on this road. */
-export function eachApproach({ network }: Town, visit: (link: Link, at: Place) => void) {
-  for (const node of network.nodes)
+export function eachApproach({ nodes }: Pick<Part, 'nodes'>, visit: (link: Link, at: Place) => void) {
+  for (const node of nodes)
     for (const { in: link } of node.arms) visit(link, (along, right) => link.path.beside(link.path.length + along, right));
 }
 

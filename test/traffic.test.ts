@@ -12,7 +12,7 @@ const LINE = 0.4;
 function at(i: number, j: number, quarter: Quarter, turn: Turn): Approach {
   const link = linkTo(i, j, quarter);
   const exit = exitOf(link, turn);
-  return { arrival: link.arrival, exit, turn, way: wayThrough(link, exit), distance: 10, speed: 8, length: 4.2, entered: false };
+  return { arrival: link.arrival, exit, turn, lane: 0, into: 0, way: wayThrough(link, exit), distance: 10, speed: 8, length: 4.2, entered: false };
 }
 
 describe('priority', () => {

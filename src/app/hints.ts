@@ -18,5 +18,8 @@ export const HINTS: Record<Advice, { key?: string; text: string }> = {
   slowForTurn: { key: '↓', text: `Slow to ${TURN_SPEED}` },
   lookLeft: { key: 'Z', text: 'Look left' },
   lookRight: { key: 'X', text: 'Look right' },
-  pullOver: { key: '↓', text: 'Stop at the right side' },
+  changeLeft: { key: '←', text: 'Change to the left lane' },
+  changeRight: { key: '→', text: 'Change to the right lane' },
+  laneTaken: { text: 'Wait: the other lane is not free' },
+  pullOver: { key: '↓', text: 'Stop parallel to the right kerb, clear of junctions and crossings' },
 };

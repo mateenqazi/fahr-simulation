@@ -33,28 +33,16 @@ export function merged(parts: THREE.BufferGeometry[], material: THREE.Material, 
   return mesh;
 }
 
+/** Many equal things at different places */
 export function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], shadow = true) {
   const mesh = new THREE.InstancedMesh(geometry, material, places.length);
   places.forEach((m, n) => mesh.setMatrixAt(n, m));
   mesh.castShadow = shadow;
   mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
+  if (places.length) mesh.computeBoundingSphere();
+  // Nothing to draw
+  else mesh.visible = false;
   return mesh;
-}
-
-/** The same for many places in a large town: one mesh for each square of 250 metres, so that those behind the driver are left out. */
-export function inSquares(geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], shadow = true) {
-  const squares = new Map<string, THREE.Matrix4[]>();
-  for (const place of places) {
-    const key = `${Math.floor(place.elements[12] / 250)},${Math.floor(place.elements[14] / 250)}`;
-    squares.set(key, [...(squares.get(key) ?? []), place]);
-  }
-  return [...squares.values()].map((list) => {
-    const mesh = instanced(geometry, material, list, shadow);
-    mesh.computeBoundingSphere();
-    mesh.frustumCulled = true;
-    return mesh;
-  });
 }
 
 export type Point = [number, number, number];

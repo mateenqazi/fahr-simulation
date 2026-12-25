@@ -1,3 +1,4 @@
+import { isSpeeding } from '../../../core/exam/checks/speed';
 import * as THREE from 'three/webgpu';
 import { plate } from '../../geometry';
 import { AnalogGauge } from './AnalogGauge';
@@ -61,7 +62,7 @@ export class InstrumentCluster {
 
     const gear = d.reverse ? 'R' : d.handbrake && v < 0.2 ? 'P' : v < 0.2 ? 'D' : `D${gearOf(v)}`;
     const now = {
-      kmh: Math.round(v * 3.6), gear, limit: d.limit, clock: clockOf(d), degrees: degreesOf(d),
+      kmh: Math.round(v * 3.6), over: isSpeeding(v, d.limit), gear, limit: d.limit, clock: clockOf(d), degrees: degreesOf(d),
       left: d.blink && d.signal < 0, right: d.blink && d.signal > 0,
       lamps: LAMPS.map((name) => d[name]),
     };
@@ -72,7 +73,7 @@ export class InstrumentCluster {
     this.drawTexts(now);
   }
 
-  private drawTexts(now: { kmh: number; gear: string; limit: number; clock: string; degrees: string; left: boolean; right: boolean; lamps: boolean[] }) {
+  private drawTexts(now: { kmh: number; over: boolean; gear: string; limit: number; clock: string; degrees: string; left: boolean; right: boolean; lamps: boolean[] }) {
     const { context: c } = this.texts;
     const text = (what: string, x: number, y: number, size: number, color: string, weight = 600) => {
       c.font = `${weight} ${size}px ${FONT}`;
@@ -87,8 +88,7 @@ export class InstrumentCluster {
     text(now.clock, MIDDLE - 46, 45, 34, '#e8eef2');
     text(now.degrees, MIDDLE + 58, 46, 27, '#9fb0bd', 500);
 
-    const over = now.kmh > now.limit + 4;
-    text(String(now.kmh), MIDDLE - 14, 162, 142, over ? '#ff5a4a' : '#ffffff', 600);
+    text(String(now.kmh), MIDDLE - 14, 162, 142, now.over ? '#ff5a4a' : '#ffffff', 600);
     text('km/h', MIDDLE - 14, 248, 27, '#93a2ae', 500);
     // The speed limit
     c.fillStyle = '#ffffff';

@@ -1,9 +1,10 @@
 import type { Exam, Fault } from '../core/exam';
 import { $, element } from './dom';
 
-function verdict(exam: Exam) {
+export function verdict(exam: Exam) {
   if (exam.mode === 'free') return { title: 'Drive finished', text: '', look: '' };
-  if (exam.failed) return { title: 'Nicht bestanden', text: 'Not passed', look: 'bad' };
+  if (exam.result === 'failed') return { title: 'Nicht bestanden', text: 'Not passed', look: 'bad' };
+  if (exam.result !== 'passed') return { title: 'Prüfung abgebrochen', text: 'Exam ended before completion.', look: '' };
   return { title: 'Bestanden', text: 'Passed. Well done!', look: 'good' };
 }
 

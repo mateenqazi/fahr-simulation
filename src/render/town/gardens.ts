@@ -1,14 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../core/random';
-import { HALF_ROAD, type Town } from '../../core/town';
 import { boxInMetres, instanced, merged, painted } from '../geometry';
 import { matt } from '../materials';
+import { once, onceShape } from '../once';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
 import { eachApproach, hasRoom, isTight } from './approaches';
 import { onWall } from './houses/shell';
 import { planHouse } from './houses/plan';
+import type { Part } from './part';
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) =>
   painted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -30,9 +31,10 @@ function bin() {
 }
 
 /** Hedges in front of the houses, benches and bins. */
-export function addGardens(scene: THREE.Scene, town: Town) {
+export function addGardens(scene: THREE.Object3D, part: Part) {
+  const { town } = part;
   const hedges: THREE.BufferGeometry[] = [];
-  for (const b of town.buildings) {
+  for (const b of part.buildings) {
     const plan = planHouse(b, town);
     const front = plan.walls.find((w) => w.isFront);
     if (!front || plan.shop || b.style % 3 === 2) continue;
@@ -49,20 +51,20 @@ export function addGardens(scene: THREE.Scene, town: Town) {
   }
   if (hedges.length) scene.add(merged(hedges, wallMaterial(surface('hedge'), { bumps: 1.6 })));
 
-  const random = seeded(99);
+  const random = seeded(99 + part.seed);
   const benches: THREE.Matrix4[] = [];
   const bins: THREE.Matrix4[] = [];
-  eachApproach(town, (link, at) => {
+  eachApproach(part, (link, at) => {
     if (!hasRoom(link, 25)) return;
     const put = (list: THREE.Matrix4[], along: number) => {
-      const p = at(along, HALF_ROAD + 3.35);
-      if (isTight(town, at(along, HALF_ROAD + 4))) return;
+      const p = at(along, link.road.half + 3.35);
+      if (isTight(town, at(along, link.road.half + 4))) return;
       // They look to the road.
       list.push(new THREE.Matrix4().makeRotationY(-p.heading - Math.PI / 2).setPosition(p.x, 0.12, p.z));
     };
     if (random() < 0.4) put(benches, -20);
     if (random() < 0.55) put(bins, -17.5);
   });
-  const material = matt('#ffffff', { vertexColors: true, roughness: 0.6 });
-  scene.add(instanced(bench(), material, benches), instanced(bin(), material, bins));
+  const material = once('furniture', () => matt('#ffffff', { vertexColors: true, roughness: 0.6 }));
+  scene.add(instanced(onceShape('bench', bench), material, benches), instanced(onceShape('bin', bin), material, bins));
 }

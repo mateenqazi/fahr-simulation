@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CarModel } from '../../core/car';
-import type { ParkedCar } from '../../core/town';
+import type { Town } from '../../core/town';
 import { CAR_DETAILS, carPaint, FAR_GLASS } from '../car/materials';
 import type { CarLevel, CarLevels } from '../models/carModel';
 
@@ -36,8 +36,8 @@ function buildPool(scene: THREE.Scene, level: CarLevel, most: number): Pool {
 }
 
 /** Cars beside the road. Only those around the driver are drawn. */
-export function addParkedCars(scene: THREE.Scene, cars: readonly ParkedCar[], models: CarLevels) {
-  if (!cars.length) return () => {};
+export function addParkedCars(scene: THREE.Scene, town: Town, models: CarLevels) {
+  if (!town.squares) return () => {};
   const pools = Object.fromEntries((Object.keys(models) as CarModel[]).map((model) => {
     const levels = models[model];
     const far = buildPool(scene, levels[levels.length - 1], 160);
@@ -51,15 +51,15 @@ export function addParkedCars(scene: THREE.Scene, cars: readonly ParkedCar[], mo
     if (Math.hypot(x - last.x, z - last.z) < STEP) return;
     last = { x, z };
     all.forEach((pool) => (pool.used = 0));
-    cars.forEach((car, n) => {
+    for (const car of town.parkedNear({ x, z }, VISIBLE)) {
       const far = Math.hypot(car.x - x, car.z - z);
-      if (far > VISIBLE) return;
+      if (far > VISIBLE) continue;
       const pool = pools[car.model][far < FINE ? 'fine' : 'far'];
-      if (pool.used >= pool.paint.instanceMatrix.count) return;
+      if (pool.used >= pool.paint.instanceMatrix.count) continue;
       place.makeRotationY(-car.heading).setPosition(car.x, 0, car.z);
       for (const mesh of pool.meshes) mesh.setMatrixAt(pool.used, place);
-      pool.paint.setColorAt(pool.used++, paint.set(COLORS[(n * 7) % COLORS.length]));
-    });
+      pool.paint.setColorAt(pool.used++, paint.set(COLORS[Math.abs(Math.floor(car.x * 7 + car.z * 13)) % COLORS.length]));
+    }
     for (const pool of all) {
       for (const mesh of pool.meshes) {
         mesh.count = pool.used;

@@ -1,5 +1,5 @@
 import { CAR, carPoint, type CarState } from '../../car';
-import { angleBetween, lightState, turnBetween, type Link, type Network, type Point, type Turn } from '../../town';
+import { angleBetween, exitsByLane, laneAt, lightState, turnBetween, type LaneNumber, type Link, type Network, type Point, type Turn } from '../../town';
 import type { ReportFault } from '../faults';
 import { TURN_SIDE } from '../route';
 import { Observation } from './observation';
@@ -12,6 +12,7 @@ interface Visit {
   /** The road on which the car has come */
   link: Link;
   signal: Side;
+  lane: LaneNumber;
 }
 
 /** How the car left a junction. */
@@ -39,7 +40,7 @@ export class JunctionCheck {
 
   /** Returns the exit in the moment when the car has left a junction. */
   update(time: number, car: CarState, driver: Driver): Exit | null {
-    this.observation.watch(time, driver, this.isTurning(car));
+    this.observation.watch(time, driver, this.isTurning(car), !!this.visit);
     const front = carPoint(car, CAR.length / 2);
     if (!this.visit) {
       this.approach(time, car, front, driver);
@@ -64,7 +65,7 @@ export class JunctionCheck {
       else if (distance > 12) this.stoppedFor = null;
       return;
     }
-    this.visit = { link, signal: driver.signal };
+    this.visit = { link, signal: driver.signal, lane: laneAt(link, link.path.project(car).right) };
     if (car.speed <= 0) return;
     const { control } = link.arrival;
     if (control === 'stop' && this.stoppedFor !== link) this.report('stop', 3);
@@ -79,9 +80,15 @@ export class JunctionCheck {
   private leave(time: number, visit: Visit, link: Link): Exit {
     const { arrival, road } = visit.link;
     const turn = turnBetween(arrival.heading, link.path.pose(0).heading);
+    if (visit.link.forbidden?.has(link)) {
+      this.report('forbiddenTurn');
+      return { link, kind: 'passed' };
+    }
     if (link.road === road || turn === 'back') return { link, kind: 'back' };
     if (arrival.control === 'bend') return { link, kind: 'bend' };
     this.checkTurn(time, visit, turn);
+    if (link.closed || exitsByLane(visit.link)[visit.lane].includes(link)) return { link, kind: 'passed' };
+    this.report('turnLane');
     return { link, kind: 'passed' };
   }
 
