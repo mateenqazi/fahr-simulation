@@ -5,6 +5,8 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { architecture } from './architecture.mjs';
 import { forbiddenTurns } from './turnRestrictions.mjs';
+import { place } from './coordinates.mjs';
+import { namedPlaces } from './places.mjs';
 import { districtStarts } from './districts.mjs';
 import { createServer } from 'vite';
 
@@ -31,11 +33,6 @@ const all = [...elements.values()];
 log('elements:', all.length);
 
 // ---------- places in metres: x to the east, z to the south
-const ORIGIN = { lat: 50.1185, lon: 8.663 };
-const phi = (ORIGIN.lat * Math.PI) / 180;
-const PER_LAT = 111132.92 - 559.82 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi);
-const PER_LON = 111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi);
-const place = ({ lat, lon }) => ({ x: (lon - ORIGIN.lon) * PER_LON, z: -(lat - ORIGIN.lat) * PER_LAT });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
 const lengthOf = (points) => points.reduce((sum, p, k) => (k ? sum + dist(points[k - 1], p) : 0), 0);
@@ -375,6 +372,19 @@ function snap() {
   return count;
 }
 
+/** How much a street matters when only one of two fits: a named street in both directions is more than a slip road beside it. */
+const worth = (e) => e.rank - (e.link ? 1.5 : 0) - (e.name ? 0 : 0.8) - (e.oneway ? 0.4 : 0);
+/** The one of two streets that matters less */
+const lesser = (e, f, long = (g) => lengthOf(g.points)) => (worth(e) < worth(f) || (worth(e) === worth(f) && long(e) < long(f)) ? e : f);
+
+/** A street on which one drives through the city. It must not be cut in two. */
+const isMain = (e) => e.rank >= 3 && !e.link;
+/** A short street goes, but one can still drive on: its two junctions become one. */
+function contract(e) {
+  remove(e);
+  mergeNodes(e.a, e.b);
+}
+
 const turned = (e) => ({ ...e, a: e.b, b: e.a, points: [...e.points].reverse() });
 
 /** Joins two pieces of the same street where nothing else meets */
@@ -568,20 +578,26 @@ function reachOf(n) {
   return { reach, sharp };
 }
 const SHARPEST = 0.62;
+/** The angle that such a corner gets, and the metres to its bend. A bend that is too near to the junction would be taken out again in `fit`. */
+const OPENED = SHARPEST + 0.2;
+const BEND = Math.ceil((HALF_ROAD + CORNER) / Math.tan(OPENED / 2) / 0.6) + 3;
 
 /** Bends the end of a smaller street a little, so that it does not meet the other one almost from the side. */
 function openCorner(n, [e, f]) {
-  const minor = e.rank < f.rank || (e.rank === f.rank && lengthOf(e.points) < lengthOf(f.points)) ? e : f;
-  const major = minor === e ? f : e;
-  if ((minor.opened ?? 0) >= 2 || lengthOf(minor.points) < 75 || minor.a === minor.b) return remove(minor);
+  let minor = lesser(e, f);
+  let major = minor === e ? f : e;
+  // When bending this one did not help, the other one may.
+  if ((minor.opened ?? 0) >= 3 && (major.opened ?? 0) < 3 && isMain(minor) && lengthOf(major.points) >= 75) [minor, major] = [major, minor];
+  if (lengthOf(minor.points) < 75 && isMain(minor) && minor.a !== minor.b) return contract(minor);
+  if ((minor.opened ?? 0) >= 3 || lengthOf(minor.points) < 75 || minor.a === minor.b) return remove(minor);
   const points = fromNode(minor, n);
   const [hm, hj] = [headingAt(minor, n), headingAt(major, n)];
   const side = Math.sign(between(hj, hm)) || 1;
-  const h = hj + side * (SHARPEST + 0.2);
+  const h = hj + side * OPENED;
   const p = nodes.get(n);
-  const via = { x: p.x + Math.sin(h) * 30, z: p.z - Math.cos(h) * 30 };
+  const via = { x: p.x + Math.sin(h) * BEND, z: p.z - Math.cos(h) * BEND };
   let sum = 0;
-  const rest = points.filter((q, k) => { if (k) sum += dist(points[k - 1], q); return sum > 52 || k === points.length - 1; });
+  const rest = points.filter((q, k) => { if (k) sum += dist(points[k - 1], q); return sum > BEND + 22 || k === points.length - 1; });
   const line = [{ ...p }, via, ...rest];
   minor.points = minor.a === n ? line : line.reverse();
   minor.opened = (minor.opened ?? 0) + 1;
@@ -609,6 +625,8 @@ function fit() {
     openCorner(n, sharp.pair);
     count.sharp++;
   }
+  // The corners are different now. With the old ones, whole streets would seem too short for their junctions.
+  if (count.sharp) return count;
   const touched = new Set();
   for (const e of [...edges]) {
     if (touched.has(e.a) || touched.has(e.b)) continue;
@@ -617,10 +635,10 @@ function fit() {
     count.short++;
     touched.add(e.a).add(e.b);
     // Two wide junctions with no road between them: one of them has to go.
-    remove(e);
-    if (lengthOf(e.shape) < 48 && e.a !== e.b) mergeNodes(e.a, e.b);
+    if (e.a !== e.b && lengthOf(e.shape) < (isMain(e) ? 75 : 48)) contract(e);
+    else remove(e);
   }
-  if (count.sharp + count.short) return count;
+  if (count.short) return count;
   // Streets that run beside each other with too little space between them
   const grid = new Grid();
   for (const e of edges) {
@@ -635,7 +653,7 @@ function fit() {
         if (f === e || !edges.has(f) || nearestOn(f.line, p).far >= APART) continue;
         const shared = [e.a, e.b].filter((n) => n === f.a || n === f.b);
         if (shared.some((n) => dist(p, nodes.get(n)) < Math.max(20, reach.get(n).reach * 2.1 + 6))) continue;
-        const minor = e.rank < f.rank || (e.rank === f.rank && long < lengthOf(f.line)) ? e : f;
+        const minor = lesser(e, f, (g) => lengthOf(g.line));
         remove(minor);
         count.close++;
       }
@@ -681,7 +699,7 @@ function findOverlaps() {
       if (wild >= 0) {
         const p = line[(wild + line.length - 1) % line.length];
         log('  no place for a point near', JSON.stringify(p), JSON.stringify(line[wild]));
-        const near = [...network.roadsNear(p, 30)].map((r) => roads[r.id]).sort((x, y) => Number(!!y.wide) - Number(!!x.wide) || x.rank - y.rank)[0];
+        const near = [...network.roadsNear(p, 30)].map((r) => roads[r.id]).sort((x, y) => Number(!!y.wide) - Number(!!x.wide) || worth(x) - worth(y))[0];
         if (near) bad.add(near);
         continue;
       }
@@ -696,7 +714,7 @@ function findOverlaps() {
           if (side(a, b, c) * side(a, b, d) < -1e-6 && side(c, d, a) * side(c, d, b) < -1e-6) {
             const near = [...network.roadsNear(a, 30)].map((r) => roads[r.id]);
             // A wide street becomes narrow first; only then a small one has to go.
-            const guilty = near.filter((e) => e.wide)[0] ?? near.sort((x, y) => x.rank - y.rank || lengthOf(x.points) - lengthOf(y.points))[0];
+            const guilty = near.filter((e) => e.wide)[0] ?? near.sort((x, y) => worth(x) - worth(y) || lengthOf(x.points) - lengthOf(y.points))[0];
             if (guilty) bad.add(guilty);
           }
         }
@@ -743,6 +761,8 @@ function smoothWidths(canGrow) {
 for (let round = 0; round < 6; round++) smoothWidths(true);
 while (smoothWidths(false));
 log('wide in the data:', wideNow());
+/** Metres between two junctions; in less, a car is in the second one before it has left the first. */
+const ROOM = 11;
 /** Makes streets narrow again that do not fit. */
 function narrowDown() {
   const bad = new Set();
@@ -759,7 +779,7 @@ function narrowDown() {
     }
   }
   for (const e of edges) {
-    if (lengthOf(smooth(e.shape)) - reach.get(e.a) - reach.get(e.b) >= 6) continue;
+    if (lengthOf(smooth(e.shape)) - reach.get(e.a) - reach.get(e.b) >= ROOM) continue;
     const wide = [e, ...at(e.a), ...at(e.b)].filter((f) => f.wide && !f.oneway);
     // The shortest wide neighbour gives way; without one, the short street has to go.
     bad.add(wide.sort((x, y) => lengthOf(x.points) - lengthOf(y.points))[0] ?? e);
@@ -790,7 +810,8 @@ function findTightLanes() {
   const bad = new Set();
   for (const link of network.links) {
     if (link.closed || !link.to.arms.some((arm) => arm.out.road.half > HALF_ROAD)) continue;
-    game.exitsByLane(link).forEach((exits, lane) => exits.forEach((exit) => {
+    const ways = [...game.exitsByLane(link).entries(), [0, game.exitsOf(link)]];
+    ways.forEach(([lane, exits]) => exits.forEach((exit) => {
       if (game.curve(link, exit, lane).every((p) => network.onRoad(p))) return;
       const wide = [roads[link.road.id], roads[exit.road.id]].filter((e) => e.wide);
       if (wide.length) bad.add(wide.sort((x, y) => lengthOf(x.points) - lengthOf(y.points))[0]);
@@ -805,6 +826,7 @@ for (let round = 0; round < 60; round++) {
   if (!bad.size && !smoothWidths(false)) break;
   bad.forEach((e) => {
     if (e.wide) e.wide = false;
+    else if (edges.has(e) && isMain(e) && e.a !== e.b && lengthOf(e.shape) < 75) contract(e);
     else if (edges.has(e)) remove(e);
   });
   while (smoothWidths(false));
@@ -1061,6 +1083,7 @@ const write = (name, data) => {
 write('districts', districts.map((d) => d.name));
 write('streets', { square: SQUARE, squares: [...squares.keys()], districts, junctions, roads, crossings, restrictions, architecture: buildings.details, skyline: buildings.skyline });
 write('land', land);
+write('places', namedPlaces(all));
 for (const [key, s] of squares) write(key, s);
-log(`written: ${squares.size + 3} files, ${(bytes / 1e6).toFixed(1)} MB`);
+log(`written: ${squares.size + 4} files, ${(bytes / 1e6).toFixed(1)} MB`);
 await server.close();

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { Road } from '../../../core/town';
+import type { Landmark, Road } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { plate } from '../../geometry';
 import { drawLine, drawPill, drawTown } from '../../mapDrawing';
@@ -19,6 +19,8 @@ const CAR = { x: WIDTH / 2, y: 342 };
 
 const COLORS = { land: '#ccd4ce', block: '#b3bfb9', edge: '#a5b4b1', road: '#f5f4e9', route: '#00a991', routeEdge: '#116959', name: '#344344', water: '#78b6c8', forest: '#87aa90', park: '#9ac09b', zebra: '#8fa29e' };
 const NIGHT = { ...COLORS, land: '#152932', block: '#243c42', edge: '#0d1920', road: '#51666a', route: '#5be3c2', name: '#d3e2e1', water: '#245570', forest: '#12312b', park: '#183a34' };
+
+const LANDMARKS: Record<Landmark['kind'], string> = { church: '#8a5a9e', school: '#c98a1b', hospital: '#c8323a', culture: '#a5563a', public: '#33689c', tower: '#4a5a66', park: '#3f8a48' };
 
 type Context = CanvasRenderingContext2D;
 
@@ -85,6 +87,7 @@ export class NavigationScreen {
 
     const here = network.locate(d).road;
     this.drawNames(c, d, colors);
+    this.drawLandmarks(c, d, colors);
     this.drawCar(c);
     this.drawStreet(c, here);
     drawPill(c, WIDTH - 155, 18, 137, 99, 18, 'rgba(6,23,29,.92)');
@@ -125,6 +128,37 @@ export class NavigationScreen {
       c.fillStyle = colors.name;
       c.fillText(name, 0, 0);
       c.restore();
+    }
+  }
+
+  /** Churches, schools, towers and parks with their real names */
+  private drawLandmarks(c: Context, d: DashInfo, colors: typeof COLORS) {
+    const [cos, sin] = [Math.cos(-d.heading), Math.sin(-d.heading)];
+    c.font = `700 28px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    // The street above, the time on the right, and the next direction on the left stay free.
+    const taken = [[WIDTH / 2 - 290, 0, 580, 90], [WIDTH - 170, 0, 170, 125], [CAR.x - 40, CAR.y - 40, 80, 80], ...(d.next ? [[0, 0, 200, 360]] : [])];
+    const near = d.town.landmarksNear(d, 170).sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z));
+    for (const { kind, name, x: px, z: pz } of near) {
+      const [dx, dz] = [px - d.x, pz - d.z];
+      const [x, y] = [CAR.x + (dx * cos - dz * sin) * ZOOM, CAR.y + (dx * sin + dz * cos) * ZOOM];
+      const text = name.length > 26 ? `${name.slice(0, 25).trimEnd()}…` : name;
+      const box = [x - 14, y - 16, 40 + c.measureText(text).width, 32];
+      if (box[0] < 6 || box[1] < 6 || box[0] + box[2] > WIDTH - 6 || y > HEIGHT - 20) continue;
+      if (taken.some((t) => t[0] < box[0] + box[2] && box[0] < t[0] + t[2] && t[1] < box[1] + box[3] && box[1] < t[1] + t[3])) continue;
+      taken.push(box);
+      c.fillStyle = LANDMARKS[kind];
+      c.strokeStyle = colors.land;
+      c.lineWidth = 6;
+      c.beginPath();
+      c.arc(x, y, 12, 0, Math.PI * 2);
+      c.stroke();
+      c.fill();
+      c.strokeText(text, x + 20, y);
+      c.fillStyle = colors.name;
+      c.fillText(text, x + 20, y);
     }
   }
 

@@ -43,7 +43,7 @@ These are simulator rules. The game does not replace driving lessons.
 
 Choose a starting road in any of Frankfurt's 46 districts, including Flughafen and both parts of Sachsenhausen.
 The importer checks each starting point against the district boundary and keeps it away from zebra crossings.
-The simplified map includes about 970 km of drivable streets and 122,000 buildings. The streets, their
+The simplified map includes about 1,000 km of drivable streets and 122,000 buildings. The streets, their
 names, one-way directions and speed limits, the traffic lights, the zebra crossings, the ground plans of the houses, the
 river, forests and parks come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap
 contributors, licence ODbL).
@@ -64,7 +64,7 @@ python3 tools/frankfurtSurvey.py
 node --max-old-space-size=6000 tools/importCity.mjs data/city public/maps/frankfurt
 ```
 
-Large streets (about 83 km) have two lanes for each direction, all others one. It is simplified: an avenue with two sides
+Large streets (about 90 km) have two lanes for each direction, all others one. It is simplified: an avenue with two sides
 becomes one street without a strip in the middle, streets with three or more lanes have two, and there is no zebra crossing
 on a large street. The other cars change the lane too: for their next turn, or to pass somebody who is slow or stands. They
 signal for two seconds first, wait for a gap, and let you go first when you signal to the same side.
@@ -79,12 +79,12 @@ the source junction for a STOP or give-way marker. The street name, direction an
 the simplified network. Ambiguous signs, signs facing away and markers on omitted roads are skipped. Working
 traffic lights take precedence. An explicit STOP applies only to its own approach.
 
-The current import matched 34 STOP signs, 29 give-way signs and 50 incoming priority-road designations.
+The current import matched 36 STOP signs, 29 give-way signs and 50 incoming priority-road designations.
 Other approaches at those junctions use the through road and junction geometry to infer priority.
 Elsewhere the simulator falls back to road class and right-before-left. These estimates and the OSM
 snapshot may differ from today's signs on the street.
 
-The simulator uses mapped turn arrows on 45 approaches. It reads directional `turn:lanes` tags in travel order,
+The simulator uses mapped turn arrows on 47 approaches. It reads directional `turn:lanes` tags in travel order,
 checks lane counts and restrictions, and verifies that the turns stay on the road. Where tags are incomplete,
 conflict with the simplified street or require reserved lanes, arrows are estimated from the available exits.
 The examiner, navigation, lane arrows and traffic share these lane choices. Conditional restrictions, turns
@@ -113,6 +113,12 @@ A map shows your route with a number for each fault. Choose one to see the secon
 signals and looks, the other cars, people, traffic lights and barriers. A car that had priority is named. Beside it stands
 what happened and what was right. Before a turn, green marks show where to look into the mirror, to signal and to look over
 the shoulder. Nothing of this is saved.
+
+## Finding a place you know
+
+Choose a district, or write a street in *Street you know*; the drive then begins there. At the junctions, signs show the real
+street names. Churches, schools, museums, public buildings, towers and parks have their real names on the map in the car, and
+the buildings also a board. The names come from OpenStreetMap (`tools/places.mjs`); shops, hotels and companies are left out.
 
 ## Picture
 

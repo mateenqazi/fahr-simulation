@@ -13,8 +13,17 @@ export function pigment(value: string | undefined, fallback: string) {
 
 /** OSM height includes the roof. An estimate from building:levels describes the walls. */
 export function roofPlan(block: Block) {
-  const { kind, style, outline, total, height } = block;
-  let form = block.roof ?? (kind !== 'old' || height > 32 ? 'flat'
+  const { kind, style, outline, total, height, grand } = block;
+  if (grand && block.roof !== 'flat') {
+    // The height of such a building includes its roof.
+    const whole = total ?? height;
+    const wide = [5, 3, 1.5].map((far) => ({ far, inset: smaller(outline, far) })).find((o) => o.inset);
+    if (wide) {
+      const rise = Math.min(block.rise ?? wide.far * 1.3, whole * 0.35);
+      return { form: 'grand', rise, eaves: whole - rise, inset: wide.inset };
+    }
+  }
+  let form: string = block.roof ?? (kind !== 'old' || height > 32 ? 'flat'
     : outline.length === 4 && height < 12 ? (style % 3 ? 'gabled' : 'hipped') : 'mansard');
   if (kind === 'shed' || (total ?? height) <= 3) form = 'flat';
   const span = Math.min(...outline.map((p, i) => {

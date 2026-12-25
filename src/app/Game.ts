@@ -35,10 +35,10 @@ export class Game {
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
     $('rule').textContent = `Drive through ${EXAM_JUNCTIONS} junctions and pull over safely on the right. One serious fault or more than ${MAX_MINOR} minor faults ends the exam.`;
     this.connectButtons();
-    let place: string | undefined;
-    this.settings = connectSettings((s) => {
-      place ??= s.place;
-      if (s.place !== place) return location.reload();
+    let start: string | undefined;
+    this.settings = connectSettings(town, (s) => {
+      start ??= s.place + s.street;
+      if (s.place + s.street !== start) return location.reload();
       view.setConditions(s);
       view.setQuality(s.quality);
       view.setMirrorView(s.mirrorView);

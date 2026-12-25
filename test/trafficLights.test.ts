@@ -48,5 +48,5 @@ it('counts a red light exactly where one is drawn, with a stop line', () => {
       }
     }
   }
-  expect(deadEnds).toBe(14);
+  expect(deadEnds).toBe(9);
 });

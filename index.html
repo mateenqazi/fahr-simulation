@@ -86,12 +86,14 @@
       <p id="rule"></p>
       <div class="choices">
         <label>Place <select id="place"></select></label>
+        <label id="streetField">Street you know <input id="street" list="streetNames" placeholder="Any street" autocomplete="off" aria-describedby="streetHelp" /><datalist id="streetNames"></datalist></label>
         <label>Time <select id="daytime"><option value="day">Day</option><option value="evening">Evening</option><option value="night">Night</option></select></label>
         <label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label>
         <label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <label>Driving hints <select id="hints"><option value="on">On</option><option value="off">Off</option></select></label>
         <label>Extra right mirror <select id="mirrorView"><option value="auto">Automatic</option><option value="always">Always</option><option value="off">Off</option></select></label>
       </div>
+      <p id="streetHelp" role="status"></p>
       <dl>
         <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
         <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>

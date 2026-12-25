@@ -89,7 +89,9 @@ describe('the whole city of Frankfurt', () => {
 
   it('gives no direction in a dead end, and the next one after turning around', () => {
     const exam = new Exam('exam', seeded(1), undefined, town);
-    const dead = network.links.find((l) => l.isDeadEnd && l.to.arms.length === 1 && l.path.length > 80 && l.path.points.length === 2 && l.from.arms.length === 3)!;
+    // Without a traffic light, because this car does not wait for green.
+    const dead = network.links.find((l) => l.isDeadEnd && l.to.arms.length === 1 && l.path.length > 80 && l.path.points.length === 2 && l.from.arms.length === 3
+      && l.from.arms.every((a) => a.in.arrival.control !== 'light'))!;
     const drive = (path: { pose(s: number): { x: number; z: number; heading: number } }, from: number, to: number) => {
       for (let s = from; s < to; s += 5 * DT) exam.update(DT, { ...path.pose(s), speed: 5, steer: 0, reverse: false }, QUIET);
     };
