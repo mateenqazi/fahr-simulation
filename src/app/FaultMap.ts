@@ -1,6 +1,6 @@
 import { CAR, sizeOf, type Size } from '../core/car';
 import { BEFORE_TURN, frameAt, stepsOn, type Exam, type Fault, type Frame } from '../core/exam';
-import { laneAt, lanePoint, lightState, WIDE_LANE, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
+import { isAllowed, laneAt, lanePoint, lightState, WIDE_LANE, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
 import { drawLine, drawPill, drawTown, type MapColors } from '../render/mapDrawing';
 
 const COLORS: MapColors = { land: '#e7ebe4', block: '#cfd4d2', edge: '#bcc5c8', road: '#ffffff', zebra: '#8d999f', water: '#a6cbe6', forest: '#bfd6b6', park: '#d3e5c8' };
@@ -285,7 +285,7 @@ export class FaultMap {
       if (isWide) c.setLineDash([]);
       if (!oneway && !plain) drawLine(c, along(0), isWide ? 0.45 : 0.2, '#7f8b91');
       c.setLineDash([]);
-      for (const link of [there, back]) if (link && !link.closed) this.drawControl(c, link);
+      for (const link of [there, back]) if (link && isAllowed(link)) this.drawControl(c, link);
     }
   }
 
@@ -422,7 +422,7 @@ export class FaultMap {
       if (frames.length > 1) drawLine(c, frames, 0.7, 'rgba(20, 78, 140, 0.4)');
       if (!now) return;
       for (const node of exam!.town.network.nodesNear(this.sight, this.reach))
-        for (const { in: link } of node.arms) if (!link.closed && link.arrival.control === 'light') this.drawLight(c, link, now.time);
+        for (const { in: link } of node.arms) if (isAllowed(link) && link.arrival.control === 'light') this.drawLight(c, link, now.time);
       for (const { x, z } of now.people.values()) {
         c.beginPath();
         c.arc(x, z, 0.7, 0, 2 * Math.PI);

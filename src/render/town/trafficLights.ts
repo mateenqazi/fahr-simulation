@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lightState, type Arrival, type Light } from '../../core/town';
+import { isAllowed, lightState, type Arrival, type Light } from '../../core/town';
 import { instanced } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
@@ -27,8 +27,9 @@ export function addTrafficLights(scene: THREE.Object3D, part: Part) {
   const arrivals: Arrival[] = [];
   const places: THREE.Matrix4[] = [];
   const lampPlaces: THREE.Matrix4[] = [];
-  eachApproach(part, ({ arrival, to, closed, road }, at) => {
-    if (arrival.control !== 'light' || closed) return;
+  eachApproach(part, (link, at) => {
+    const { arrival, to, road } = link;
+    if (arrival.control !== 'light' || !isAllowed(link)) return;
     const { x, z, heading } = at(-to.reach + 0.3, road.half + 0.75);
     const place = new THREE.Matrix4().makeRotationY(-heading).setPosition(x, 0, z);
     places.push(place);

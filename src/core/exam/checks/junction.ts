@@ -1,5 +1,5 @@
 import { CAR, carPoint, type CarState } from '../../car';
-import { angleBetween, exitsByLane, laneAt, lightState, turnBetween, type LaneNumber, type Link, type Network, type Point, type Turn } from '../../town';
+import { angleBetween, exitsByLane, isAllowed, laneAt, lightState, turnBetween, type LaneNumber, type Link, type Network, type Point, type Turn } from '../../town';
 import type { ReportFault } from '../faults';
 import { TURN_SIDE } from '../route';
 import { Observation } from './observation';
@@ -74,7 +74,8 @@ export class JunctionCheck {
       return;
     }
     this.visit = { link, signal: driver.signal, lane: laneAt(link, link.path.project(car).right), car: { ...car }, time };
-    if (car.speed <= 0) return;
+    // Whoever comes the wrong way sees no light and no sign: that is another fault.
+    if (car.speed <= 0 || !isAllowed(link)) return;
     const { control } = link.arrival;
     if (control === 'stop' && this.stoppedFor !== link) this.report('stop', 3);
     if (control === 'light' && lightState(link.arrival, time).startsWith('red')) this.report('red', 3);
