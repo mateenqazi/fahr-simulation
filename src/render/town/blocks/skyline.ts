@@ -127,11 +127,11 @@ function towerMaterial(windows: boolean) {
     material.map = facade(false);
     material.emissiveNode = texture(facade(true), uv()).rgb.mul(LIVE.lamps).mul(0.65);
   }
-  // A gradual falloff keeps the tower bases connected to the lower city in clear weather.
-  // Rain and fog use the same visibility as the street, including in the mirrors.
+  // Match the street haze up to the surrounding rooftops. Otherwise a foreground
+  // roof can disappear in the mist and leave a sharp cut across a clearer tower.
   const clearWeather = float(1).sub(smoothstep(0.003, 0.007, LIVE.haze));
-  const density = positionWorld.y.div(-56).exp().mul(0.73).add(0.27);
-  const depth = positionView.z.negate().mul(LIVE.haze).mul(mix(float(1), density, clearWeather));
+  const aboveRoofs = smoothstep(25, 140, positionWorld.y).mul(clearWeather);
+  const depth = positionView.z.negate().mul(LIVE.haze).mul(mix(float(1), float(0.3), aboveRoofs));
   const clear = depth.mul(depth).negate().exp().mul(float(1).sub(smoothstep(2500, 3100, positionView.z.negate())));
   material.outputNode = vec4(mix(LIVE.horizon, output.rgb, clear), 1);
   return material;

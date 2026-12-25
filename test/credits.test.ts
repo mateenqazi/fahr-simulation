@@ -33,5 +33,7 @@ it('offers the Frankfurt database and identifies its license', () => {
   for (const text of [page, read('public/maps/LICENSE.txt')]) {
     expect(text).toContain('https://opendatacommons.org/licenses/odbl/1-0/');
     expect(text).toContain('https://www.openstreetmap.org/copyright');
+    expect(text).toContain('Hessen INSPIRE');
+    expect(text).toContain('https://www.govdata.de/dl-de/zero-2-0');
   }
 });
