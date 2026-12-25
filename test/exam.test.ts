@@ -10,6 +10,7 @@ describe('exam', () => {
   it('passes a careful driver on many routes', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const exam = driveExam(make(seed));
+      expect(exam.result, String(seed)).toBe('passed');
       expect({ seed, faults: ids(exam), finished: exam.finished, passed: exam.passed }).toEqual({ seed, faults: [], finished: true, passed: 8 });
     }
   });

@@ -1,5 +1,5 @@
 import { covers, type Vehicle } from '../car';
-import { crossingAhead, PRACTICE_TOWN, type CrossingAhead, type Point, type Town } from '../town';
+import { crossingAhead, PRACTICE_TOWN, type Crossing, type CrossingAhead, type Point, type Town } from '../town';
 import { Pedestrian } from './Pedestrian';
 
 /** Half the width of a person */
@@ -33,15 +33,43 @@ function blocks(car: Vehicle, person: Pedestrian, next: Point) {
   return covers(car, next, space) && far(next) < far(person);
 }
 
+/** Metres around the driver of a large town in which people walk */
+const AROUND = 330;
+
 /** All people in the town. */
 export class Pedestrians {
-  readonly people: Pedestrian[];
+  people: readonly Pedestrian[];
+  private readonly known = new Map<Crossing, Pedestrian[]>();
+  /** Where the people were chosen the last time */
+  private middle: Point;
 
-  constructor(random: () => number = Math.random, private readonly town: Town = PRACTICE_TOWN) {
-    this.people = town.crossings.flatMap((crossing) => {
-      const first = new Pedestrian(crossing, random() < 0.5 ? 1 : -1, -0.9, random);
-      return random() < 0.6 ? [first, new Pedestrian(crossing, random() < 0.5 ? 1 : -1, 0.9, random)] : [first];
+  constructor(private readonly random: () => number = Math.random, private readonly town: Town = PRACTICE_TOWN) {
+    this.middle = town.start;
+    this.people = this.peopleAround();
+  }
+
+  /** In a large town, only the crossings around the driver have people. */
+  private peopleAround() {
+    const { town } = this;
+    const crossings = town.squares ? [...town.crossingsNear(this.middle, AROUND)] : town.crossings;
+    return crossings.flatMap((crossing) => {
+      let people = this.known.get(crossing);
+      if (!people) this.known.set(crossing, (people = this.peopleAt(crossing)));
+      return people;
     });
+  }
+
+  private peopleAt(crossing: Crossing) {
+    const { random } = this;
+    const first = new Pedestrian(crossing, random() < 0.5 ? 1 : -1, -0.9, random);
+    return random() < 0.6 ? [first, new Pedestrian(crossing, random() < 0.5 ? 1 : -1, 0.9, random)] : [first];
+  }
+
+  /** Follows the driver through a large town. */
+  follow(p: Point) {
+    if (!this.town.squares || Math.hypot(p.x - this.middle.x, p.z - this.middle.z) < AROUND / 5) return;
+    this.middle = { x: p.x, z: p.z };
+    this.people = this.peopleAround();
   }
 
   update(dt: number, cars: readonly Vehicle[]) {

@@ -2,10 +2,11 @@ import type { CarState } from '../car';
 import { CLEAR_DAY, gripOf, type Conditions } from '../conditions';
 import type { Pedestrians } from '../pedestrians';
 import type { TrafficCar } from '../traffic';
-import { PRACTICE_TOWN, type Town } from '../town';
+import { laneAt, PRACTICE_TOWN, type Town } from '../town';
 import { EquipmentCheck } from './checks/equipment';
 import { JunctionCheck, type Exit } from './checks/junction';
 import { LaneCheck } from './checks/lane';
+import { LaneChangeCheck } from './checks/laneChange';
 import { PullOverCheck, standsInTraffic } from './checks/pullOver';
 import { SpeedCheck } from './checks/speed';
 import { TrafficCheck } from './checks/traffic';
@@ -19,6 +20,8 @@ export const EXAM_JUNCTIONS = 8;
 export const MAX_MINOR = 5;
 /** Metres before a junction at which the examiner speaks. */
 const ANNOUNCE_AT = 70;
+/** On large streets there has to be time to change the lane. */
+const ANNOUNCE_WIDE = 230;
 const FIRST_DIRECTION_AFTER = 3;
 
 /** Every drive begins here. */
@@ -36,7 +39,20 @@ const CRASHES = { house: 'crash', car: 'crashCar', person: 'zebra' } as const;
 /** Gives directions, runs all checks and decides the result. It knows nothing about graphics. */
 export class Exam {
   passed = 0;
-  finished = false;
+  private outcome: 'active' | 'passed' | 'failed' | 'cancelled' | 'free-ended' = 'active';
+
+  get result() {
+    return this.outcome;
+  }
+
+  get finished() {
+    return this.outcome !== 'active';
+  }
+
+  endDrive() {
+    if (!this.finished) this.outcome = this.mode === 'free' ? 'free-ended' : 'cancelled';
+  }
+
   time = 0;
   plan: Plan | null = null;
   /** New sentences of the examiner; the app takes them out. */
@@ -45,12 +61,13 @@ export class Exam {
 
   private readonly faultList = new FaultList();
   private readonly report: ReportFault = (id, pause) => {
-    if (!this.faultList.add(id, this.time, pause)) return;
-    if (this.mode === 'exam' && this.faultList.hasSerious) this.finished = true;
+    if (this.finished || !this.faultList.add(id, this.time, pause)) return;
+    if (this.mode === 'exam' && this.failed) this.outcome = 'failed';
   };
   private readonly speed: SpeedCheck;
   private readonly lane: LaneCheck;
   readonly junction: JunctionCheck;
+  readonly laneChange: LaneChangeCheck;
   private readonly traffic: TrafficCheck;
   private readonly equipment: EquipmentCheck;
   private readonly zebra: ZebraCheck;
@@ -64,6 +81,7 @@ export class Exam {
     this.speed = new SpeedCheck(this.report, network);
     this.lane = new LaneCheck(this.report, network);
     this.junction = new JunctionCheck(this.report, network);
+    this.laneChange = new LaneChangeCheck(this.report, network);
     this.zebra = new ZebraCheck(this.report, town);
     this.traffic = new TrafficCheck(this.report, gripOf(conditions));
     this.equipment = new EquipmentCheck(this.report, conditions);
@@ -93,14 +111,16 @@ export class Exam {
     this.speed.update(dt, car);
     this.lane.update(dt, car);
     this.equipment.update(dt, car, driver);
+    this.laneChange.update(dt, this.time, car, driver, cars);
     const exit = this.junction.update(this.time, car, driver);
     this.traffic.update(dt, this.time, car, driver, cars, this.junction.arrived);
     this.zebra.update(car, pedestrians);
+    if (this.finished) return;
     if (exit) this.afterJunction(exit, car);
     this.announce(car);
     if (!this.pullOver) return;
     const mustWait = !!this.junction.arrived || this.zebra.isWaiting || standsInTraffic(car, driver, cars, this.town.network);
-    if (this.pullOver.update(dt, car, driver, mustWait)) this.finished = true;
+    if (this.pullOver.update(dt, car, driver, mustWait) && !this.finished) this.outcome = 'passed';
   }
 
   private say(text: Text) {
@@ -109,15 +129,15 @@ export class Exam {
   }
 
   private afterJunction({ link, kind }: Exit, car: CarState) {
-    if (kind === 'passed') this.passed++;
+    if (kind === 'passed' && !this.pullOver) this.passed++;
     if (this.mode !== 'exam' || this.finished || this.pullOver || kind === 'bend') return;
     if (kind === 'back' && car.speed <= 0) return;
     if (this.passed < EXAM_JUNCTIONS) {
-      this.plan = planRoute(link, this.random);
+      this.plan = planRoute(link, this.random, laneAt(link, link.path.project(car).right));
       return;
     }
     this.plan = null;
-    this.pullOver = new PullOverCheck(this.report);
+    this.pullOver = new PullOverCheck(this.report, this.town);
     this.say(PHRASES.stop);
   }
 
@@ -125,7 +145,7 @@ export class Exam {
     const plan = this.plan;
     if (!plan || plan.announced || this.time < FIRST_DIRECTION_AFTER) return;
     const metres = this.metresToPlan(car);
-    if (metres === null || metres > ANNOUNCE_AT) return;
+    if (metres === null || metres > (plan.link.lanes.length > 1 ? ANNOUNCE_WIDE : ANNOUNCE_AT)) return;
     plan.announced = true;
     this.say(PHRASES[plan.turn]);
   }

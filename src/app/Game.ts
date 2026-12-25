@@ -1,14 +1,18 @@
 import { engineSound, quiet, rainSound, speak, startSound, warn } from '../audio';
-import { MAX_MINOR, routeAhead, type Mode } from '../core/exam';
+import { EXAM_JUNCTIONS, MAX_MINOR, routeAhead, type Mode, type Plan } from '../core/exam';
 import type { CarLights, DashInfo } from '../render/car';
-import type { Town } from '../core/town';
+import { exitsByLane, turnsOfLane, type Town } from '../core/town';
 import type { View } from '../render/View';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
 import { Hud } from './Hud';
 import { fillReport } from './report';
-import { connectSettings, loadSettings, type Settings } from './settings';
+import { connectSettings, type Settings } from './settings';
+
+/** What the navigation shows about the lanes, from left to right */
+const lanesOf = ({ link, exit }: Plan) =>
+  exitsByLane(link).map((exits, lane) => ({ turns: turnsOfLane(link, lane), fits: exits.includes(exit) })).reverse();
 
 type Screen = 'menu' | 'drive' | 'pause' | 'report';
 
@@ -25,10 +29,11 @@ export class Game {
   constructor(private readonly view: View, private readonly town: Town) {
     this.drive = new Drive('free', undefined, town);
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
-    $('rule').textContent = `You pass with no serious fault and at most ${MAX_MINOR} small ones.`;
+    $('rule').textContent = `Drive through ${EXAM_JUNCTIONS} junctions and pull over safely on the right. One serious fault or more than ${MAX_MINOR} minor faults ends the exam.`;
     this.connectButtons();
-    const { place } = loadSettings();
+    let place: string | undefined;
     this.settings = connectSettings((s) => {
+      place ??= s.place;
       if (s.place !== place) return location.reload();
       view.setConditions(s);
       view.setQuality(s.quality);
@@ -78,6 +83,7 @@ export class Game {
   }
 
   private finish() {
+    this.drive.exam.endDrive();
     fillReport(this.drive.exam);
     this.show('report');
   }
@@ -147,7 +153,7 @@ export class Game {
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
-      next: plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0 } : null,
+      next: plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
       daytime, weather,
       time: exam.time,
     };

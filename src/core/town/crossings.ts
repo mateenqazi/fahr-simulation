@@ -64,7 +64,7 @@ function metresBehindTurn({ road, metres }: Crossing, { onto }: Vehicle) {
 export function crossingAhead(car: Vehicle, town: Town): CrossingAhead | null {
   const reach = (ZEBRA + sizeOf(car).length) / 2;
   let nearest: CrossingAhead | null = null;
-  for (const crossing of town.crossings) {
+  for (const crossing of town.crossingsNear(car, VIEW + HALF_ROAD)) {
     if ((crossing.x - car.x) ** 2 + (crossing.z - car.z) ** 2 > (VIEW + HALF_ROAD) ** 2) continue;
     const ahead = metresOnRoad(crossing, car) ?? metresBehindTurn(crossing, car);
     if (!ahead || ahead.metres > VIEW || ahead.metres < -reach) continue;

@@ -1,6 +1,25 @@
+import type * as THREE from 'three/webgpu';
 import { canvasTexture } from '../materials';
 
 const SIGN_SIZE = 256;
+
+/** Speed limits that have a sign, in km/h */
+export const LIMITS = [10, 20, 30, 40, 50, 60, 70] as const;
+const limitSign = (limit: number) => () =>
+  canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
+    for (const [r, color] of [[126, '#ffffff'], [122, '#c1121c'], [96, '#ffffff']] as const) {
+      c.beginPath();
+      c.arc(128, 128, r, 0, 7);
+      c.fillStyle = color;
+      c.fill();
+    }
+    c.fillStyle = '#111111';
+    c.font = 'bold 118px Arial';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(String(limit), 128, 136);
+  });
+
 /** Draws the face of each traffic sign. */
 export const signFaces = {
   stop: () =>
@@ -101,20 +120,19 @@ export const signFaces = {
         c.fill();
       }
     }),
-  thirty: () =>
+  /** A white T with a red end: no way through */
+  deadEnd: () =>
     canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
-      for (const [r, color] of [[126, '#ffffff'], [122, '#c1121c'], [96, '#ffffff']] as const) {
-        c.beginPath();
-        c.arc(128, 128, r, 0, 7);
-        c.fillStyle = color;
-        c.fill();
-      }
-      c.fillStyle = '#111111';
-      c.font = 'bold 118px Arial';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('30', 128, 136);
+      c.fillStyle = '#ffffff';
+      c.fillRect(4, 4, 248, 248);
+      c.fillStyle = '#14559c';
+      c.fillRect(10, 10, 236, 236);
+      c.fillStyle = '#ffffff';
+      c.fillRect(108, 84, 40, 150);
+      c.fillStyle = '#c1121c';
+      c.fillRect(56, 44, 144, 44);
     }),
+  ...(Object.fromEntries(LIMITS.map((limit) => [`limit${limit}`, limitSign(limit)])) as Record<`limit${(typeof LIMITS)[number]}`, () => THREE.CanvasTexture>),
 };
 
 export type SignKind = keyof typeof signFaces;

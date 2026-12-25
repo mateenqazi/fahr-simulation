@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { createCity, type CityFiles, type Town } from '../../src/core/town';
+
+const read = (name: string) => JSON.parse(readFileSync(`public/maps/frankfurt/${name}.json`, 'utf8'));
+
+let files: CityFiles | undefined;
+/** The whole city of Frankfurt; the drive begins in this district. */
+export function frankfurt(district = 'Westend Süd'): Town {
+  files ??= { streets: read('streets'), land: read('land'), square: async (key) => read(key) };
+  return createCity(files, district);
+}
+
+export const DISTRICTS: string[] = read('districts');

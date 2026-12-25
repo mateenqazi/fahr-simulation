@@ -1,39 +1,68 @@
 import * as THREE from 'three/webgpu';
-import type { Town } from '../../core/town';
+import { facesOf, type Town } from '../../core/town';
 import { addBarriers } from './barriers';
-import { addBlocks } from './blocks';
+import { CityView } from './CityView';
 import { addGardens } from './gardens';
-import { addGround } from './ground';
+import { addAsphalt, addTracks, LandShapes } from './ground';
 import { addHouses } from './houses';
+import { addLaneArrows } from './laneArrows';
 import { addMarkings } from './markings';
+import type { Part } from './part';
 import { addRoadDetails } from './roadDetails';
 import { addSigns } from './signs';
-import { addStreetLamps } from './streetLamps';
+import { addLampLight, addStreetLamps } from './streetLamps';
 import { addTrafficLights } from './trafficLights';
 import { addTrees } from './trees';
 
-/** Builds the town. Returns a function that moves everything on that changes. */
-export function addTown(scene: THREE.Scene, town: Town) {
-  addGround(scene, town);
-  addRoadDetails(scene, town);
-  addMarkings(scene, town);
-  addSigns(scene, town);
-  addHouses(scene, town);
-  addBarriers(scene, town);
-  addGardens(scene, town);
-  addTrees(scene, town);
-  const switchLights = addTrafficLights(scene, town);
-  const moveLamps = addStreetLamps(scene, town);
-  const showWindows = addBlocks(scene, town);
-  // Nothing in the town moves, so its places need not be calculated again in each picture.
-  scene.traverse((o) => {
-    if (o === scene || o instanceof THREE.Light || o.parent instanceof THREE.Light) return;
+export interface TownView {
+  /** Moves everything on that changes; x and z are the place of the camera. */
+  update(time: number, x: number, z: number): void;
+  /** Builds everything around the start at once, before the first picture. */
+  finish(): void;
+}
+
+/** Nothing in the town moves, so its places need not be calculated again in each picture. */
+export function freeze(root: THREE.Object3D) {
+  root.traverse((o) => {
     o.updateMatrix();
     o.matrixAutoUpdate = false;
   });
-  return (time: number, x: number, z: number) => {
-    switchLights(time);
-    moveLamps(x, z);
-    showWindows(x, z);
+}
+
+/** Everything of a part that is ready in one step */
+export function addStreets(group: THREE.Object3D, part: Part) {
+  addTracks(group, part.roads);
+  addRoadDetails(group, part);
+  addMarkings(group, part);
+  addLaneArrows(group, part);
+  addSigns(group, part);
+  addBarriers(group, part);
+}
+
+/** Builds the town: a small one completely, a city only around the driver. */
+export function addTown(scene: THREE.Scene, town: Town): TownView {
+  if (town.squares) return new CityView(scene, town);
+  const group = new THREE.Group();
+  const { network, crossings, buildings, barriers, land } = town;
+  const part: Part = { town, seed: 0, nodes: network.nodes, roads: network.roads, crossings, buildings, blocks: [], trees: [], barriers, land };
+  addAsphalt(group, town);
+  const shapes = new LandShapes(town);
+  for (const face of facesOf(network)) shapes.add(face);
+  shapes.build(group);
+  addStreets(group, part);
+  addHouses(group, town);
+  addGardens(group, part);
+  addTrees(group, part);
+  const switchLights = addTrafficLights(group, part);
+  const heads = addStreetLamps(group, part);
+  freeze(group);
+  scene.add(group);
+  const lightLamps = addLampLight(scene);
+  return {
+    update(time, x, z) {
+      switchLights(time);
+      lightLamps(heads, x, z);
+    },
+    finish() {},
   };
 }

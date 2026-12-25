@@ -1,23 +1,54 @@
 import * as THREE from 'three/webgpu';
-import { HALF_ROAD, ZEBRA, type Point, type Town } from '../../core/town';
+import { HALF_ROAD, WIDE_LANE, ZEBRA, type Point, type Road } from '../../core/town';
 import { matt } from '../materials';
 import { instanced } from '../geometry';
+import { once, onceShape } from '../once';
 import { eachApproach } from './approaches';
+import type { Part } from './part';
 
 const STRIPE = 0.5;
 const DASH = 3;
+/** Pieces of a long line on straight streets; on bent ones they are shorter. */
+const LONG = 6;
 
 /** Centre lines, stop lines and zebra crossings. */
-export function addMarkings(scene: THREE.Scene, town: Town) {
+export function addMarkings(scene: THREE.Object3D, part: Part) {
   const places: THREE.Matrix4[] = [];
   /** `wide` goes over the road, `long` in the direction of the heading. */
   const paint = ({ x, z }: Point, heading: number, wide: number, long: number) =>
     places.push(new THREE.Matrix4().makeRotationY(-heading).scale(new THREE.Vector3(wide, 1, long)).setPosition(x, 0.012, z));
 
-  for (const road of town.network.roads) {
+  /** Large streets: a double line in the middle, and short lines between the lanes, closer together before a junction */
+  const paintLanes = ({ path, links, oneway }: Road) => {
+    const [start, end] = [links[0].from.reach + 1, path.length - links[0].to.reach - 1];
+    if (!oneway)
+      for (let s = start, step = path.bends.length ? 1.5 : LONG; s < end; s += step) {
+        const long = Math.min(step, end - s);
+        for (const right of [-0.13, 0.13]) {
+          const p = path.beside(s + long / 2, right);
+          paint(p, p.heading, 0.12, long + 0.05);
+        }
+      }
+    // Between the two lanes of each direction; in a one-way street, that is the middle.
+    for (const right of oneway ? [0] : [-WIDE_LANE, WIDE_LANE]) {
+      for (let s = start + 1; s < end - DASH; ) {
+        const p = path.beside(s + DASH / 2, right);
+        paint(p, p.heading, 0.12, DASH);
+        const toJunction = right < 0 ? s - start : end - s;
+        s += DASH + (toJunction < 40 ? DASH / 2 : 2 * DASH);
+      }
+    }
+  };
+
+  for (const road of part.roads) {
     const { path, links } = road;
+    const isWide = links[0].lanes.length > 1;
+    if (isWide) {
+      paintLanes(road);
+      continue;
+    }
     if (road.oneway || road.plain) continue;
-    const zebras = town.crossings.filter((c) => c.road === road);
+    const zebras = part.crossings.filter((c) => c.road === road);
     const end = path.length - links[0].to.reach - 1;
     for (let s = links[0].from.reach + 2; s < end; s += 2 * DASH) {
       const middle = s + DASH / 2;
@@ -27,9 +58,10 @@ export function addMarkings(scene: THREE.Scene, town: Town) {
       paint(p, p.heading, 0.14, DASH);
     }
   }
-  eachApproach(town, ({ arrival, to, closed, road }, at) => {
+  eachApproach(part, ({ arrival, to, closed, road }, at) => {
     if (closed) return;
-    const [middle, wide] = road.oneway ? [0, 2 * HALF_ROAD - 0.6] : [HALF_ROAD / 2, HALF_ROAD - 0.3];
+    const { half } = road;
+    const [middle, wide] = road.oneway ? [0, 2 * half - 0.6] : [half / 2, half - 0.3];
     if (['stop', 'light'].includes(arrival.control)) {
       const p = at(-to.reach - 0.4, middle);
       paint(p, p.heading, wide, 0.5);
@@ -41,11 +73,11 @@ export function addMarkings(scene: THREE.Scene, town: Town) {
         paint(p, p.heading, 0.55, 0.4);
       }
   });
-  for (const { road, metres } of town.crossings)
+  for (const { road, metres } of part.crossings)
     for (let right = -HALF_ROAD + STRIPE; right < HALF_ROAD; right += 2 * STRIPE) {
       const p = road.path.beside(metres, right);
       paint(p, p.heading, STRIPE, ZEBRA);
     }
-  const paintMaterial = matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  scene.add(instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paintMaterial, places, false));
+  const paintMaterial = once('paint', () => matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  scene.add(instanced(onceShape('flat', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), paintMaterial, places, false));
 }

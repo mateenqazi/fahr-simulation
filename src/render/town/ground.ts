@@ -1,58 +1,57 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, smoothstep } from 'three/tsl';
-import { CORNER, facesOf, HALF_ROAD, outline, turnBetween, type Face, type Road, type Town } from '../../core/town';
+import { attribute, float, min, smoothstep } from 'three/tsl';
+import { aroundHole, CORNER, cutOut, lawnOf, outline, turnBetween, type Box, type Face, type Point, type Road, type Town } from '../../core/town';
 import { merged } from '../geometry';
+import { once } from '../once';
 import { groundMaterial } from '../surfaces/groundMaterial';
 import { surface } from '../surfaces/library';
+import type { LandMap } from './LandMap';
 
 /** The land around the town goes on for so many metres. */
 const FAR = 500;
-/** Width of the kerb and of kerb and pavement together */
 const KERB = 0.2;
-const PAVEMENT = 3.5;
 
-/** A line around the land between roads: metres from the centre of the roads, and radius of the corners */
-interface Edge {
-  offset: number;
-  radius: number;
-}
-
-/** Flat land from one edge to the next one, which is farther away from the roads, or without a next one all the rest. */
-function slab(face: Face, { middle, size }: Town, edge: Edge, next: Edge | null, top: number) {
-  const line = ({ offset, radius }: Edge) => outline(face, offset, radius).map((p) => new THREE.Vector2(p.x, p.z));
+/** Flat land from one line to the next one, which is farther away from the roads, or without a next one all the rest. */
+function slab(face: Face, { middle, size }: Town, line: Point[], next: Point[] | null, top: number) {
+  const vectors = (points: Point[]) => points.map((p) => new THREE.Vector2(p.x, p.z));
   const far = size / 2 + FAR;
   const world = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => new THREE.Vector2(middle.x + x * far, middle.z + z * far));
-  const inner = next && line(next);
+  const inner = next && vectors(next);
   // Around the town, the lines farther away from the roads are the longer ones.
-  const [border, hole] = face.isOutside ? [inner ?? world, line(edge)] : [line(edge), inner];
+  const [border, hole] = face.isOutside ? [inner ?? world, vectors(line)] : [vectors(line), inner];
   const shape = new THREE.Shape(border);
   if (hole) shape.holes.push(new THREE.Path(hole));
   return new THREE.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, top, 0);
 }
 
 /** A band on a whole road. `side` tells the material how far a point is from the centre line. */
-function band({ path, links, oneway }: Road) {
+function band({ path, links, half }: Road) {
+  // The middle of the lanes; both sides of the road are the same.
+  const [first, second = first] = links[0].lanes.map(Math.abs);
   // Where no road goes on behind the junction, the tracks go on to the kerb.
-  const beyond = links.map(({ arrival, to }) => (to.arms.some((arm) => turnBetween(arrival.heading, arm.heading) === 'straight') ? 0 : HALF_ROAD));
+  const beyond = links.map(({ arrival, to }) => (to.arms.some((arm) => turnBetween(arrival.heading, arm.heading) === 'straight') ? 0 : half));
   const pieces = path.points.length === 2 ? 1 : Math.ceil(path.length / 3);
   const [start, end] = [-beyond[1], path.length + beyond[0]];
   const position: number[] = [];
   const side: number[] = [];
-  const lane: number[] = [];
+  const lanes: number[] = [];
+  const edge: number[] = [];
   const index: number[] = [];
   for (let k = 0; k <= pieces; k++) {
-    for (const right of [-HALF_ROAD, HALF_ROAD]) {
+    for (const right of [-half, half]) {
       const p = path.beside(start + ((end - start) * k) / pieces, right);
       position.push(p.x, 0.003, p.z);
       side.push(right);
-      lane.push(oneway ? 0 : HALF_ROAD / 2);
+      lanes.push(first, second);
+      edge.push(half);
     }
     if (k) index.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k - 1, 2 * k, 2 * k + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('side', new THREE.Float32BufferAttribute(side, 1));
-  g.setAttribute('lane', new THREE.Float32BufferAttribute(lane, 1));
+  g.setAttribute('lanes', new THREE.Float32BufferAttribute(lanes, 2));
+  g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1));
   return g.setIndex(index);
 }
 
@@ -62,35 +61,95 @@ function trackMaterial() {
     color: '#000000', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const fromCentre = attribute<'float'>('side', 'float').abs();
-  const wheel = fromCentre.sub(attribute<'float'>('lane', 'float')).abs().sub(0.75).abs();
+  const lanes = attribute<'vec2'>('lanes', 'vec2');
+  const edge = attribute<'float'>('edge', 'float');
+  const wheel = min(fromCentre.sub(lanes.x).abs(), fromCentre.sub(lanes.y).abs()).sub(0.75).abs();
   // From the edge of the track to its middle
-  const track = float(1).sub(smoothstep(0.05, 0.55, wheel)).mul(float(1).sub(smoothstep(3.6, 4, fromCentre)));
+  const track = float(1).sub(smoothstep(0.05, 0.55, wheel)).mul(float(1).sub(smoothstep(edge.sub(0.4), edge, fromCentre)));
   material.opacityNode = track.mul(0.17);
   return material;
 }
 
-/** The road surface, the blocks with their pavements, and the land around the town. */
-export function addGround(scene: THREE.Scene, town: Town) {
-  const { network, middle, size } = town;
+/** The road surface below everything */
+export function addAsphalt(scene: THREE.Object3D, { middle, size }: Town) {
   const road = new THREE.Mesh(
     new THREE.PlaneGeometry(size + 20, size + 20).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z),
     groundMaterial(surface('asphalt'), { puddles: 1 }),
   );
   road.receiveShadow = true;
-  const tracks = merged(network.roads.map(band), trackMaterial(), false);
+  scene.add(road);
+}
+
+export function addTracks(scene: THREE.Object3D, roads: readonly Road[]) {
+  if (!roads.length) return;
+  const tracks = merged(roads.map(band), once('tracks', trackMaterial), false);
   tracks.receiveShadow = false;
   // Below all other things that lie on the road
   tracks.renderOrder = -1;
-  scene.add(road, tracks);
+  scene.add(tracks);
+}
 
-  const faces = facesOf(network);
-  const kerb = { offset: HALF_ROAD, radius: CORNER };
-  const paving = { offset: HALF_ROAD + KERB, radius: CORNER - KERB };
-  const lawn = { offset: HALF_ROAD + PAVEMENT, radius: 0 };
-  // The layers lie side by side: one above the other, they would flicker from far away.
-  const layer = (edge: Edge, next: Edge | null, top: number, material: THREE.Material) =>
-    scene.add(merged(faces.map((face) => slab(face, town, edge, next, top)), material, false));
-  layer(kerb, paving, 0.12, groundMaterial(surface('plaster'), { tint: '#b4b1aa', puddles: 0.2 }));
-  layer(paving, lawn, 0.125, groundMaterial(surface('paving'), { puddles: 0.6 }));
-  layer(lawn, null, 0.14, groundMaterial(surface('grass')));
+/** Removes the walls along the border of a square. The land goes on behind it, and on a road they would stand like a kerb. */
+export function withoutCuts(shape: THREE.BufferGeometry, [x0, x1, z0, z1]: Box) {
+  const position = shape.getAttribute('position');
+  const kept: number[] = [];
+  const lieOn = (first: number, get: (k: number) => number, border: number) => [0, 1, 2].every((n) => Math.abs(get(first + n) - border) < 0.01);
+  for (let k = 0; k < position.count; k += 3) {
+    const x = (n: number) => position.getX(n);
+    const z = (n: number) => position.getZ(n);
+    if (lieOn(k, x, x0) || lieOn(k, x, x1) || lieOn(k, z, z0) || lieOn(k, z, z1)) continue;
+    kept.push(k, k + 1, k + 2);
+  }
+  for (const [name, { array, itemSize }] of Object.entries(shape.attributes as Record<string, THREE.BufferAttribute>))
+    shape.setAttribute(name, new THREE.Float32BufferAttribute(kept.flatMap((k) => Array.from(array.slice(k * itemSize, (k + 1) * itemSize))), itemSize));
+  shape.clearGroups();
+  return shape;
+}
+
+/** The land between the roads: kerb, pavement and lawn. They lie side by side: one above the other, they would flicker from far away. */
+export class LandShapes {
+  private readonly layers: { top: number; material: THREE.Material; slabs: THREE.BufferGeometry[] }[];
+
+  constructor(private readonly town: Town, map?: LandMap) {
+    this.layers = [
+      { top: 0.12, material: once('kerb', () => groundMaterial(surface('plaster'), { tint: '#b4b1aa', puddles: 0.2 })), slabs: [] },
+      { top: 0.125, material: once('paving', () => groundMaterial(surface('paving'), { puddles: 0.6 })), slabs: [] },
+      { top: 0.14, material: once('lawn', () => groundMaterial(surface('grass'), { land: map?.node })), slabs: [] },
+    ];
+  }
+
+  add(face: Face) {
+    const paving = outline(face, KERB, CORNER - KERB);
+    const lines = [outline(face, 0, CORNER), paving, lawnOf(face, paving)];
+    this.layers.forEach(({ top, slabs }, k) => lines[k] && slabs.push(slab(face, this.town, lines[k]!, lines[k + 1] ?? null, top)));
+  }
+
+  /** The part of wide land in one square */
+  addWide(land: WideLand, box: Box) {
+    this.layers.forEach(({ top, slabs }, k) => {
+      const line = cutOut(land[k], box);
+      if (line.length < 3) return;
+      const shape = new THREE.Shape(line.map((p) => new THREE.Vector2(p.x, p.z)));
+      slabs.push(withoutCuts(new THREE.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, top, 0), box));
+    });
+  }
+
+  build(scene: THREE.Object3D) {
+    for (const { material, slabs } of this.layers) if (slabs.length) scene.add(merged(slabs, material, false));
+  }
+}
+
+/** Land that is too wide for one square: the lines around its kerb, pavement and lawn */
+export type WideLand = Point[][];
+
+export function wideLand(face: Face, { middle, size }: Town): WideLand {
+  const paving = outline(face, KERB, CORNER - KERB);
+  const [kerb, lawn] = [outline(face, 0, CORNER), lawnOf(face, paving) ?? paving];
+  if (!face.isOutside) return [aroundHole(kerb, paving), aroundHole(paving, lawn), lawn];
+  // Around the city, the line begins in the east, where the way from the edge of the world to it is free.
+  const east = lawn.reduce((a, b) => (b.x > a.x ? b : a));
+  const far = size / 2 + FAR;
+  const [left, right, top, bottom] = [middle.x - far, middle.x + far, middle.z - far, middle.z + far];
+  const world = [{ x: right, z: east.z }, { x: right, z: bottom }, { x: left, z: bottom }, { x: left, z: top }, { x: right, z: top }];
+  return [aroundHole(paving, kerb), aroundHole(lawn, paving), aroundHole(world, lawn)];
 }

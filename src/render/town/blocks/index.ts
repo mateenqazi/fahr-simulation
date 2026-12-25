@@ -1,19 +1,21 @@
 import * as THREE from 'three/webgpu';
 import { color, float, hash, instanceIndex, mix, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
-import type { Block, Point, Town } from '../../../core/town';
+import type { Block, Point } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { boxInMetres, instanced, merged, painted } from '../../geometry';
 import { canvasTexture, matt } from '../../materials';
+import { once, onceShape } from '../../once';
 import { surface } from '../../surfaces/library';
 import { wallMaterial } from '../../surfaces/wallMaterial';
 import { glassMaterial } from '../houses';
 import { balcony, door, doorFrame, WINDOW, windowFrame } from '../houses/parts';
+import type { Part } from '../part';
 import { FLOORS, sidesOf, smaller, type Side } from './plan';
 
 /** Buildings are drawn in squares of this size, so that the computer can leave out what nobody sees. */
-const SQUARE = 110;
+const SQUARE = 400 / 3;
 /** From here on, in metres, a window is only a picture. */
-const FINE = 125;
+const FINE = 130;
 
 /** Light plaster and sandstone, as on the old houses in the Westend; stone and metal for offices */
 const PLASTER = ['#efe6d4', '#e9dcc0', '#f4f0e6', '#ddd3c0', '#e6d3b3', '#d9d6ce', '#ead9c8', '#d8c7ab', '#e8cfa9', '#f0e9dc', '#cfd3d0', '#e2c4ac'];
@@ -62,16 +64,12 @@ class Surfaces {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.color, 3));
     return g;
   }
-
-  get isEmpty() {
-    return !this.position.length;
-  }
 }
 
 /** Everything in one square of the town */
 class Square {
-  readonly walls = new Surfaces();
-  readonly roofs = new Surfaces();
+  /** Walls and roofs */
+  readonly shell = new Surfaces();
   readonly trims: THREE.BufferGeometry[] = [];
   readonly windows: THREE.Matrix4[] = [];
   readonly panes: THREE.Matrix4[] = [];
@@ -91,7 +89,7 @@ function onSide({ from, along, out }: Side, s: number, y: number, more = 0, wide
 function addWalls(square: Square, { height, kind }: Block, sides: Side[], paint: THREE.Color) {
   let start = 0;
   for (const { from, to, out, width } of sides) {
-    square.walls.quad(
+    square.shell.quad(
       [[to.x, 0, to.z], [from.x, 0, from.z], [from.x, height, from.z], [to.x, height, to.z]],
       [[start + width, 0], [start, 0], [start, height], [start + width, height]], [out.x, 0, out.z], paint,
     );
@@ -116,18 +114,18 @@ function addRoof(square: Square, { outline, height, kind, style }: Block, sides:
   const high = 2.7;
   const top = kind === 'old' ? smaller(outline, 1.25) : null;
   if (!top) {
-    square.roofs.flat(outline, height - 0.02, flat);
+    square.shell.flat(outline, height - 0.02, flat);
     return;
   }
   sides.forEach(({ from, to, out, width }, k) => {
     const [a, b] = [top[k], top[(k + 1) % top.length]];
     const slope = Math.hypot(high, 1.25);
-    square.roofs.quad(
+    square.shell.quad(
       [[to.x, height, to.z], [from.x, height, from.z], [a.x, height + high, a.z], [b.x, height + high, b.z]],
       [[width, 0], [0, 0], [1.25, slope], [width - 1.25, slope]], [out.x * 0.9, 0.42, out.z * 0.9], slate,
     );
   });
-  square.roofs.flat(top, height + high, flat);
+  square.shell.flat(top, height + high, flat);
   // Windows in the roof
   for (const side of sides) {
     if (side.width < 5) continue;
@@ -194,11 +192,18 @@ function paneMaterial() {
   return material;
 }
 
-/** All real buildings. Returns a function that shows the fine windows around a point. */
-export function addBlocks(scene: THREE.Scene, town: Town) {
-  if (!town.blocks.length) return () => {};
+/** After so many buildings, the picture may go on. */
+const STEP = 8;
+
+/**
+ * All real buildings of a part. It works in small steps, so that the picture does not stop while driving.
+ * Returns a function that shows the fine windows around a point.
+ */
+export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Generator<void, (x: number, z: number) => void> {
   const squares = new Map<string, { square: Square; x: number; z: number }>();
-  for (const block of town.blocks) {
+  let count = 0;
+  for (const block of blocks) {
+    if (++count % STEP === 0) yield;
     const [i, j] = [Math.floor(block.outline[0].x / SQUARE), Math.floor(block.outline[0].z / SQUARE)];
     const key = `${i},${j}`;
     if (!squares.has(key)) squares.set(key, { square: new Square(), x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE });
@@ -209,49 +214,40 @@ export function addBlocks(scene: THREE.Scene, town: Town) {
     addOpenings(square, block, sides);
   }
 
-  const plaster = wallMaterial(surface('plaster'));
-  const ledges = wallMaterial(surface('plaster'), { bumps: 0.4 });
-  const slates = wallMaterial(surface('plaster'), { bumps: 0.8, side: THREE.DoubleSide });
-  const wood = matt('#ffffff', { vertexColors: true, roughness: 0.6 });
-  const [frame, bars, entrance] = [windowFrame(), balcony(), doorFrame()];
-  const [glass, picture, pane, leaf] = [new THREE.PlaneGeometry(WINDOW.w, WINDOW.h), new THREE.PlaneGeometry(WINDOW.w + 0.26, WINDOW.h + 0.28), new THREE.PlaneGeometry(WINDOW.w, WINDOW.h), door()];
-  const [clear, far, panes, paint] = [glassMaterial(), farWindows(), paneMaterial(), matt('#ffffff', { vertexColors: true, roughness: 0.55 })];
-  const levels: { x: number; z: number; fine: THREE.Group; rough: THREE.Object3D[] }[] = [];
+  const plaster = once('plaster', () => wallMaterial(surface('plaster'), { bumps: 0.8 }));
+  const wood = once('furniture', () => matt('#ffffff', { vertexColors: true, roughness: 0.6 }));
+  const paint = once('door paint', () => matt('#ffffff', { vertexColors: true, roughness: 0.55 }));
+  const glass = onceShape('window glass', () => new THREE.PlaneGeometry(WINDOW.w, WINDOW.h));
+  const picture = onceShape('window picture', () => new THREE.PlaneGeometry(WINDOW.w + 0.26, WINDOW.h + 0.28));
+  const levels: { x: number; z: number; fine: THREE.Group; rough: THREE.Object3D }[] = [];
 
   for (const { square, x, z } of squares.values()) {
-    const add = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], shadow = false) => {
-      if (!places.length) return null;
-      const mesh = instanced(geometry, material, places, shadow);
-      mesh.frustumCulled = true;
-      mesh.computeBoundingSphere();
-      parent.add(mesh);
-      return mesh;
-    };
-    const still = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.castShadow = mesh.receiveShadow = true;
-      scene.add(mesh);
-    };
-    still(square.walls.build(), plaster);
-    still(square.roofs.build(), slates);
-    if (square.trims.length) scene.add(merged(square.trims, ledges));
-    add(scene, pane, panes, square.panes);
+    yield;
+    // One mesh for everything: each one more costs time in each picture.
+    scene.add(merged([square.shell.build(), ...square.trims], plaster));
+    scene.add(instanced(glass, once('panes', paneMaterial), square.panes, false));
     const fine = new THREE.Group();
-    add(fine, frame, wood, square.windows);
-    add(fine, glass, clear, square.windows);
-    add(fine, bars, wood, square.balconies, true);
-    add(fine, entrance, wood, square.doors);
-    const doors = add(fine, leaf, paint, square.doors);
-    square.doorColors.forEach((c, n) => doors!.setColorAt(n, new THREE.Color(c)));
-    scene.add(fine);
-    const rough = add(scene, picture, far, square.windows);
-    levels.push({ x, z, fine, rough: rough ? [rough] : [] });
+    const doors = instanced(onceShape('door', door), paint, square.doors, false);
+    square.doorColors.forEach((c, n) => doors.setColorAt(n, new THREE.Color(c)));
+    fine.add(
+      instanced(onceShape('window frame', windowFrame), wood, square.windows, false),
+      instanced(glass, once('window', glassMaterial), square.windows, false),
+      instanced(onceShape('balcony', balcony), wood, square.balconies),
+      instanced(onceShape('door frame', doorFrame), wood, square.doors, false),
+      doors,
+    );
+    const rough = instanced(picture, once('far windows', farWindows), square.windows, false);
+    const hasWindows = rough.visible;
+    const far = new THREE.Group().add(rough);
+    far.visible = hasWindows;
+    scene.add(fine, far);
+    levels.push({ x, z, fine, rough: far });
   }
-  return (x: number, z: number) => {
+  return (x, z) => {
     for (const level of levels) {
       const isNear = Math.hypot(level.x - x, level.z - z) < FINE;
       level.fine.visible = isNear;
-      for (const mesh of level.rough) mesh.visible = !isNear;
+      level.rough.visible = !isNear;
     }
   };
 }

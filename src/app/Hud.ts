@@ -1,4 +1,4 @@
-import { adviceFor, EXAM_JUNCTIONS, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
+import { adviceFor, EXAM_JUNCTIONS, isSpeeding, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
 import type { Turn } from '../core/town';
 import { $, element } from './dom';
 import type { Drive } from './Drive';
@@ -34,7 +34,7 @@ export class Hud {
     this.showFaults(dt, drive.exam.faults);
     this.hintFor += dt;
     if (this.hintFor < HINT_SECONDS) return;
-    this.showHint(withHints ? adviceFor(drive.exam, drive.car, driver, drive.pedestrians) : null);
+    this.showHint(withHints ? adviceFor(drive.exam, drive.car, driver, drive.pedestrians, drive.traffic.cars) : null);
   }
 
   /** Keeps the small dashboard on the steering wheel. When the wheel is out of sight, it goes to the lower edge. */
@@ -50,7 +50,7 @@ export class Hud {
     const kmh = Math.round(Math.abs(car.speed) * 3.6);
     const limit = town.network.limitAt(car);
     $('speed').textContent = String(kmh);
-    $('dash').classList.toggle('over', kmh > limit + 4);
+    $('dash').classList.toggle('over', isSpeeding(car.speed, limit));
     $('limit').textContent = String(limit);
     $('gear').textContent = car.reverse ? 'R' : car.handbrake ? 'P' : 'D';
     const lamps = {
@@ -65,7 +65,7 @@ export class Hud {
     $('sayEn').textContent = exam.lastSpeech.en;
     $('arrow').textContent = exam.plan?.announced ? ARROWS[exam.plan.turn] : '';
     $('progress').textContent =
-      exam.mode === 'exam' ? `Junction ${Math.min(exam.passed + 1, EXAM_JUNCTIONS)} of ${EXAM_JUNCTIONS}` : 'Free drive';
+      exam.isPullingOver ? 'Final stop' : exam.mode === 'exam' ? `Junction ${Math.min(exam.passed + 1, EXAM_JUNCTIONS)} of ${EXAM_JUNCTIONS}` : 'Free drive';
   }
 
   private showHint(advice: Advice | null) {

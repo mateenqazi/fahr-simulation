@@ -1,12 +1,38 @@
-import type { CarModel, Vehicle } from '../car';
+import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
+import { seeded } from '../random';
 import { wallsOf, type Block, type Building } from './buildings';
 import { crossingOn, type Crossing } from './crossings';
 import type { Point, Pose } from './geometry';
-import { lanePoint } from './junctions';
-import type { Link, Network } from './network';
+import { Grid } from './Grid';
+import { lanePoint } from './lanes';
+import { HALF_ROAD, type Link, type Network, type Road } from './network';
 
 /** A car that stands beside the road all the time */
 export type ParkedCar = Vehicle & { model: CarModel };
+
+/** Water, a forest or a park. The first line is the border, the others are islands. */
+export interface Land {
+  kind: 'water' | 'forest' | 'park';
+  rings: Point[][];
+}
+
+/** What stands in one square of a large town */
+export interface Square {
+  key: string;
+  /** The corner in the north-west */
+  x: number;
+  z: number;
+  blocks: Block[];
+  trees: Point[];
+}
+
+/** Large towns are loaded in squares. */
+export interface Squares {
+  /** Length of a side in metres */
+  size: number;
+  has(key: string): boolean;
+  load(key: string): Promise<Pick<Square, 'blocks' | 'trees'>>;
+}
 
 export interface TownDefinition {
   name: string;
@@ -16,25 +42,30 @@ export interface TownDefinition {
   crossings: { road: number; along: number }[];
   /** Where every drive begins: on the way from one node to another, some metres after the first */
   start: { from: number; to: number; along: number };
-  /** Real buildings with ground plans of any shape */
-  blocks?: Block[];
-  parked?: ParkedCar[];
-  /** Trees away from the streets, for example in parks */
-  trees?: Point[];
+  squares?: Squares;
+  land?: Land[];
+  /** Do cars stand on both sides of the one-way streets? */
+  hasParkedCars?: boolean;
   /** How many cars drive around */
   cars?: number;
   /** Who made the map */
   credit?: string;
 }
 
-/** Behind the first car length of a closed street, so that everybody can see it from the junction, and at the end of the map */
-function barriersOf(network: Network): Pose[] {
+export type Barrier = Pose & { width: number };
+
+/** Closed streets, seen from the junction behind the first car length, and one-way streets that begin at the edge of the map */
+function barriersOf(network: Network): Barrier[] {
   return network.links.flatMap((link) => {
-    const open = link.from.arms.length > 1;
-    if (open && !link.road.closed) return [];
-    return [link.path.beside(open ? link.from.reach + 4 : 1, 0)];
+    const width = 2 * link.road.half - 0.6;
+    if (link.from.arms.length > 1) return link.road.closed ? [{ ...link.path.beside(link.from.reach + 4, 0), width }] : [];
+    return link.road.links.some((l) => l.isDeadEnd) ? [] : [{ ...link.path.beside(1, 0), width }];
   });
 }
+
+/** Metres without parked cars before junctions and zebra crossings, as the law wants it, and the place for one car */
+const FREE = { junction: 6, zebra: 8, start: 11 };
+const PLACE = 6.3;
 
 /** A place to drive in. Everything else in the program asks it and knows nothing about its shape. */
 export class Town {
@@ -42,38 +73,141 @@ export class Town {
   readonly name: string;
   readonly credit: string;
   readonly buildings: readonly Building[];
-  readonly blocks: readonly Block[];
-  readonly parked: readonly ParkedCar[];
+  readonly land: readonly Land[];
   /** Where a street is closed or leaves the map */
-  readonly barriers: readonly Pose[];
-  readonly trees: readonly Point[];
+  readonly barriers: readonly Barrier[];
   readonly carCount: number;
   readonly crossings: readonly Crossing[];
   readonly start: Pose & { link: Link };
-  /** Is this point inside a building? */
-  readonly hitsBuilding: (p: Point) => boolean;
   /** Middle and size of the area with roads */
   readonly middle: Point;
   readonly size: number;
+  /** Does it load on the way? Then traffic and people stay around the driver. */
+  readonly squares?: Squares;
+  /** The squares that are there now */
+  readonly loaded = new Map<string, Square>();
+  private readonly walls = new Map<string, (p: Point) => boolean>();
+  private readonly waiting = new Map<string, Promise<void>>();
+  private readonly solid: (p: Point) => boolean;
+  private readonly crossingGrid = new Grid<Crossing>(60);
+  private readonly landGrid = new Grid<Land>(500);
+  private readonly parking = new Map<Road, ParkedCar[]>();
+  private readonly hasParkedCars: boolean;
 
-  constructor({ name, network, buildings, crossings, start, blocks = [], parked = [], trees = [], cars = 10, credit = '' }: TownDefinition) {
+  constructor({ name, network, buildings, crossings, start, squares, land = [], hasParkedCars = false, cars = 10, credit = '' }: TownDefinition) {
     this.name = name;
     this.credit = credit;
-    this.blocks = blocks;
-    this.parked = parked;
-    this.trees = trees;
+    this.land = land;
+    this.squares = squares;
+    this.hasParkedCars = hasParkedCars;
     this.carCount = cars;
     this.network = network;
     this.buildings = buildings;
     this.crossings = crossings.map((c) => crossingOn(network.roads[c.road], c.along));
+    for (const c of this.crossings) this.crossingGrid.add(c, [c]);
+    for (const l of land) {
+      // The whole box counts: a forest is wider than a square of the grid.
+      const [xs, zs] = [l.rings[0].map((p) => p.x), l.rings[0].map((p) => p.z)];
+      this.landGrid.add(l, [{ x: Math.min(...xs), z: Math.min(...zs) }, { x: Math.max(...xs), z: Math.max(...zs) }]);
+    }
     this.barriers = barriersOf(network);
-    this.hitsBuilding = wallsOf([...buildings, ...this.barriers.map((b) => ({ ...b, width: 7.4, depth: 0.3, height: 1, style: 0 }))], blocks);
+    this.solid = wallsOf([...buildings, ...this.barriers.map((b) => ({ ...b, depth: 0.3, height: 1, style: 0 }))]);
     const link = network.links.find((l) => l.from.id === start.from && l.to.id === start.to)!;
     this.start = { ...lanePoint(link, start.along), link };
-    const points = network.roads.flatMap((r) => [...r.path.points]);
-    const range = (values: number[]) => [Math.min(...values), Math.max(...values)];
-    const [[x0, x1], [z0, z1]] = [range(points.map((p) => p.x)), range(points.map((p) => p.z))];
-    this.middle = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
-    this.size = Math.max(x1 - x0, z1 - z0);
+    const box = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const { path } of network.roads)
+      for (const { x, z } of path.points) [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x), Math.max(box[1], x), Math.min(box[2], z), Math.max(box[3], z)];
+    this.middle = { x: (box[0] + box[1]) / 2, z: (box[2] + box[3]) / 2 };
+    this.size = Math.max(box[1] - box[0], box[3] - box[2]);
+  }
+
+  /** Is this point inside a building? In a large town, only the loaded squares are known. */
+  readonly hitsBuilding = (p: Point) => {
+    if (this.solid(p)) return true;
+    if (!this.squares) return false;
+    const [i, j] = this.squareAt(p);
+    // A building belongs to the square of its first corner and may reach into the next one.
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (this.walls.get(`${a}_${b}`)?.(p)) return true;
+    return false;
+  };
+
+  crossingsNear(p: Point, radius: number): Set<Crossing> {
+    return this.crossingGrid.near(p, radius);
+  }
+
+  /** Water, forests and parks near a place */
+  landNear(p: Point, radius: number): Set<Land> {
+    return this.landGrid.near(p, radius);
+  }
+
+  /** The cars that stand beside this road; always the same ones */
+  parkedOn(road: Road): readonly ParkedCar[] {
+    let cars = this.parking.get(road);
+    if (!cars) this.parking.set(road, (cars = this.hasParkedCars && road.oneway && road.links[0].lanes.length === 1 && !road.closed ? this.park(road) : []));
+    return cars;
+  }
+
+  *parkedNear(p: Point, radius: number): Generator<ParkedCar> {
+    if (!this.hasParkedCars) return;
+    for (const road of this.network.roadsNear(p, radius)) yield* this.parkedOn(road);
+  }
+
+  private park(road: Road) {
+    const { id, path, links } = road;
+    const random = seeded(60325 + id * 31);
+    const zebras = [...this.crossingGrid.near(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
+    const cars: ParkedCar[] = [];
+    const [start, end] = [links[0].from.reach + FREE.junction, path.length - links[0].to.reach - FREE.junction];
+    for (const side of [-1, 1])
+      for (let s = start + PLACE / 2; s < end - PLACE / 2; s += PLACE) {
+        const [there, which, shift] = [random(), random(), random()];
+        const along = s + (shift - 0.5) * 0.7;
+        if (there > 0.5 || zebras.some((z) => Math.abs(z.metres - along) < FREE.zebra)) continue;
+        // On bent streets, a car needs more room.
+        if (path.bends.some((b) => Math.abs(b.at - along) < 4 && b.radius < 45)) continue;
+        const model = FLEET[Math.floor(which * FLEET.length)];
+        const size = CAR_MODELS[model];
+        const place = path.beside(along, side * (HALF_ROAD - 0.12 - size.width / 2));
+        if (Math.hypot(place.x - this.start.x, place.z - this.start.z) > FREE.start) cars.push({ ...place, speed: 0, size, model });
+      }
+    return cars;
+  }
+
+  squareAt({ x, z }: Point): [number, number] {
+    const size = this.squares?.size ?? Infinity;
+    return [Math.floor(x / size), Math.floor(z / size)];
+  }
+
+  /** Loads all squares of which a part is closer than `radius`, and forgets those far away. */
+  async loadAround(p: Point, radius: number) {
+    if (!this.squares) return;
+    const { size } = this.squares;
+    const wanted: Promise<void>[] = [];
+    for (let i = Math.floor((p.x - radius) / size); i <= Math.floor((p.x + radius) / size); i++)
+      for (let j = Math.floor((p.z - radius) / size); j <= Math.floor((p.z + radius) / size); j++) wanted.push(this.loadSquare(i, j));
+    for (const [key, { x, z }] of this.loaded)
+      if (Math.abs(x + size / 2 - p.x) > radius + size * 1.5 || Math.abs(z + size / 2 - p.z) > radius + size * 1.5) {
+        this.loaded.delete(key);
+        this.walls.delete(key);
+      }
+    await Promise.all(wanted);
+  }
+
+  private loadSquare(i: number, j: number): Promise<void> {
+    const key = `${i}_${j}`;
+    if (this.loaded.has(key)) return Promise.resolve();
+    const { size, has, load } = this.squares!;
+    const put = ({ blocks, trees }: Pick<Square, 'blocks' | 'trees'>) => {
+      this.walls.set(key, wallsOf([], blocks));
+      this.loaded.set(key, { key, x: i * size, z: j * size, blocks, trees });
+      this.waiting.delete(key);
+    };
+    let job = this.waiting.get(key);
+    if (!job) {
+      // Without connection, the square stays empty; the streets are known anyway.
+      job = has(key) ? load(key).then(put, () => put({ blocks: [], trees: [] })) : Promise.resolve(put({ blocks: [], trees: [] }));
+      if (has(key)) this.waiting.set(key, job);
+    }
+    return job;
   }
 }
