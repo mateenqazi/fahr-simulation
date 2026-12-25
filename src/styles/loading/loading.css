@@ -1,0 +1,70 @@
+/*
+ * The page is often too busy to draw while it loads. Animations of transform and opacity on whole HTML elements go on
+ * even then, so nothing else is animated here.
+ */
+#loading {
+  --sky: linear-gradient(#5ea6dc, #cfe6f3 70%);
+  --shade: 1;
+  position: fixed; inset: 0; z-index: 5; overflow: hidden; display: grid; place-items: start center; padding: 6vh 1rem 0;
+  background: var(--sky); animation: away 0.7s ease-in forwards paused;
+}
+#loading[data-daytime='evening'] { --sky: linear-gradient(#5a5f8f, #f3b48a 70%); --shade: 0.78; }
+#loading[data-daytime='night'] { --sky: linear-gradient(#070d1c, #24344f 70%); --shade: 0.42; }
+body:not([data-screen='loading']) #loading { animation-play-state: running; pointer-events: none; }
+@keyframes away { to { opacity: 0; visibility: hidden; } }
+
+.scene, .scene > *, .strip { position: absolute; }
+.scene { inset: 0; }
+.scene > :not(.sun) { filter: brightness(var(--shade)); }
+.sun { top: 9vh; right: 12vw; width: 5.5rem; height: 5.5rem; border-radius: 50%; background: #fff3c9; box-shadow: 0 0 60px 25px #fff3c966; }
+
+/* A strip is one picture wider than the page. When it has moved by one picture, it begins again without a visible jump. */
+.strip { left: 0; width: calc(100% + var(--width)); height: var(--height); background: 0 100% / var(--width) var(--height) repeat-x; animation: pass var(--time) linear infinite; will-change: transform; }
+@keyframes pass { to { transform: translateX(calc(-1 * var(--width))); } }
+.skyline { --width: 1200px; --height: 260px; --time: 70s; bottom: 170px; background-image: url('./skyline.svg'); }
+.houses { --width: 900px; --height: 200px; --time: 22s; bottom: 128px; background-image: url('./houses.svg'); }
+.trees { --width: 700px; --height: 150px; --time: 8s; bottom: 122px; background-image: url('./trees.svg'); }
+.street { inset: auto 0 0; height: 130px; overflow: hidden; background: linear-gradient(#a9aeb0 0 14px, #d8d9d6 14px 19px, #4b5156 19px); }
+.lines { --width: 160px; --height: 7px; --time: 0.9s; top: 78px; background-image: linear-gradient(90deg, #f4f4f0 50%, transparent 50%); }
+
+.car { left: 50%; bottom: 62px; width: 230px; margin-left: -115px; }
+.body { display: block; width: 100%; overflow: visible; animation: bounce 0.8s ease-in-out infinite alternate; }
+@keyframes bounce { to { transform: translateY(-2.5px); } }
+.wheel { position: absolute; bottom: -11px; left: 15%; width: 42px; animation: roll 0.6s linear infinite; }
+.wheel + .wheel { left: 68%; }
+@keyframes roll { to { transform: rotate(1turn); } }
+
+.card {
+  position: relative; width: min(33rem, 100%); display: grid; grid-template-columns: auto 1fr; gap: 1rem 1.25rem; align-items: center;
+  padding: 1.4rem 1.6rem; border-radius: 14px; background: var(--paper); box-shadow: 0 16px 50px rgb(16 32 46 / 30%); line-height: 1.45;
+}
+.card h1 { font-size: 1.55rem; line-height: 1.2; }
+.light { display: grid; gap: 5px; padding: 7px; border-radius: 9px; background: #10202e; }
+.light i { width: 19px; height: 19px; border-radius: 50%; background: #34434f; }
+/* As in Germany: red, then red with yellow, then green */
+[data-light='red'] .light i:first-child, [data-light='yellow'] .light i:first-child { background: #ff4438; box-shadow: 0 0 9px #ff4438; }
+[data-light='yellow'] .light i:nth-child(2) { background: #ffc21a; box-shadow: 0 0 9px #ffc21a; }
+[data-light='green'] .light i:last-child { background: #2fd467; box-shadow: 0 0 9px #2fd467; }
+
+.bar { height: 8px; margin-top: 0.6rem; border-radius: 8px; overflow: hidden; background: #d9dfe0; }
+.bar i { display: block; height: 100%; border-radius: 8px; background: var(--blue); transform: translateX(-100%); transition: transform 0.4s ease-out; }
+
+/* All tips lie on top of each other and are shown in turns, 6 seconds each. */
+.tips { grid-column: 1 / -1; display: grid; list-style: none; padding: 0.9rem 0 0; border-top: 1px solid #d4d9da; }
+.tips li { grid-area: 1 / 1; display: flex; gap: 0.9rem; align-items: center; opacity: 0; animation: turn 36s infinite; }
+.tips svg { flex: none; width: 3rem; height: 3rem; }
+.tips b { display: block; }
+.tips li:nth-child(2) { animation-delay: 6s; }
+.tips li:nth-child(3) { animation-delay: 12s; }
+.tips li:nth-child(4) { animation-delay: 18s; }
+.tips li:nth-child(5) { animation-delay: 24s; }
+.tips li:nth-child(6) { animation-delay: 30s; }
+@keyframes turn { 0% { opacity: 0; } 1.2%, 15.6% { opacity: 1; } 16.8%, 100% { opacity: 0; } }
+.patience { grid-column: 1 / -1; font-size: 0.85rem; color: #4a5a66; opacity: 0; animation: show 0.6s 8s forwards; }
+@keyframes show { to { opacity: 1; } }
+
+[data-failed] .tips, [data-failed] .patience, [data-failed] .bar { display: none; }
+[data-failed] .strip, [data-failed] .body, [data-failed] .wheel { animation-play-state: paused; }
+
+@media (max-height: 620px) { #loading { padding-top: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .strip, .body, .wheel { animation: none; } }
