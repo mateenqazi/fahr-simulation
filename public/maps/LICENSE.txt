@@ -1,0 +1,23 @@
+Frankfurt am Main map data for Fahrsimulation
+
+Contains information from OpenStreetMap, © OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+
+The Frankfurt database in frankfurt/ is a derivative database made
+available under the Open Database License (ODbL) 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The simulator converts OpenStreetMap coordinates to local metres, simplifies
+roads and junctions, derives driving directions and starting positions, and
+divides buildings and trees into map squares. These changes are part of the
+database distributed under the same license.
+
+The data consists of districts.json, land.json, streets.json and one JSON
+file for every key in the squares array of streets.json. Each square's file
+name is its key followed by .json.
+
+The website also offers frankfurt.json.gz in the maps directory. Decompress
+it with gzip to obtain a JSON object with this notice and a files object
+keyed by file name. The download contains the full database used by that
+release. The license applies to the map database. Software and 3D assets
+have their own terms.
