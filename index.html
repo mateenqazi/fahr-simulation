@@ -78,9 +78,10 @@
 
     <main id="menu" class="panel">
       <h1>Fahrsimulation</h1>
-      <p>Practise for the German driving test in any of Frankfurt’s 46 districts or in a small practice town. The examiner speaks German; the English text is on the screen.</p>
+      <p>Practise for the German driving test in any of Frankfurt’s 46 districts or in a small practice town. The examiner speaks German; you can switch the English text on or off.</p>
       <div class="buttons">
-        <button id="startExam">Start the test</button>
+        <button id="startExam">Real test</button>
+        <button id="startPractice" class="second">Practice test with help</button>
         <button id="startFree" class="second">Free drive</button>
       </div>
       <p id="rule"></p>
@@ -91,6 +92,7 @@
         <label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label>
         <label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <label>Driving hints <select id="hints"><option value="on">On</option><option value="off">Off</option></select></label>
+        <label>English text <select id="english"><option value="on">On</option><option value="off">Off</option></select></label>
         <label>Extra right mirror <select id="mirrorView"><option value="auto">Automatic</option><option value="always">Always</option><option value="off">Off</option></select></label>
       </div>
       <p id="streetHelp" role="status"></p>

@@ -29,11 +29,13 @@ export class Game {
   private last = performance.now() / 1000;
 
   private readonly settings: Settings;
+  /** Hints, notes about faults, directions on the screen and the map. The real test has none of them. */
+  private help = true;
 
   constructor(private readonly view: View, private readonly town: Town) {
     this.drive = new Drive('free', undefined, town);
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
-    $('rule').textContent = `Drive through ${EXAM_JUNCTIONS} junctions and pull over safely on the right. One serious fault or more than ${MAX_MINOR} minor faults ends the exam.`;
+    $('rule').textContent = `Drive through ${EXAM_JUNCTIONS} junctions and pull over safely on the right. One serious fault or more than ${MAX_MINOR} minor faults ends the test. In the real test, there are no hints and no map, and you see your faults only at the end.`;
     this.connectButtons();
     let start: string | undefined;
     this.settings = connectSettings(town, (s) => {
@@ -66,15 +68,16 @@ export class Game {
   }
 
   private connectButtons() {
-    $('startExam').onclick = () => this.start('exam');
-    $('startFree').onclick = () => this.start('free');
+    $('startExam').onclick = () => this.start('exam', false);
+    $('startPractice').onclick = () => this.start('exam', true);
+    $('startFree').onclick = () => this.start('free', true);
     $('skipEntry').onclick = () => this.beginDriving();
     $('resume').onclick = () => this.show(this.pausedFrom);
     $('end').onclick = () => {
       if (this.pausedFrom === 'entry') this.show('menu');
       else this.finish();
     };
-    $('again').onclick = () => this.start(this.drive.mode);
+    $('again').onclick = () => this.start(this.drive.mode, this.help);
     $('toMenu').onclick = () => {
       this.drive = new Drive('free', undefined, this.town);
       this.show('menu');
@@ -96,13 +99,14 @@ export class Game {
     quiet();
   }
 
-  private start(mode: Mode) {
+  private start(mode: Mode, help: boolean) {
     startSound();
+    this.help = help;
     this.drive = new Drive(mode, this.settings, this.town);
     this.view.camera.reset();
     this.view.camera.inside = true;
     document.body.dataset.camera = 'inside';
-    this.hud.reset();
+    this.hud.reset(help, this.settings.english === 'on');
     this.entryTime = 0;
     this.show('entry');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.beginDriving();
@@ -134,13 +138,17 @@ export class Game {
     if (action === 'signalRight') drive.indicator.toggle(1);
     if (action === 'reverse') drive.toggleReverse();
     if (action === 'handbrake') drive.toggleHandbrake();
-    if (action === 'camera') {
+    // An examiner sits in the car: there is no view from outside.
+    if (action === 'camera' && this.help) {
       view.camera.inside = !view.camera.inside;
       document.body.dataset.camera = view.camera.inside ? 'inside' : 'outside';
     }
     if (action === 'lights') drive.lights = !drive.lights;
     if (action === 'wipers') drive.wipers = !drive.wipers;
-    if (action === 'repeat') speak(drive.exam.lastSpeech);
+    if (action === 'repeat') {
+      speak(drive.exam.lastSpeech);
+      this.hud.repeat();
+    }
   }
 
   private frame(seconds: number) {
@@ -189,8 +197,8 @@ export class Game {
     const { plan } = exam;
     const { daytime, weather } = this.settings;
     return {
-      town,
-      route: routeAhead(town.network, car, plan),
+      town, help: this.help,
+      route: this.help ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,
       handbrake: !!car.handbrake,
       lights: head,
@@ -198,7 +206,7 @@ export class Game {
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
-      next: plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
+      next: this.help && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
       daytime, weather,
       time: exam.time,
     };

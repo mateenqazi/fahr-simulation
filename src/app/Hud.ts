@@ -10,6 +10,8 @@ const NOTE_SECONDS = 4.5;
 const MOST_NOTES = 3;
 /** A hint stays for this time at least, so that it can be read. */
 const HINT_SECONDS = 0.7;
+/** In the real test, the words of the examiner disappear after this time. The key for hearing them again also shows them again. */
+const WORDS_SECONDS = 9;
 
 /** The displays during the drive: examiner, faults, hints and a small dashboard. */
 export class Hud {
@@ -17,32 +19,46 @@ export class Hud {
   private notes: { item: HTMLElement; left: number }[] = [];
   private hint: Advice | null = null;
   private hintFor = 0;
+  /** Without help, the screen shows only what the examiner says. */
+  private help = true;
+  private english = true;
+  private said: Exam['lastSpeech'] | null = null;
+  private saidFor = 0;
 
   constructor(private onFault: () => void) {}
 
-  reset() {
+  reset(help = true, english = true) {
+    this.help = help;
+    this.english = english;
+    this.said = null;
+    this.repeat();
     this.shownFaults = 0;
     this.notes = [];
     $('notes').replaceChildren();
     this.showHint(null);
   }
 
+  /** The examiner says the last sentence again. */
+  repeat() {
+    this.saidFor = 0;
+  }
+
   update(dt: number, drive: Drive, driver: Driver, withHints: boolean) {
     // Keep the glass clear throughout a mirror or shoulder check.
     $('hint').classList.toggle('glancing', driver.mirror || !!driver.look);
     this.showDashboard(drive);
-    this.showExaminer(drive.exam);
-    this.showFaults(dt, drive.exam.faults);
+    this.showExaminer(dt, drive.exam);
+    if (this.help) this.showFaults(dt, drive.exam.faults);
     this.hintFor += dt;
     if (this.hintFor < HINT_SECONDS) return;
-    this.showHint(withHints ? adviceFor(drive.exam, drive.car, driver, drive.pedestrians, drive.traffic.cars) : null);
+    this.showHint(this.help && withHints ? adviceFor(drive.exam, drive.car, driver, drive.pedestrians, drive.traffic.cars) : null);
   }
 
   private showDashboard({ car, indicator, lights, town, wipers }: Drive) {
     const kmh = Math.round(Math.abs(car.speed) * 3.6);
     const limit = town.network.limitAt(car);
     $('speed').textContent = String(kmh);
-    $('dash').classList.toggle('over', isSpeeding(car.speed, limit));
+    $('dash').classList.toggle('over', this.help && isSpeeding(car.speed, limit));
     $('limit').textContent = String(limit);
     $('gear').textContent = car.reverse ? 'R' : car.handbrake ? 'P' : 'D';
     const lamps = {
@@ -52,12 +68,18 @@ export class Hud {
     for (const [id, on] of Object.entries(lamps)) $(id).classList.toggle('on', on);
   }
 
-  private showExaminer(exam: Exam) {
+  private showExaminer(dt: number, exam: Exam) {
+    if (exam.lastSpeech !== this.said) {
+      this.said = exam.lastSpeech;
+      this.repeat();
+    }
+    this.saidFor += dt;
+    $('say').classList.toggle('over', !this.help && this.saidFor > WORDS_SECONDS);
     $('sayDe').textContent = exam.lastSpeech.de;
-    $('sayEn').textContent = exam.lastSpeech.en;
-    $('arrow').textContent = exam.plan?.announced ? ARROWS[exam.plan.turn] : '';
+    $('sayEn').textContent = this.english ? exam.lastSpeech.en : '';
+    $('arrow').textContent = this.help && exam.plan?.announced ? ARROWS[exam.plan.turn] : '';
     $('progress').textContent =
-      exam.isPullingOver ? 'Final stop' : exam.mode === 'exam' ? `Junction ${Math.min(exam.passed + 1, EXAM_JUNCTIONS)} of ${EXAM_JUNCTIONS}` : 'Free drive';
+      !this.help ? '' : exam.isPullingOver ? 'Final stop' : exam.mode === 'exam' ? `Junction ${Math.min(exam.passed + 1, EXAM_JUNCTIONS)} of ${EXAM_JUNCTIONS}` : 'Free drive';
   }
 
   private showHint(advice: Advice | null) {

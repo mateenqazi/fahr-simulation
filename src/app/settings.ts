@@ -14,6 +14,8 @@ export interface Settings extends Conditions {
   quality: QualityChoice;
   /** Tells the driver what to do next */
   hints: 'on' | 'off';
+  /** The words of the examiner also in English */
+  english: 'on' | 'off';
   /** The small picture of the right mirror */
   mirrorView: MirrorChoice;
 }
@@ -24,6 +26,7 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   weather: ['clear', 'rain', 'fog'],
   quality: ['auto', 'low', 'medium', 'high'],
   hints: ['on', 'off'],
+  english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
 };
 const KEY = 'fahrsimulation';
@@ -39,7 +42,7 @@ export function loadSettings(): Settings {
   // Unknown districts are replaced when the list of the districts is there.
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
-  return { place, street, daytime: known('daytime'), weather: known('weather'), quality: known('quality'), hints: known('hints'), mirrorView: known('mirrorView') };
+  return { place, street, daytime: known('daytime'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView') };
 }
 
 /** Writes the districts into the choice of the place. */
@@ -96,6 +99,7 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('weather');
   connect('quality');
   connect('hints');
+  connect('english');
   connect('mirrorView');
   onChange(settings);
   return settings;

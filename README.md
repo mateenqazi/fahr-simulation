@@ -101,11 +101,18 @@ The survey script reads the existing district list, queries the state service an
 `data/city/layers/frankfurt-heights.json`. Without that file the importer falls back to OpenStreetMap alone.
 Normal builds and drives need no external map service, API key or survey download. See [data credits](CREDITS.md).
 
-## Help while driving
+## Three ways to drive
 
-A hint above the steering wheel says what to do next, for example *Look into the mirror* or *Slow to 15*. For a real
-test, switch the hints off in the menu. Every drive begins with the parking brake on: `H` releases it. The navigation
-shows the direction only when the examiner has said it. The keys on the steering wheel are only for the look.
+- **Real test:** as with a real examiner. No hints, no map, no arrows, no counter, no view from outside, and no note when
+  you make a mistake. You hear the examiner; the words stay on the screen for some seconds. The result comes at the end.
+- **Practice test with help:** the same test, with all of this help.
+- **Free drive:** no examiner, with help.
+
+With help, a hint above the steering wheel says what to do next, for example *Look into the mirror* or *Slow to 15*. It can be
+switched off in the menu, and so can the English text of the examiner. `I` repeats the last direction. Every drive begins with
+the parking brake on: `H` releases it. The navigation shows the direction only when the examiner has said it. The display with
+the speed limit also works in the real test, because the simulation does not have a sign at every place where a limit begins.
+The keys on the steering wheel are only for the look.
 
 ## After the drive
 
