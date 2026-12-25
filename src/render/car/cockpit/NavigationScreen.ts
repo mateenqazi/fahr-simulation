@@ -62,8 +62,24 @@ export class NavigationScreen {
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = SECONDS;
-    this.draw(info);
+    if (info.help) this.draw(info);
+    else this.drawClock(info);
     this.screen.show();
+  }
+
+  /** The navigation is off: only the time and the temperature. */
+  private drawClock(d: DashInfo) {
+    const c = this.screen.context;
+    c.fillStyle = '#0a1820';
+    c.fillRect(0, 0, WIDTH, HEIGHT);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#f5fbff';
+    c.font = `600 150px ${FONT}`;
+    c.fillText(clockOf(d), WIDTH / 2, HEIGHT / 2 - 30);
+    c.fillStyle = '#86ebd2';
+    c.font = `500 56px ${FONT}`;
+    c.fillText(degreesOf(d), WIDTH / 2, HEIGHT / 2 + 85);
   }
 
   private draw(d: DashInfo) {

@@ -10,9 +10,9 @@ vi.mock('../src/audio', () => ({
   startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), warn: vi.fn(),
 }));
 vi.mock('../src/app/report', () => ({ Report: class { close() {} } }));
-vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} } }));
+vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} repeat() {} } }));
 vi.mock('../src/app/settings', () => ({
-  connectSettings: () => ({ daytime: 'day', weather: 'clear', hints: 'on' }),
+  connectSettings: () => ({ daytime: 'day', weather: 'clear', hints: 'on', english: 'on' }),
 }));
 
 // Use real input handling and drive state, replacing the browser, audio and graphics.
@@ -129,5 +129,45 @@ describe('starting a drive', () => {
     const { game, click } = await setup(true);
     click('startExam');
     expect(game.screen).toBe('drive');
+  });
+});
+
+describe('help in the car', () => {
+  const inDrive = async (button: string) => {
+    const all = await setup(true);
+    all.click(button);
+    all.run(5);
+    return all;
+  };
+
+  it('is missing in the real test: no way on the map, no direction, no view from outside', async () => {
+    const { game, camera, key, dash } = await inDrive('startExam');
+    expect(game.drive.mode).toBe('exam');
+    game.drive.exam.plan!.announced = true;
+    key('KeyC');
+    expect(camera.inside).toBe(true);
+    expect(dash()).toMatchObject({ help: false, route: [], next: null });
+  });
+
+  it('is there in the practice test and in free drive', async () => {
+    const { game, camera, key, dash, run } = await inDrive('startPractice');
+    expect(game.drive.mode).toBe('exam');
+    game.drive.exam.plan!.announced = true;
+    run(0.1);
+    expect(dash().help).toBe(true);
+    expect(dash().route.length).toBeGreaterThan(1);
+    expect(dash().next).not.toBeNull();
+    key('KeyC');
+    expect(camera.inside).toBe(false);
+    expect((await inDrive('startFree')).dash().help).toBe(true);
+  });
+
+  it('stays the same when one drives again', async () => {
+    for (const [button, help] of [['startExam', false], ['startPractice', true]] as const) {
+      const { click, dash, run } = await inDrive(button);
+      click('again');
+      run(0.5);
+      expect(dash().help).toBe(help);
+    }
   });
 });

@@ -26,7 +26,7 @@ export class InstrumentCluster {
     const power = d.entry?.power ?? 1;
     const bars = Math.round(d.entry ? 5 * power + 27 * d.entry.sweep : this.rpm / 175);
     const mode = d.reverse ? 'R' : d.handbrake && v < 0.2 ? 'P' : v < 0.2 ? 'D' : 'D' + gear;
-    const over = isSpeeding(v, d.limit);
+    const over = d.help && isSpeeding(v, d.limit);
     const lamps = LAMPS.map((key) => d.entry?.check || d[key]);
     this.screen.brightness = (1.08 - LIVE.lamps.value * 0.24) * power;
     const key = [speed, mode, d.limit, over, d.signal * Number(d.blink), bars, ...lamps].join('/');

@@ -5,6 +5,8 @@ import type { Point, Town, Turn } from '../../../core/town';
 /** Everything that the displays of the car show. */
 export interface DashInfo {
   entry?: Entry;
+  /** Without help, as in the real test, the car shows no map and does not warn of the speed. */
+  help: boolean;
   /** For the map */
   town: Town;
   /** The way ahead, for the map */
