@@ -1,3 +1,4 @@
+import type { Link, Pose } from '../town';
 import type { Text } from './types';
 
 const FAULTS = {
@@ -40,10 +41,26 @@ const FAULTS = {
 
 export type FaultId = keyof typeof FAULTS;
 
+/** They are only noticed behind the junction, but they belong to the place where the car came in. */
+export const BEFORE_TURN: ReadonlySet<FaultId> = new Set<FaultId>([
+  'signal', 'signalWrong', 'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'forbiddenTurn', 'turnLane',
+]);
+
+/** Where a fault happened */
+export interface FaultPlace extends Pose {
+  /** m/s */
+  speed: number;
+  /** Speed limit in km/h */
+  limit: number;
+  /** The road of the car; in a junction, the one on which it came */
+  link: Link;
+}
+
 export interface Fault extends Text {
   id: FaultId;
   serious: boolean;
   time: number;
+  place: FaultPlace;
 }
 
 /** Writes a fault down. With `pause`, the same fault does not count again for that many seconds. */
@@ -53,12 +70,13 @@ export class FaultList {
   readonly items: Fault[] = [];
   private quietUntil: Partial<Record<FaultId, number>> = {};
 
-  /** Returns false when this fault was noted a moment ago. */
-  add(id: FaultId, time: number, pause = 0) {
-    if (time < (this.quietUntil[id] ?? -1)) return false;
+  /** Returns null when this fault was noted a moment ago. */
+  add(id: FaultId, time: number, place: FaultPlace, pause = 0): Fault | null {
+    if (time < (this.quietUntil[id] ?? -1)) return null;
     this.quietUntil[id] = time + pause;
-    this.items.push({ id, time, ...FAULTS[id] });
-    return true;
+    const fault = { id, time, place, ...FAULTS[id] };
+    this.items.push(fault);
+    return fault;
   }
 
   get hasSerious() {

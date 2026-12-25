@@ -193,6 +193,23 @@ export class Town {
     await Promise.all(wanted);
   }
 
+  /** The houses around any place. What is loaded around the driver stays as it is. */
+  async blocksNear(p: Point, radius: number): Promise<Block[]> {
+    if (!this.squares) return [];
+    const { has, load } = this.squares;
+    const [[left, top], [right, bottom]] = [this.squareAt({ x: p.x - radius, z: p.z - radius }), this.squareAt({ x: p.x + radius, z: p.z + radius })];
+    const lists: (Block[] | Promise<Block[]>)[] = [];
+    for (let i = left; i <= right; i++)
+      for (let j = top; j <= bottom; j++) {
+        const key = `${i}_${j}`;
+        const there = this.loaded.get(key);
+        if (there) lists.push(there.blocks);
+        else if (has(key)) lists.push(load(key).then(({ blocks }) => blocks, () => []));
+      }
+    const near = ({ outline: [corner] }: Block) => Math.abs(corner.x - p.x) < radius && Math.abs(corner.z - p.z) < radius;
+    return (await Promise.all(lists)).flat().filter(near);
+  }
+
   private loadSquare(i: number, j: number): Promise<void> {
     const key = `${i}_${j}`;
     if (this.loaded.has(key)) return Promise.resolve();

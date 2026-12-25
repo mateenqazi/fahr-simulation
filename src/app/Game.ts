@@ -7,7 +7,7 @@ import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
 import { Hud } from './Hud';
-import { fillReport } from './report';
+import { Report } from './report';
 import { connectSettings, type Settings } from './settings';
 
 /** What the navigation shows about the lanes, from left to right */
@@ -21,6 +21,7 @@ export class Game {
   screen: Screen = 'menu';
   drive: Drive;
   private readonly hud = new Hud(warn);
+  private readonly report = new Report();
   private readonly controls = new Controls(() => this.screen === 'drive', (action) => this.act(action));
   private last = performance.now() / 1000;
 
@@ -68,6 +69,7 @@ export class Game {
     this.screen = screen;
     document.body.dataset.screen = screen;
     this.controls.release();
+    if (screen !== 'report') this.report.close();
     if (screen === 'drive') return;
     engineSound(0, 0, false);
     rainSound(false);
@@ -84,8 +86,9 @@ export class Game {
 
   private finish() {
     this.drive.exam.endDrive();
-    fillReport(this.drive.exam);
+    // The map needs the size of the visible page.
     this.show('report');
+    this.report.show(this.drive.exam);
   }
 
   private togglePause() {

@@ -11,8 +11,9 @@ import { PullOverCheck, standsInTraffic } from './checks/pullOver';
 import { SpeedCheck } from './checks/speed';
 import { TrafficCheck } from './checks/traffic';
 import { ZebraCheck } from './checks/zebra';
-import { FaultList, type ReportFault } from './faults';
+import { BEFORE_TURN, FaultList, type FaultId, type FaultPlace, type ReportFault } from './faults';
 import { PHRASES } from './phrases';
+import { Recorder } from './Recorder';
 import { planRoute, type Plan } from './route';
 import type { Driver, Mode, Text } from './types';
 
@@ -60,8 +61,15 @@ export class Exam {
   lastSpeech: Text = PHRASES.start;
 
   private readonly faultList = new FaultList();
+  /** The way of the car and the seconds around each fault */
+  readonly recorder = new Recorder();
+  /** The car at the last moment */
+  private car: CarState;
   private readonly report: ReportFault = (id, pause) => {
-    if (this.finished || !this.faultList.add(id, this.time, pause)) return;
+    if (this.finished) return;
+    const fault = this.faultList.add(id, this.time, this.placeOf(id), pause);
+    if (!fault) return;
+    this.recorder.mark(fault, (BEFORE_TURN.has(id) && this.junction.entry?.time) || this.time);
     if (this.mode === 'exam' && this.failed) this.outcome = 'failed';
   };
   private readonly speed: SpeedCheck;
@@ -78,6 +86,7 @@ export class Exam {
     readonly town: Town = PRACTICE_TOWN,
   ) {
     const { network, start } = town;
+    this.car = startIn(town);
     this.speed = new SpeedCheck(this.report, network);
     this.lane = new LaneCheck(this.report, network);
     this.junction = new JunctionCheck(this.report, network);
@@ -108,6 +117,8 @@ export class Exam {
   update(dt: number, car: CarState, driver: Driver, { cars = [], pedestrians }: Surroundings = {}) {
     if (this.finished) return;
     this.time += dt;
+    this.car = { ...car };
+    this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? []);
     this.speed.update(dt, car);
     this.lane.update(dt, car);
     this.equipment.update(dt, car, driver);
@@ -121,6 +132,12 @@ export class Exam {
     if (!this.pullOver) return;
     const mustWait = !!this.junction.arrived || this.zebra.isWaiting || standsInTraffic(car, driver, cars, this.town.network);
     if (this.pullOver.update(dt, car, driver, mustWait) && !this.finished) this.outcome = 'passed';
+  }
+
+  private placeOf(id: FaultId): FaultPlace {
+    const { junction, town: { network } } = this;
+    const { x, z, heading, speed } = (BEFORE_TURN.has(id) && junction.entry?.car) || this.car;
+    return { x, z, heading, speed, limit: network.limitAt({ x, z }), link: junction.arrived ?? network.linkOf({ x, z }, heading).link };
   }
 
   private say(text: Text) {

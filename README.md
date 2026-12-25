@@ -66,6 +66,12 @@ A hint above the steering wheel says what to do next, for example *Look into the
 test, switch the hints off in the menu. Every drive begins with the parking brake on: `H` releases it. The navigation
 shows the direction only when the examiner has said it. The keys on the steering wheel are only for the look.
 
+## After the drive
+
+A map shows your route with a number for each fault. Choose one to see the seconds around it again from above: your car, your
+signals and looks, the other cars, people and traffic lights. Beside it stands what happened and what was right. Before a turn,
+green marks show where to look into the mirror, to signal and to look over the shoulder. Nothing of this is saved.
+
 ## Picture
 
 Drawn with WebGPU, or with WebGL 2 in browsers without it (`?webgl` in the address tests this). In the menu you choose
@@ -92,6 +98,7 @@ src/
     exam/        examiner, route and result
       checks/    one file for each group of faults
       advice.ts  what a driving instructor would say now
+      Recorder.ts, explain.ts  the scene of each fault, and what was right
   render/        the picture (three.js)
     View.ts      puts everything together
     conditions.ts, quality.ts   time, weather and graphics levels

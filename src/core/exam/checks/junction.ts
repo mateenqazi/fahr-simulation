@@ -13,6 +13,9 @@ interface Visit {
   link: Link;
   signal: Side;
   lane: LaneNumber;
+  /** The car and the time at the moment when it came in */
+  car: CarState;
+  time: number;
 }
 
 /** How the car left a junction. */
@@ -36,6 +39,11 @@ export class JunctionCheck {
   /** The road on which the car has come into the junction where it is now; null outside of junctions */
   get arrived(): Link | null {
     return this.visit?.link ?? null;
+  }
+
+  /** The car and the time when it came into the present junction */
+  get entry(): Readonly<Pick<Visit, 'car' | 'time'>> | null {
+    return this.visit;
   }
 
   /** Returns the exit in the moment when the car has left a junction. */
@@ -65,7 +73,7 @@ export class JunctionCheck {
       else if (distance > 12) this.stoppedFor = null;
       return;
     }
-    this.visit = { link, signal: driver.signal, lane: laneAt(link, link.path.project(car).right) };
+    this.visit = { link, signal: driver.signal, lane: laneAt(link, link.path.project(car).right), car: { ...car }, time };
     if (car.speed <= 0) return;
     const { control } = link.arrival;
     if (control === 'stop' && this.stoppedFor !== link) this.report('stop', 3);
