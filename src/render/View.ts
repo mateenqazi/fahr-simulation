@@ -23,6 +23,8 @@ import { ViewCamera, type Eyes } from './ViewCamera';
 
 /** Seconds for which the eye sees the ground go by in one picture */
 const EXPOSURE = 1 / 55;
+/** Seconds after which a picture comes late */
+const LATE = 1 / 45;
 
 /** Everybody besides the player. */
 export interface Others {
@@ -57,6 +59,9 @@ export class View {
   private frame = 0;
   /** Does the car of the player drive? */
   private isMoving = false;
+  /** The picture before took too long. What can wait does so once, so that the drive stays smooth. */
+  private isLate = false;
+  private hasGlow = true;
   private refreshMirrors = true;
   private last = 0;
 
@@ -171,7 +176,8 @@ export class View {
   onFrame(callback: (seconds: number) => void) {
     void this.renderer.setAnimationLoop((ms: number) => {
       const seconds = ms / 1000;
-      if (this.quality.measure(seconds - this.last, !this.isMoving)) this.applyQuality();
+      if (this.quality.measure(seconds - this.last, this.isMoving)) this.applyQuality();
+      this.isLate = seconds - this.last > LATE && !this.isLate;
       this.last = seconds;
       LIVE.time.value = seconds;
       callback(seconds);
@@ -213,7 +219,7 @@ export class View {
     const { level } = this.quality;
     this.showTraffic(others.cars, time, dt, others.behind);
     this.people.update(others.people, dt, camera.position, others.behind);
-    this.streets.update(time, camera.position.x, camera.position.z);
+    this.streets.update(time, camera.position.x, camera.position.z, this.isLate);
     this.showParked(camera.position.x, camera.position.z);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, overview ? this.town.start : null);
@@ -221,8 +227,10 @@ export class View {
     const refresh = inside && this.refreshMirrors;
     if (refresh) this.player.renderMirror(this.renderer, this.scene, true);
     this.refreshMirrors = !inside;
-    (level.glow ? this.glowing : this.plain).render();
-    if (inside && !refresh && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
+    // While driving, the glow does not come or go.
+    if (!this.isMoving) this.hasGlow = level.glow;
+    (this.hasGlow ? this.glowing : this.plain).render();
+    if (inside && !refresh && !this.isLate && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
   }
 
   private applyQuality() {

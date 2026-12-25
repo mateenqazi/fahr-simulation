@@ -17,7 +17,7 @@ const VISIBLE = 720;
 /** The squares are chosen anew when the driver has moved this far. */
 const STEP = 40;
 /** Milliseconds in each picture for building new squares */
-const BUDGET = 4;
+const BUDGET = 2;
 /** Farther away than this, the small things of a square are not drawn. */
 const SMALL = 470;
 /** Land that is wider than this does not belong to one square. */
@@ -90,14 +90,14 @@ export class CityView implements TownView {
     return items;
   }
 
-  update(time: number, x: number, z: number) {
+  update(time: number, x: number, z: number, isLate = false) {
     if (Math.hypot(x - this.last.x, z - this.last.z) > STEP) {
       this.last = { x, z };
       void this.town.loadAround(this.last, VISIBLE);
     }
     this.map.update({ x, z });
     this.choose();
-    this.work(BUDGET);
+    if (!isLate) this.work(BUDGET);
     const heads: THREE.Vector3[] = [];
     for (const piece of this.pieces.values()) {
       piece.windows(x, z);
@@ -172,17 +172,16 @@ export class CityView implements TownView {
     };
     const shapes = new LandShapes(town, map);
     for (const face of faces) {
-      shapes.add(face);
+      yield* shapes.add(face);
       yield;
     }
     const box: Box = [square.x, square.x + size, square.z, square.z + size];
     for (const w of this.wide) {
       if (w.box[0] > box[1] || w.box[1] < box[0] || w.box[2] > box[3] || w.box[3] < box[2]) continue;
-      shapes.addWide((w.land ??= wideLand(w.face, town)), box);
+      yield* shapes.addWide((w.land ??= wideLand(w.face, town)), box);
       yield;
     }
-    shapes.build(group);
-    yield;
+    yield* shapes.build(group);
     addStreets(small, part);
     yield;
     addGardens(small, part);

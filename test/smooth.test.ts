@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { Drive } from '../src/app/Drive';
@@ -51,5 +52,31 @@ describe('steady shadows', () => {
       for (const v of [at.x, at.y]) expect(Math.abs(v / pixel - Math.round(v / pixel))).toBeLessThan(1e-3);
       expect(Math.hypot(sun.target.position.x - camera.position.x, sun.target.position.z - camera.position.z)).toBeLessThan(29);
     }
+  });
+});
+
+describe('pictures without flicker', () => {
+  // These settings are easily lost when two branches change the same lines. Without them, the picture flickers again.
+  const has = (file: string, text: string) => expect(readFileSync(file, 'utf8'), file).toContain(text);
+  it('keeps the settings against flickering', () => {
+    has('src/render/View.ts', 'reversedDepthBuffer: true');
+    has('src/app/Game.ts', 'shown: car');
+    has('src/render/View.ts', 'LIVE.motion.value.set(Math.sin(car.heading)');
+    has('src/render/surfaces/groundMaterial.ts', '.grad(');
+    for (const name of ['trees', 'signs', 'laneArrows']) has(`src/render/town/${name}.ts`, 'alphaToCoverage');
+  });
+  it('does not move the shadows of the view from above', () => {
+    const scene = new THREE.Scene();
+    const sky = new Sky(scene);
+    const sun = scene.children.find((o) => o instanceof THREE.DirectionalLight) as THREE.DirectionalLight;
+    const camera = new THREE.PerspectiveCamera();
+    sky.follow(camera, { x: 100, z: 50 });
+    const before = sun.position.clone();
+    camera.position.set(30, 60, 20);
+    sky.follow(camera, { x: 100, z: 50 });
+    expect(sun.position.distanceTo(before)).toBe(0);
+    expect(sun.shadow.camera.right).toBe(205);
+    sky.follow(camera);
+    expect(sun.shadow.camera.right).toBe(60);
   });
 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { color, float, hash, instanceIndex, mix, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
+import { color, float, fwidth, hash, instanceIndex, mix, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
 import type { Block } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { boxInMetres, instanced, merged, painted } from '../../geometry';
@@ -16,8 +16,8 @@ import { Surfaces } from './surfaces';
 
 /** Buildings are drawn in squares of this size, so that the computer can leave out what nobody sees. */
 const SQUARE = 400 / 3;
-/** From here on, in metres, a window is only a picture. */
-const FINE = 130;
+/** From here on, in metres from the edge of a square, a window is only a picture. */
+const FINE = 70;
 
 /** Light plaster and sandstone, as on the old houses in the Westend; stone and metal for offices */
 const PLASTER = ['#efe6d4', '#e9dcc0', '#f4f0e6', '#ddd3c0', '#e6d3b3', '#d9d6ce', '#ead9c8', '#d8c7ab', '#e8cfa9', '#f0e9dc', '#cfd3d0', '#e2c4ac'];
@@ -125,7 +125,35 @@ function addOpenings(square: Square, { height, kind, style, shop, tower }: Block
   }
 }
 
-/** Windows as a picture: a frame, bars and glass. Some rooms are lit at night. */
+/** 0 before `at` and 1 behind it. The edge is as wide as a pixel; a hard one would flicker in small windows. */
+function edgeAt(at: THREE.Node<'float'> | number, value: THREE.Node<'float'>) {
+  const half = fwidth(value).mul(0.5).max(1e-4);
+  const middle = typeof at === 'number' ? float(at) : at;
+  return smoothstep(middle.sub(half), middle.add(half), value);
+}
+
+/** Deep reveals, pleated curtains, and roller shades at different heights; x and y go from 0 to 1 over the glass. */
+function rooms(x: THREE.Node<'float'>, y: THREE.Node<'float'>) {
+  const seed = hash(instanceIndex);
+  const edge = x.sub(0.5).abs().mul(2);
+  const cloth = smoothstep(seed.mul(0.44).add(0.33), seed.mul(0.44).add(0.42), edge);
+  // Pleats that are smaller than a pixel become one even colour.
+  const folds = x.mul(76);
+  const pleat = folds.sin().mul(0.14).mul(float(1).sub(smoothstep(0.8, 2.4, fwidth(folds)))).add(0.76);
+  const blind = step(0.7, seed).mul(edgeAt(seed.mul(1.7).sub(0.85), y));
+  const mask = cloth.mul(pleat).max(blind);
+  const room = mix(color('#12222c'), color('#547383'), y.mul(0.65));
+  const curtains = mix(color('#786659'), color('#c2b9a2'), seed);
+  const shade = smoothstep(0.02, 0.22, float(1).sub(y)).mul(0.55).add(0.45);
+  const lit = step(0.52, hash(instanceIndex.add(911)));
+  const light = mix(color('#ffbd75'), color('#ffddaa'), seed);
+  return {
+    color: mix(room, curtains, mask.mul(0.68)).mul(shade),
+    glow: light.mul(lit).mul(LIVE.lamps).mul(float(1).sub(mask.mul(0.72))).mul(shade).mul(0.72),
+  };
+}
+
+/** Windows as a picture: a frame, bars and glass. The rooms are the same as in the fine windows. */
 function farWindows() {
   const picture = canvasTexture(64, 88, (c) => {
     c.fillStyle = '#cfcac0';
@@ -137,29 +165,18 @@ function farWindows() {
   });
   const material = new THREE.MeshStandardNodeMaterial({ map: picture, roughness: 0.35 });
   const glass = float(1).sub(smoothstep(0.02, 0.2, texture(picture, uv()).g));
-  const number = hash(instanceIndex);
-  const lit = step(0.52, hash(instanceIndex.add(911)));
-  material.emissiveNode = vec3(mix(color('#ffb765'), color('#ffe2b0'), number)).mul(lit).mul(glass).mul(LIVE.lamps).mul(0.55);
+  const inside = (at: THREE.Node<'float'>, size: number, frame: number) => at.sub(0.5).mul((size + frame) / size).add(0.5).clamp(0, 1);
+  const { color: room, glow } = rooms(inside(uv().x, WINDOW.w, 0.26), inside(uv().y, WINDOW.h, 0.28));
+  material.colorNode = mix(texture(picture, uv()).rgb, room, glass);
+  material.emissiveNode = glow.mul(glass);
   return material;
 }
 
-/** Deep reveals, pleated curtains, and roller shades at different heights. */
 function apartmentGlass() {
   const glass = new THREE.MeshStandardNodeMaterial({ roughness: 0.18, metalness: 0.15 });
-  const x = uv().x, y = uv().y;
-  const seed = hash(instanceIndex);
-  const edge = x.sub(0.5).abs().mul(2);
-  const cloth = smoothstep(seed.mul(0.44).add(0.33), seed.mul(0.44).add(0.42), edge);
-  const pleat = x.mul(76).sin().mul(0.14).add(0.76);
-  const blind = step(0.7, seed).mul(step(seed.mul(1.7).sub(0.85), y));
-  const mask = cloth.mul(pleat).max(blind);
-  const room = mix(color('#12222c'), color('#547383'), y.mul(0.65));
-  const curtains = mix(color('#786659'), color('#c2b9a2'), seed);
-  const shade = smoothstep(0.02, 0.22, float(1).sub(y)).mul(0.55).add(0.45);
-  glass.colorNode = mix(room, curtains, mask.mul(0.68)).mul(shade);
-  const light = mix(color('#ffbd75'), color('#ffddaa'), seed);
-  const lit = step(0.52, hash(instanceIndex.add(911)));
-  glass.emissiveNode = light.mul(lit).mul(LIVE.lamps).mul(float(1).sub(mask.mul(0.72))).mul(shade).mul(0.72);
+  const { color: room, glow } = rooms(uv().x, uv().y);
+  glass.colorNode = room;
+  glass.emissiveNode = glow;
   return glass;
 }
 
@@ -167,10 +184,10 @@ function apartmentGlass() {
 function paneMaterial() {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.07, metalness: 0.25 });
   const [x, y] = [uv().x, uv().y];
-  const edge = float(1).sub(step(0.03, x).mul(step(x, 0.97)).mul(step(0.04, y)).mul(step(y, 0.96)).mul(float(1).sub(step(0.49, x).mul(step(x, 0.51)))));
+  const edge = float(1).sub(edgeAt(0.03, x).mul(edgeAt(0.97, x).oneMinus()).mul(edgeAt(0.04, y)).mul(edgeAt(0.96, y).oneMinus()).mul(float(1).sub(edgeAt(0.49, x).mul(edgeAt(0.51, x).oneMinus()))));
   const number = hash(instanceIndex);
   const glazing = mix(color('#1b303a'), color('#587d90'), y.mul(number.mul(0.6).add(0.4)));
-  const blinds = step(0.71, number).mul(step(number.mul(1.5).sub(0.7), y));
+  const blinds = step(0.71, number).mul(edgeAt(number.mul(1.5).sub(0.7), y));
   material.colorNode = mix(mix(glazing, color('#a7a69d'), blinds.mul(0.55)), color('#546069'), edge);
   const lit = step(0.6, hash(instanceIndex.add(77)));
   material.emissiveNode = vec3(mix(color('#ffe9c8'), color('#dfeaff'), number)).mul(lit).mul(edge.oneMinus()).mul(LIVE.lamps).mul(0.5);
@@ -250,7 +267,9 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
   return (x, z) => {
     for (const level of levels) {
       // A hysteresis band avoids swapping models on every frame near a boundary.
-      const isNear = Math.hypot(level.x - x, level.z - z) < FINE + (level.fine.visible ? 12 : 0);
+      // The nearest house of the square counts: the driver must not see the change.
+      const [dx, dz] = [Math.abs(level.x - x), Math.abs(level.z - z)].map((d) => Math.max(0, d - SQUARE / 2));
+      const isNear = Math.hypot(dx, dz) < FINE + (level.fine.visible ? 12 : 0);
       level.fine.visible = isNear;
       level.rough.visible = !isNear;
     }
