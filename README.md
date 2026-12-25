@@ -21,6 +21,13 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 at the same time. The check `CI passed` is green only when all of them are. On `main`, it also keeps the finished website for
 14 days. It publishes nothing. To run one part here: `npm test -- --shard=1/4`.
 
+## Credits and distribution
+
+Publish the complete `dist/` directory. The menu links to **Credits and licenses** in both driving locations.
+The build includes the third-party notices and a separate download of the Frankfurt map under
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The map archive is only requested when a visitor
+chooses to download it. See [CREDITS.md](CREDITS.md) for sources and license terms.
+
 ## What it checks
 
 Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in

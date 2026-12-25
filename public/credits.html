@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Credits and licenses · Fahrsimulation</title>
+    <style>
+      :root { font: 100%/1.55 system-ui, sans-serif; color: #172f42; background: #f7f8f6; }
+      body { margin: auto; max-width: 43rem; padding: 2rem clamp(1.25rem, 5vw, 3rem) 4rem; }
+      a { color: #144e8c; text-underline-offset: .18em; }
+      a:focus-visible { outline: 3px solid #e8ad16; outline-offset: 3px; }
+      header { display: flex; align-items: center; gap: .65rem; font-weight: 650; color: #144e8c; }
+      h1 { font-size: clamp(2rem, 6vw, 2.8rem); margin: 1.4rem 0 0; line-height: 1.15; letter-spacing: -.04em; }
+      h2 { font-size: 1.25rem; margin: 0; }
+      section { border-top: 1px solid #c8d3d9; margin-top: 1.5rem; padding-top: 1.25rem; }
+      p { margin: .55rem 0; }
+      .download { display: inline-block; padding: .6rem 1rem; border-radius: .5rem; margin: .35rem .7rem .35rem 0;
+        color: white; background: #144e8c; font-weight: 600; text-decoration: none; }
+      .download:hover { background: #103f71; }
+      ul { padding-left: 1.25rem; }
+      li { margin: .4rem 0; }
+      small { color: #456070; font-size: .9rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#144e8c"/><path d="M16 6v5m0 4v4m0 4v4" stroke="white" stroke-width="3"/>
+      </svg>
+      Fahrsimulation
+    </header>
+    <main>
+      <h1>Credits and licenses</h1>
+      <section id="map">
+        <h2>Frankfurt map</h2>
+        <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+          The Frankfurt database is available under the
+          <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>.</p>
+        <p>We simplified roads and junctions for driving practice, selected district starting points and divided the scenery into map squares.</p>
+        <a class="download" href="maps/frankfurt.json.gz" download>Download the map</a>
+        <a href="maps/LICENSE.txt">Data license and file format</a>
+        <p><small>The gzip download contains this release’s full Frankfurt database in JSON format.</small></p>
+      </section>
+      <section>
+        <h2>Vehicles and pedestrians</h2>
+        <p>Models by <a href="https://tevy.dev/">tevy.dev</a>, released under
+          <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>.
+          The simulator changes paint, clothing and poses at runtime.</p>
+        <p><a href="https://tevy.dev/models/hatchback">Hatchback</a> ·
+          <a href="https://tevy.dev/models/family-sedan">Sedan</a> ·
+          <a href="https://tevy.dev/models/estate-car">Estate car</a> ·
+          <a href="https://tevy.dev/models/suv">SUV</a> ·
+          <a href="https://tevy.dev/models/delivery-van">Delivery van</a></p>
+        <p><a href="https://tevy.dev/models/casual-walker">Casual walker</a> ·
+          <a href="https://tevy.dev/models/hiker">Hiker</a> ·
+          <a href="https://tevy.dev/models/dog-walker">Dog walker</a></p>
+      </section>
+      <section>
+        <h2>Software notices</h2>
+        <ul>
+          <li>three.js — <a href="licenses/three.txt">MIT license</a></li>
+          <li>Earcut — <a href="licenses/earcut.txt">ISC license</a></li>
+          <li>meshoptimizer — <a href="licenses/meshoptimizer.txt">MIT license</a></li>
+          <li>Basis Universal — <a href="licenses/Apache-2.0.txt">Apache License 2.0</a>
+            and <a href="licenses/basis-NOTICE.txt">attribution notice</a></li>
+          <li>ktx-parse — <a href="licenses/ktx-parse.txt">MIT license</a></li>
+          <li>zstddec and Zstandard — <a href="licenses/zstddec.txt">MIT and BSD licenses</a></li>
+          <li>Vite runtime helpers — <a href="licenses/vite.txt">MIT license</a></li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
