@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { pass } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { buildEntryScene } from './EntryScene';
 import type { CarState } from '../core/car';
 import type { Pedestrian } from '../core/pedestrians';
 import { PRACTICE_TOWN, type Town } from '../core/town';
@@ -35,6 +36,7 @@ export class View {
   private readonly streets: TownView;
   private readonly showParked: ReturnType<typeof addParkedCars>;
   private readonly rain: ReturnType<typeof addRain>;
+  private readonly entry: ReturnType<typeof buildEntryScene>;
   private readonly player: ReturnType<typeof buildPlayerCar>;
   private readonly showTraffic: ReturnType<typeof buildTraffic>;
   private readonly people: ReturnType<typeof buildPedestrians>;
@@ -44,6 +46,7 @@ export class View {
   private readonly picture: ReturnType<typeof pass>;
   private isReady = false;
   private frame = 0;
+  private refreshMirrors = true;
   private last = 0;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
@@ -51,6 +54,8 @@ export class View {
     this.showParked = addParkedCars(this.scene, town, cars);
     this.rain = addRain(this.scene);
     this.player = buildPlayerCar(cars.hatchback);
+    this.entry = buildEntryScene(cars.hatchback[0], people[0]);
+    this.scene.add(this.entry.group);
     this.showTraffic = buildTraffic(this.scene, cars);
     this.people = buildPedestrians(this.scene, people);
     renderer.shadowMap.enabled = true;
@@ -111,7 +116,9 @@ export class View {
         lods.push(o);
       }
     });
+    this.entry.group.visible = true;
     await this.picture.compileAsync(this.renderer);
+    this.entry.group.visible = false;
     // This picture shows a mirror: it must not be in sight while the mirrors are drawn.
     this.player.mirrorView.group.visible = false;
     await this.player.mirrors.prepare(this.renderer, this.scene);
@@ -155,16 +162,26 @@ export class View {
 
   /** The town from above, without the car of the player. */
   drawMenu(dt: number, seconds: number, others: Others) {
+    this.entry.group.visible = false;
     this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size);
     this.player.group.visible = this.player.mirrorView.group.visible = false;
     this.draw(dt, seconds, others, false);
   }
 
   drawDrive(dt: number, car: CarState, eyes: Eyes, lights: CarLights, info: DashInfo, others: Others) {
+    const entry = info.entry;
+    this.entry.group.visible = !!entry && !entry.cabin;
+    if (entry && !entry.cabin) {
+      this.entry.draw(this.camera.camera, car, entry);
+      this.player.group.visible = this.player.mirrorView.group.visible = false;
+      return this.draw(dt, info.time, others, false);
+    }
     this.camera.follow(dt, car, eyes);
+    if (entry) this.camera.settle(entry.settle);
     this.player.group.visible = true;
     this.player.update(car, this.camera.inside, lights, info, dt);
-    this.player.mirrorView.update(this.camera.camera, this.camera.inside);
+    if (this.camera.inside) this.entry.drive(this.player.cockpit, this.camera.suspension, entry);
+    this.player.mirrorView.update(this.camera.camera, this.camera.inside && !entry);
     this.draw(dt, info.time, others, this.camera.inside);
   }
 
@@ -177,9 +194,12 @@ export class View {
     this.showParked(camera.position.x, camera.position.z);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera.position.x, camera.position.z);
+    // A resized render target is blank. Fill all three before showing the cockpit.
+    const refresh = inside && this.refreshMirrors;
+    if (refresh) this.player.renderMirror(this.renderer, this.scene, true);
+    this.refreshMirrors = !inside;
     (level.glow ? this.glowing : this.plain).render();
-    // After the large picture: that one draws the shadows, and in the mirrors the own car is missing.
-    if (inside && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
+    if (inside && !refresh && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
   }
 
   private applyQuality() {
@@ -187,7 +207,7 @@ export class View {
     this.renderer.setPixelRatio(level.pixels < 1 ? level.pixels : Math.min(devicePixelRatio, level.pixels));
     // The mirrors and the large picture share the shadows. A new size later would leave one of them without a picture.
     if (!this.isReady) this.sky.shadowSize = level.shadowSize;
-    this.player.mirrors.resize(level.mirrorSize);
+    if (this.player.mirrors.resize(level.mirrorSize)) this.refreshMirrors = true;
     this.resize();
   }
 

@@ -1,7 +1,17 @@
 /* The body names the screen; each screen shows its own parts. */
 .panel, #hud { display: none; }
 [data-screen='loading'] #loading, [data-screen='menu'] #menu, [data-screen='pause'] #pause, [data-screen='report'] #report { display: grid; }
-[data-screen='drive'] #hud, [data-screen='pause'] #hud { display: block; }
+[data-screen='drive'] #hud, [data-screen='pause']:not([data-entering]) #hud { display: block; }
+
+[data-entering] { background: #070b10; }
+#entry { display: none; }
+[data-screen='entry'] #entry {
+  display: flex; position: fixed; inset: auto 1rem 1rem; align-items: flex-end; justify-content: space-between;
+  color: #fff; text-shadow: 0 1px 3px #000;
+}
+#skipEntry { margin-left: auto; display: flex; align-items: center; gap: 0.65rem; border: 1px solid #ffffff47;
+  padding: 0.5rem 0.7rem 0.5rem 1rem; background: #101923d9; border-radius: 2rem; font-size: 0.86rem; }
+#skipEntry kbd { color: #fff; border-color: #ffffff52; background: #ffffff12; padding: 0.16rem 0.4rem; }
 
 .panel {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);

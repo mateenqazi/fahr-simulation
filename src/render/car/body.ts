@@ -32,7 +32,8 @@ function beam(front: number) {
 }
 
 /** A car seen from outside. Forward is -z, right is +x. */
-export function buildBody(levels: CarLevel[], paint: string, withBeam = true) {
+export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
+  fitPart?: (part: CarPart, mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>) => void) {
   const group = new THREE.Group();
   const lod = new THREE.LOD();
   group.add(lod);
@@ -53,6 +54,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true) {
       const mesh = new THREE.Mesh(geometry, materials[part]);
       mesh.castShadow = part === 'paint' || part === 'glass';
       mesh.receiveShadow = part !== 'glass';
+      fitPart?.(part, mesh);
       car.add(mesh);
     }
     for (const { geometry, position, steers } of level.wheels) {

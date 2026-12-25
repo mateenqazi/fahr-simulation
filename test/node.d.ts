@@ -1,4 +1,5 @@
-/** The tests read the map files from the disk. */
+/** The tests read maps and 3D models from disk. */
 declare module 'node:fs' {
+  export function readFileSync(path: string): Uint8Array;
   export function readFileSync(path: string, encoding: 'utf8'): string;
 }

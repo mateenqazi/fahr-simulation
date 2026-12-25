@@ -35,6 +35,8 @@ export class Controls {
     addEventListener('keydown', (e) => {
       if (!this.isDriving() || e.metaKey || e.ctrlKey || !USED.has(e.code)) return;
       e.preventDefault();
+      // A key held through a pause or the intro must be released before it can drive the car.
+      if (e.repeat && !this.keys.has(e.code)) return;
       this.keys.add(e.code);
       if (!e.repeat && e.code in PRESSED) onAction(PRESSED[e.code as keyof typeof PRESSED]);
     });

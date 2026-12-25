@@ -1,11 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { plate } from '../geometry';
-import type { MirrorChoice } from './mirrors';
+import { SIDE, mirrorGlass, type MirrorChoice } from './mirrors';
 
 /** Width of the picture as a part of the window, and its space to the edge in the same unit */
 const WIDTH = 0.129;
 const SPACE = 0.0125;
-const SHAPE = 1.62;
+const SHAPE = SIDE.w / SIDE.h;
 const FAR = 0.2;
 
 /** The right mirror once more, as a small picture in the lower right corner. It needs no camera of its own. */
@@ -23,16 +22,19 @@ export class MirrorView {
     // It lies on top of everything else.
     const flat = { depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: true };
     const { map, color } = mirror.material as THREE.MeshBasicMaterial;
-    front(plate(1.045, 1 / SHAPE + 0.045, 0.085), new THREE.MeshBasicMaterial({ color: '#050607', ...flat }), 20);
-    front(plate(1, 1 / SHAPE, 0.065), new THREE.MeshBasicMaterial({ map, color, ...flat }), 21);
+    front(mirrorGlass(1).scale(1.068 / SIDE.w, 1.108 / SIDE.w, 1), new THREE.MeshBasicMaterial({ color: '#050607', ...flat }), 20);
+    front(mirrorGlass(1).scale(1 / SIDE.w, 1 / SIDE.w, 1), new THREE.MeshBasicMaterial({ map, color, ...flat }), 21);
   }
 
   /** Is the real mirror in the picture? */
   private isSeen(camera: THREE.PerspectiveCamera) {
-    const p = this.mirror.getWorldPosition(new THREE.Vector3()).applyMatrix4(camera.matrixWorldInverse);
-    if (p.z >= 0) return false;
-    p.applyMatrix4(camera.projectionMatrix);
-    return Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.97;
+    this.mirror.updateWorldMatrix(true, false);
+    const p = new THREE.Vector3();
+    for (const x of [-1, 1]) for (const y of [-1, 1]) {
+      p.set(x * SIDE.w / 2, y * SIDE.h / 2, 0).applyMatrix4(this.mirror.matrixWorld).project(camera);
+      if (p.z < -1 || p.z > 1 || Math.abs(p.x) > 0.985 || Math.abs(p.y) > 0.985) return false;
+    }
+    return true;
   }
 
   /** Moves the picture with the camera. `isInside` says whether the driver looks out of the car. */

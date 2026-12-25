@@ -20,13 +20,14 @@
 
 /* One hint above the steering wheel */
 #hint { bottom: 42%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.85rem; border-radius: 999px; background: rgb(10 18 27 / 80%); font-size: 0.95rem; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
-#hint.on { opacity: 1; }
+#hint.on:not(.glancing) { opacity: 1; }
 [data-camera='outside'] #hint { bottom: 17%; }
 #hint kbd { color: #10202e; min-width: 1.5rem; text-align: center; }
 #hint kbd:empty { display: none; }
 
-/* On the cushion of the steering wheel; the keys beside it stay visible. Hud.ts moves it. */
-#dash { top: 0; left: 0; display: grid; grid-template-columns: auto auto auto auto; align-items: center; justify-content: center; gap: 0.1rem 0.35rem; padding: 0.3rem 0.5rem; border-radius: 14px; background: rgb(8 13 19 / 94%); font-variant-numeric: tabular-nums; }
+/* The driver's instruments live in the 3D cabin. Only the chase camera needs an overlay. */
+#dash { display: none; }
+[data-camera='outside'] #dash { bottom: 1.2rem; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto auto auto; align-items: center; justify-content: center; gap: 0.1rem 0.35rem; padding: 0.3rem 0.5rem; border-radius: 14px; background: rgb(8 13 19 / 94%); font-variant-numeric: tabular-nums; }
 #dash div { display: grid; justify-items: center; min-width: 2.9rem; }
 #speed { font-size: 1.75rem; line-height: 1; }
 #dash small { font-size: 0.62rem; opacity: 0.8; }

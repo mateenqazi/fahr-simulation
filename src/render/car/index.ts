@@ -8,13 +8,12 @@ import { carPaint } from './materials';
 import { buildMirrors, type MirrorChoice } from './mirrors';
 import { MirrorView } from './MirrorView';
 
-export { HUB } from './cockpit';
 export type { CarLights, DashInfo, MirrorChoice };
 
 /** The eyes of the driver. In the car model, forward is -z and right is +x. */
-export const EYE = new THREE.Vector3(-0.37, 1.24, 0.3);
+export const EYE = new THREE.Vector3(-0.37, 1.24, 0.345);
 
-const PAINT = '#2d5f8b';
+export const PAINT = '#2d5f8b';
 /** From the seat, the body is only drawn up to the lower edge of the windows. */
 const WINDOW_EDGE = 0.97;
 
@@ -38,6 +37,7 @@ export function buildPlayerCar(levels: CarLevel[]) {
 
   return {
     group,
+    cockpit,
     mirrors,
     /** Belongs to the picture, not to the car */
     mirrorView,
@@ -48,20 +48,25 @@ export function buildPlayerCar(levels: CarLevel[]) {
       cockpit.group.visible = inside;
       body.group.visible = !inside;
       if (inside) cockpit.update(info, car.steer, dt);
-      else body.update(car.steer, rolled, lights);
+      body.update(car.steer, rolled, lights);
       headlight.intensity = lights.head ? 210 * Math.max(0.15, LIVE.lamps.value) : 0;
     },
     /** Cockpit and body at the same time, only for preparing the materials. */
     showAll() {
       cockpit.group.visible = body.group.visible = mirrorView.group.visible = true;
     },
-    /** Draws the view to the back, without the car itself. */
-    renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
+    /** Keep a sliver of our own body in the side mirrors as a distance reference. */
+    renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all = false) {
       const { visible } = mirrorView.group;
       cockpit.group.visible = mirrorView.group.visible = false;
-      mirrors.renderNext(renderer, scene);
-      cockpit.group.visible = true;
-      mirrorView.group.visible = visible;
+      body.group.visible = true;
+      try {
+        mirrors.renderNext(renderer, scene, all);
+      } finally {
+        body.group.visible = false;
+        cockpit.group.visible = true;
+        mirrorView.group.visible = visible;
+      }
     },
   };
 }

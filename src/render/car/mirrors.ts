@@ -1,91 +1,135 @@
 import * as THREE from 'three/webgpu';
-import { plate } from '../geometry';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundedShape } from '../geometry';
 import { matt } from '../materials';
 
-/** When the small picture of the right mirror is shown: only while the real one is out of sight, always, or never */
 export type MirrorChoice = 'auto' | 'always' | 'off';
 
-interface Mirror {
-  glass: THREE.Mesh;
-  target: THREE.RenderTarget;
-  camera: THREE.PerspectiveCamera;
-  shape: number;
+// Glass dimensions in metres. The render target and the optional inset use the same aperture.
+export const SIDE = { w: 0.188, h: 0.112 };
+export const REAR = { w: 0.254, h: 0.072 };
+export const REAR_CENTRE = new THREE.Vector3(-0.035, 1.348, -0.404);
+type Side = -1 | 0 | 1;
+
+function outline(side: Side, extra = 0) {
+  if (!side) return roundedShape(REAR.w + 2 * extra, REAR.h + 2 * extra, 0.017 + extra);
+  const x = side * (SIDE.w / 2 + extra), y = SIDE.h / 2 + extra;
+  // A soft outer shoulder and a narrower lower corner next to the window.
+  const s = new THREE.Shape();
+  s.moveTo(-x, -0.39 * y);
+  s.bezierCurveTo(-x, -0.77 * y, -0.92 * x, -0.89 * y, -0.68 * x, -0.91 * y);
+  s.lineTo(0.52 * x, -y);
+  s.bezierCurveTo(0.9 * x, -y, x, -0.79 * y, x, -0.3 * y);
+  s.lineTo(x, 0.24 * y);
+  s.bezierCurveTo(x, 0.81 * y, 0.87 * x, y, 0.42 * x, y);
+  s.lineTo(-0.55 * x, 0.94 * y);
+  s.bezierCurveTo(-0.95 * x, 0.91 * y, -x, 0.78 * y, -x, 0.39 * y);
+  s.closePath();
+  return s;
 }
 
-/** The mirror in the cabin twice, because the driver needs it most. */
-const ORDER = [0, 1, 0, 2];
+export function mirrorGlass(side: Side) {
+  const { w, h } = side ? SIDE : REAR;
+  const g = new THREE.ShapeGeometry(outline(side), 12);
+  const { position, uv } = g.attributes;
+  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / w + 0.5, position.getY(i) / h + 0.5);
+  g.computeBoundingBox();
+  return g;
+}
 
-/** Rear mirror and two side mirrors: three cameras look back and draw onto small plates. */
+/** Full perimeter seal, return lip and solid back. Glass sits just inside the front lip. */
+function housing(side: Side, glass: THREE.Mesh, rubber: THREE.Material, paint: THREE.Material) {
+  const rim = outline(side, 0.006);
+  rim.holes.push(new THREE.Path(outline(side, -0.0007).getPoints(12)));
+  const lip = new THREE.ExtrudeGeometry(rim, {
+    depth: 0.012, bevelSize: 0.0007, bevelThickness: 0.0009, bevelSegments: 3, curveSegments: 12,
+  }).translate(0, 0, -0.0105);
+  const depth = side ? 0.067 : 0.024;
+  const shell = new THREE.ExtrudeGeometry(outline(side, 0.004), {
+    depth, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 4, curveSegments: 12,
+  }).translate(0, 0, -depth - 0.012);
+  // Taper the cap away from the aperture, leaving the full glass supported.
+  const p = shell.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.max(0, (-p.getZ(i) - 0.012) / depth);
+    const scale = 1 - (side ? 0.37 : 0.1) * t ** 2;
+    p.setXY(i, p.getX(i) * scale, p.getY(i) * scale);
+  }
+  shell.computeVertexNormals();
+  glass.add(new THREE.Mesh(lip, rubber), new THREE.Mesh(shell, side ? paint : rubber));
+}
+
+function support(inside: THREE.Group, side: Side, glass: THREE.Mesh, black: THREE.Material) {
+  const join = new THREE.Vector3(-side * 0.057, side ? -0.035 : 0, side ? -0.044 : -0.028)
+    .applyQuaternion(glass.quaternion).add(glass.position);
+  const foot = side ? new THREE.Vector3(side * 0.824, 0.954, -0.514) : new THREE.Vector3(-0.035, 1.421, -0.333);
+  const bend = side ? new THREE.Vector3(side * 0.914, 0.974, -0.547) : new THREE.Vector3(-0.035, 1.403, -0.425);
+  const stem = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([foot, bend, join]), 14, side ? 0.018 : 0.009, 12);
+  const base = new THREE.Mesh(side
+    ? new RoundedBoxGeometry(0.103, 0.052, 0.17, 4, 0.02)
+    : new RoundedBoxGeometry(0.074, 0.026, 0.078, 4, 0.012), black);
+  base.position.copy(foot);
+  inside.add(base, new THREE.Mesh(stem, black));
+}
+
+/** The centre ray reflects towards the eye. Side lenses have a wider field than the central mirror. */
 export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
-  const inside = new THREE.Group();
-  const cameras = new THREE.Group();
-  const black = matt('#0e1011', { roughness: 0.5 });
-  let turn = 0;
-
-  const make = (glass: THREE.BufferGeometry, shape: number, at: [number, number, number], from: [number, number, number], angle: number, width: number, housing: THREE.Material): Mirror => {
+  const inside = new THREE.Group(), cameras = new THREE.Group();
+  const black = matt('#10151a', { roughness: 0.46 });
+  const mirrors = ([0, -1, 1] as const).map((side) => {
+    const { w, h } = side ? SIDE : REAR;
+    const shape = w / h;
     const target = new THREE.RenderTarget(512, Math.round(512 / shape), { samples: 4, type: THREE.HalfFloatType });
     const { texture } = target;
-    // A mirror swaps left and right.
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.repeat.x = -1;
-    texture.offset.x = 1;
-    // Drawn pictures start at the top, loaded ones at the bottom.
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.y = -1;
-    texture.offset.y = 1;
-    const mesh = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ map: texture, color: '#dfe3e6', fog: false }));
-    mesh.position.set(...at);
-    mesh.lookAt(eye);
-    inside.add(mesh);
-    // The housing lies behind the glass, seen from the driver.
-    const { max } = glass.boundingBox!;
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), housing);
-    shell.scale.set(max.x * 1.14, max.y * 1.2, housing === black ? 0.022 : 0.07);
-    shell.position.set(0, 0, -shell.scale.z * 1.04);
-    mesh.add(shell);
-    const camera = new THREE.PerspectiveCamera(width, shape, 0.3, 260);
-    camera.position.set(...from);
-    camera.rotation.y = Math.PI + angle;
+    texture.repeat.set(-1, -1);
+    texture.offset.set(1, 1);
+    const glass = new THREE.Mesh(mirrorGlass(side), new THREE.MeshBasicMaterial({ map: texture, color: '#edf5fa', fog: false }));
+    if (side) glass.position.set(side * 1.006, 1.058, -0.53);
+    else glass.position.copy(REAR_CENTRE);
+    const camera = new THREE.PerspectiveCamera(side ? 27 : 15, shape, 0.18, 320);
+    camera.position.copy(glass.position);
+    // The rear view starts at the back window, clear of the headrests and tailgate.
+    if (!side) camera.position.set(0, 1.32, 2.11);
+    camera.rotation.set(side ? -0.098 : -0.043, Math.PI + side * 0.273, 0, 'YXZ');
+    const normal = eye.clone().sub(glass.position).normalize().add(camera.getWorldDirection(new THREE.Vector3())).normalize();
+    glass.lookAt(normal.add(glass.position));
+    housing(side, glass, black, paint);
+    support(inside, side, glass, black);
+    inside.add(glass);
     cameras.add(camera);
-    return { glass: mesh, target, camera, shape };
-  };
-
-  const mirrors = [
-    make(plate(0.235, 0.066, 0.02), 3.55, [-0.03, 1.375, -0.4], [0, 1.35, 1.6], 0, 18, black),
-    make(plate(0.175, 0.118, 0.03), 1.48, [-0.995, 1.035, -0.545], [-0.98, 1.05, -0.4], -0.13, 26, paint),
-    make(plate(0.175, 0.118, 0.03), 1.48, [0.995, 1.035, -0.545], [0.98, 1.05, -0.4], 0.13, 26, paint),
-  ];
-
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.08, 8).rotateX(0.5), black);
-  foot.position.set(-0.03, 1.425, -0.43);
-  inside.add(foot);
-
+    return { glass, camera, shape, target };
+  });
+  let turn = 0;
   return {
-    inside,
-    cameras,
-    /** The glass of the right mirror */
-    right: mirrors[2].glass,
+    inside, cameras, right: mirrors[2].glass,
     resize(width: number) {
+      if (mirrors[0].target.width === width) return false;
       for (const m of mirrors) m.target.setSize(width, Math.round(width / m.shape));
+      return true;
     },
     async prepare(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
-      for (const m of mirrors) {
-        renderer.setRenderTarget(m.target);
-        const ready = renderer.compileAsync(scene, m.camera);
-        renderer.setRenderTarget(null);
-        await ready;
-      }
-      // A mirror must not show itself.
       inside.visible = false;
-      for (let k = 0; k < ORDER.length; k++) this.renderNext(renderer, scene);
-      inside.visible = true;
+      try {
+        for (const m of mirrors) {
+          renderer.setRenderTarget(m.target);
+          await renderer.compileAsync(scene, m.camera);
+          renderer.render(scene, m.camera);
+        }
+      } finally {
+        renderer.setRenderTarget(null);
+        inside.visible = true;
+      }
     },
-    /** Draws one mirror; the others follow in the next pictures. */
-    renderNext(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
-      const m = mirrors[ORDER[turn++ % ORDER.length]];
-      renderer.setRenderTarget(m.target);
-      renderer.render(scene, m.camera);
-      renderer.setRenderTarget(null);
+    renderNext(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all: boolean) {
+      try {
+        for (let n = 0; n < (all ? mirrors.length : 1); n++) {
+          const m = mirrors[turn++ % mirrors.length];
+          renderer.setRenderTarget(m.target);
+          renderer.render(scene, m.camera);
+        }
+      } finally {
+        renderer.setRenderTarget(null);
+      }
     },
   };
 }

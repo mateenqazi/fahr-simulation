@@ -4,20 +4,21 @@ import { LIVE } from '../../conditions';
 import { plate } from '../../geometry';
 import { drawLine, drawPill, drawTown } from '../../mapDrawing';
 import { drawLaneArrow } from '../../town/laneArrows';
-import { FONT, type DashInfo } from './info';
+import { clockOf, degreesOf, FONT, type DashInfo } from './info';
 import { Screen } from './Screen';
 
 const WIDTH = 960;
-const HEIGHT = 576;
-export const NAVIGATION = { w: 0.285, h: (0.285 * HEIGHT) / WIDTH };
+const HEIGHT = 508;
+export const NAVIGATION = { w: 0.292, h: (0.292 * HEIGHT) / WIDTH };
 /** The map does not need more pictures than this per second. */
 const SECONDS = 1 / 12;
 
 /** Pixels for each metre, and where the car stands on the screen */
-const ZOOM = 3.3;
-const CAR = { x: WIDTH / 2, y: 400 };
+const ZOOM = 3.75;
+const CAR = { x: WIDTH / 2, y: 342 };
 
-const COLORS = { land: '#101f33', block: '#1a3050', edge: '#0a1626', road: '#4d657f', route: '#2f8dff', routeEdge: '#0b4fae', name: '#c9d6e2', water: '#1c5f96', forest: '#12302a', park: '#143629', zebra: '#aebccb' };
+const COLORS = { land: '#ccd4ce', block: '#b3bfb9', edge: '#a5b4b1', road: '#f5f4e9', route: '#00a991', routeEdge: '#116959', name: '#344344', water: '#78b6c8', forest: '#87aa90', park: '#9ac09b', zebra: '#8fa29e' };
+const NIGHT = { ...COLORS, land: '#152932', block: '#243c42', edge: '#0d1920', road: '#51666a', route: '#5be3c2', name: '#d3e2e1', water: '#245570', forest: '#12312b', park: '#183a34' };
 
 type Context = CanvasRenderingContext2D;
 
@@ -44,7 +45,7 @@ function drawTurn(c: Context, turn: 'straight' | 'left' | 'right') {
   c.fill();
 }
 
-/** A dark map that turns with the car, with street names and the way ahead. */
+/** A heading-up map that turns with the car, with street names and the way ahead. */
 export class NavigationScreen {
   readonly mesh: THREE.Mesh;
   private readonly screen = new Screen(WIDTH, HEIGHT, plate(NAVIGATION.w, NAVIGATION.h, 0.01), 0.95);
@@ -55,11 +56,10 @@ export class NavigationScreen {
   }
 
   update(dt: number, info: DashInfo) {
+    this.screen.brightness = (0.95 - 0.35 * LIVE.lamps.value) * (info.entry?.power ?? 1);
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = SECONDS;
-    // At night, a bright screen would blind the driver.
-    this.screen.brightness = 0.95 - 0.35 * LIVE.lamps.value;
     this.draw(info);
     this.screen.show();
   }
@@ -69,7 +69,8 @@ export class NavigationScreen {
     const { network, loaded } = d.town;
     /** Metres from the car to the corners of the screen */
     const reach = 190;
-    c.fillStyle = COLORS.land;
+    const colors = d.daytime === 'night' ? NIGHT : COLORS;
+    c.fillStyle = colors.land;
     c.fillRect(0, 0, WIDTH, HEIGHT);
 
     c.save();
@@ -77,22 +78,31 @@ export class NavigationScreen {
     c.scale(ZOOM, ZOOM);
     c.rotate(-d.heading);
     c.translate(-d.x, -d.z);
-    drawTown(c, d.town, d, reach, COLORS, [...loaded.values()].flatMap((square) => square.blocks));
-    drawLine(c, d.route, 7, COLORS.routeEdge);
-    drawLine(c, d.route, 5, COLORS.route);
+    drawTown(c, d.town, d, reach, colors, [...loaded.values()].flatMap((square) => square.blocks));
+    drawLine(c, d.route, 8, colors.routeEdge);
+    drawLine(c, d.route, 5.8, colors.route);
     c.restore();
 
     const here = network.locate(d).road;
-    this.drawNames(c, d);
+    this.drawNames(c, d, colors);
     this.drawCar(c);
     this.drawStreet(c, here);
+    drawPill(c, WIDTH - 155, 18, 137, 99, 18, 'rgba(6,23,29,.92)');
+    c.fillStyle = '#ffffff';
+    c.font = '650 39px ' + FONT;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(clockOf(d), WIDTH - 86, 47);
+    c.fillStyle = '#86ebd2';
+    c.font = '600 32px ' + FONT;
+    c.fillText(degreesOf(d), WIDTH - 86, 90);
     if (d.next) this.drawNext(c, d.next);
   }
 
   /** The names lie along the streets and can always be read from the left. */
-  private drawNames(c: Context, d: DashInfo) {
+  private drawNames(c: Context, d: DashInfo, colors: typeof COLORS) {
     const [cos, sin] = [Math.cos(-d.heading), Math.sin(-d.heading)];
-    c.font = `600 25px ${FONT}`;
+    c.font = `600 28px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
@@ -109,10 +119,10 @@ export class NavigationScreen {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.strokeStyle = COLORS.land;
+      c.strokeStyle = colors.land;
       c.lineWidth = 6;
       c.strokeText(name, 0, 0);
-      c.fillStyle = COLORS.name;
+      c.fillStyle = colors.name;
       c.fillText(name, 0, 0);
       c.restore();
     }
@@ -122,12 +132,12 @@ export class NavigationScreen {
     c.save();
     c.translate(CAR.x, CAR.y);
     const shine = c.createRadialGradient(0, 0, 8, 0, 0, 62);
-    shine.addColorStop(0, 'rgba(80,165,255,.45)');
-    shine.addColorStop(1, 'rgba(80,165,255,0)');
+    shine.addColorStop(0, 'rgba(0,132,132,.45)');
+    shine.addColorStop(1, 'rgba(0,132,132,0)');
     c.fillStyle = shine;
     c.fillRect(-62, -62, 124, 124);
     c.fillStyle = '#ffffff';
-    c.strokeStyle = '#0b4fae';
+    c.strokeStyle = '#005c57';
     c.lineWidth = 5;
     c.lineJoin = 'round';
     c.beginPath();
@@ -140,17 +150,17 @@ export class NavigationScreen {
 
   private drawStreet(c: Context, { name }: Road) {
     if (!name) return;
-    c.font = `600 30px ${FONT}`;
+    c.font = `650 37px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const w = c.measureText(name).width + 56;
-    drawPill(c, WIDTH / 2 - w / 2, 18, w, 54, 27, 'rgba(6,14,25,.9)');
+    const w = Math.min(549, c.measureText(name).width + 64);
+    drawPill(c, WIDTH / 2 - w / 2, 18, w, 64, 18, 'rgba(6,14,25,.9)');
     c.fillStyle = '#ffffff';
-    c.fillText(name, WIDTH / 2, 47);
+    c.fillText(name, WIDTH / 2, 50, w - 42);
   }
 
   private drawNext(c: Context, { turn, metres, lanes }: NonNullable<DashInfo['next']>) {
-    drawPill(c, 20, 18, 168, lanes.length > 1 ? 330 : 206, 24, 'rgba(17,94,201,.96)');
+    drawPill(c, 20, 18, 168, lanes.length > 1 ? 330 : 206, 24, 'rgba(0,97,88,.98)');
     // The lanes from left to right; those for this direction are white.
     if (lanes.length > 1)
       lanes.forEach(({ turns, fits }, n) => {

@@ -1,14 +1,20 @@
 import * as THREE from 'three/webgpu';
 import type { CarState } from '../core/car';
 import type { Point } from '../core/town';
-import { EYE, HUB } from './car';
+import { EYE } from './car';
+import { REAR_CENTRE } from './car/mirrors';
 import { Suspension } from './Suspension';
 
 const SHOULDER_ANGLE = 1.75;
 /** The driver looks a little downwards. */
-const PITCH = -0.075;
+const PITCH = -0.137;
 /** Where the mirror in the cabin is, seen from the seat, and how much closer it looks */
-const MIRROR = { yaw: -0.4, pitch: 0.13, zoom: 0.62 };
+const toMirror = REAR_CENTRE.clone().sub(EYE);
+const MIRROR = {
+  yaw: -Math.atan2(toMirror.x, -toMirror.z),
+  pitch: Math.atan2(toMirror.y, Math.hypot(toMirror.x, toMirror.z)),
+  zoom: 0.55,
+};
 
 /** Where the driver looks */
 export interface Eyes {
@@ -26,6 +32,7 @@ export class ViewCamera {
   /** 0 looks at the road, 1 into the mirror */
   private glance = 0;
   private wide = 62;
+  private shoulder = 62;
   private chase: THREE.Vector3 | null = null;
 
   constructor() {
@@ -35,21 +42,12 @@ export class ViewCamera {
   resize(width: number, height: number) {
     this.camera.aspect = width / height;
     // In a narrow window, look wider so that the mirror stays in view.
-    const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(38)) / this.camera.aspect);
-    this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 58, 90);
+    const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(44)) / this.camera.aspect);
+    this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 61, 93);
+    // Keep the passenger mirror in view even at the end of a full shoulder check.
+    const side = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(51)) / this.camera.aspect);
+    this.shoulder = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(side), this.wide, 97);
     this.setAngle(1);
-  }
-
-  /**
-   * Where the middle of the steering wheel is in the window: from 0, 0 in the upper left corner to 1, 1.
-   * Null when the driver looks away from it, or from outside.
-   */
-  hubOnScreen(car: CarState): { x: number; y: number } | null {
-    if (!this.inside) return null;
-    this.camera.updateMatrixWorld();
-    const p = HUB.clone().applyEuler(new THREE.Euler(0, -car.heading, 0)).add(new THREE.Vector3(car.x, 0, car.z)).project(this.camera);
-    const isSeen = p.z < 1 && Math.abs(p.x) < 0.9 && p.y > -1.05 && p.y < 0;
-    return isSeen ? { x: (p.x + 1) / 2, y: (1 - p.y) / 2 } : null;
   }
 
   private setAngle(share: number) {
@@ -75,11 +73,21 @@ export class ViewCamera {
 
   follow(dt: number, car: CarState, { look, mirror }: Eyes) {
     this.glance += (Number(mirror && !look && this.inside) - this.glance) * Math.min(1, dt * 11);
-    this.setAngle(1 + (MIRROR.zoom - 1) * this.glance);
     this.yaw += (-look * SHOULDER_ANGLE - this.yaw) * Math.min(1, dt * 9);
+    const right = this.inside ? Math.max(0, -this.yaw / SHOULDER_ANGLE) : 0;
+    this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right);
     this.suspension.update(dt, car);
     if (this.inside) this.sit(car);
     else this.followBehind(dt, car);
+  }
+
+  /** Settle into the normal seat view after looking down at the ignition. */
+  settle(progress: number) {
+    const down = 1 - progress;
+    this.camera.rotation.x -= down * 0.23;
+    this.camera.rotation.y -= down * 0.16;
+    this.camera.position.y += down * 0.032;
+    this.setAngle(1 - down * 0.16);
   }
 
   private sit(car: CarState) {
