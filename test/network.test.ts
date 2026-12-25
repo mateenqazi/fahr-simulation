@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { exitsOf } from '../src/core/exam';
 import { seeded } from '../src/core/random';
 import { curve, facesOf, lanePath, Network, outline, PRACTICE_TOWN, type Point, type Town } from '../src/core/town';
+import { FRANKFURT } from '../src/core/town/frankfurt';
 import { CROOKED_TOWN } from './helpers/crookedTown';
 
-const TOWNS: [string, Town][] = [['practice town', PRACTICE_TOWN], ['crooked town', CROOKED_TOWN]];
+const TOWNS: [string, Town][] = [['practice town', PRACTICE_TOWN], ['crooked town', CROOKED_TOWN], ['Frankfurt Westend', FRANKFURT]];
 
 const isIn = (p: Point, shape: Point[]) => {
   let inside = false;
@@ -16,10 +17,11 @@ const isIn = (p: Point, shape: Point[]) => {
 };
 
 describe.each(TOWNS)('the roads of the %s', (_name, town) => {
-  const { network, buildings } = town;
+  const { network, buildings, blocks } = town;
 
   it('hold every lane and every way through a junction', () => {
     for (const link of network.links) {
+      if (link.closed) continue;
       const lane = lanePath(link);
       for (let s = 0; s <= lane.length; s += 0.5) expect(network.onRoad(lane.pose(s))).toBe(true);
       for (const exit of exitsOf(link)) for (const p of curve(link, exit)) expect(network.onRoad(p), `${link.id} to ${exit.id}`).toBe(true);
@@ -45,9 +47,19 @@ describe.each(TOWNS)('the roads of the %s', (_name, town) => {
     expect(wrong).toBe(0);
   });
 
+  it('have a pavement around them that never covers the road', () => {
+    for (const face of facesOf(network)) {
+      const [kerb, lawn] = [outline(face, 4.2, 4.8), outline(face, 7.5, 0)];
+      // Seen from the road, the lawn begins behind the kerb.
+      for (const p of lawn) expect(isIn(p, kerb), `${p.x.toFixed()}, ${p.z.toFixed()} beside ${face.links[0].road.name}`).toBe(!face.isOutside);
+      for (const p of kerb) expect(network.onRoad({ x: p.x, z: p.z })).toBe(false);
+    }
+  });
+
   it('are free of houses', () => {
-    expect(buildings.length).toBeGreaterThan(20);
+    expect(buildings.length + blocks.length).toBeGreaterThan(20);
     for (const link of network.links) {
+      if (link.closed) continue;
       const lane = lanePath(link);
       for (let s = 0; s <= lane.length; s += 1) for (const side of [-2, 0, 2]) expect(town.hitsBuilding(lane.beside(s, side))).toBe(false);
     }

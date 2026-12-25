@@ -7,6 +7,7 @@ export const HINTS: Record<Advice, { key?: string; text: string }> = {
   person: { key: '↓', text: 'Stop: somebody wants to cross' },
   redLight: { key: '↓', text: 'Red light: stop at the line' },
   stopSign: { key: '↓', text: 'Stop sign: stop at the line' },
+  giveWay: { key: '↓', text: 'Give way: slow down and look' },
   lights: { key: 'L', text: 'Switch on the headlights' },
   wipers: { key: 'P', text: 'Switch on the wipers' },
   wipersOff: { key: 'P', text: 'Switch off the wipers' },

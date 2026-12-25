@@ -43,7 +43,7 @@ function build() {
         const isFree = corners(house).every((c) => network.locate(c).far > 8);
         if (isFree && buildings.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 18.7)) buildings.push(house);
       }
-  return new Town({ network, buildings, crossings: [{ road: 0, along: 80 }, { road: 5, along: 120 }, { road: 8, along: 100 }], start: { from: 5, to: 7, along: 25 } });
+  return new Town({ name: 'Crooked town', network, buildings, crossings: [{ road: 0, along: 80 }, { road: 5, along: 120 }, { road: 8, along: 100 }], start: { from: 5, to: 7, along: 25 } });
 }
 
 export const CROOKED_TOWN = build();

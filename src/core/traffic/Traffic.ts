@@ -4,7 +4,6 @@ import { mayEnter } from './enter';
 import { approachOf, hasRed, type Approach } from './priority';
 import { TrafficCar } from './TrafficCar';
 
-export const CAR_COUNT = 10;
 const FREE_AT_START = 45;
 
 export interface Player {
@@ -14,7 +13,7 @@ export interface Player {
 
 /** Puts cars on different roads, away from the start of the player. */
 function createCars(count: number, random: () => number, grip: number, { network }: Town, keepFree?: Vehicle) {
-  const links = network.nodes.flatMap((node) => node.arms.map((arm) => arm.in));
+  const links = network.nodes.flatMap((node) => node.arms.map((arm) => arm.in)).filter((link) => !link.closed);
   const cars: TrafficCar[] = [];
   while (cars.length < count && links.length) {
     const [link] = links.splice(Math.floor(random() * links.length), 1);
@@ -30,8 +29,8 @@ function createCars(count: number, random: () => number, grip: number, { network
 export class Traffic {
   readonly cars: TrafficCar[];
 
-  constructor(random: () => number = Math.random, start?: Vehicle, grip = 1, count = CAR_COUNT, private readonly town: Town = PRACTICE_TOWN) {
-    this.cars = createCars(count, random, grip, town, start);
+  constructor(random: () => number = Math.random, start?: Vehicle, grip = 1, count?: number, private readonly town: Town = PRACTICE_TOWN) {
+    this.cars = createCars(count ?? town.carCount, random, grip, town, start);
   }
 
   /** `stopFor` gives the metres to a zebra where a car has to let somebody cross. */
@@ -51,6 +50,6 @@ export class Traffic {
 
   /** The car that touches this one, if there is one. */
   hit(vehicle: Vehicle) {
-    return this.cars.find((c) => overlap(c, vehicle));
+    return this.cars.find((c) => overlap(c, vehicle)) ?? this.town.parked.find((p) => Math.abs(p.x - vehicle.x) < 6 && Math.abs(p.z - vehicle.z) < 6 && overlap(p, vehicle));
   }
 }

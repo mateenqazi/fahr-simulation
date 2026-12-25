@@ -28,7 +28,9 @@ export function addStreetLamps(scene: THREE.Scene, town: Town) {
   const pools: THREE.Matrix4[] = [];
   const heads: THREE.Vector3[] = [];
   eachApproach(town, (link, at) => {
-    const metres = hasRoom(link, 35) ? [35] : [];
+    const metres: number[] = [];
+    // One lamp for each 40 metres
+    for (let m = 35; m === 35 ? hasRoom(link, m) : hasRoom(link, m + 25); m += 40) metres.push(m);
     // At junctions, one lamp on every second corner is enough.
     if (Math.abs(Math.cos(link.arrival.heading)) > 0.7) metres.push(link.to.reach - 0.4);
     for (const before of metres) {

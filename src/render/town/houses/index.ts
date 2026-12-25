@@ -12,7 +12,7 @@ import { awning, shopBoard, shopFrame, shopRoom } from './shops';
 import { chimney, dormers, gables, onWall, roof, trim, walls } from './shell';
 
 /** Glass with curtains behind it. At night some rooms are lit. */
-function glassMaterial() {
+export function glassMaterial() {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.06, metalness: 0 });
   const number = hash(instanceIndex);
   const side = positionLocal.x.abs().div(WINDOW.w / 2);
@@ -27,6 +27,7 @@ function glassMaterial() {
 
 /** All houses. Equal parts are drawn together, so that the picture stays fast. */
 export function addHouses(scene: THREE.Scene, town: Town) {
+  if (!town.buildings.length) return;
   const parts = { plaster: [], brick: [], trim: [], roof: [], extra: [] } as Record<string, THREE.BufferGeometry[]>;
   const places = { window: [], shutter: [], balcony: [], door: [], frame: [] } as Record<string, THREE.Matrix4[]>;
   const colors = { shutter: [] as string[], door: [] as string[] };

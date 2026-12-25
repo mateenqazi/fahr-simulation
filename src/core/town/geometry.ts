@@ -97,22 +97,34 @@ export class Path {
   }
 }
 
+/** A curve begins at most this many metres before a corner. */
+const LONGEST_CUT = 16;
+
 /**
- * Rounds the corners of a line. The first and the last piece stay straight up to their middle,
+ * Rounds the corners of a line. At both ends, at least 60 % of the piece stays straight,
  * so that a road reaches its junctions without a curve.
  */
 export function smooth(points: readonly Point[], step = 4): Point[] {
   const last = points.length - 1;
   if (last < 2) return [...points];
+  /** The place on the way from a corner to its neighbour where the curve begins or ends */
+  const cut = (corner: number, neighbour: number) => {
+    const [a, b] = [points[corner], points[neighbour]];
+    const long = Math.hypot(b.x - a.x, b.z - a.z);
+    return between(a, b, Math.min(neighbour === 0 || neighbour === last ? 0.4 : 0.5, LONGEST_CUT / long));
+  };
   const between = (a: Point, b: Point, t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
-  const out = [points[0], between(points[0], points[1], 0.25)];
+  const out = [points[0], between(points[0], cut(1, 0), 0.5)];
   for (let k = 1; k < last; k++) {
-    const [a, corner, b] = [between(points[k - 1], points[k], 0.5), points[k], between(points[k], points[k + 1], 0.5)];
+    const [a, corner, b] = [cut(k, k - 1), points[k], cut(k, k + 1)];
     const long = Math.hypot(corner.x - a.x, corner.z - a.z) + Math.hypot(b.x - corner.x, b.z - corner.z);
-    const count = Math.ceil(long / step);
-    for (let n = k === 1 ? 0 : 1; n <= count; n++) out.push(between(between(a, corner, n / count), between(corner, b, n / count), n / count));
+    const count = Math.max(3, Math.ceil(long / step));
+    const before = out[out.length - 1];
+    // Two curves may follow each other without a straight piece.
+    for (let n = Math.hypot(before.x - a.x, before.z - a.z) < 0.05 ? 1 : 0; n <= count; n++)
+      out.push(between(between(a, corner, n / count), between(corner, b, n / count), n / count));
   }
-  return [...out, between(points[last - 1], points[last], 0.75), points[last]];
+  return [...out, between(points[last], out[out.length - 1], 0.5), points[last]];
 }
 
 /** Is a point inside a shape whose corners all point outwards? */

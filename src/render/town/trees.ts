@@ -4,11 +4,11 @@ import { float, positionLocal, positionWorld, sin, texture, uv, vec3, vertexColo
 import { seeded } from '../../core/random';
 import { HALF_ROAD, type Town } from '../../core/town';
 import { LIVE } from '../conditions';
-import { instanced, painted } from '../geometry';
+import { inSquares, painted } from '../geometry';
 import { canvasTexture } from '../materials';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
-import { eachApproach, hasRoom } from './approaches';
+import { eachApproach, hasRoom, isTight } from './approaches';
 
 interface Species {
   height: number;
@@ -160,11 +160,16 @@ export function addTrees(scene: THREE.Scene, town: Town) {
       if (!hasRoom(link, 5 - along) || random() < 0.3) continue;
       const size = 0.72 + random() * 0.24;
       const p = at(along + random() * 4, HALF_ROAD + 1.6);
+      if (isTight(town, p, 1.9)) continue;
       places[species * SHAPES_EACH + Math.floor(random() * SHAPES_EACH)].push(
         new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(p.x, 0.1, p.z),
       );
     }
   });
+  for (const { x, z } of town.trees) {
+    const size = 0.85 + random() * 0.55;
+    places[Math.floor(random() * places.length)].push(new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(x, 0.1, z));
+  }
   const wood = wallMaterial(surface('bark'), { bumps: 1.4 });
   SPECIES.forEach((s, n) => {
     const leaf = leafMaterial(s.leaf);
@@ -172,7 +177,7 @@ export function addTrees(scene: THREE.Scene, town: Town) {
       const list = places[n * SHAPES_EACH + shape];
       if (!list.length) continue;
       const tree = growTree(s, n * 10 + shape + 1);
-      scene.add(instanced(tree.wood, wood, list), instanced(tree.leaves, leaf, list));
+      scene.add(...inSquares(tree.wood, wood, list), ...inSquares(tree.leaves, leaf, list));
     }
   });
 }

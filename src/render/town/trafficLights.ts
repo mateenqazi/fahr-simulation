@@ -17,8 +17,8 @@ const SHOWS: Record<Light, boolean[]> = {
 export function addTrafficLights(scene: THREE.Scene, town: Town) {
   const list: Lamps[] = [];
   const dark = matt('#24282b', { roughness: 0.6, side: THREE.DoubleSide });
-  eachApproach(town, ({ arrival, to }, at) => {
-    if (arrival.control !== 'light') return;
+  eachApproach(town, ({ arrival, to, closed }, at) => {
+    if (arrival.control !== 'light' || closed) return;
     const g = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 10).translate(0, 1.7, 0), dark);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1, 0.25), dark);

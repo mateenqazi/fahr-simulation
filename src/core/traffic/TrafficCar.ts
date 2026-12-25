@@ -64,6 +64,10 @@ export class TrafficCar implements Vehicle {
     };
   }
 
+  get onto() {
+    return { link: this.exit, metres: this.way.length - this.s + (this.inCurve ? 0 : this.road.length) };
+  }
+
   /** -1 left, 0 none, 1 right */
   get signal() {
     const show = this.inCurve || this.road.length - this.s < 35;
@@ -199,7 +203,7 @@ export class TrafficCar implements Vehicle {
 
   private chooseTurn() {
     const { link } = this;
-    const open = link.to.arms.filter((arm) => arm.out.road !== link.road);
+    const open = link.to.arms.filter((arm) => arm.out.road !== link.road && !arm.out.closed);
     const arm = open[Math.floor(this.random() * open.length)];
     const turn = turnBetween(link.arrival.heading, arm.heading);
     this.exit = arm.out;

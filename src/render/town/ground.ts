@@ -31,25 +31,28 @@ function slab(face: Face, { middle, size }: Town, edge: Edge, next: Edge | null,
 }
 
 /** A band on a whole road. `side` tells the material how far a point is from the centre line. */
-function band({ path, links }: Road) {
+function band({ path, links, oneway }: Road) {
   // Where no road goes on behind the junction, the tracks go on to the kerb.
   const beyond = links.map(({ arrival, to }) => (to.arms.some((arm) => turnBetween(arrival.heading, arm.heading) === 'straight') ? 0 : HALF_ROAD));
   const pieces = path.points.length === 2 ? 1 : Math.ceil(path.length / 3);
   const [start, end] = [-beyond[1], path.length + beyond[0]];
   const position: number[] = [];
   const side: number[] = [];
+  const lane: number[] = [];
   const index: number[] = [];
   for (let k = 0; k <= pieces; k++) {
     for (const right of [-HALF_ROAD, HALF_ROAD]) {
       const p = path.beside(start + ((end - start) * k) / pieces, right);
       position.push(p.x, 0.003, p.z);
       side.push(right);
+      lane.push(oneway ? 0 : HALF_ROAD / 2);
     }
     if (k) index.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k - 1, 2 * k, 2 * k + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('side', new THREE.Float32BufferAttribute(side, 1));
+  g.setAttribute('lane', new THREE.Float32BufferAttribute(lane, 1));
   return g.setIndex(index);
 }
 
@@ -59,7 +62,7 @@ function trackMaterial() {
     color: '#000000', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const fromCentre = attribute<'float'>('side', 'float').abs();
-  const wheel = fromCentre.sub(HALF_ROAD / 2).abs().sub(0.75).abs();
+  const wheel = fromCentre.sub(attribute<'float'>('lane', 'float')).abs().sub(0.75).abs();
   // From the edge of the track to its middle
   const track = float(1).sub(smoothstep(0.05, 0.55, wheel)).mul(float(1).sub(smoothstep(3.6, 4, fromCentre)));
   material.opacityNode = track.mul(0.17);

@@ -1,4 +1,4 @@
-import { LANE, type Arrival, type Link } from './network';
+import type { Arrival, Link } from './network';
 import { angleBetween, Path, type Point, type Pose } from './geometry';
 
 export type Light = 'red' | 'redyellow' | 'green' | 'yellow';
@@ -13,8 +13,8 @@ export function lightState({ light }: Arrival, time: number): Light {
   return 'redyellow';
 }
 
-/** A point in the right-hand lane, `along` metres after the start of the link */
-export const lanePoint = (link: Link, along: number): Pose => link.path.beside(along, LANE);
+/** A point in the lane: on the right, or in the middle of a one-way street, `along` metres after the start of the link */
+export const lanePoint = (link: Link, along: number): Pose => link.path.beside(along, link.lane);
 
 const lanes = new WeakMap<Link, Path>();
 /** The lane between the two junctions */

@@ -44,3 +44,4 @@
 #lamps #wipers.on { color: #6fc3ff; }
 @media (max-width: 760px) { #notes { top: 7.5rem; } }
 @media (prefers-reduced-motion: reduce) { #notes li { animation: none; } }
+#mapCredit { position: fixed; left: 0.5rem; bottom: 0.35rem; font-size: 0.65rem; opacity: 0.75; text-shadow: 0 0 3px #000; }

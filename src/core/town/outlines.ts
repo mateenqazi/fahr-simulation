@@ -1,5 +1,5 @@
 import type { Point } from './geometry';
-import type { Link, Network } from './network';
+import { HALF_ROAD, type Link, type Network } from './network';
 
 const FULL = Math.PI * 2;
 
@@ -49,10 +49,11 @@ export function outline({ links }: Face, offset: number, radius: number): Point[
     const exit = links[(k + 1) % links.length];
     const back = link.path.pose(link.path.length).heading + Math.PI;
     const angle = (((back - exit.path.pose(0).heading) % FULL) + FULL) % FULL || FULL;
-    if (link.road === exit.road) return { angle, trim: 0, isEnd: true };
+    // Around the end of a road, all lines keep their distance to each other.
+    if (link.road === exit.road) return { angle, trim: HALF_ROAD - offset };
     const isStraight = Math.abs(angle - Math.PI) < 0.01;
     const round = angle < Math.PI && !isStraight ? radius : 0;
-    return { angle, trim: isStraight ? 0 : (offset + round) / Math.tan(angle / 2), isEnd: false, isStraight, round };
+    return { angle, trim: (offset + round) / Math.tan(angle / 2), round };
   });
   const points: Point[] = [];
   links.forEach((link, k) => {

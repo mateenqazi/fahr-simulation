@@ -39,22 +39,38 @@ export interface CrossingAhead {
   crossing: Crossing;
   /** Metres from the front bumper to the zebra; negative while the car is on it. */
   distance: number;
+  /** Direction in which the car will drive over it */
+  heading: number;
 }
 
-/** The zebra crossing in front of a car or below it, on the same road. */
+/** Metres to a crossing on the road where the car is now */
+function metresOnRoad({ road: { path }, metres }: Crossing, car: Vehicle) {
+  const place = path.project(car);
+  if (place.far > HALF_ROAD) return null;
+  const change = Math.abs(angleBetween(path.pose(place.along).heading, car.heading));
+  const sideways = change > Math.PI / 4 && change < (Math.PI * 3) / 4;
+  return sideways ? null : { metres: (metres - place.along) * (change < Math.PI / 2 ? 1 : -1), heading: car.heading };
+}
+
+/** Metres to a crossing on the road into which the car will turn */
+function metresBehindTurn({ road, metres }: Crossing, { onto }: Vehicle) {
+  if (onto?.link.road !== road) return null;
+  const { link } = onto;
+  const along = link === road.links[0] ? metres : road.path.length - metres;
+  return { metres: onto.metres + along - link.from.reach, heading: link.path.pose(along).heading };
+}
+
+/** The zebra crossing in front of a car or below it. A car in the traffic also sees the one behind its next turn. */
 export function crossingAhead(car: Vehicle, town: Town): CrossingAhead | null {
   const reach = (ZEBRA + sizeOf(car).length) / 2;
+  let nearest: CrossingAhead | null = null;
   for (const crossing of town.crossings) {
     if ((crossing.x - car.x) ** 2 + (crossing.z - car.z) ** 2 > (VIEW + HALF_ROAD) ** 2) continue;
-    const { path } = crossing.road;
-    const place = path.project(car);
-    if (place.far > HALF_ROAD) continue;
-    const change = Math.abs(angleBetween(path.pose(place.along).heading, car.heading));
-    const sideways = change > Math.PI / 4 && change < (Math.PI * 3) / 4;
-    if (sideways) continue;
-    const ahead = (crossing.metres - place.along) * (change < Math.PI / 2 ? 1 : -1);
-    if (ahead > VIEW || ahead < -reach) continue;
-    return { crossing, distance: ahead - reach };
+    const ahead = metresOnRoad(crossing, car) ?? metresBehindTurn(crossing, car);
+    if (!ahead || ahead.metres > VIEW || ahead.metres < -reach) continue;
+    // Two crossings may follow each other: the first one counts.
+    const distance = ahead.metres - reach;
+    if (!nearest || distance < nearest.distance) nearest = { crossing, distance, heading: ahead.heading };
   }
-  return null;
+  return nearest;
 }

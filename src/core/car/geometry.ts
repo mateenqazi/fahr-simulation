@@ -1,3 +1,4 @@
+import type { Link } from '../town';
 import type { Size } from './models';
 
 /** The car of the player */
@@ -30,7 +31,11 @@ export const corners = (car: CarState) =>
   [1, -1].flatMap((a) => [1, -1].map((s) => carPoint(car, (a * CAR.length) / 2, (s * CAR.width) / 2)));
 
 /** A car on the road, whoever drives it. */
-export type Vehicle = Pick<CarState, 'x' | 'z' | 'heading' | 'speed'> & { readonly size?: Size };
+export type Vehicle = Pick<CarState, 'x' | 'z' | 'heading' | 'speed'> & {
+  readonly size?: Size;
+  /** The road behind the next junction, if it is known, and the metres to its beginning */
+  readonly onto?: { link: Link; metres: number };
+};
 
 /** Cars without a size are as large as the one of the player. */
 export const sizeOf = (v: Vehicle): Size => v.size ?? CAR;

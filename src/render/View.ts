@@ -16,6 +16,7 @@ import { QualityControl, type QualityChoice } from './quality';
 import { addRain } from './rain';
 import { Sky } from './sky';
 import { addTown } from './town';
+import { addParkedCars } from './town/parkedCars';
 import { buildTraffic } from './traffic';
 import { ViewCamera, type Eyes } from './ViewCamera';
 
@@ -32,6 +33,7 @@ export class View {
   private readonly scene = new THREE.Scene();
   private readonly sky = new Sky(this.scene);
   private readonly moveTown: ReturnType<typeof addTown>;
+  private readonly showParked: ReturnType<typeof addParkedCars>;
   private readonly rain: ReturnType<typeof addRain>;
   private readonly player: ReturnType<typeof buildPlayerCar>;
   private readonly showTraffic: ReturnType<typeof buildTraffic>;
@@ -40,11 +42,13 @@ export class View {
   private readonly glowing: THREE.RenderPipeline;
   private readonly plain: THREE.RenderPipeline;
   private readonly picture: ReturnType<typeof pass>;
+  private isReady = false;
   private frame = 0;
   private last = 0;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
     this.moveTown = addTown(this.scene, town);
+    this.showParked = addParkedCars(this.scene, town.parked, cars);
     this.rain = addRain(this.scene);
     this.player = buildPlayerCar(cars.hatchback);
     this.showTraffic = buildTraffic(this.scene, cars);
@@ -79,6 +83,7 @@ export class View {
    * when it sees it first; without this, the start of a drive would freeze for seconds.
    */
   async prepare(car: CarState, info: DashInfo, others: Others) {
+    this.isReady = true;
     const lights = { braking: false, signal: 0, blink: false, head: true };
     const rain = this.rain.visible;
     this.rain.visible = true;
@@ -87,9 +92,10 @@ export class View {
     this.player.showAll();
     this.camera.follow(0, car, { look: 0, mirror: false });
     this.showTraffic(others.cars, 0, 0);
-    this.people.update(others.people, 0, this.camera.camera.position);
+    this.people.update(others.people, 0, null);
     this.people.showAll();
     this.moveTown(0, car.x, car.z);
+    this.showParked(car.x, car.z);
     this.sky.follow(car.x, car.z);
 
     // Also what lies outside the view; many materials at the same time are much faster than one by one.
@@ -105,7 +111,10 @@ export class View {
       }
     });
     await this.picture.compileAsync(this.renderer);
+    // This picture shows a mirror: it must not be in sight while the mirrors are drawn.
+    this.player.mirrorView.group.visible = false;
     await this.player.mirrors.prepare(this.renderer, this.scene);
+    this.player.mirrorView.group.visible = true;
     this.plain.render();
     this.glowing.render();
     culled.forEach((o) => (o.frustumCulled = true));
@@ -145,7 +154,7 @@ export class View {
 
   /** The town from above, without the car of the player. */
   drawMenu(dt: number, seconds: number, others: Others) {
-    this.camera.circleTown(seconds, this.town.middle);
+    this.camera.circleTown(seconds, this.town.middle, this.town.size);
     this.player.group.visible = this.player.mirrorView.group.visible = false;
     this.draw(dt, seconds, others, false);
   }
@@ -164,6 +173,7 @@ export class View {
     this.showTraffic(others.cars, time, dt);
     this.people.update(others.people, dt, camera.position);
     this.moveTown(time, camera.position.x, camera.position.z);
+    this.showParked(camera.position.x, camera.position.z);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera.position.x, camera.position.z);
     (level.glow ? this.glowing : this.plain).render();
@@ -174,7 +184,8 @@ export class View {
   private applyQuality() {
     const { level } = this.quality;
     this.renderer.setPixelRatio(level.pixels < 1 ? level.pixels : Math.min(devicePixelRatio, level.pixels));
-    this.sky.shadowSize = level.shadowSize;
+    // The mirrors and the large picture share the shadows. A new size later would leave one of them without a picture.
+    if (!this.isReady) this.sky.shadowSize = level.shadowSize;
     this.player.mirrors.resize(level.mirrorSize);
     this.resize();
   }
