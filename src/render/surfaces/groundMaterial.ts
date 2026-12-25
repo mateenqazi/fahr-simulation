@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  cameraViewMatrix, color, float, mix, normalWorldGeometry, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4,
+  cameraViewMatrix, color, dFdx, dFdy, float, mix, normalWorldGeometry, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4,
 } from 'three/tsl';
 import { LIVE } from '../conditions';
 import type { LandMap } from '../town/LandMap';
@@ -14,14 +14,24 @@ interface Options {
   land?: LandMap['node'];
 }
 
+/**
+ * The part of the ground that one pixel sees, made longer by the way that the ground goes by in one picture. The road
+ * becomes smooth with the speed, as for the eye or a camera; sharp stones would flicker.
+ */
+function moved(side: THREE.Node<'vec2'>) {
+  const share = side.dot(LIVE.motion).div(side.length().mul(LIVE.motion.length()).max(1e-9));
+  return side.add(LIVE.motion.mul(share));
+}
+
 /** A material for flat ground. The picture lies on the world, so neighbours always fit together. */
 export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0, land }: Options = {}) {
   const material = new THREE.MeshStandardNodeMaterial();
   const place = positionWorld.xz;
-  const near = texture(surface.color, place.div(surface.metres));
+  const blurred = (picture: THREE.Texture) => texture(picture, place.div(surface.metres)).grad(moved(dFdx(place)).div(surface.metres), moved(dFdy(place)).div(surface.metres));
+  const near = blurred(surface.color);
   // The same picture, very large, hides the repetition.
   const wide = texture(surface.color, place.div(surface.metres * 9.7)).g;
-  const shape = texture(surface.shape, place.div(surface.metres));
+  const shape = blurred(surface.shape);
 
   const base = near.rgb.mul(color(tint)).mul(wide.mul(0.9).add(float(0.72)));
 

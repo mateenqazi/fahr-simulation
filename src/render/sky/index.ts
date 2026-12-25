@@ -4,6 +4,8 @@ import { LIVE, lookOf, type Look } from '../conditions';
 import { skyPicture } from './skyPicture';
 
 const SHADOW_AREA = 60;
+/** Metres by which this area lies in front of the camera: shadows should not appear close ahead. */
+const AHEAD = 28;
 
 /** Sky, sun, fog and shadows for each time of day and each weather. */
 export class Sky {
@@ -47,13 +49,21 @@ export class Sky {
     LIVE.lamps.value = look.lamps;
   }
 
-  /** Keeps the shadows around a point and lets them be drawn again. */
-  follow(x: number, z: number) {
-    const from = new THREE.Vector3(...this.look.sun.from).normalize().multiplyScalar(130);
-    // Whole steps keep the shadow edges from flickering.
-    const [sx, sz] = [Math.round(x / 4) * 4, Math.round(z / 4) * 4];
-    this.sun.position.set(sx + from.x, from.y, sz + from.z);
-    this.sun.target.position.set(sx, 0, sz);
-    this.sun.shadow.needsUpdate = true;
+  /** Keeps the shadows in front of the camera and lets them be drawn again. */
+  follow(camera: THREE.Camera) {
+    const from = new THREE.Vector3(...this.look.sun.from).normalize();
+    const { shadow, position, target } = this.sun;
+    const view = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(AHEAD);
+    const middle = camera.position.clone().add(view).setY(0);
+    // Seen from the sun, the area moves by whole pixels of the shadow picture. Otherwise all edges would shimmer.
+    const right = new THREE.Vector3(0, 1, 0).cross(from).normalize();
+    const pixel = (2 * SHADOW_AREA) / shadow.mapSize.width;
+    for (const axis of [right, from.clone().cross(right)]) {
+      const along = middle.dot(axis);
+      middle.addScaledVector(axis, Math.round(along / pixel) * pixel - along);
+    }
+    position.copy(middle).addScaledVector(from, 130);
+    target.position.copy(middle);
+    shadow.needsUpdate = true;
   }
 }

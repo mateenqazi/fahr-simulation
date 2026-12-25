@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import type { Pedestrian } from '../../core/pedestrians';
+import { WALK, type Pedestrian } from '../../core/pedestrians';
 import type { PersonModel } from '../models/personModel';
 import { dress, OUTFITS } from './clothes';
 
@@ -45,13 +45,15 @@ export class Person {
     });
   }
 
-  move(p: Pedestrian, dt: number, camera: THREE.Vector3) {
+  /** Shows the person where they were `behind` seconds ago, at the same moment as the cars. */
+  move(p: Pedestrian, dt: number, camera: THREE.Vector3, behind = 0) {
     const ease = Math.min(1, dt * 7);
     this.time += dt;
     this.moving += ((p.walking ? 1 : 0) - this.moving) * ease;
     // Turns the shorter way round.
     this.turn += Math.atan2(Math.sin(-p.heading - this.turn), Math.cos(-p.heading - this.turn)) * ease;
-    this.group.position.set(p.x, p.isOnRoad ? 0 : 0.125, p.z);
+    const back = p.walking ? WALK * behind : 0;
+    this.group.position.set(p.x - Math.sin(p.heading) * back, p.isOnRoad ? 0 : 0.125, p.z + Math.cos(p.heading) * back);
     this.group.rotation.y = this.turn;
 
     const far = camera.distanceTo(this.group.position);

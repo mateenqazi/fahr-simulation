@@ -17,13 +17,15 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
     }
     return bodies[n];
   };
-  return (cars: readonly TrafficCar[], time: number, dt: number) => {
+  /** Shows the cars where they were `behind` seconds ago, at the same moment as the car of the player. */
+  return (cars: readonly TrafficCar[], time: number, dt: number, behind = 0) => {
     cars.forEach((car, n) => {
       // The n-th car of each drive is the same model, see FLEET.
       const shown = bodyFor(car, n);
       const { group, update } = shown.body;
-      group.position.set(car.x, 0, car.z);
-      group.rotation.y = -car.heading;
+      const { x, z, heading } = car.ahead(-car.speed * behind);
+      group.position.set(x, 0, z);
+      group.rotation.y = -heading;
       shown.rolled += car.speed * dt;
       // Each car blinks at its own moment.
       const blink = (time + n * 0.13) % BLINK_PERIOD < BLINK_PERIOD / 2;

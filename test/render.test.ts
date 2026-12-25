@@ -35,6 +35,17 @@ describe('graphics quality', () => {
     run(q, 60, 40);
     expect(q.level.quality).toBe('high');
   });
+  it('does not climb while the car drives, and not go down after one slow moment', () => {
+    const q = new QualityControl('auto');
+    const start = q.level;
+    for (let t = 0; t < 60; t += 1 / 60) q.measure(1 / 60, false);
+    expect(q.level).toBe(start);
+    for (let t = 0; t < 1.5; t += 1 / 25) q.measure(1 / 25, false);
+    for (let t = 0; t < 10; t += 1 / 60) q.measure(1 / 60, false);
+    expect(q.level).toBe(start);
+    run(q, 60, 40);
+    expect(q.level.quality).toBe('high');
+  });
   it('keeps a level that the person has chosen, and ignores long breaks', () => {
     const q = new QualityControl('high');
     run(q, 10, 20);
