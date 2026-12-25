@@ -1,6 +1,6 @@
 import { CAR, carPoint, type CarState } from '../car';
 import {
-  angleBetween, curveBetween, laneAt, laneInto, lanePoint, lightState, turnBetween,
+  angleBetween, curveBetween, exitsByLane, laneAt, laneInto, lanePoint, lightState, turnBetween, turnInto,
   type Arrival, type LaneNumber, type Link, type Network, type Node, type Point, type Pose, type Turn,
 } from '../town';
 
@@ -82,7 +82,8 @@ export function mustGiveWay(me: Approach, other: Approach) {
   const side = turnBetween(me.arrival.heading, other.arrival.heading);
   if (side === 'back') return me.turn === 'left' && other.turn !== 'left';
   // Who comes from the right drives to the left, seen from here.
-  return mine === 'right' && side === 'left';
+  // STOP adds a duty to halt, but gives the other minor road no extra priority.
+  return (mine === 'right' || (isMinor(mine) && isMinor(theirs))) && side === 'left';
 }
 
 /** Red, with or without yellow: driving on is forbidden in any case. */
@@ -111,9 +112,14 @@ function exitFor(arrival: Arrival, signal: number) {
 
 /** A car with a person at the wheel that arrives on this road. The signal tells the others about its turn. */
 export function approachOn(link: Link, car: CarState, signal: number, distance: number): Approach | null {
-  const way = exitFor(link.arrival, signal);
-  if (!way) return null;
   const lane = laneAt(link, link.path.project(car).right);
+  let way = exitFor(link.arrival, signal);
+  if (link.arrival.turnLanes) {
+    const choices = exitsByLane(link)[lane];
+    const exit = choices.find(e => turnInto(link, e) === way?.turn) ?? choices[0];
+    if (exit) way = { exit, turn: turnInto(link, exit) };
+  }
+  if (!way) return null;
   return {
     arrival: link.arrival, ...way, lane, into: laneInto(link, lane, way.exit), way: wayThrough(link, way.exit, lane), distance,
     speed: Math.max(0, car.speed), length: CAR.length, entered: distance <= 0,

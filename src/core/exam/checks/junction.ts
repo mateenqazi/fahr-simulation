@@ -69,8 +69,11 @@ export class JunctionCheck {
     const link = arm.in;
     if (!this.network.isInside(front, node)) {
       const distance = this.network.distanceBefore(front, node, arm);
-      if (distance < 5 && Math.abs(car.speed) < 0.15) this.stoppedFor = link;
-      else if (distance > 12) this.stoppedFor = null;
+      // The stop line is 0.4 m before the junction. Waiting in a queue farther
+      // back or crawling past the line does not count as a stop.
+      const atLine = link.arrival.control === 'stop' && distance >= 0 && distance <= 2.5;
+      if (atLine && car.speed === 0) this.stoppedFor = link;
+      else if (!atLine || this.stoppedFor !== link) this.stoppedFor = null;
       return;
     }
     this.visit = { link, signal: driver.signal, lane: laneAt(link, link.path.project(car).right), car: { ...car }, time };

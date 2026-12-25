@@ -68,18 +68,34 @@ Large streets (about 83 km) have two lanes for each direction, all others one. I
 becomes one street without a strip in the middle, streets with three or more lanes have two, and there is no zebra crossing
 on a large street. The other cars change the lane too: for their next turn, or to pass somebody who is slow or stands. They
 signal for two seconds first, wait for a gap, and let you go first when you signal to the same side.
-When you signal into their lane, the calmer drivers (more than half) slow down and make room for some seconds. Which lane leads where is not from the map: the right one goes
-straight on and right, the left one straight on and left. Everything is flat: where one street crosses another on a bridge or in a tunnel, there is a normal junction, and
-roundabouts are normal junctions too. Motorways and a few narrow corners are omitted. Only explicit zebra crossings
-are included. The examiner, lane arrows and traffic share the same turn restrictions. The importer skips conditional
-rules, turns spanning several junctions and cases where the original roads cannot be matched reliably or enforcing
-the rule would leave no simulated exit. The renderer uses mapped roof shapes, orientation, colours and materials where available.
+When you signal into their lane, the calmer drivers (more than half) slow down and make room for some seconds.
+Everything is flat. Bridge and tunnel crossings become normal junctions, as do roundabouts. Motorways and a few
+narrow corners are omitted. Only explicit zebra crossings are included.
+
+### Frankfurt road rules
+
+The importer uses the existing OpenStreetMap extracts. It follows each incoming road up to 35 metres back from
+the source junction for a STOP or give-way marker. The street name, direction and junction position must match
+the simplified network. Ambiguous signs, signs facing away and markers on omitted roads are skipped. Working
+traffic lights take precedence. An explicit STOP applies only to its own approach.
+
+The current import matched 34 STOP signs, 29 give-way signs and 50 incoming priority-road designations.
+Other approaches at those junctions use the through road and junction geometry to infer priority.
+Elsewhere the simulator falls back to road class and right-before-left. These estimates and the OSM
+snapshot may differ from today's signs on the street.
+
+The simulator uses mapped turn arrows on 45 approaches. It reads directional `turn:lanes` tags in travel order,
+checks lane counts and restrictions, and verifies that the turns stay on the road. Where tags are incomplete,
+conflict with the simplified street or require reserved lanes, arrows are estimated from the available exits.
+The examiner, navigation, lane arrows and traffic share these lane choices. Conditional restrictions, turns
+spanning several junctions and rules that would leave no simulated exit are skipped.
 
 The included map combines OpenStreetMap with 8,360 matched heights from the open Hessen LoD2 survey.
 Survey coverage is concentrated around district starts and the central skyline. The importer keeps mapped
 heights first, then accepts a survey match only when the footprint bounds and area agree. Elsewhere it
-estimates dimensions from floors, building type and size. Complex roofs are simplified. Building finishes
-without source tags, storefronts, landmark crowns and extra garden trees are artistic approximations.
+estimates dimensions from floors, building type and size. The renderer uses mapped roof shapes, orientation,
+colours and materials where available. Complex roofs are simplified. Building finishes without source tags,
+storefronts, landmark crowns and extra garden trees are artistic approximations.
 
 The survey script reads the existing district list, queries the state service and stores compact records in
 `data/city/layers/frankfurt-heights.json`. Without that file the importer falls back to OpenStreetMap alone.

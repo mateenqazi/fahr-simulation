@@ -1043,6 +1043,9 @@ const layer = (name) => JSON.parse(readFileSync(`${from}/layers/${name}.json`, '
 const city = new game.Network(junctions, roads);
 const restrictions = forbiddenTurns(layer('turns'), city, place, game.turnInto);
 log('prohibited turns:', restrictions.length);
+const { applyRoadRules } = await server.ssrLoadModule('/tools/roadRules.ts');
+const mapped = applyRoadRules(ways, all.filter(e => e.type === 'node'), place, new game.Network(junctions, roads, restrictions), junctions);
+log('mapped approaches:', JSON.stringify(mapped));
 const suburbs = all.filter((e) => e.type === 'node' && e.tags?.place === 'suburb');
 const districts = districtStarts(layer('areas'), suburbs, place, city, crossings, game.lanePoint);
 log('districts:', districts.length, districts.map((d) => d.name).join(', '));

@@ -1,6 +1,5 @@
 import type { Pose } from './geometry';
-import type { Link } from './network';
-import { turnBetween, type Turn } from './network';
+import { turnBetween, type Link, type Turn } from './network';
 
 /** The lane is the number in `link.lanes`: 0 is the right one. */
 export type LaneNumber = number;
@@ -19,16 +18,29 @@ export function turnInto(link: Link, exit: Link): Turn {
   return Math.sin(leaving - link.arrival.heading) > 0 ? 'right' : 'left';
 }
 
+/** Ignore an incomplete mapping as a unit. The examiner and traffic must still have
+ * a way out of each lane, and every legal exit must be reachable from some lane. */
+export function mappedExits(link: Link, lanes: readonly (readonly Turn[])[], exits = exitsOf(link)) {
+  if (lanes.length !== link.lanes.length || link.arrival.control === 'bend') return;
+  const directions = new Set(exits.map(exit => turnInto(link, exit)));
+  if (directions.size !== exits.length) return; // A single arrow cannot distinguish two forks on the same side.
+  if (lanes.some(lane => !lane.length || lane.some(turn => !directions.has(turn)))) return;
+  if (exits.some(exit => !lanes.some(lane => lane.includes(turnInto(link, exit))))) return;
+  return lanes.map(lane => exits.filter(exit => lane.includes(turnInto(link, exit))));
+}
+
 const known = new WeakMap<Link, Link[][]>();
 /**
- * The exits that belong to each lane, as the arrows on the road show them. From the right lane one goes straight on or
+ * Mapped arrows take precedence. Without them, the right lane normally leads straight on or
  * to the right, from the left one straight on or to the left. A lane that ends behind the junction is only for turning.
  */
 export function exitsByLane(link: Link): Link[][] {
   let lists = known.get(link);
   if (lists) return lists;
   const exits = exitsOf(link);
-  if (link.lanes.length < 2 || link.arrival.control === 'bend') lists = link.lanes.map(() => exits);
+  const mapped = link.arrival.turnLanes && mappedExits(link, link.arrival.turnLanes, exits);
+  if (mapped) lists = mapped;
+  else if (link.lanes.length < 2 || link.arrival.control === 'bend') lists = link.lanes.map(() => exits);
   else {
     const to = (turn: Turn) => exits.filter((exit) => turnInto(link, exit) === turn);
     const [left, straight, right] = [to('left'), to('straight'), to('right')];
@@ -48,6 +60,9 @@ export function exitsByLane(link: Link): Link[][] {
 export function laneInto(link: Link, lane: LaneNumber, exit: Link): LaneNumber {
   const last = exit.lanes.length - 1;
   const turn = link.arrival.control === 'bend' ? 'straight' : turnInto(link, exit);
+  // Two parallel turning lanes continue side by side where the receiving street allows it.
+  if (last > 0 && link.lanes.length > 1 && turn !== 'straight' && link.arrival.turnLanes &&
+    mappedExits(link, link.arrival.turnLanes)?.every(list => list.includes(exit))) return Math.min(last, lane);
   if (turn === 'right') return 0;
   return turn === 'left' ? last : Math.min(last, lane);
 }
