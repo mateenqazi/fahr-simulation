@@ -11,7 +11,8 @@ export class Screen {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    this.context = canvas.getContext('2d')!;
+    // Drawn in normal memory: a picture from the graphics card is sometimes copied before it is ready, and the screen flickers.
+    this.context = canvas.getContext('2d', { willReadFrequently: true })!;
     this.texture = new THREE.CanvasTexture(canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;

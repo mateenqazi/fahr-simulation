@@ -1,0 +1,191 @@
+import * as THREE from 'three/webgpu';
+import { facesOf, type Barrier, type Box, type Crossing, type Face, type Node, type Point, type Road, type Square, type Town } from '../../core/town';
+import { discard } from '../once';
+import { addBlocks } from './blocks';
+import { addGardens } from './gardens';
+import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
+import { addStreets, freeze, type TownView } from './index';
+import { LandMap } from './LandMap';
+import type { Part } from './part';
+import { addLampLight, addStreetLamps } from './streetLamps';
+import { addTrafficLights } from './trafficLights';
+import { addTrees } from './trees';
+
+/** Houses are loaded and drawn up to this distance in metres. Behind it, haze hides everything. */
+const VISIBLE = 720;
+/** The squares are chosen anew when the driver has moved this far. */
+const STEP = 40;
+/** Milliseconds in each picture for building new squares */
+const BUDGET = 4;
+/** Farther away than this, the small things of a square are not drawn. */
+const SMALL = 470;
+/** Land that is wider than this does not belong to one square. */
+const WIDE = 450;
+
+type Items = Pick<Part, 'nodes' | 'roads' | 'crossings' | 'barriers'> & { faces: readonly Face[] };
+
+/** What is drawn of one square */
+interface Piece {
+  middle: Point;
+  group: THREE.Group;
+  /** Signs, markings, lamps and other things that nobody sees from far away */
+  small: THREE.Group;
+  /** Steps that are still to do */
+  work: Iterator<void> | null;
+  lights: (time: number) => void;
+  heads: THREE.Vector3[];
+  windows: (x: number, z: number) => void;
+}
+
+interface WideFace {
+  face: Face;
+  box: Box;
+  /** Its lines, as soon as a square needs them */
+  land?: WideLand;
+}
+
+/** Draws the part of a city that is around the driver. New squares are built in small steps while driving. */
+export class CityView implements TownView {
+  private readonly pieces = new Map<string, Piece>();
+  private readonly items = new Map<string, { [K in keyof Items]: Items[K][number][] }>();
+  private readonly wide: WideFace[] = [];
+  private readonly map: LandMap;
+  private readonly lightLamps: ReturnType<typeof addLampLight>;
+  private last: Point = { x: Infinity, z: Infinity };
+  private queue: Piece[] = [];
+
+  constructor(private readonly scene: THREE.Scene, private readonly town: Town) {
+    const { network, crossings, barriers } = town;
+    this.map = new LandMap(town);
+    const put = <K extends keyof Items>(kind: K, p: Point, item: Items[K][number]) => (this.itemsOf(town.squareAt(p).join('_'))[kind] as unknown[]).push(item);
+    for (const node of network.nodes) put('nodes', node, node as Node);
+    for (const road of network.roads) put('roads', road.path.pose(road.path.length / 2), road as Road);
+    for (const crossing of crossings) put('crossings', crossing.road.path.pose(crossing.road.path.length / 2), crossing as Crossing);
+    for (const barrier of barriers) put('barriers', barrier, barrier as Barrier);
+    for (const face of facesOf(network)) {
+      const box: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const { path } of face.links)
+        for (const { x, z } of path.points) {
+          box[0] = Math.min(box[0], x);
+          box[1] = Math.max(box[1], x);
+          box[2] = Math.min(box[2], z);
+          box[3] = Math.max(box[3], z);
+        }
+      if (face.isOutside || box[1] - box[0] > WIDE || box[3] - box[2] > WIDE) this.wide.push({ face, box: face.isOutside ? [-Infinity, Infinity, -Infinity, Infinity] : box });
+      else put('faces', { x: (box[0] + box[1]) / 2, z: (box[2] + box[3]) / 2 }, face);
+    }
+    const asphalt = new THREE.Group();
+    addAsphalt(asphalt, town);
+    freeze(asphalt);
+    scene.add(asphalt);
+    this.lightLamps = addLampLight(scene);
+  }
+
+  private itemsOf(key: string) {
+    let items = this.items.get(key);
+    if (!items) this.items.set(key, (items = { nodes: [], roads: [], crossings: [], barriers: [], faces: [] }));
+    return items;
+  }
+
+  update(time: number, x: number, z: number) {
+    if (Math.hypot(x - this.last.x, z - this.last.z) > STEP) {
+      this.last = { x, z };
+      void this.town.loadAround(this.last, VISIBLE);
+    }
+    this.map.update({ x, z });
+    this.choose();
+    this.work(BUDGET);
+    const heads: THREE.Vector3[] = [];
+    for (const piece of this.pieces.values()) {
+      piece.windows(x, z);
+      const far = Math.hypot(piece.middle.x - x, piece.middle.z - z);
+      piece.small.visible = far < SMALL;
+      if (far > SMALL) continue;
+      piece.lights(time);
+      heads.push(...piece.heads);
+    }
+    this.lightLamps(heads, x, z);
+  }
+
+  finish() {
+    this.choose();
+    this.work(Infinity);
+  }
+
+  /** Begins new pieces and throws away those that are far behind. */
+  private choose() {
+    const { loaded } = this.town;
+    const before = this.queue.length;
+    for (const [key, square] of loaded) if (!this.pieces.has(key)) this.pieces.set(key, this.begin(square));
+    // The nearest square first; one that has begun is finished before.
+    const far = ({ middle }: Piece) => Math.hypot(middle.x - this.last.x, middle.z - this.last.z);
+    if (this.queue.length > before) this.queue = [...this.queue.slice(0, 1), ...this.queue.slice(1).sort((a, b) => far(a) - far(b))];
+    for (const [key, piece] of this.pieces) if (!loaded.has(key)) {
+      this.end(piece);
+      this.pieces.delete(key);
+    }
+  }
+
+  private begin(square: Square): Piece {
+    const half = this.town.squares!.size / 2;
+    const piece: Piece = {
+      middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), work: null, lights: () => {}, heads: [], windows: () => {},
+    };
+    piece.group.add(piece.small);
+    piece.work = this.build(square, piece);
+    this.queue.push(piece);
+    return piece;
+  }
+
+  private end(piece: Piece) {
+    piece.work = null;
+    this.queue = this.queue.filter((p) => p !== piece);
+    discard(piece.group);
+  }
+
+  /** Goes on with the pieces that are not ready, for a few milliseconds. */
+  private work(budget: number) {
+    const until = performance.now() + budget;
+    while (this.queue.length && performance.now() < until) {
+      const [piece] = this.queue;
+      if (!piece.work?.next().done) continue;
+      piece.work = null;
+      freeze(piece.group);
+      this.scene.add(piece.group);
+      this.queue.shift();
+    }
+  }
+
+  private *build(square: Square, piece: Piece): Generator<void> {
+    const { town, map } = this;
+    const { group, small, middle } = piece;
+    const { faces, ...items } = this.itemsOf(square.key);
+    const { size } = town.squares!;
+    const part: Part = {
+      town, ...items, seed: Math.abs(square.x * 31 + square.z * 17) % 100000, buildings: [], blocks: square.blocks, trees: square.trees,
+      land: [...town.landNear(middle, size / 2)], square,
+    };
+    const shapes = new LandShapes(town, map);
+    for (const face of faces) {
+      shapes.add(face);
+      yield;
+    }
+    const box: Box = [square.x, square.x + size, square.z, square.z + size];
+    for (const w of this.wide) {
+      if (w.box[0] > box[1] || w.box[1] < box[0] || w.box[2] > box[3] || w.box[3] < box[2]) continue;
+      shapes.addWide((w.land ??= wideLand(w.face, town)), box);
+      yield;
+    }
+    shapes.build(group);
+    yield;
+    addStreets(small, part);
+    yield;
+    addGardens(small, part);
+    piece.lights = addTrafficLights(small, part);
+    piece.heads = addStreetLamps(small, part);
+    yield;
+    addTrees(group, part);
+    yield;
+    piece.windows = yield* addBlocks(group, part);
+  }
+}

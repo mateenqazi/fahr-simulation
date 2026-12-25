@@ -1,8 +1,17 @@
+import { Grid } from './Grid';
 import { angleBetween, insideConvex, Path, smooth, type Point } from './geometry';
 
-/** Half the width of every road; each direction has one lane. */
+/** Half the width of a normal road; each direction has one lane. */
 export const HALF_ROAD = 4;
 export const LANE = HALF_ROAD / 2;
+/** Up to this change of direction in radians, a road goes on in the next one. */
+const GOES_ON = 0.8;
+/** Metres on which a large street becomes a normal one */
+const TAPER = 12;
+/** Width of a lane on large streets */
+export const WIDE_LANE = 3.5;
+/** Half the width of a large street with two lanes for each direction */
+export const HALF_AVENUE = 2 * WIDE_LANE;
 /** Radius of the kerb at the corners of junctions */
 export const CORNER = 5;
 
@@ -32,7 +41,9 @@ export interface RoadDefinition {
   name?: string;
   /** Cars may only drive from `from` to `to`. */
   oneway?: boolean;
-  /** Directions that lead out of the map. A street that is closed in both directions gets a barrier. */
+  /** Lanes for each direction; 1 is normal. */
+  lanes?: 1 | 2;
+  /** Directions that lead only to a dead end. The traffic does not go there. A street that is closed in both directions gets a barrier. */
   closed?: 'forth' | 'back' | 'both';
   /** No centre line, as usual in 30 zones */
   plain?: boolean;
@@ -56,6 +67,8 @@ export interface Road {
   oneway: boolean;
   plain: boolean;
   closed: boolean;
+  /** Half the width, from the centre line to the kerb */
+  half: number;
   /** The centre line */
   path: Path;
   /** Both directions: along the centre line and back */
@@ -70,10 +83,14 @@ export interface Link {
   to: Node;
   /** The centre line in this direction */
   path: Path;
-  /** The wrong direction of a one-way street, or a closed one */
+  /** Nobody drives here: the wrong direction of a one-way street, a closed street, or the way into a dead end */
   closed: boolean;
-  /** Metres from the centre line to the middle of the lane */
-  lane: number;
+  /** Allowed, but one has to turn around */
+  isDeadEnd: boolean;
+  /** Exits prohibited specifically for traffic arriving from this direction. */
+  forbidden?: Set<Link>;
+  /** Metres from the centre line to the middle of each lane, beginning with the right one */
+  lanes: readonly number[];
   arrival: Arrival;
 }
 
@@ -110,6 +127,19 @@ const from = (node: Point, heading: number, along: number, right: number): Point
   const d = vector(heading);
   return { x: node.x + d.x * along - d.z * right, z: node.z + d.z * along + d.x * right };
 };
+/**
+ * Where the kerbs of two neighbouring roads meet: metres along each of them, for lines `a` and `b` metres beside their centre
+ * lines and a round corner. With `step`, the roads go on in each other; a wide one becomes narrow on the first metres of
+ * the other one.
+ */
+export function cornerOf(angle: number, a: number, b: number, radius: number): { step: boolean; trims: [number, number] } {
+  const off = Math.abs(angle - Math.PI);
+  if (a !== b && off < GOES_ON) return { step: true, trims: a > b ? [0, TAPER] : [TAPER, 0] };
+  const [p, q] = [a + radius, b + radius];
+  if (a === b) return { step: off < 0.01, trims: [p / Math.tan(angle / 2), p / Math.tan(angle / 2)] };
+  return { step: false, trims: [(q + p * Math.cos(angle)) / Math.sin(angle), (p + q * Math.cos(angle)) / Math.sin(angle)] };
+}
+
 const exact = (v: number) => Math.round(v * 1e6) / 1e6;
 
 export function turnBetween(arriving: number, leaving: number): Turn | 'back' {
@@ -125,21 +155,34 @@ export class Network {
   readonly roads: Road[];
   readonly links: Link[];
   private readonly cells = new Map<number, { roads: Road[]; nodes: Node[] }>();
+  private readonly roadGrid = new Grid<Road>();
+  private readonly nodeGrid = new Grid<Node>(100);
 
-  constructor(nodes: readonly NodeDefinition[], roads: readonly RoadDefinition[]) {
+  constructor(nodes: readonly NodeDefinition[], roads: readonly RoadDefinition[], restrictions: readonly [number, number][] = []) {
     this.nodes = nodes.map((n, id) => ({ id, x: n.x, z: n.z, arms: [], reach: 0, corners: [], style: n.style ?? id }));
     this.roads = roads.map((r, id) => this.makeRoad(id, r));
     this.links = this.roads.flatMap((r) => r.links);
+    for (const [from, to] of restrictions) {
+      const incoming = this.links[from], outgoing = this.links[to];
+      if (!incoming || !outgoing || incoming.to !== outgoing.from) throw new Error('Invalid turn restriction');
+      (incoming.forbidden ??= new Set()).add(outgoing);
+    }
     for (const node of this.nodes) this.finish(node, nodes[node.id]);
     this.roads.forEach((road, id) => checkLength(road, !!roads[id].via?.length));
+    for (const road of this.roads) this.roadGrid.add(road, road.path.points);
+    for (const node of this.nodes) this.nodeGrid.add(node, [node]);
   }
 
   private makeRoad(id: number, r: RoadDefinition): Road {
     const [a, b] = [this.nodes[r.from], this.nodes[r.to]];
     const path = new Path(smooth([{ x: a.x, z: a.z }, ...(r.via ?? []), { x: b.x, z: b.z }]));
     const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path } as Road;
+    // Two lanes of a one-way street have room on a road of normal width, but then nobody can park there.
+    const isWide = r.lanes === 2;
+    road.half = isWide && !r.oneway ? HALF_AVENUE : HALF_ROAD;
+    const lanes = r.oneway ? (isWide ? [LANE, -LANE] : [0]) : isWide ? [WIDE_LANE * 1.5, WIDE_LANE * 0.5] : [LANE];
     const link = (n: 0 | 1, start: Node, end: Node, line: Path) =>
-      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), lane: road.oneway ? 0 : LANE }) as Link;
+      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), isDeadEnd: r.closed !== 'both' && !road.oneway && r.closed === (n ? 'back' : 'forth'), lanes }) as unknown as Link;
     road.links = [link(0, a, b, path), link(1, b, a, path.reversed())];
     a.arms.push({ heading: 0, out: road.links[0], in: road.links[1] });
     b.arms.push({ heading: 0, out: road.links[1], in: road.links[0] });
@@ -154,19 +197,31 @@ export class Network {
     arms.forEach((arm, k) => {
       const next = arms[(k + 1) % arms.length];
       const angle = (next.heading - arm.heading + FULL) % FULL || FULL;
-      // Two roads that go straight on have no corner. If they bend outwards only a little, there is a small gap to fill.
-      if (arms.length < 2 || (angle < Math.PI + 1e-6 && angle > Math.PI - 0.01)) return;
-      const half = Math.tan(angle / 2);
-      const tip = from(node, arm.heading, HALF_ROAD / half, HALF_ROAD);
-      if (angle > Math.PI) {
-        node.corners.push({ shape: [{ x: node.x, z: node.z }, from(node, arm.heading, 0, HALF_ROAD), tip, from(node, next.heading, 0, -HALF_ROAD)], round: null });
+      if (arms.length < 2) return;
+      const [a, b] = [arm.out.road.half, next.out.road.half];
+      const { step, trims } = cornerOf(angle, a, b, 0);
+      if (step) {
+        if (a !== b) {
+          const [first, second] = trims;
+          node.reach = Math.max(node.reach, TAPER);
+          node.corners.push({
+            shape: [from(node, arm.heading, first, 0), from(node, arm.heading, first, a), from(node, next.heading, second, -b), from(node, next.heading, second, 0)], round: null,
+          });
+        }
+        // On the outside of a slight bend, there is a small gap to fill.
+        if (angle > Math.PI + 1e-6) node.corners.push({ shape: [{ x: node.x, z: node.z }, from(node, arm.heading, 0, a), from(node, next.heading, 0, -b)], round: null });
         return;
       }
-      const reach = exact((HALF_ROAD + CORNER) / half);
-      node.reach = Math.max(node.reach, reach);
-      const middle = from(node, arm.heading, reach, HALF_ROAD + CORNER);
+      const tip = from(node, arm.heading, trims[0], a);
+      if (angle > Math.PI) {
+        node.corners.push({ shape: [{ x: node.x, z: node.z }, from(node, arm.heading, 0, a), tip, from(node, next.heading, 0, -b)], round: null });
+        return;
+      }
+      const [first, second] = cornerOf(angle, a, b, CORNER).trims.map(exact);
+      node.reach = Math.max(node.reach, first, second);
+      const middle = from(node, arm.heading, first, a + CORNER);
       node.corners.push({
-        shape: [tip, from(node, arm.heading, reach, HALF_ROAD), middle, from(node, next.heading, reach, -HALF_ROAD)],
+        shape: [tip, from(node, arm.heading, first, a), middle, from(node, next.heading, second, -b)],
         round: { ...middle, radius: CORNER },
       });
     });
@@ -195,21 +250,31 @@ export class Network {
     let list = this.cells.get(key);
     if (!list) {
       const middle = { x: i * 20 + 10, z: j * 20 + 10 };
-      const roads = this.roads.filter((r) => distanceTo(r, middle) < 32);
-      list = { roads, nodes: this.nodes.filter((n) => Math.hypot(n.x - middle.x, n.z - middle.z) < n.reach * 1.6 + 25) };
+      const byNumber = (a: { id: number }, b: { id: number }) => a.id - b.id;
+      const roads = [...this.roadGrid.near(middle, 32)].filter((r) => distanceTo(r, middle) < 32).sort(byNumber);
+      const nodes = [...this.nodeGrid.near(middle, 90)].filter((n) => Math.hypot(n.x - middle.x, n.z - middle.z) < n.reach * 1.6 + 25).sort(byNumber);
+      list = { roads, nodes };
       this.cells.set(key, list);
     }
     return list;
   }
 
+  /** The roads of which a part is closer than about `radius` metres */
+  roadsNear(p: Point, radius: number): Set<Road> {
+    return this.roadGrid.near(p, radius);
+  }
+
+  nodesNear(p: Point, radius: number): Set<Node> {
+    return this.nodeGrid.near(p, radius);
+  }
+
   nearestNode(p: Point) {
-    let best = this.nodes[0];
-    let far = Infinity;
-    for (const n of this.nodes) {
-      const d = (n.x - p.x) ** 2 + (n.z - p.z) ** 2;
-      if (d < far) [best, far] = [n, d];
+    // All nodes in this distance are in the squares that are asked; without one, ask all.
+    for (const radius of [100, 400]) {
+      const best = nearestOf(this.nodeGrid.near(p, radius), p);
+      if (best && Math.hypot(best.x - p.x, best.z - p.z) <= radius) return best;
     }
-    return best;
+    return nearestOf(this.nodes, p)!;
   }
 
   /** Is this point inside of the junction? */
@@ -239,13 +304,22 @@ export class Network {
   locate(p: Point) {
     const { roads } = this.near(p);
     let best: { road: Road; along: number; right: number; far: number } | null = null;
-    for (const road of roads.length ? roads : this.roads) {
+    for (const road of roads.length ? roads : this.nearestRoads(p)) {
       const place = road.path.project(p);
       const beyond = Math.max(0, -place.along, place.along - road.path.length);
       const far = Math.hypot(place.far, beyond);
       if (!best || far < best.far) best = { road, along: place.along, right: place.right, far };
     }
     return best!;
+  }
+
+  /** For a place away from all roads */
+  private nearestRoads(p: Point): Iterable<Road> {
+    for (const radius of [100, 400]) {
+      const roads = this.roadGrid.near(p, radius);
+      if (roads.size) return roads;
+    }
+    return this.roads;
   }
 
   /** The direction of the road at a point in which a car with this heading drives */
@@ -260,9 +334,9 @@ export class Network {
   /** Speed limit in km/h. Where roads cross, the higher one counts. */
   limitAt(p: Point) {
     let limit = 0;
-    for (const { path, limit: own } of this.near(p).roads) {
+    for (const { path, half, limit: own } of this.near(p).roads) {
       const { along, far } = path.project(p);
-      const margin = HALF_ROAD + CORNER;
+      const margin = half + CORNER;
       if (far < margin && along > -margin && along < path.length + margin) limit = Math.max(limit, own);
     }
     return limit || 50;
@@ -270,15 +344,25 @@ export class Network {
 
   onRoad(p: Point) {
     const { roads, nodes } = this.near(p);
-    for (const { path } of roads) {
+    for (const { path, half } of roads) {
       const { along, far } = path.project(p);
-      if (far <= HALF_ROAD && along >= 0 && along <= path.length) return true;
+      if (far <= half && along >= 0 && along <= path.length) return true;
     }
     for (const node of nodes)
       for (const { shape, round } of node.corners)
         if (insideConvex(p, shape) && !(round && Math.hypot(p.x - round.x, p.z - round.z) <= round.radius)) return true;
     return false;
   }
+}
+
+function nearestOf(nodes: Iterable<Node>, p: Point) {
+  let best: Node | null = null;
+  let far = Infinity;
+  for (const n of nodes) {
+    const d = (n.x - p.x) ** 2 + (n.z - p.z) ** 2;
+    if (d < far || (d === far && n.id < best!.id)) [best, far] = [n, d];
+  }
+  return best;
 }
 
 /** Junctions need straight roads around them. */
@@ -288,7 +372,7 @@ function checkLength({ id, path, links }: Road, isBent: boolean) {
   const piece = (k: number) => Math.hypot(points[k + 1].x - points[k].x, points[k + 1].z - points[k].z);
   // The straight part at both ends has two pieces.
   const straight = isBent ? [piece(0) + piece(1), piece(points.length - 2) + piece(points.length - 3)] : [length, length];
-  if (length < a + b + 10 || straight[0] < a || straight[1] < b) throw new Error(`Road ${id} is too short or bends too close to a junction`);
+  if (length < a + b + 5 || straight[0] < a || straight[1] < b) throw new Error(`Road ${id} is too short or bends too close to a junction`);
 }
 
 const ahead = (arm: Arm, x: number, z: number) => {

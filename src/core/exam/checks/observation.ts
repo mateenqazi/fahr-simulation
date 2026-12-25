@@ -16,11 +16,14 @@ export class Observation {
   /** Looks that came only after that */
   private after = new Set<Glance>();
   private turnedAt: number | null = null;
+  /** On a wide junction, some seconds go by between its edge and the turn. */
+  private enteredAt: number | null = null;
 
   constructor(private report: ReportFault) {}
 
   /** `turning` says whether the car has begun to turn. */
-  watch(time: number, driver: Driver, turning: boolean) {
+  watch(time: number, driver: Driver, turning: boolean, inJunction = false) {
+    if (inJunction) this.enteredAt ??= time;
     if (turning) this.turnedAt ??= time;
     const seen: Glance[] = [];
     if (driver.look) seen.push(driver.look < 0 ? 'left' : 'right');
@@ -59,12 +62,12 @@ export class Observation {
   reset() {
     this.before.clear();
     this.after.clear();
-    this.turnedAt = null;
+    this.turnedAt = this.enteredAt = null;
   }
 
   private verdict(glance: Glance, time: number, valid: number): Verdict {
     const looked = this.before.get(glance);
-    if (looked !== undefined && (this.turnedAt ?? time) - looked <= valid) return 'ok';
+    if (looked !== undefined && (this.enteredAt ?? this.turnedAt ?? time) - looked <= valid) return 'ok';
     if (this.after.has(glance)) return 'late';
     return looked === undefined ? 'missing' : 'early';
   }

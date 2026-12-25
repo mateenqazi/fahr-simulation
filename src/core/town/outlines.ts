@@ -1,5 +1,6 @@
+import { isInside } from './buildings';
 import type { Point } from './geometry';
-import { HALF_ROAD, type Link, type Network } from './network';
+import { cornerOf, type Link, type Network } from './network';
 
 const FULL = Math.PI * 2;
 
@@ -41,26 +42,28 @@ export function facesOf(network: Network): Face[] {
 }
 
 /**
- * A line around a face, `offset` metres beside the centre of the roads. Corners between roads are round;
- * the outside of a bend is pointed.
+ * A line around a face, `beyond` metres behind the kerb. Corners between roads are round; the outside of a bend is pointed.
  */
-export function outline({ links }: Face, offset: number, radius: number): Point[] {
+export function outline({ links }: Face, beyond: number, radius: number): Point[] {
   const corners = links.map((link, k) => {
     const exit = links[(k + 1) % links.length];
+    // Around the end of a road, all lines keep their distance to each other.
+    if (link.road === exit.road) return { angle: FULL, before: -beyond, after: -beyond, round: 0 };
     const back = link.path.pose(link.path.length).heading + Math.PI;
     const angle = (((back - exit.path.pose(0).heading) % FULL) + FULL) % FULL || FULL;
-    // Around the end of a road, all lines keep their distance to each other.
-    if (link.road === exit.road) return { angle, trim: HALF_ROAD - offset };
-    const isStraight = Math.abs(angle - Math.PI) < 0.01;
-    const round = angle < Math.PI && !isStraight ? radius : 0;
-    return { angle, trim: (offset + round) / Math.tan(angle / 2), round };
+    const [a, b] = [link.road.half + beyond, exit.road.half + beyond];
+    const { step } = cornerOf(angle, a, b, 0);
+    const round = angle < Math.PI && !step ? radius : 0;
+    const [before, after] = cornerOf(angle, a, b, round).trims;
+    return { angle, before, after, round };
   });
   const points: Point[] = [];
   links.forEach((link, k) => {
     const { path } = link;
-    const start = corners[(k + corners.length - 1) % corners.length].trim;
+    const offset = link.road.half + beyond;
+    const start = corners[(k + corners.length - 1) % corners.length].after;
     const corner = corners[k];
-    const end = path.length - corner.trim;
+    const end = path.length - corner.before;
     points.push(path.beside(start, offset));
     let at = 0;
     for (let n = 1; n < path.points.length - 1; n++) {
@@ -85,4 +88,56 @@ export function outline({ links }: Face, offset: number, radius: number): Point[
     const q = points[(k + 1) % points.length];
     return Math.hypot(p.x - q.x, p.z - q.z) > 0.001;
   }).map(({ x, z }) => ({ x, z }));
+}
+
+/** Metres from the kerb to the end of the pavement */
+export const PAVED = 3.5;
+
+/** The edge of the land behind the pavement. Null for a small traffic island, which is paved completely. */
+export function lawnOf(face: Face, kerb: readonly Point[]): Point[] | null {
+  const lawn = outline(face, PAVED, 0);
+  // Only a small piece of land can be too narrow.
+  if (face.isOutside || kerb.length > 800) return lawn;
+  return area(lawn) > 20 && lawn.every((p) => isInside(p, kerb)) ? lawn : null;
+}
+
+export type Box = readonly [x0: number, x1: number, z0: number, z1: number];
+
+/** One line around an area with a hole: it goes to the hole and back on the same way. */
+export function aroundHole(border: readonly Point[], hole: readonly Point[]): Point[] {
+  const [first] = border;
+  let [near, far] = [0, Infinity];
+  hole.forEach((p, k) => {
+    const d = Math.hypot(p.x - first.x, p.z - first.z);
+    if (d < far) [near, far] = [k, d];
+  });
+  const turned = [...hole.slice(near), ...hole.slice(0, near), hole[near]];
+  // The hole has to go the other way round.
+  if (Math.sign(area(border)) === Math.sign(area(hole))) turned.reverse();
+  return [...border, first, ...turned];
+}
+
+/** The part of an area inside of a box. Parts that do not touch each other stay connected along the border of the box. */
+export function cutOut(line: readonly Point[], [x0, x1, z0, z1]: Box): Point[] {
+  let points = [...line];
+  const sides: [(p: Point) => number, (a: Point, b: Point, t: number) => Point][] = [
+    [(p) => p.x - x0, (a, b, t) => ({ x: x0, z: a.z + (b.z - a.z) * t })],
+    [(p) => x1 - p.x, (a, b, t) => ({ x: x1, z: a.z + (b.z - a.z) * t })],
+    [(p) => p.z - z0, (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: z0 })],
+    [(p) => z1 - p.z, (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: z1 })],
+  ];
+  for (const [inside, meet] of sides) {
+    const next: Point[] = [];
+    points.forEach((b, k) => {
+      const a = points[(k + points.length - 1) % points.length];
+      const [da, db] = [inside(a), inside(b)];
+      if (da >= 0 !== db >= 0) next.push(meet(a, b, da / (da - db)));
+      if (db >= 0) next.push(b);
+    });
+    points = next;
+  }
+  return points.filter((p, k) => {
+    const q = points[(k + 1) % points.length];
+    return Math.abs(p.x - q.x) + Math.abs(p.z - q.z) > 0.001;
+  });
 }

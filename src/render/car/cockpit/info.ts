@@ -1,5 +1,5 @@
 import type { Daytime, Weather } from '../../../core/conditions';
-import type { Point, Town } from '../../../core/town';
+import type { Point, Town, Turn } from '../../../core/town';
 
 /** Everything that the displays of the car show. */
 export interface DashInfo {
@@ -19,8 +19,8 @@ export interface DashInfo {
   /** -1 left, 0 none, 1 right */
   signal: number;
   blink: boolean;
-  /** The next direction of the examiner */
-  next: { turn: 'straight' | 'left' | 'right'; metres: number } | null;
+  /** The next direction of the examiner, and the lanes before the junction from left to right */
+  next: { turn: Turn; metres: number; lanes: { turns: Turn[]; fits: boolean }[] } | null;
   /** The low beam of this car */
   lights: boolean;
   wipers: boolean;

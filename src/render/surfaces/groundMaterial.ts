@@ -1,18 +1,21 @@
 import * as THREE from 'three/webgpu';
 import {
-  cameraViewMatrix, color, float, mix, normalWorldGeometry, positionWorld, smoothstep, texture, vec3, vec4,
+  cameraViewMatrix, color, float, mix, normalWorldGeometry, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4,
 } from 'three/tsl';
 import { LIVE } from '../conditions';
+import type { LandMap } from '../town/LandMap';
 import type { Surface } from './surface';
 
 interface Options {
   tint?: string;
   /** How well water stays on it: 1 for the road, 0 for grass */
   puddles?: number;
+  /** What lies on the lawn: blue water, red forest, green park */
+  land?: LandMap['node'];
 }
 
 /** A material for flat ground. The picture lies on the world, so neighbours always fit together. */
-export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0 }: Options = {}) {
+export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0, land }: Options = {}) {
   const material = new THREE.MeshStandardNodeMaterial();
   const place = positionWorld.xz;
   const near = texture(surface.color, place.div(surface.metres));
@@ -25,14 +28,23 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   const flat = smoothstep(0.9, 1, normalWorldGeometry.y);
   // Low places fill with water when it rains.
   const water = smoothstep(0.36, 0.22, wide).mul(LIVE.wet).mul(puddles).mul(flat);
+  const river = land ? smoothstep(0.35, 0.65, land.b).mul(flat) : float(0);
+  const woods = land ? smoothstep(0.3, 0.7, land.r) : float(0);
   const damp = LIVE.wet.mul(puddles ? 1 : 0.5);
-  material.colorNode = vec4(base.mul(mix(float(1), float(0.48), damp)).mul(mix(float(1), float(0.7), water)), 1);
-  material.roughnessNode = mix(mix(shape.a, shape.a.mul(0.62), damp), float(0.2), water);
+  const ground = mix(base, base.mul(vec3(0.74, 0.62, 0.52)), woods);
+  const dry = ground.mul(mix(float(1), float(0.48), damp)).mul(mix(float(1), float(0.7), water));
+  material.colorNode = vec4(mix(dry, color('#27464a'), river), 1);
+  material.roughnessNode = mix(mix(mix(shape.a, shape.a.mul(0.62), damp), float(0.2), water), float(0.22), river);
+  // The sky near the horizon would make the river white.
+  if (land) material.aoNode = mix(float(1), float(0.5), river);
   material.metalnessNode = float(0);
 
   const bumps = shape.rgb.mul(2).sub(1);
-  const strength = flat.mul(float(1).sub(water.mul(0.95)));
-  const up = vec3(bumps.x.mul(strength), bumps.z, bumps.y.mul(strength)).normalize();
+  const strength = flat.mul(float(1).sub(water.mul(0.95))).mul(float(1).sub(river.mul(0.9)));
+  // Small waves that run across the river
+  const wave = (x: number, z: number, speed: number) => sin(positionWorld.x.mul(x).add(positionWorld.z.mul(z)).add(LIVE.time.mul(speed)));
+  const waves = land ? vec2(wave(1.1, 0.5, 1.3).add(wave(-2.7, 1.9, 2.1).mul(0.7)), wave(0.4, 1.3, 1.1).add(wave(2.2, 2.9, -1.9).mul(0.7))).mul(river).mul(0.075) : vec2(0, 0);
+  const up = vec3(bumps.x.mul(strength).add(waves.x), bumps.z, bumps.y.mul(strength).add(waves.y)).normalize();
   const world = mix(normalWorldGeometry, up, flat).normalize();
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
   return material;

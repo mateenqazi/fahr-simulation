@@ -1,7 +1,9 @@
-import { CAR, carPoint, type CarState } from '../car';
+import { CAR, carPoint, type CarState, type Vehicle } from '../car';
 import { needsLights, needsWipers } from '../conditions';
 import type { Pedestrians } from '../pedestrians';
-import { lightState } from '../town';
+import { lanesFor, lightState } from '../town';
+import { laneIsFree, laneOf } from './checks/laneChange';
+import { isSpeeding } from './checks/speed';
 import type { Exam } from './Exam';
 import { TURN_SIDE } from './route';
 import type { Driver } from './types';
@@ -9,10 +11,9 @@ import type { Driver } from './types';
 /** What a driving instructor would say at this moment. */
 export type Advice =
   | 'handbrake' | 'tooFast' | 'person' | 'redLight' | 'stopSign' | 'giveWay' | 'lights' | 'wipers' | 'wipersOff'
-  | 'mirror' | 'signalLeft' | 'signalRight' | 'signalOff' | 'slowForTurn' | 'lookLeft' | 'lookRight' | 'pullOver';
+  | 'mirror' | 'signalLeft' | 'signalRight' | 'signalOff' | 'slowForTurn' | 'lookLeft' | 'lookRight' | 'pullOver'
+  | 'changeLeft' | 'changeRight' | 'laneTaken';
 
-/** The same tolerance in km/h as in the test */
-const TOLERANCE = 4;
 /** km/h that are right for a turn */
 export const TURN_SPEED = 15;
 /** Metres before a junction from which each step makes sense: first the mirror, then the signal, then the shoulder */
@@ -22,14 +23,13 @@ const FROM = { mirror: 60, signal: 50, slow: 25, shoulder: 14 };
 const stopWay = (speed: number) => speed * 1.2 + (speed * speed) / 6 + 6;
 
 /** The most important thing to do now, or null when everything is fine. */
-export function adviceFor(exam: Exam, car: CarState, driver: Driver, pedestrians?: Pedestrians): Advice | null {
+export function adviceFor(exam: Exam, car: CarState, driver: Driver, pedestrians?: Pedestrians, cars: readonly Vehicle[] = []): Advice | null {
   const { town, conditions } = exam;
-  const kmh = Math.abs(car.speed) * 3.6;
   if (car.handbrake) return 'handbrake';
   if (car.reverse) return null;
-  if (kmh > town.network.limitAt(car) + TOLERANCE) return 'tooFast';
+  if (isSpeeding(car.speed, town.network.limitAt(car))) return 'tooFast';
   if (pedestrians && pedestrians.distanceToStop(car) < stopWay(car.speed)) return 'person';
-  return atJunction(exam, car) ?? equipment() ?? forTurn(exam, car, driver);
+  return atJunction(exam, car) ?? equipment() ?? forLane(exam, car, driver, cars) ?? forTurn(exam, car, driver);
 
   function equipment(): Advice | null {
     if (needsLights(conditions) && !driver.lights) return 'lights';
@@ -51,6 +51,27 @@ function atJunction({ town, junction, time }: Exam, car: CarState): Advice | nul
   return control === 'stop' && junction.stoppedFor !== link ? 'stopSign' : null;
 }
 
+/** Behind this distance in metres to the junction, it is too late to change the lane. */
+const TOO_LATE = 18;
+
+/** On a large street: the steps into the lane for the next direction, or to the right side at the end of the test */
+function forLane(exam: Exam, car: CarState, driver: Driver, cars: readonly Vehicle[]): Advice | null {
+  const { plan, pullOver, laneChange, time, town } = exam;
+  const here = laneOf(car, town.network);
+  if (!here || here.link.lanes.length < 2 || car.speed < 1) return null;
+  const { link, lane, along } = here;
+  if (link.path.length - link.to.reach - along < TOO_LATE) return null;
+  const wanted = pullOver ? [0] : plan?.announced && plan.link === link ? lanesFor(link, plan.exit) : [];
+  if (!wanted.length || wanted.includes(lane)) return null;
+  const side = wanted[0] < lane ? 1 : -1;
+  const done = laneChange.isReady(time, side);
+  if (!done.mirror) return 'mirror';
+  if (driver.signal !== side) return side < 0 ? 'signalLeft' : 'signalRight';
+  if (!done.shoulder) return side < 0 ? 'lookLeft' : 'lookRight';
+  if (!laneIsFree(car, link, wanted[0], cars, 2)) return 'laneTaken';
+  return side < 0 ? 'changeLeft' : 'changeRight';
+}
+
 /** The steps before a turn, or before stopping at the end of the test */
 function forTurn(exam: Exam, car: CarState, driver: Driver): Advice | null {
   const { plan, pullOver, junction, time } = exam;
@@ -62,7 +83,7 @@ function forTurn(exam: Exam, car: CarState, driver: Driver): Advice | null {
   if (!plan?.announced || metres === null || junction.arrived) return null;
   const toLine = metres - CAR.length / 2;
   const side = TURN_SIDE[plan.turn];
-  if (!side) return driver.signal && toLine < FROM.signal ? 'signalOff' : null;
+  if (!side) return driver.signal && (toLine < FROM.signal || plan.link.lanes.length > 1) ? 'signalOff' : null;
   const done = junction.observation.isReady(time, side);
   if (toLine < FROM.mirror && !done.mirror) return 'mirror';
   if (toLine < FROM.signal && driver.signal !== side) return side < 0 ? 'signalLeft' : 'signalRight';

@@ -1,7 +1,7 @@
 import { CAR, carPoint, type CarState } from '../car';
 import {
-  angleBetween, curveBetween, lanePoint, lightState, turnBetween,
-  type Arrival, type Link, type Network, type Node, type Point, type Pose, type Turn,
+  angleBetween, curveBetween, laneAt, laneInto, lanePoint, lightState, turnBetween,
+  type Arrival, type LaneNumber, type Link, type Network, type Node, type Point, type Pose, type Turn,
 } from '../town';
 
 /** A car on its way to a junction or inside it. */
@@ -9,6 +9,9 @@ export interface Approach {
   arrival: Arrival;
   exit: Link;
   turn: Turn;
+  /** The lanes before and behind the junction */
+  lane: LaneNumber;
+  into: LaneNumber;
   /** The way through the junction and out of it. Equal ways are the same object. */
   way: readonly Point[];
   /** Metres from the front bumper to the junction. */
@@ -26,9 +29,9 @@ const NARROW = 3;
 const LONGEST = 6;
 
 /** A curve from the end of a lane, continued into the road behind the junction */
-function throughJunction(start: Pose, exit: Link): Point[] {
-  const way = curveBetween(start, lanePoint(exit, exit.from.reach));
-  for (let s = 1; s <= LONGEST; s++) way.push(lanePoint(exit, exit.from.reach + s));
+function throughJunction(start: Pose, exit: Link, into: LaneNumber): Point[] {
+  const way = curveBetween(start, lanePoint(exit, exit.from.reach, into));
+  for (let s = 1; s <= LONGEST; s++) way.push(lanePoint(exit, exit.from.reach + s, into));
   return way;
 }
 
@@ -47,8 +50,8 @@ const nameOf = (node: Node) => {
   return networks.get(node)!;
 };
 
-export const wayThrough = (link: Link, exit: Link) =>
-  remembered(`${nameOf(link.to)}:${link.id}>${exit.id}`, () => throughJunction(lanePoint(link, link.path.length - link.to.reach), exit));
+export const wayThrough = (link: Link, exit: Link, lane: LaneNumber = 0) =>
+  remembered(`${nameOf(link.to)}:${link.id}.${lane}>${exit.id}`, () => throughJunction(lanePoint(link, link.path.length - link.to.reach, lane), exit, laneInto(link, lane, exit)));
 
 const near = (a: readonly Point[], b: readonly Point[]) => a.some((p) => b.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < NARROW));
 
@@ -110,35 +113,38 @@ function exitFor(arrival: Arrival, signal: number) {
 export function approachOn(link: Link, car: CarState, signal: number, distance: number): Approach | null {
   const way = exitFor(link.arrival, signal);
   if (!way) return null;
+  const lane = laneAt(link, link.path.project(car).right);
   return {
-    arrival: link.arrival, ...way, way: wayThrough(link, way.exit), distance,
+    arrival: link.arrival, ...way, lane, into: laneInto(link, lane, way.exit), way: wayThrough(link, way.exit, lane), distance,
     speed: Math.max(0, car.speed), length: CAR.length, entered: distance <= 0,
   };
 }
 
 /** A car inside a junction may already look into another direction than the one from which it came. */
 function approachInside(node: Node, car: CarState, signal: number): Approach | null {
-  let best: { arrival: Arrival; start: Pose; key: string; change: number } | null = null;
-  for (const arm of node.arms) {
-    const { in: link } = arm;
+  let best: { arrival: Arrival; start: Pose; key: string; lane: LaneNumber; change: number } | null = null;
+  for (const { in: link } of node.arms) {
     const arriving = Math.abs(angleBetween(link.arrival.heading, car.heading));
-    if (!best || arriving < best.change - 1e-6)
-      best = { arrival: link.arrival, start: lanePoint(link, link.path.length - node.reach), key: `in${link.id}`, change: arriving };
+    if (best && arriving >= best.change - 1e-6) continue;
+    const lane = laneAt(link, link.path.project(car).right);
+    best = { arrival: link.arrival, start: lanePoint(link, link.path.length - node.reach, lane), key: `in${link.id}.${lane}`, lane, change: arriving };
   }
-  for (const arm of node.arms) {
-    const leaving = Math.abs(angleBetween(arm.heading, car.heading));
+  for (const { heading, out, in: link } of node.arms) {
+    const leaving = Math.abs(angleBetween(heading, car.heading));
     if (leaving >= best!.change - 1e-6) continue;
     // As if there were a road opposite of this one
-    const [dx, dz] = [Math.sin(arm.heading), -Math.cos(arm.heading)];
-    const { lane } = arm.out;
-    const start = { x: node.x - dx * node.reach - dz * lane, z: node.z - dz * node.reach + dx * lane, heading: arm.heading };
-    best = { arrival: { ...arm.in.arrival, heading: arm.heading }, start, key: `out${arm.out.id}`, change: leaving };
+    const [dx, dz] = [Math.sin(heading), -Math.cos(heading)];
+    const lane = laneAt(out, out.path.project(car).right);
+    const right = out.lanes[lane];
+    const start = { x: node.x - dx * node.reach - dz * right, z: node.z - dz * node.reach + dx * right, heading };
+    best = { arrival: { ...link.arrival, heading }, start, key: `out${out.id}.${lane}`, lane, change: leaving };
   }
-  const { arrival, start, key } = best!;
+  const { arrival, start, key, lane } = best!;
   const way = exitFor(arrival, signal);
   if (!way) return null;
+  const into = way.turn === 'right' ? 0 : way.turn === 'left' ? way.exit.lanes.length - 1 : Math.min(lane, way.exit.lanes.length - 1);
   return {
-    arrival, ...way, way: remembered(`${nameOf(node)}:${key}>${way.exit.id}`, () => throughJunction(start, way.exit)), distance: 0,
+    arrival, ...way, lane, into, way: remembered(`${nameOf(node)}:${key}>${way.exit.id}`, () => throughJunction(start, way.exit, into)), distance: 0,
     speed: Math.max(0, car.speed), length: CAR.length, entered: true,
   };
 }

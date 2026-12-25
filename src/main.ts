@@ -3,12 +3,13 @@ import './styles/panels.css';
 import './styles/hud.css';
 import { Game } from './app/Game';
 import { $ } from './app/dom';
-import { loadSettings } from './app/settings';
-import { loadTown } from './app/towns';
+import { fillPlaces, loadSettings } from './app/settings';
+import { loadDistricts, loadTown } from './app/towns';
 
 async function start() {
   // The picture part is large; the page shows its first text without waiting for it.
-  const [{ View }, town] = await Promise.all([import('./render/View'), loadTown(loadSettings().place)]);
+  const [{ View }, town, districts] = await Promise.all([import('./render/View'), loadTown(loadSettings().place), loadDistricts()]);
+  fillPlaces(districts);
   // With ?webgl in the address, the older technique can be tested in a new browser.
   const forceWebGL = new URLSearchParams(location.search).has('webgl');
   const view = await View.create($<HTMLCanvasElement>('view'), forceWebGL, town);

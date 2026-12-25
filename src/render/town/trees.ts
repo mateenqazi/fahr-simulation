@@ -2,13 +2,15 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float, positionLocal, positionWorld, sin, texture, uv, vec3, vertexColor } from 'three/tsl';
 import { seeded } from '../../core/random';
-import { HALF_ROAD, type Town } from '../../core/town';
+import { isInside, type Land } from '../../core/town';
 import { LIVE } from '../conditions';
-import { inSquares, painted } from '../geometry';
+import { instanced, painted } from '../geometry';
 import { canvasTexture } from '../materials';
+import { once, onceShape } from '../once';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
 import { eachApproach, hasRoom, isTight } from './approaches';
+import type { Part } from './part';
 
 interface Species {
   height: number;
@@ -149,35 +151,63 @@ function leafMaterial(kind: Species['leaf']) {
   return material;
 }
 
-export function addTrees(scene: THREE.Scene, town: Town) {
-  const random = seeded(21);
+/** Metres between the trees in a forest and in a park, and how far from a street somebody can see them */
+const WOODS = { forest: 9, park: 17 };
+const SEEN_FROM_ROAD = 75;
+
+/** Places for trees in the forests and parks of a square */
+function woods({ town, land, seed }: Part, x0: number, z0: number, size: number) {
+  const random = seeded(500 + seed);
+  const found: { x: number; z: number }[] = [];
+  for (const { kind, rings } of land as Land[]) {
+    if (kind === 'water') continue;
+    const step = WOODS[kind];
+    const [border, ...islands] = rings;
+    const [xs, zs] = [border.map((p) => p.x), border.map((p) => p.z)];
+    const [left, right] = [Math.max(x0, Math.min(...xs)), Math.min(x0 + size, Math.max(...xs))];
+    const [top, bottom] = [Math.max(z0, Math.min(...zs)), Math.min(z0 + size, Math.max(...zs))];
+    for (let x = left; x < right; x += step)
+      for (let z = top; z < bottom; z += step) {
+        const p = { x: x + random() * step, z: z + random() * step };
+        if (!isInside(p, border) || islands.some((r) => isInside(p, r))) continue;
+        const { far, road } = town.network.locate(p);
+        if (far > road.half + 4.5 && far < SEEN_FROM_ROAD && !isTight(town, { ...p, heading: 0 }, 2)) found.push(p);
+      }
+  }
+  return found;
+}
+
+export function addTrees(scene: THREE.Object3D, part: Part) {
+  const { town } = part;
+  const random = seeded(21 + part.seed);
   const places: THREE.Matrix4[][] = SPECIES.flatMap(() => Array.from({ length: SHAPES_EACH }, () => []));
-  eachApproach(town, (link, at) => {
+  eachApproach(part, (link, at) => {
     // One street has one kind of tree.
     const quarter = Math.round(link.arrival.heading / (Math.PI / 2)) + 4;
     const species = (link.to.style + (quarter % 4)) % SPECIES.length;
     for (const along of [-30, -46, -62]) {
       if (!hasRoom(link, 5 - along) || random() < 0.3) continue;
       const size = 0.72 + random() * 0.24;
-      const p = at(along + random() * 4, HALF_ROAD + 1.6);
+      const p = at(along + random() * 4, link.road.half + 1.6);
       if (isTight(town, p, 1.9)) continue;
       places[species * SHAPES_EACH + Math.floor(random() * SHAPES_EACH)].push(
         new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(p.x, 0.1, p.z),
       );
     }
   });
-  for (const { x, z } of town.trees) {
+  const { squares } = town;
+  const corner = part.square;
+  for (const { x, z } of [...part.trees, ...(squares && corner ? woods(part, corner.x, corner.z, squares.size) : [])]) {
     const size = 0.85 + random() * 0.55;
     places[Math.floor(random() * places.length)].push(new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(x, 0.1, z));
   }
-  const wood = wallMaterial(surface('bark'), { bumps: 1.4 });
+  const wood = once('bark', () => wallMaterial(surface('bark'), { bumps: 1.4 }));
   SPECIES.forEach((s, n) => {
-    const leaf = leafMaterial(s.leaf);
+    const leaf = once(`leaf ${n}`, () => leafMaterial(s.leaf));
     for (let shape = 0; shape < SHAPES_EACH; shape++) {
+      const tree = once(`tree ${n} ${shape}`, () => growTree(s, n * 10 + shape + 1));
       const list = places[n * SHAPES_EACH + shape];
-      if (!list.length) continue;
-      const tree = growTree(s, n * 10 + shape + 1);
-      scene.add(...inSquares(tree.wood, wood, list), ...inSquares(tree.leaves, leaf, list));
+      scene.add(instanced(onceShape(`wood ${n} ${shape}`, () => tree.wood), wood, list), instanced(onceShape(`leaves ${n} ${shape}`, () => tree.leaves), leaf, list));
     }
   });
 }

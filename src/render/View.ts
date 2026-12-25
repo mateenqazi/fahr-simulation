@@ -15,7 +15,7 @@ import { buildPedestrians } from './people';
 import { QualityControl, type QualityChoice } from './quality';
 import { addRain } from './rain';
 import { Sky } from './sky';
-import { addTown } from './town';
+import { addTown, type TownView } from './town';
 import { addParkedCars } from './town/parkedCars';
 import { buildTraffic } from './traffic';
 import { ViewCamera, type Eyes } from './ViewCamera';
@@ -32,7 +32,7 @@ export class View {
   readonly quality = new QualityControl();
   private readonly scene = new THREE.Scene();
   private readonly sky = new Sky(this.scene);
-  private readonly moveTown: ReturnType<typeof addTown>;
+  private readonly streets: TownView;
   private readonly showParked: ReturnType<typeof addParkedCars>;
   private readonly rain: ReturnType<typeof addRain>;
   private readonly player: ReturnType<typeof buildPlayerCar>;
@@ -47,8 +47,8 @@ export class View {
   private last = 0;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
-    this.moveTown = addTown(this.scene, town);
-    this.showParked = addParkedCars(this.scene, town.parked, cars);
+    this.streets = addTown(this.scene, town);
+    this.showParked = addParkedCars(this.scene, town, cars);
     this.rain = addRain(this.scene);
     this.player = buildPlayerCar(cars.hatchback);
     this.showTraffic = buildTraffic(this.scene, cars);
@@ -94,7 +94,8 @@ export class View {
     this.showTraffic(others.cars, 0, 0);
     this.people.update(others.people, 0, null);
     this.people.showAll();
-    this.moveTown(0, car.x, car.z);
+    this.streets.update(0, car.x, car.z);
+    this.streets.finish();
     this.showParked(car.x, car.z);
     this.sky.follow(car.x, car.z);
 
@@ -154,7 +155,7 @@ export class View {
 
   /** The town from above, without the car of the player. */
   drawMenu(dt: number, seconds: number, others: Others) {
-    this.camera.circleTown(seconds, this.town.middle, this.town.size);
+    this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size);
     this.player.group.visible = this.player.mirrorView.group.visible = false;
     this.draw(dt, seconds, others, false);
   }
@@ -172,7 +173,7 @@ export class View {
     const { level } = this.quality;
     this.showTraffic(others.cars, time, dt);
     this.people.update(others.people, dt, camera.position);
-    this.moveTown(time, camera.position.x, camera.position.z);
+    this.streets.update(time, camera.position.x, camera.position.z);
     this.showParked(camera.position.x, camera.position.z);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera.position.x, camera.position.z);

@@ -26,7 +26,7 @@ export function glassMaterial() {
 }
 
 /** All houses. Equal parts are drawn together, so that the picture stays fast. */
-export function addHouses(scene: THREE.Scene, town: Town) {
+export function addHouses(scene: THREE.Object3D, town: Town) {
   if (!town.buildings.length) return;
   const parts = { plaster: [], brick: [], trim: [], roof: [], extra: [] } as Record<string, THREE.BufferGeometry[]>;
   const places = { window: [], shutter: [], balcony: [], door: [], frame: [] } as Record<string, THREE.Matrix4[]>;

@@ -1,5 +1,5 @@
 import { CAR_MODELS, type CarModel, type ModelSize, type Vehicle } from '../car';
-import { angleBetween, curve, lanePath, Path, turnBetween, type Link, type Network, type Pose, type Turn } from '../town';
+import { angleBetween, curve, exitsByLane, laneInto, lanePath, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
 import type { Permission } from './enter';
 import { obstacleAhead } from './gap';
 import { wayThrough, type Approach } from './priority';
@@ -42,15 +42,16 @@ export class TrafficCar implements Vehicle {
   /** The road after the junction; chooseTurn sets it. */
   private next!: Path;
   private exit!: Link;
+  private into: LaneNumber = 0;
 
   /** The car starts `s` metres after the last junction before the end of `link`. */
   constructor(
     readonly model: CarModel, private readonly network: Network,
     private link: Link, private s: number,
-    private care: number, private random: () => number, private grip = 1,
+    private care: number, private random: () => number, private grip = 1, private lane: LaneNumber = 0,
   ) {
     this.size = CAR_MODELS[model];
-    this.road = lanePath(link);
+    this.road = lanePath(link, lane);
     this.way = this.chooseTurn();
     this.place();
   }
@@ -58,7 +59,7 @@ export class TrafficCar implements Vehicle {
   get approach(): Approach {
     const rest = this.road.length - this.s - this.size.length / 2;
     return {
-      arrival: this.link.arrival, exit: this.exit, turn: this.turn, way: wayThrough(this.link, this.exit),
+      arrival: this.link.arrival, exit: this.exit, turn: this.turn, lane: this.lane, into: this.into, way: wayThrough(this.link, this.exit, this.lane),
       distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, length: this.size.length,
       entered: this.inCurve || this.going,
     };
@@ -159,7 +160,8 @@ export class TrafficCar implements Vehicle {
     if (this.going && (!decide || (notGreen && canStop))) this.going = false;
     if (this.going) return Infinity;
     if (decide && !mustStop) {
-      const permission = rule === 'bend' ? 'go' : ask();
+      // In a bend nobody crosses, but two lanes may end in one.
+      const permission = rule === 'bend' && this.link.lanes.length <= this.exit.lanes.length ? 'go' : ask();
       if (permission === 'closed') this.waited = 0;
       if (permission === 'go') {
         this.going = true;
@@ -192,7 +194,8 @@ export class TrafficCar implements Vehicle {
       this.s -= this.way.length;
       this.link = this.exit;
       this.inCurve = this.going = this.stopped = false;
-      this.road = lanePath(this.link);
+      this.lane = this.into;
+      this.road = lanePath(this.link, this.lane);
       this.way = this.chooseTurn();
     }
   }
@@ -203,12 +206,11 @@ export class TrafficCar implements Vehicle {
 
   private chooseTurn() {
     const { link } = this;
-    const open = link.to.arms.filter((arm) => arm.out.road !== link.road && !arm.out.closed);
-    const arm = open[Math.floor(this.random() * open.length)];
-    const turn = turnBetween(link.arrival.heading, arm.heading);
-    this.exit = arm.out;
-    this.turn = turn === 'back' ? 'left' : turn;
-    this.next = lanePath(arm.out);
-    return new Path(curve(link, arm.out));
+    const open = exitsByLane(link)[this.lane];
+    this.exit = open[Math.floor(this.random() * open.length)];
+    this.turn = turnInto(link, this.exit);
+    this.into = laneInto(link, this.lane, this.exit);
+    this.next = lanePath(this.exit, this.into);
+    return new Path(curve(link, this.exit, this.lane));
   }
 }
