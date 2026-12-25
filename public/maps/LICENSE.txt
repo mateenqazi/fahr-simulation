@@ -12,8 +12,8 @@ roads and junctions, derives driving directions and starting positions, and
 divides buildings and trees into map squares. These changes are part of the
 database distributed under the same license.
 
-The data consists of districts.json, land.json, streets.json and one JSON
-file for every key in the squares array of streets.json. Each square's file
+The data consists of districts.json, land.json, places.json, streets.json and
+one JSON file for every key in the squares array of streets.json. Each square's file
 name is its key followed by .json.
 
 The website also offers frankfurt.json.gz in the maps directory. Decompress

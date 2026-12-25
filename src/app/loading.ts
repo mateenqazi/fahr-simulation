@@ -29,8 +29,8 @@ const drawn = () => new Promise<void>((done) => {
   requestAnimationFrame(() => setTimeout(done));
 });
 
-export function openLoading({ place, daytime }: Pick<Settings, 'place' | 'daytime'>) {
-  $('loadingPlace').textContent = place === PRACTICE ? 'Practice town' : `Frankfurt ${place}`;
+export function openLoading({ place, street, daytime }: Pick<Settings, 'place' | 'street' | 'daytime'>) {
+  $('loadingPlace').textContent = place === PRACTICE ? 'Practice town' : `Frankfurt ${street || place}`;
   $('loading').dataset.daytime = daytime;
   void showStep('map');
 }

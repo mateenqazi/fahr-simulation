@@ -7,7 +7,7 @@ import {loadTown} from './src/app/towns'
 import {addTown} from './src/render/town'
 import {Sky} from './src/render/sky'
 const town=await loadTown('Westend-Süd'), scene=new T.Scene(), sky=new Sky(scene);
-const renderer=new T.WebGPURenderer({canvas:document.querySelector('canvas'),antialias:true,forceWebGL:location.search.includes('webgl')})
+const renderer=new T.WebGPURenderer({canvas:document.querySelector('canvas'),antialias:true,reversedDepthBuffer:true,forceWebGL:location.search.includes('webgl')})
 await renderer.init()
 renderer.setSize(innerWidth,innerHeight)
 renderer.toneMapping=T.ACESFilmicToneMapping
@@ -20,7 +20,7 @@ async function draw(name,eye,target,daytime='day',weather='clear') {
   cam.position.set(...eye);cam.lookAt(...target);
   await town.loadAround(cam.position,720)
   view.update(0,eye[0],eye[2]);view.finish();view.update(0,eye[0],eye[2])
-  sky.show({daytime,weather});sky.follow(eye[1]>40 ? x : eye[0],eye[1]>40 ? z : eye[2],eye[1]>40);renderer.toneMappingExposure=sky.look.exposure;
+  sky.show({daytime,weather});sky.follow(cam,eye[1]>40 ? {x,z} : null);renderer.toneMappingExposure=sky.look.exposure;
   await renderer.compileAsync(scene,cam);renderer.render(scene,cam)
   document.querySelector('span').textContent=name+' '+renderer.info.render.drawCalls+' draws';
 }

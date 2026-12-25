@@ -271,6 +271,7 @@ export class Network {
     return this.nodeGrid.near(p, radius);
   }
 
+  /** The junction whose edge is nearest. A large junction may begin closer to the middle of the one before than to its own. */
   nearestNode(p: Point) {
     // All nodes in this distance are in the squares that are asked; without one, ask all.
     for (const radius of [100, 400]) {
@@ -362,7 +363,7 @@ function nearestOf(nodes: Iterable<Node>, p: Point) {
   let best: Node | null = null;
   let far = Infinity;
   for (const n of nodes) {
-    const d = (n.x - p.x) ** 2 + (n.z - p.z) ** 2;
+    const d = Math.hypot(n.x - p.x, n.z - p.z) - n.reach;
     if (d < far || (d === far && n.id < best!.id)) [best, far] = [n, d];
   }
   return best;

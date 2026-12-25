@@ -1,8 +1,9 @@
 import { districtName, FIRST_PLACE } from './districtNames';
-import type { Architecture, Block, Tower } from './buildings';
+import { isInside, type Architecture, type Block, type Tower } from './buildings';
 import type { Point } from './geometry';
 import { Network, type NodeDefinition, type RoadDefinition } from './network';
-import { Town, type Land, type Square } from './Town';
+import { startIn } from './streetStart';
+import { Town, type Land, type Landmark, type Square } from './Town';
 
 /** The files that tools/importCity.mjs writes */
 export interface CityFiles {
@@ -19,6 +20,8 @@ export interface CityFiles {
   };
   /** Kind, border and islands; x and z one after the other, in metres */
   land: [string, ...number[][]][];
+  /** Kind, name, x and z of places that people know, and 1 for a historic building */
+  places?: [string, string, number, number, number?][];
   square(key: string): Promise<{ blocks: [string, number, number, ...number[]][]; trees: number[] }>;
 }
 
@@ -27,19 +30,21 @@ const LANDS: Record<string, Land['kind']> = { w: 'water', f: 'forest', p: 'park'
 const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
-/** A real city. Its streets are there at once; the houses load around the driver. */
-export function createCity({ streets, land, square }: CityFiles, district: string) {
+/** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, or in a `street`. */
+export function createCity({ streets, land, places = [], square }: CityFiles, district: string, street = '') {
   const network = new Network(streets.junctions, streets.roads, streets.restrictions);
   const known = new Set(streets.squares);
   const name = districtName(district);
   const begin = streets.districts.find((d) => d.name === name) ?? streets.districts.find((d) => d.name === FIRST_PLACE) ?? streets.districts[0];
+  const historic = places.filter((p) => p[4] || p[0] === 'church').map(([, , x, z]) => ({ x, z }));
+  const inStreet = street ? startIn(network, street, network.nodes[begin.from], streets.crossings) : null;
   return new Town({
-    name: `Frankfurt ${begin.name}`,
+    name: `Frankfurt ${inStreet ? street : begin.name}`,
     credit: '© OpenStreetMap contributors',
     network,
     buildings: [],
     crossings: streets.crossings,
-    start: begin,
+    start: inStreet ?? begin,
     squares: {
       size: streets.square,
       skyline: streets.skyline?.map(([crown, height, style, ...outline]) => ({ crown, height, style, outline: pairs(outline, 10) })),
@@ -47,14 +52,18 @@ export function createCity({ streets, land, square }: CityFiles, district: strin
       load: async (key): Promise<Pick<Square, 'blocks' | 'trees'>> => {
         const { blocks, trees } = await square(key);
         return {
-          blocks: blocks.map(([kind, height, style, ...outline], i) => ({
-            kind: KINDS[kind], height, style, outline: pairs(outline, 10), ...streets.architecture?.[key]?.[i],
-          })),
+          blocks: blocks.map(([kind, height, style, ...outline], i) => {
+            const block: Block = { kind: KINDS[kind], height, style, outline: pairs(outline, 10), ...streets.architecture?.[key]?.[i] };
+            // Churches and historic buildings are neither offices nor flats.
+            if (block.kind !== 'shed' && !block.tower && (block.total ?? height) >= 9 && historic.some((p) => isInside(p, block.outline))) Object.assign(block, { kind: 'old', grand: true });
+            return block;
+          }),
           trees: pairs(trees, 10),
         };
       },
     },
     land: land.map(([kind, ...rings]) => ({ kind: LANDS[kind], rings: rings.map((r) => pairs(r, 1)) })),
+    landmarks: places.map(([kind, name, x, z]) => ({ kind: kind as Landmark['kind'], name, x, z })),
     hasParkedCars: true,
     cars: 26,
   });

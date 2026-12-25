@@ -15,19 +15,20 @@ export interface Side {
 
 /** Metres between two windows, and height of a floor */
 const BAY = { old: 2.55, modern: 3, shed: 99 };
+const GRAND_BAY = 4.6;
 export const FLOORS = { old: 3.3, modern: 3.4, shed: 9 };
 /** A front looks to a road that is not farther away than this. */
 const NEAR_ROAD = 24;
 
 export function sidesOf(block: Block, town: Town): Side[] {
-  const { outline, kind } = block;
+  const { outline, kind, grand } = block;
   const sides = outline.map((from, k): Side => {
     const to = outline[(k + 1) % outline.length];
     const width = Math.hypot(to.x - from.x, to.z - from.z);
     const along = { x: (to.x - from.x) / (width || 1), z: (to.z - from.z) / (width || 1) };
     // The corners go with the clock, so the house is on the right.
     const out = { x: along.z, z: -along.x };
-    const count = width < 1.9 ? 0 : Math.max(1, Math.floor((width - 0.6) / BAY[kind]));
+    const count = width < 1.9 ? 0 : Math.max(1, Math.floor((width - 0.6) / (grand ? GRAND_BAY : BAY[kind])));
     const bays = Array.from({ length: kind === 'shed' ? 0 : count }, (_, n) => ((n + 0.5) / count) * width)
       .filter((s) => !town.hitsBuilding({ x: from.x + along.x * s + out.x * 1.3, z: from.z + along.z * s + out.z * 1.3 }));
     return { from, to, along, out, width, bays, isFront: false };

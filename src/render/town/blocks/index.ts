@@ -22,6 +22,10 @@ const FINE = 70;
 /** Light plaster and sandstone, as on the old houses in the Westend; stone and metal for offices */
 const PLASTER = ['#efe6d4', '#e9dcc0', '#f4f0e6', '#ddd3c0', '#e6d3b3', '#d9d6ce', '#ead9c8', '#d8c7ab', '#e8cfa9', '#f0e9dc', '#cfd3d0', '#e2c4ac'];
 const STONE = ['#c3c6c6', '#99a1a6', '#d6d3cb', '#7d858a', '#c9bda8', '#b5aca0', '#dfe0dd'];
+/** Metres of a storey in a monument, and how much larger its windows are */
+const GRAND = { floor: 7, wide: 1.75, high: 0.42 };
+/** Sandstone, as on most of them in Frankfurt */
+const SANDSTONE = ['#d9c7a0', '#cfb98f', '#e0d2b4', '#c99f82'];
 const DOORS = ['#4a3020', '#2c4236', '#5b2723', '#2f3a45', '#6a4a2c'];
 
 const pick = <T>(list: readonly T[], n: number) => list[Math.floor(n) % list.length];
@@ -88,15 +92,15 @@ function dormers(square: Square, { style, height }: Block, sides: Side[]) {
   }
 }
 
-function addOpenings(square: Square, { height, kind, style, shop, tower }: Block, sides: Side[]) {
-  const floors = Math.max(1, Math.round((height - 0.35) / FLOORS[kind]));
+function addOpenings(square: Square, { height, kind, style, shop, tower, grand }: Block, sides: Side[]) {
+  const floors = Math.max(1, Math.round((height - 0.35) / (grand ? GRAND.floor : FLOORS[kind])));
   const storey = (height - 0.25) / floors;
   for (const side of sides) {
     if (!side.bays.length || height < 2.55) continue;
     const bays = side.bays;
     // Keep an entrance beside the shop and never span a gap against a neighbouring building.
     const spacing = bays[1] - bays[0];
-    const retail = !tower && side.isFront && height >= 4 && storey >= 2.95 && bays.length >= 3 &&
+    const retail = !tower && !grand && side.isFront && height >= 4 && storey >= 2.95 && bays.length >= 3 &&
       spacing >= 2.4 && spacing <= 3.7 && (shop || (style % 7 === 0 && floors >= 3));
     const doorAt = side.isFront ? bays[retail ? 2 : style % bays.length] : -1;
     if (retail) square.shops.add(style, onSide(side, (bays[0] + bays[1]) / 2, 0.11, 0.04, (2 * spacing - 0.5) / 5, Math.min(1, storey / 3.7)));
@@ -108,9 +112,9 @@ function addOpenings(square: Square, { height, kind, style, shop, tower }: Block
           square.panes.push(onSide(side, s, y, 0.05, Math.min(2.64, side.width * 0.88) / WINDOW.w, Math.min(1.55, storey * 0.45)));
           continue;
         }
-        const place = onSide(side, s, y, 0.045, 1, Math.min(1.16, storey * 0.37));
+        const place = grand ? onSide(side, s, y, 0.045, GRAND.wide, storey * GRAND.high) : onSide(side, s, y, 0.045, 1, Math.min(1.16, storey * 0.37));
         square.windows.push(place);
-        if (!side.isFront) continue;
+        if (grand || !side.isFront) continue;
         if (floor > 0 && floor < 6 && style % 3 === 0 && s === bays[bays.length >> 1] && side.width > 5)
           square.balconies.push(onSide(side, s, y - 0.98));
         else if (style % 5 === 1 && floors <= 5 && s > 1.25 && side.width - s > 1.25) {
@@ -217,9 +221,9 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
       continue;
     }
     const plan = roofPlan(block);
-    const brick = block.brick || (!block.wallColor && block.kind === 'old' && block.style % 11 === 0);
+    const brick = block.brick || (!block.grand && !block.wallColor && block.kind === 'old' && block.style % 11 === 0);
     const building = { ...block, height: plan.eaves, brick };
-    const base = brick ? '#fff4e8' : block.kind === 'modern' ? pick(STONE, block.style) : block.kind === 'shed' ? '#c9c5bc' : pick(PLASTER, block.style);
+    const base = block.grand ? pick(SANDSTONE, block.style) : brick ? '#fff4e8' : block.kind === 'modern' ? pick(STONE, block.style) : block.kind === 'shed' ? '#c9c5bc' : pick(PLASTER, block.style);
     const tint = pigment(block.wallColor, base);
     addWalls(square, building, sides, tint);
     if (drawRoof(tiles, square.shell, block, plan, tint)) dormers(square, building, sides);

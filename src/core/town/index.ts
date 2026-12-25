@@ -8,4 +8,5 @@ export * from './crossings';
 export * from './outlines';
 export * from './Town';
 export * from './city';
+export { findStreet, streetNames } from './streetStart';
 export * from './practiceTown';
