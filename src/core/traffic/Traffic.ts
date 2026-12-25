@@ -68,10 +68,11 @@ export class Traffic {
       this.untilLook = LOOK_EVERY;
       this.stayAround(player?.car ?? this.town.start);
     }
+    const person: Vehicle | null = player && { ...player.car, signal: player.signal };
     const playerApproach = player && approachOf(player.car, player.signal, this.town.network);
     for (const car of this.cars) {
       const others = this.cars.filter((c) => c !== car);
-      const vehicles: Vehicle[] = player ? [...others, player.car] : others;
+      const vehicles: Vehicle[] = person ? [...others, person] : others;
       const ask = () => {
         const approaches: Approach[] = others.map((c) => c.approach);
         if (playerApproach) approaches.push(playerApproach);

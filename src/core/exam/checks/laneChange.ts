@@ -1,5 +1,6 @@
-import { CAR, sizeOf, type CarState, type Vehicle } from '../../car';
+import type { CarState, Vehicle } from '../../car';
 import { angleBetween, laneAt, type LaneNumber, type Link, type Network } from '../../town';
+import { laneIsFree } from '../../traffic';
 import type { ReportFault } from '../faults';
 import type { Driver, Side } from '../types';
 
@@ -11,8 +12,6 @@ const SPARE = 1.5;
 const CLEARLY = 0.5;
 /** So close to the line between two lanes, a car needs both. */
 const ON_LINE = 0.8;
-/** Metres between two cars in the same lane that nobody may cut off */
-const LEAST_GAP = 3;
 
 /** The lane on whose road a car drives, or null in a junction and across the road */
 export function laneOf(car: Vehicle, network: Network): { link: Link; along: number; right: number; lane: LaneNumber } | null {
@@ -20,21 +19,6 @@ export function laneOf(car: Vehicle, network: Network): { link: Link; along: num
   const { link, along, right } = network.linkOf(car, car.heading);
   if (link.closed || Math.cos(angleBetween(link.path.pose(along).heading, car.heading)) < 0.8) return null;
   return { link, along, right, lane: laneAt(link, right) };
-}
-
-/** Can a car change into this lane, without making others brake hard? With `spare`, a careful driver asks for more room. */
-export function laneIsFree(car: Vehicle, link: Link, lane: LaneNumber, others: readonly Vehicle[], spare = 0) {
-  const me = link.path.project(car).along;
-  return others.every((o) => {
-    if (Math.abs(o.x - car.x) > 90 || Math.abs(o.z - car.z) > 90) return true;
-    const there = link.path.project(o);
-    if (there.along < 0 || there.along > link.path.length || laneAt(link, there.right) !== lane || there.far > link.road.half) return true;
-    if (Math.cos(angleBetween(link.path.pose(there.along).heading, o.heading)) < 0.5) return true;
-    const gap = Math.abs(there.along - me) - (sizeOf(o).length + CAR.length) / 2;
-    // The one behind must have time, whoever that is.
-    const closer = there.along < me ? o.speed - car.speed : car.speed - o.speed;
-    return gap > LEAST_GAP + spare + Math.max(0, closer) * (1.2 + spare * 0.15);
-  });
 }
 
 /** Watches how a driver changes between the lanes of a large street. */

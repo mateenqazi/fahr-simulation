@@ -1,8 +1,10 @@
 import { CAR_MODELS, type CarModel, type ModelSize, type Vehicle } from '../car';
-import { angleBetween, curve, exitsByLane, laneInto, lanePath, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
+import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
 import type { Permission } from './enter';
-import { obstacleAhead } from './gap';
+import { obstacleAhead, type Obstacle } from './gap';
+import { laneIsFree, neighboursIn } from './laneGap';
 import { wayThrough, type Approach } from './priority';
+import { Shift } from './Shift';
 
 const COMFORT = 2.5;
 /** For a light that changes, a car brakes harder than usual. */
@@ -17,6 +19,39 @@ const STANDING_GAP = 2;
 const FOLLOW_SECONDS = 1.3;
 /** How fast a driver turns the front wheels, in radians per second */
 const STEER_SPEED = 0.7;
+
+/** Changing the lane on large streets */
+const CHANGE = {
+  /** Seconds of signalling before the car moves to the side, and after which it gives up */
+  signal: 2, patience: 9,
+  /** Seconds between two changes of the same car, and between two thoughts about it */
+  pause: 8, think: 0.4,
+  /** The change ends at least so many metres before the junction. */
+  before: 22,
+  /** On shorter roads, a car stays in its lane. */
+  road: 90,
+  /** So close to the junction in metres, a car does not leave the lane that it needs. */
+  settled: 180,
+  /** Metres that a car needs to drive around another one that stands */
+  around: 13,
+  /** Who stands farther than this before the junction, with nobody in front, does not wait for a light. */
+  queue: 40,
+  /** In bends with a smaller radius, nobody changes the lane. */
+  radius: 80,
+};
+/** Making room for a person who signals into the lane of this car */
+const LET_IN = {
+  /** Only drivers with less haste do it; see `care`. */
+  calm: 0.91,
+  /** Seconds until a driver has seen the signal, and after which nobody waits any longer */
+  notice: 0.7, patience: 9,
+  /** Metres up to which a signal matters */
+  near: 55,
+  /** So much slower than the other car in m/s, and how softly the car brakes for it in m/s² */
+  slower: 3, brake: 2,
+};
+/** Metres for a change at this speed */
+const wayAside = (speed: number) => Math.min(56, 18 + speed * 2.7);
 
 /** The speed from which a car can come down to `speed` within `distance` metres. */
 const before = (distance: number, speed = 0) => Math.sqrt(speed * speed + 2 * COMFORT * Math.max(0, distance));
@@ -44,6 +79,20 @@ export class TrafficCar implements Vehicle {
   private exit!: Link;
   private into: LaneNumber = 0;
 
+  /** Where the driver wants to go, if the car is not in the right lane for it, and the metres before the junction at which it changes */
+  private wish: { exit: Link; from: number } | null = null;
+  /** The lane for which the car already signals */
+  private plan: { lane: LaneNumber; side: -1 | 1; time: number } | null = null;
+  /** The movement into the lane of `road` */
+  private shift: Shift | null = null;
+  private front: Obstacle | null = null;
+  /** Somebody stands in the way, not only in a queue. */
+  private isBlocked = false;
+  private untilThink = 0;
+  /** Seconds since a person has begun to signal into this lane, and seconds of making room */
+  private asked = 0;
+  private waitedFor = 0;
+
   /** The car starts `s` metres after the last junction before the end of `link`. */
   constructor(
     readonly model: CarModel, private readonly network: Network,
@@ -53,6 +102,7 @@ export class TrafficCar implements Vehicle {
     this.size = CAR_MODELS[model];
     this.road = lanePath(link, lane);
     this.way = this.chooseTurn();
+    this.wish = this.chooseWish();
     this.place();
   }
 
@@ -71,6 +121,9 @@ export class TrafficCar implements Vehicle {
 
   /** -1 left, 0 none, 1 right */
   get signal() {
+    const { plan, shift } = this;
+    if (plan) return plan.side;
+    if (shift && shift.share(this.s) < 0.85) return shift.side;
     const show = this.inCurve || this.road.length - this.s < 35;
     if (!show || this.link.arrival.control === 'bend') return 0;
     return this.turn === 'right' ? 1 : this.turn === 'left' ? -1 : 0;
@@ -96,14 +149,24 @@ export class TrafficCar implements Vehicle {
   readonly ahead = (metres: number): Pose => {
     const s = this.s + metres;
     if (this.inCurve) return s <= this.way.length ? this.way.pose(s) : this.next.pose(s - this.way.length);
-    if (s <= this.road.length) return this.road.pose(s);
+    if (s <= this.road.length) return this.onRoad(s);
     const inWay = s - this.road.length;
     return inWay <= this.way.length ? this.way.pose(inWay) : this.next.pose(inWay - this.way.length);
   };
 
+  /** A place in the lane, or on the way into it */
+  private onRoad(s: number): Pose {
+    if (!this.shift) return this.road.pose(s);
+    const { right, slope } = this.shift.at(s);
+    const { x, z, heading } = this.road.beside(s, right);
+    return { x, z, heading: heading + Math.atan(slope) };
+  }
+
   /** `mustStop` means that the light at the next junction is not green. */
   update(dt: number, others: Vehicle[], ask: () => Permission, toZebra: number, mustStop: boolean) {
-    const wanted = Math.min(this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.trafficSpeed(others), this.zebraSpeed(toZebra));
+    this.front = obstacleAhead(this.ahead, others, this.size);
+    this.changeLane(dt, others, toZebra);
+    const wanted = Math.min(this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.trafficSpeed(), this.zebraSpeed(toZebra), this.letIn(dt, others));
     const change = Math.max(-HARDEST * this.grip * dt, Math.min(2.2 * dt, wanted - this.speed));
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);
@@ -123,10 +186,109 @@ export class TrafficCar implements Vehicle {
     this.steer += Math.max(-most, Math.min(most, Math.atan(bend) - this.steer));
   }
 
-  private roadSpeed() {
+  /** First the signal, then the change, as soon as there is room */
+  private changeLane(dt: number, others: readonly Vehicle[], toZebra: number) {
+    const { link, plan, shift } = this;
+    this.untilThink -= dt;
+    this.isBlocked = !shift && !this.inCurve && link.lanes.length > 1 && this.standsAlone(others);
+    if (shift) {
+      const share = shift.share(this.s);
+      if (share === 1) {
+        this.shift = null;
+        this.untilThink = CHANGE.pause;
+      } else if (share < 0.35 && shift.isNew && !laneIsFree(this, link, this.lane, others)) this.moveTo(this.lane + shift.side, false);
+      return;
+    }
+    if (link.lanes.length < 2 || this.inCurve || this.going) {
+      this.plan = null;
+      return;
+    }
+    if (!plan) {
+      if (this.untilThink > 0) return;
+      this.untilThink = CHANGE.think;
+      const lane = this.otherLane(others);
+      if (lane !== null && this.hasWayAside(CHANGE.signal) && toZebra === Infinity) this.plan = { lane, side: lane < this.lane ? 1 : -1, time: 0 };
+      return;
+    }
+    plan.time += dt;
+    if (plan.time > CHANGE.patience || !this.hasWayAside(0)) {
+      this.plan = null;
+      this.untilThink = CHANGE.pause / 2;
+    } else if (plan.time > CHANGE.signal && toZebra === Infinity && this.hasRoom(plan.lane, others) && !this.othersFirst(plan.side, others)) this.moveTo(plan.lane, true);
+  }
+
+  /** The lane into which the driver wants to change: for the next turn, or to pass somebody who is slower */
+  private otherLane(others: readonly Vehicle[]): LaneNumber | null {
+    const { link, lane, front, wish } = this;
+    const rest = this.road.length - this.s;
+    if (wish && rest < wish.from) return lanesFor(link, wish.exit).find((l) => l !== lane) ?? null;
+    if (!front || front.speed > this.freeSpeed() * 0.8 || front.gap > 12 + this.speed * 2) return null;
+    // Who stands close behind another car cannot drive around it.
+    if (front.speed < 1 && front.gap < CHANGE.around - 1) return null;
+    // The one in front makes room.
+    if (front.vehicle.signal) return null;
+    const other = link.lanes.length - 1 - lane;
+    if (!this.isBlocked && rest < CHANGE.settled && !exitsByLane(link)[other].includes(this.exit)) return null;
+    const ahead = neighboursIn(this, link, other, others).filter((n) => !n.isBehind).sort((a, b) => a.gap - b.gap)[0];
+    return !ahead || ahead.gap > 60 || ahead.vehicle.speed > front.speed + 2 ? other : null;
+  }
+
+  /** Does the car in front stand there without waiting for anything? */
+  private standsAlone(others: readonly Vehicle[]) {
+    const { front, link, road } = this;
+    if (!front || front.speed > 0.5) return false;
+    const { along } = road.project(front.vehicle);
+    if (along > road.length - CHANGE.queue) return false;
+    return neighboursIn(front.vehicle, link, this.lane, others.filter((o) => o !== front.vehicle)).every((n) => n.isBehind || n.gap > CHANGE.around);
+  }
+
+  /** Is the road long and straight enough for a change that begins in some seconds? */
+  private hasWayAside(seconds: number) {
+    const end = this.s + this.speed * seconds + wayAside(this.speed);
+    if (this.s < this.size.length || end > this.road.length - CHANGE.before) return false;
+    return !this.road.bends.some(({ at, radius }) => at > this.s - 5 && at < end + 5 && radius < CHANGE.radius);
+  }
+
+  /** Is there so much room that nobody has to brake? */
+  private hasRoom(lane: LaneNumber, others: readonly Vehicle[]) {
+    const { front } = this;
+    if (front && front.speed < 3 && front.gap < CHANGE.around - 2) return false;
+    return neighboursIn(this, this.link, lane, others).every(({ vehicle, isBehind, gap, closing }) => {
+      const least = STANDING_GAP + 1 + ((isBehind ? vehicle.speed : this.speed) * FOLLOW_SECONDS) / this.grip + closing * 3;
+      return gap > (!isBehind && vehicle.speed < 3 ? Math.max(least, wayAside(this.speed)) : least);
+    });
+  }
+
+  /** Does another car from the same lane want to go to the same side? The one in front goes first, and a person always. */
+  private othersFirst(side: number, others: readonly Vehicle[]) {
+    const signalling = others.filter((o) => o.signal === side && Math.hypot(o.x - this.x, o.z - this.z) < 35);
+    return neighboursIn(this, this.link, this.lane, signalling).some((n) => !n.isBehind || !(n.vehicle instanceof TrafficCar));
+  }
+
+  /** Goes on in another lane. From now on it is the lane of the car, which is still beside it. */
+  private moveTo(lane: LaneNumber, isNew: boolean) {
+    const { exit, wish, link } = this;
+    const here = this.ahead(0);
+    this.road = lanePath(link, lane);
+    const { along, right } = this.road.project(here);
+    const slope = Math.tan(angleBetween(this.road.pose(along).heading, here.heading));
+    this.shift = new Shift(lane < this.lane ? 1 : -1, along, wayAside(this.speed), right, slope, isNew);
+    this.s = along;
+    this.lane = lane;
+    this.plan = null;
+    const open = exitsByLane(link)[lane];
+    this.way = this.chooseTurn([wish?.exit, exit].find((e) => e && open.includes(e)));
+    // Whoever has left the lane for its turn wants to come back.
+    this.wish = open.includes(wish?.exit ?? exit) ? null : wish ?? { exit, from: CHANGE.settled };
+  }
+
+  private freeSpeed() {
     // On a wet road, people drive a little slower.
-    const free = (this.network.limitAt(this) / 3.6) * this.care * (0.75 + 0.25 * this.grip);
-    const cruise = Math.min(free, this.bendSpeed());
+    return (this.network.limitAt(this) / 3.6) * this.care * (0.75 + 0.25 * this.grip);
+  }
+
+  private roadSpeed() {
+    const cruise = Math.min(this.freeSpeed(), this.bendSpeed(), this.shift?.fastest ?? Infinity);
     const slow = this.turn !== 'straight';
     if (this.inCurve) return slow ? CURVE_SPEED : cruise;
     return slow ? Math.min(cruise, before(this.road.length - this.s, CURVE_SPEED)) : cruise;
@@ -171,11 +333,36 @@ export class TrafficCar implements Vehicle {
     return before(toLine - 0.3);
   }
 
-  private trafficSpeed(others: Vehicle[]) {
-    const obstacle = obstacleAhead(this.ahead, others, this.size);
+  private trafficSpeed() {
+    const obstacle = this.front;
     if (!obstacle) return Infinity;
-    const free = obstacle.gap - STANDING_GAP;
+    // Whoever wants to drive around a standing car keeps more room.
+    const free = obstacle.gap - (this.isBlocked ? CHANGE.around : STANDING_GAP);
     return Math.min(before(free, obstacle.speed), (Math.max(0, free) / FOLLOW_SECONDS) * this.grip);
+  }
+
+  /** The speed at which a gap opens for a person in the other lane who signals and is a little ahead */
+  private letIn(dt: number, others: readonly Vehicle[]) {
+    const { link, lane, front } = this;
+    if (this.care > LET_IN.calm || link.lanes.length < 2 || this.inCurve || this.going || this.shift) return Infinity;
+    const asking = others.filter((o) => !(o instanceof TrafficCar) && !!o.signal);
+    const next = asking.length ? neighboursIn(this, link, link.lanes.length - 1 - lane, asking).find((n) => !n.isBehind && n.gap < LET_IN.near && n.vehicle.signal === (lane ? -1 : 1)) : undefined;
+    if (!next) {
+      this.asked = this.waitedFor = 0;
+      return Infinity;
+    }
+    this.asked += dt;
+    const { gap, closing, vehicle: { speed } } = next;
+    const enough = 7 + speed * 0.5;
+    if (!this.waitedFor) {
+      // Who would have to brake hard, or stands beside the other one, drives past. With a car in between, this one is not meant.
+      const tooLate = gap + this.size.length < closing ** 2 / (2 * LET_IN.brake) || (speed < 1 && gap < enough);
+      if (this.asked < LET_IN.notice || tooLate || (front && front.gap < gap)) return Infinity;
+    }
+    this.waitedFor += dt;
+    if (this.waitedFor > LET_IN.patience) return Infinity;
+    const wanted = gap < enough ? Math.max(0, speed - LET_IN.slower) : before(gap - enough, speed);
+    return Math.max(wanted, this.speed - LET_IN.brake * dt);
   }
 
   private zebraSpeed(distance: number) {
@@ -196,7 +383,10 @@ export class TrafficCar implements Vehicle {
       this.inCurve = this.going = this.stopped = false;
       this.lane = this.into;
       this.road = lanePath(this.link, this.lane);
+      this.shift = this.plan = null;
+      this.untilThink = CHANGE.think;
       this.way = this.chooseTurn();
+      this.wish = this.chooseWish();
     }
   }
 
@@ -204,10 +394,19 @@ export class TrafficCar implements Vehicle {
     Object.assign(this, this.ahead(0));
   }
 
-  private chooseTurn() {
+  /** On a long road with two lanes, the driver may want to go where only the other lane leads. */
+  private chooseWish() {
+    const { link } = this;
+    if (link.lanes.length < 2 || this.road.length < CHANGE.road || link.arrival.control === 'bend') return null;
+    const exits = exitsOf(link);
+    const exit = exits[Math.floor(this.random() * exits.length)];
+    return exitsByLane(link)[this.lane].includes(exit) ? null : { exit, from: 80 + this.random() * 140 };
+  }
+
+  private chooseTurn(wanted?: Link) {
     const { link } = this;
     const open = exitsByLane(link)[this.lane];
-    this.exit = open[Math.floor(this.random() * open.length)];
+    this.exit = wanted ?? open[Math.floor(this.random() * open.length)];
     this.turn = turnInto(link, this.exit);
     this.into = laneInto(link, this.lane, this.exit);
     this.next = lanePath(this.exit, this.into);
