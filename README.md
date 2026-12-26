@@ -139,6 +139,12 @@ The survey script reads the existing district list, queries the state service an
 `data/city/layers/frankfurt-heights.json`. Without that file the importer falls back to OpenStreetMap alone.
 Normal builds and drives need no external map service, API key or survey download. See [data credits](CREDITS.md).
 
+## The front page
+
+The front page has only the important choices: what to drive, place and street, time of day, workday or free day, and weather.
+One line says what traffic to expect. Everything else is under *Settings*; hints, English text and picture can also be
+changed in a pause.
+
 ## Three ways to drive
 
 - **Real test:** as with a real examiner. No hints, no map, no arrows, no counter, no view from outside, and no note when
@@ -173,12 +179,14 @@ the buildings also a board. The names come from OpenStreetMap (`tools/places.mjs
 ## Picture
 
 Drawn with WebGPU, or with WebGL 2 in browsers without it (`?webgl` in the address tests this). In the menu you choose
-the time (day, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
+the time (morning, noon, afternoon, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
 lowers or raises the quality by itself; it raises it only while the car stands. In rain, the tyres hold less:
 braking takes about 60% longer, and ABS works earlier.
 
-While the town is built, a small red car drives through Frankfurt, a traffic light and a bar show the progress,
-and tips explain German traffic rules (`src/app/loading.ts`, `src/styles/loading`).
+While the town is built, a short film of a drive through Frankfurt plays, for day, evening or night. It was recorded in the
+game itself (`public/start`). A small card shows the progress and tips about German traffic rules (`src/app/loading.ts`,
+`src/styles/loading`). Behind the menu, a live film follows a car through the traffic near the start (`src/render/menu`).
+It stands still for people who prefer reduced motion.
 
 ## Not in it yet
 
