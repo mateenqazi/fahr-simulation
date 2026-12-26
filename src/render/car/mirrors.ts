@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import type { MirrorAngle, MirrorName } from '../../core/vehicle/preparation';
 import { roundedShape } from '../geometry';
 import { matt } from '../materials';
 
@@ -90,14 +91,15 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
     camera.position.copy(glass.position);
     // The rear view starts at the back window, clear of the headrests and tailgate.
     if (!side) camera.position.set(0, 1.32, 2.11);
-    camera.rotation.set(side ? -0.098 : -0.043, Math.PI + side * 0.273, 0, 'YXZ');
+    const usual = { pitch: side ? -0.098 : -0.043, yaw: Math.PI + side * 0.273 };
+    camera.rotation.set(usual.pitch, usual.yaw, 0, 'YXZ');
     const normal = eye.clone().sub(glass.position).normalize().add(camera.getWorldDirection(new THREE.Vector3())).normalize();
     glass.lookAt(normal.add(glass.position));
     housing(side, glass, black, paint);
     support(inside, side, glass, black);
     inside.add(glass);
     cameras.add(camera);
-    return { glass, camera, shape, target };
+    return { glass, camera, shape, target, usual };
   });
   let turn = 0;
   return {
@@ -106,6 +108,14 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
       if (mirrors[0].target.width === width) return false;
       for (const m of mirrors) m.target.setSize(width, Math.round(width / m.shape));
       return true;
+    },
+    /** Turns the mirrors away from their best position; without angles, all are right. */
+    turn(angles: Record<MirrorName, MirrorAngle> | null) {
+      (['inside', 'left', 'right'] as const).forEach((name, n) => {
+        const { camera, usual } = mirrors[n];
+        const { yaw, pitch } = angles?.[name] ?? { yaw: 0, pitch: 0 };
+        camera.rotation.set(usual.pitch + pitch * 0.22, usual.yaw - yaw * 0.42, 0, 'YXZ');
+      });
     },
     async prepare(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
       inside.visible = false;

@@ -1,5 +1,6 @@
 import type { Pedals } from '../core/car';
 import type { Side } from '../core/exam';
+import { Wheel } from './wheel';
 
 /** Keys that are held down while driving. `code` is the place on the keyboard, not the letter. */
 const HELD = {
@@ -25,13 +26,19 @@ const PRESSED = {
 } as const;
 export type Action = (typeof PRESSED)[keyof typeof PRESSED];
 
+/** Buttons of a wheel, by their number: paddles for the signals, and the pad for looking around */
+const BUTTONS: Record<number, Action> = { 4: 'signalLeft', 5: 'signalRight', 0: 'handbrake', 1: 'reverse', 2: 'lights', 3: 'wipers', 8: 'repeat', 9: 'camera' };
+const PAD = { mirror: 12, left: 14, right: 15 };
+
 const USED = new Set([...Object.values(HELD).flat(), ...Object.keys(PRESSED)]);
 
 /** Turns keys into pedals, looks and actions. */
 export class Controls {
   private keys = new Set<string>();
+  readonly wheel: Wheel;
 
   constructor(private isDriving: () => boolean, onAction: (action: Action) => void) {
+    this.wheel = new Wheel((button) => this.isDriving() && button in BUTTONS && onAction(BUTTONS[button]));
     addEventListener('keydown', (e) => {
       if (!this.isDriving() || e.metaKey || e.ctrlKey || !USED.has(e.code)) return;
       e.preventDefault();
@@ -48,6 +55,9 @@ export class Controls {
   }
 
   get pedals(): Pedals {
+    const real = this.wheel.pedals;
+    // The space key still brakes in an emergency.
+    if (real) return this.held('hardBrake') ? { ...real, throttle: 0, brake: 1 } : real;
     return {
       throttle: this.held('throttle') ? 1 : 0,
       brake: this.held('hardBrake') ? 1 : this.held('brake') ? 0.5 : 0,
@@ -56,11 +66,12 @@ export class Controls {
   }
 
   get look() {
-    return (Number(this.held('lookRight')) - Number(this.held('lookLeft'))) as Side;
+    const { wheel } = this;
+    return (Number(this.held('lookRight') || wheel.isHeld(PAD.right)) - Number(this.held('lookLeft') || wheel.isHeld(PAD.left))) as Side;
   }
 
   get mirror() {
-    return this.held('mirror');
+    return this.held('mirror') || this.wheel.isHeld(PAD.mirror);
   }
 
   private held(name: keyof typeof HELD) {

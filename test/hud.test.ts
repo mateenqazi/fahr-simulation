@@ -46,7 +46,7 @@ describe('the screen during the test', () => {
     expect(drive.exam.faults.length).toBeGreaterThan(0);
     expect(at('notes').children).toHaveLength(drive.exam.faults.length);
     expect(warn).toHaveBeenCalled();
-    expect(at('progress').textContent).toContain('Junction 1');
+    expect(at('progress').textContent).toBe('In town · 0:06 of 20:00 min');
     expect(at('arrow').textContent).not.toBe('');
     expect(at('hint').classes.has('on')).toBe(true);
   });

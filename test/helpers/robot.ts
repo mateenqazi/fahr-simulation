@@ -1,7 +1,7 @@
 import { CAR, stepCar, type CarState, type Pedals } from '../../src/core/car';
 import { CLEAR_DAY, gripOf, needsLights, needsWipers } from '../../src/core/conditions';
 import { startIn, TURN_SIDE, type Driver, type Exam, type Side } from '../../src/core/exam';
-import { curve, exitsByLane, exitsOf, laneInto, lanePath, lanePoint, lanesFor, lightState, Path, PRACTICE_TOWN, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
+import { curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, Path, PRACTICE_TOWN, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
 import type { Pedestrians } from '../../src/core/pedestrians';
 import { approachOn, laneIsFree, mayEnter, obstacleAhead, wayThrough, type Traffic } from '../../src/core/traffic';
 
@@ -21,6 +21,9 @@ export interface Habits {
   /** Waits for a gap before changing the lane */
   gap: boolean;
 }
+
+/** A test that ends after a few minutes */
+export const SHORT = { minutes: 3 };
 
 /** A driver who does nothing besides driving. */
 export const QUIET: Driver = { signal: 0, look: 0, mirror: false, lights: false, wipers: false };
@@ -50,9 +53,11 @@ class Robot {
     private exam: Exam, private habits: Habits, private traffic?: Traffic, private pedestrians?: Pedestrians,
     private conditions = CLEAR_DAY, private town: Town = PRACTICE_TOWN,
   ) {
-    this.car = startIn(town);
-    this.link = town.start.link;
-    this.right = this.link.lanes[0];
+    const start = exam.startSpot;
+    this.car = startIn(town, start);
+    this.link = start.link;
+    this.lane = laneAt(this.link, this.link.path.project(start).right);
+    this.right = this.link.lanes[this.lane];
   }
 
   step() {
@@ -77,6 +82,21 @@ class Robot {
     this.pedestrians?.follow(this.car);
     this.pedestrians?.update(DT, [...(this.traffic?.cars ?? []), this.car]);
     this.exam.update(DT, this.car, driver, { cars: this.traffic?.cars, pedestrians: this.pedestrians });
+    this.goBack();
+  }
+
+  /** The examiner wants to see something again: the car goes back. */
+  private goBack() {
+    const { restart } = this.exam;
+    if (!restart) return;
+    Object.assign(this.car, startIn(this.town, restart));
+    this.link = restart.link;
+    this.path = [];
+    this.change = this.stopAt = null;
+    this.going = this.halted = false;
+    this.lane = laneAt(this.link, this.link.path.project(restart).right);
+    this.right = this.link.lanes[this.lane];
+    this.exam.afterRestart();
   }
 
   /** The way ahead: the rest of the curve or lane, then through the next junction. */

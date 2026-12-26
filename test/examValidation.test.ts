@@ -19,10 +19,11 @@ describe('exam results', () => {
     expect(verdict(free).title).toBe('Drive finished');
   });
 
-  it('fails on the sixth minor fault and keeps that result', () => {
+  it('fails when the minor faults weigh more than five, and the same fault counts more from the third time on', () => {
     const exam = new Exam('exam');
     const kerb = { ...START, x: 103.5 };
-    for (let i = 0; i < MAX_MINOR; i++) exam.update(6.1, kerb, QUIET);
+    for (let i = 0; i < 4; i++) exam.update(6.1, kerb, QUIET);
+    expect(exam.weight).toBe(MAX_MINOR);
     expect(exam.result).toBe('active');
     exam.update(6.1, kerb, QUIET);
     expect(exam.result).toBe('failed');

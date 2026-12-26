@@ -6,6 +6,7 @@ import type { CarState } from '../core/car';
 import type { Pedestrian } from '../core/pedestrians';
 import { PRACTICE_TOWN, type Town } from '../core/town';
 import type { TrafficCar } from '../core/traffic';
+import type { Preparation } from '../core/vehicle/preparation';
 import { buildPlayerCar, type CarLights, type DashInfo, type MirrorChoice } from './car';
 import type { Conditions } from '../core/conditions';
 import { LIVE } from './conditions';
@@ -14,6 +15,7 @@ import { modelLoader } from './models/load';
 import { loadPeople, type PersonModel } from './models/personModel';
 import { buildPedestrians } from './people';
 import { QualityControl, type QualityChoice } from './quality';
+import { HazardView, type Scenery } from './hazards';
 import { addRain } from './rain';
 import { Sky } from './sky';
 import { addTown, type TownView } from './town';
@@ -30,6 +32,8 @@ const LATE = 1 / 45;
 export interface Others {
   cars: readonly TrafficCar[];
   people: readonly Pedestrian[];
+  /** Obstacles and the place of an exercise */
+  scenery?: Scenery | null;
   /** The picture shows them this many seconds before their present place. */
   behind?: number;
 }
@@ -46,6 +50,7 @@ export class View {
   private readonly sky = new Sky(this.scene);
   private readonly streets: TownView;
   private readonly showParked: ReturnType<typeof addParkedCars>;
+  private readonly hazards: HazardView;
   private readonly rain: ReturnType<typeof addRain>;
   private readonly entry: ReturnType<typeof buildEntryScene>;
   private readonly player: ReturnType<typeof buildPlayerCar>;
@@ -69,6 +74,7 @@ export class View {
     if (town.squares?.skyline?.length) this.camera.camera.far = 3200;
     this.streets = addTown(this.scene, town);
     this.showParked = addParkedCars(this.scene, town, cars);
+    this.hazards = new HazardView(this.scene, town, cars);
     this.rain = addRain(this.scene);
     this.player = buildPlayerCar(cars.hatchback);
     this.entry = buildEntryScene(cars.hatchback[0], people[0]);
@@ -126,6 +132,7 @@ export class View {
     this.sky.follow(this.camera.camera);
     await onStep('materials');
 
+    const coolDown = this.showTraffic.warm();
     // Also what lies outside the view; many materials at the same time are much faster than one by one.
     const culled: THREE.Object3D[] = [];
     const lods: THREE.LOD[] = [];
@@ -140,6 +147,7 @@ export class View {
     });
     this.entry.group.visible = true;
     await this.picture.compileAsync(this.renderer);
+    coolDown();
     this.entry.group.visible = false;
     // This picture shows a mirror: it must not be in sight while the mirrors are drawn.
     this.player.mirrorView.group.visible = false;
@@ -155,6 +163,20 @@ export class View {
     this.rain.visible = rain;
     const { device } = this.renderer.backend as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } };
     await device?.queue.onSubmittedWorkDone();
+  }
+
+  /** Seat and mirrors as the driver has set them; null when everything is right */
+  setPreparation(preparation: Preparation | null) {
+    this.camera.seat = preparation?.seat ?? 0;
+    this.player.mirrors.turn(preparation?.mirrors ?? null);
+    this.refreshMirrors = true;
+  }
+
+  /** Builds the streets around another start, so that the drive does not begin in an empty town. */
+  async goTo(p: { x: number; z: number }) {
+    await this.town.loadAround(p, 720);
+    this.streets.update(0, p.x, p.z);
+    this.streets.finish();
   }
 
   setConditions(conditions: Conditions) {
@@ -202,7 +224,7 @@ export class View {
       this.player.group.visible = this.player.mirrorView.group.visible = false;
       return this.draw(dt, info.time, others, false);
     }
-    this.camera.follow(dt, car, eyes);
+    this.camera.follow(dt, car, eyes, info.grade);
     this.isMoving = Math.abs(car.speed) > 0.3;
     // The same time for every picture, so that the road does not get sharp and soft in turns.
     LIVE.motion.value.set(Math.sin(car.heading), -Math.cos(car.heading)).multiplyScalar(Math.min(1, Math.abs(car.speed) * EXPOSURE));
@@ -218,6 +240,7 @@ export class View {
     const { camera } = this.camera;
     const { level } = this.quality;
     this.showTraffic(others.cars, time, dt, others.behind);
+    this.hazards.update(others.scenery ?? null, camera.position, time);
     this.people.update(others.people, dt, camera.position, others.behind);
     this.streets.update(time, camera.position.x, camera.position.z, this.isLate);
     this.showParked(camera.position.x, camera.position.z);

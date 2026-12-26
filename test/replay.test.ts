@@ -11,10 +11,10 @@ import { Traffic } from '../src/core/traffic';
 import { AVENUE_TOWN } from './helpers/avenueTown';
 import { frankfurt } from './helpers/city';
 import { exitOf, linkTo } from './helpers/places';
-import { driveExam, DT, QUIET, type Habits } from './helpers/robot';
+import { driveExam, DT, QUIET, type Habits, SHORT } from './helpers/robot';
 
 const drive = (seed: number, habits: Partial<Habits>, town = PRACTICE_TOWN) => {
-  const exam = new Exam('exam', seeded(seed), undefined, town);
+  const exam = new Exam('exam', seeded(seed), undefined, town, SHORT);
   return driveExam(exam, habits, new Traffic(seeded(seed + 100), startIn(town), 1, undefined, town), new Pedestrians(seeded(seed), town), undefined, 900, town);
 };
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -99,14 +99,14 @@ it('moves evenly between two frames, also through north', () => {
 
 describe('what was right', () => {
   const place = (speed: number): Fault['place'] => ({ x: 0, z: 0, heading: 0, time: 20, speed, limit: 30, link: PRACTICE_TOWN.start.link });
-  const about = (id: FaultId, more: Partial<Fault> = {}) => explain({ id, serious: false, time: 1, de: '', en: '', place: place(8), ...more });
+  const about = (id: FaultId, more: Partial<Fault> = {}) => explain({ id, serious: false, weight: 1, time: 1, de: '', en: '', place: place(8), ...more });
   it('names the real speed and the limit', () => {
-    const { happened, right } = explain({ id: 'speed', serious: false, time: 1, de: '', en: '', place: place(12.5) });
+    const { happened, right } = explain({ id: 'speed', serious: false, weight: 1, time: 1, de: '', en: '', place: place(12.5) });
     expect(happened).toBe('You drove 45 km/h. 30 km/h is allowed.');
     expect(right).toContain('30 km/h');
   });
   it('explains who goes first with the signs of this junction', () => {
-    const texts = PRACTICE_TOWN.network.links.filter((l) => !l.closed).map((link) => [link.arrival.control, explain({ id: 'giveWay', serious: true, time: 1, de: '', en: 'x', place: { ...place(8), link } }).right] as const);
+    const texts = PRACTICE_TOWN.network.links.filter((l) => !l.closed).map((link) => [link.arrival.control, explain({ id: 'giveWay', serious: true, weight: 5, time: 1, de: '', en: 'x', place: { ...place(8), link } }).right] as const);
     for (const [control, text] of texts) {
       expect(text.includes('from the right')).toBe(control === 'right');
       expect(text.includes('stop sign')).toBe(control === 'stop');
@@ -212,7 +212,7 @@ it('names the reason of a failed exam beside the verdict', () => {
   expect(verdict(failed).text).toBe('Not passed: Hit another car.');
   const careless = new Exam('exam');
   while (!careless.finished) careless.update(6.1, { ...START, x: 103.5 }, QUIET);
-  expect(verdict(careless).text).toBe('Not passed: more than 5 minor faults.');
+  expect(verdict(careless).text).toBe('Not passed: the minor faults together weigh more than 5.');
 });
 
 it('finds houses far from the driver without loading them for the picture', async () => {

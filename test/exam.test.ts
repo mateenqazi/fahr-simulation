@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { Exam, START, type Mode } from '../src/core/exam';
 import { seeded } from '../src/core/random';
-import { driveExam, DT, QUIET, type Habits } from './helpers/robot';
+import { driveExam, DT, QUIET, SHORT, type Habits } from './helpers/robot';
 
 const ids = (exam: Exam) => exam.faults.map((f) => f.id);
-const make = (seed: number, mode: Mode = 'exam') => new Exam(mode, seeded(seed));
+const make = (seed: number, mode: Mode = 'exam') => new Exam(mode, seeded(seed), undefined, undefined, SHORT);
 
 describe('exam', () => {
   it('passes a careful driver on many routes', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const exam = driveExam(make(seed));
       expect(exam.result, String(seed)).toBe('passed');
-      expect({ seed, faults: ids(exam), finished: exam.finished, passed: exam.passed }).toEqual({ seed, faults: [], finished: true, passed: 8 });
+      expect({ seed, faults: ids(exam), finished: exam.finished, passed: exam.passed > 3 }).toEqual({ seed, faults: [], finished: true, passed: true });
     }
   });
   it('sees a missing signal and a missing shoulder check', () => {

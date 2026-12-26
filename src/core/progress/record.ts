@@ -1,0 +1,90 @@
+import type { Conditions } from '../conditions';
+import { AREA_OF, COMPETENCIES, judge, type Competency, type Grade } from '../exam/competencies';
+import type { Exam } from '../exam/Exam';
+import { explain } from '../exam/explain';
+import type { FaultId } from '../exam/faults';
+import type { StageLog } from '../exam/stages';
+import type { TaskId } from '../exam/tasks';
+import type { Session } from '../session';
+import type { Pose } from '../town';
+
+/** One fault, with everything that is needed to show it later and to drive there again */
+export interface SavedFault extends Pose {
+  id: FaultId;
+  de: string;
+  en: string;
+  serious: boolean;
+  weight: number;
+  reason?: string;
+  time: number;
+  street: string;
+  kmh: number;
+  limit: number;
+  happened: string;
+  right: string;
+  /** Where the examiner wanted to go behind the junction */
+  exit?: Pose;
+}
+
+/** One finished drive */
+export interface DriveRecord {
+  id: string;
+  /** ISO date and time */
+  date: string;
+  session: Session;
+  conditions: Conditions;
+  place: string;
+  result: Exam['result'];
+  seconds: number;
+  metres: number;
+  junctions: number;
+  areas: Record<Competency, { grade: Grade; weight: number }>;
+  stages: StageLog[];
+  tasks: { id: TaskId; passed: boolean; notes: readonly string[] }[];
+  faults: SavedFault[];
+}
+
+const round = (v: number, digits = 1) => Math.round(v * 10 ** digits) / 10 ** digits;
+const flat = ({ x, z, heading }: Pose): Pose => ({ x: round(x, 2), z: round(z, 2), heading: round(heading, 4) });
+
+/** Writes down what happened in a drive. */
+export function recordOf(exam: Exam, session: Session, conditions: Conditions, date = new Date()): DriveRecord {
+  const { track } = exam.recorder;
+  const metres = track.reduce((sum, p, k) => {
+    const step = k ? Math.hypot(p.x - track[k - 1].x, p.z - track[k - 1].z) : 0;
+    // The car was put back to the start of an exercise.
+    return sum + (step > 25 ? 0 : step);
+  }, 0);
+  const areas = Object.fromEntries(judge(exam.faults).map(({ area, grade, weight }) => [area, { grade, weight }])) as DriveRecord['areas'];
+  return {
+    id: `${date.getTime()}-${session.seed}`, date: date.toISOString(), session: { ...session, conditions: { daytime: conditions.daytime, weather: conditions.weather } },
+    conditions: { daytime: conditions.daytime, weather: conditions.weather },
+    place: exam.town.name, result: exam.result, seconds: Math.round(exam.time), metres: Math.round(metres), junctions: exam.passed, areas,
+    stages: exam.mode === 'exam' ? exam.stages.log.map((s) => ({ ...s, from: round(s.from), to: round(s.to) })) : [],
+    tasks: exam.taskResults.map(({ id, passed, notes }) => ({ id, passed, notes })),
+    faults: exam.faults.map((fault) => {
+      const { place, id, de, en, serious, weight, reason, time } = fault;
+      const { exit, link } = place;
+      return {
+        ...flat(place), id, de, en, serious, weight, time: round(time), street: link.road.name, kmh: Math.round(Math.abs(place.speed) * 3.6), limit: place.limit,
+        ...explain(fault), ...(reason ? { reason } : {}), ...(exit ? { exit: flat(exit.path.beside(exit.path.length / 2, exit.lanes[0])) } : {}),
+      };
+    }),
+  };
+}
+
+const RESULTS = new Set<Exam['result']>(['passed', 'failed', 'cancelled', 'free-ended', 'trained']);
+const AREAS = Object.keys(COMPETENCIES) as Competency[];
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
+const isText = (v: unknown): v is string => typeof v === 'string';
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Is this a drive that this version of the program can show? The storage may hold something old or broken. */
+export function isRecord(data: unknown): data is DriveRecord {
+  if (!isObject(data) || !isText(data.id) || !isText(data.date) || Number.isNaN(Date.parse(data.date)) || !isText(data.place)) return false;
+  if (!RESULTS.has(data.result as Exam['result']) || ![data.seconds, data.metres, data.junctions].every(isNumber)) return false;
+  if (!isObject(data.session) || !isNumber(data.session.seed) || !isText(data.session.kind) || !isObject(data.conditions)) return false;
+  if (!isObject(data.areas) || !AREAS.every((a) => isObject((data.areas as Record<string, unknown>)[a]))) return false;
+  if (!Array.isArray(data.stages) || !Array.isArray(data.tasks) || !Array.isArray(data.faults)) return false;
+  return data.faults.every((f) => isObject(f) && isText(f.id) && f.id in AREA_OF && isText(f.en) && isText(f.happened) && isText(f.right) && [f.x, f.z, f.heading, f.weight, f.time].every(isNumber));
+}

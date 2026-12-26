@@ -21,5 +21,6 @@ export const HINTS: Record<Advice, { key?: string; text: string }> = {
   changeLeft: { key: '←', text: 'Change to the left lane' },
   changeRight: { key: '→', text: 'Change to the right lane' },
   laneTaken: { text: 'Wait: the other lane is not free' },
+  siren: { key: '→', text: 'Siren: move to the right edge and stop' },
   pullOver: { key: '↓', text: 'Stop parallel to the right kerb, clear of junctions and crossings' },
 };

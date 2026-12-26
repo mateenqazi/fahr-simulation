@@ -1,6 +1,9 @@
-import { engineSound, quiet, rainSound, speak, startSound, warn } from '../audio';
+import { engineSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
 import { entryAt } from '../core/entry';
-import { EXAM_JUNCTIONS, MAX_MINOR, routeAhead, type Mode, type Plan } from '../core/exam';
+import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
+import { recordOf } from '../core/progress';
+import { mapOf } from '../core/routing';
+import { assistanceFor, modeOf, newSeed, type Assistance, type Session } from '../core/session';
 import type { CarLights, DashInfo } from '../render/car';
 import { exitsByLane, turnsOfLane, type Town } from '../core/town';
 import type { OnStep, View } from '../render/View';
@@ -8,14 +11,21 @@ import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
 import { Hud } from './Hud';
+import { PreparationPanel } from './PreparationPanel';
 import { Report } from './report';
 import { connectSettings, type Settings } from './settings';
+import { Training } from './training';
+import { saveReport, sessionFor } from './training/ProgressPanel';
+import { store } from './training/store';
 
 /** What the navigation shows about the lanes, from left to right */
 const lanesOf = ({ link, exit }: Plan) =>
   exitsByLane(link).map((exits, lane) => ({ turns: turnsOfLane(link, lane), fits: exits.includes(exit) })).reverse();
 
-type Screen = 'menu' | 'entry' | 'drive' | 'pause' | 'report';
+type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report';
+
+/** Metres from the streets that are already built; farther away, a drive has to load first. */
+const BUILT = 150;
 
 /** Connects everything: screens, keys, the drive, the picture and the sound. */
 export class Game {
@@ -30,12 +40,20 @@ export class Game {
 
   private readonly settings: Settings;
   /** Hints, notes about faults, directions on the screen and the map. The real test has none of them. */
-  private help = true;
+  private assistance: Assistance = assistanceFor('free');
+  /** The page for training is only made when somebody opens it. */
+  private training: Training | null = null;
+  private preparation: PreparationPanel | null = null;
+  private isPrepared = false;
+  /** Around which place the streets are built */
+  private built: { x: number; z: number };
+  private isLoading = false;
 
   constructor(private readonly view: View, private readonly town: Town) {
     this.drive = new Drive('free', undefined, town);
+    this.built = town.start;
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
-    $('rule').textContent = `Drive through ${EXAM_JUNCTIONS} junctions and pull over safely on the right. One serious fault or more than ${MAX_MINOR} minor faults ends the test. In the real test, there are no hints and no map, and you see your faults only at the end.`;
+    $('rule').textContent = `The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least ${OFFICIAL_MINUTES} minutes. One serious fault, or minor faults that weigh more than ${MAX_MINOR} together, end the test. In the real test, there are no hints and no map, and you see your faults only at the end.`;
     this.connectButtons();
     let start: string | undefined;
     this.settings = connectSettings(town, (s) => {
@@ -68,23 +86,45 @@ export class Game {
   }
 
   private connectButtons() {
-    $('startExam').onclick = () => this.start('exam', false);
-    $('startPractice').onclick = () => this.start('exam', true);
-    $('startFree').onclick = () => this.start('free', true);
+    $('startExam').onclick = () => this.start({ kind: 'exam' });
+    $('startPractice').onclick = () => this.start({ kind: 'practice' });
+    $('startFree').onclick = () => this.start({ kind: 'free' });
+    $('openTraining').onclick = () => this.openTraining();
     $('skipEntry').onclick = () => this.beginDriving();
     $('resume').onclick = () => this.show(this.pausedFrom);
     $('end').onclick = () => {
       if (this.pausedFrom === 'entry') this.show('menu');
       else this.finish();
     };
-    $('again').onclick = () => this.start(this.drive.mode, this.help);
+    $('again').onclick = () => {
+      const { seed: _, ...session } = this.drive.session!;
+      this.start(session);
+    };
+    $('sameAgain').onclick = () => this.start(this.drive.session!);
     $('toMenu').onclick = () => {
-      this.drive = new Drive('free', undefined, this.town);
+      this.leave();
       this.show('menu');
+    };
+    $('toProgress').onclick = () => {
+      this.leave();
+      this.openTraining('Progress');
     };
   }
 
+  /** Away from a finished drive: behind the menu, the town goes on by itself. */
+  private leave() {
+    this.drive = new Drive('free', undefined, this.town);
+    this.built = this.town.start;
+  }
+
+  private openTraining(tab?: string) {
+    this.training ??= new Training($('training'), this.town, this.controls.wheel, (session) => this.start(session), () => this.show('menu'));
+    this.show('training');
+    this.training.choose(tab);
+  }
+
   private show(screen: Screen) {
+    if (this.screen === 'training' && screen !== 'training') this.training?.close();
     this.screen = screen;
     document.body.dataset.screen = screen;
     const entering = screen === 'entry' || (screen === 'pause' && this.pausedFrom === 'entry');
@@ -96,36 +136,101 @@ export class Game {
     if (screen === 'drive') return;
     engineSound(0, 0, false);
     rainSound(false);
+    sirenSound(0);
     quiet();
   }
 
-  private start(mode: Mode, help: boolean) {
+  /** Adds the choices of the menu to what is asked for. A session that already has a seed stays exactly as it was. */
+  private complete(wanted: Partial<Session> & Pick<Session, 'kind'>): Session {
+    const { settings, town } = this;
+    const { x, z, heading } = town.start;
+    const { daytime, weather } = settings;
+    const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
+    return {
+      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather }, handling: settings.handling ?? 'easy',
+      hazards: { density: settings.density ?? 'normal', hazards: settings.hazards !== 'off' },
+      ...(wanted.route || wanted.task ? {} : { start: { x, z, heading } }),
+      ...(isTest ? { minutes: Number(settings.minutes ?? 20), withTask: settings.exercise !== 'off', preparation: settings.preparation === 'on' } : {}),
+      ...wanted,
+    };
+  }
+
+  private start(wanted: Partial<Session> & Pick<Session, 'kind'>) {
+    if (this.isLoading) return;
     startSound();
-    this.help = help;
-    this.drive = new Drive(mode, this.settings, this.town);
+    const session = this.complete(wanted);
+    let drive: Drive;
+    try {
+      drive = new Drive(modeOf(session.kind), session.conditions, this.town, session);
+    } catch (error) {
+      return alert((error as Error).message);
+    }
+    const { car } = drive;
+    if (Math.hypot(car.x - this.built.x, car.z - this.built.z) <= BUILT) return this.enter(drive, session);
+    this.isLoading = true;
+    document.body.dataset.loading = '';
+    this.view.goTo(car).catch(() => {
+      // Without connection, the streets are there and the houses are missing.
+    }).then(() => this.enter(drive, session)).finally(() => {
+      this.isLoading = false;
+      delete document.body.dataset.loading;
+    });
+  }
+
+  private enter(drive: Drive, session: Session) {
+    this.drive = drive;
+    this.built = { x: drive.car.x, z: drive.car.z };
+    this.assistance = assistanceFor(session.kind, this.settings.hints === 'on');
+    this.isPrepared = !drive.exam.preparation;
+    this.view.setConditions(session.conditions ?? this.settings);
+    this.view.setPreparation(drive.exam.preparation);
     this.view.camera.reset();
     this.view.camera.inside = true;
     document.body.dataset.camera = 'inside';
-    this.hud.reset(help, this.settings.english === 'on');
+    this.hud.reset(this.assistance.liveFaults, this.settings.english === 'on');
     this.entryTime = 0;
     this.show('entry');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.beginDriving();
   }
 
+  private get weather() {
+    return (this.drive.session?.conditions ?? this.settings).weather;
+  }
+
   private beginDriving() {
-    if (this.screen !== 'entry') return;
+    if (this.screen !== 'entry' && this.screen !== 'prepare') return;
+    const { preparation } = this.drive.exam;
+    if (preparation && !this.isPrepared) {
+      this.preparation ??= new PreparationPanel($('prepare'), (p) => this.view.setPreparation(p), () => {
+        this.isPrepared = true;
+        this.beginDriving();
+      });
+      this.show('prepare');
+      return this.preparation.show(preparation, this.assistance.liveFaults, this.settings.english === 'on');
+    }
     this.show('drive');
-    this.hud.update(0, this.drive, this.drive.driver(this.controls), this.settings.hints === 'on');
+    this.hud.update(0, this.drive, this.drive.driver(this.controls), this.assistance.coach);
   }
 
   private finish() {
-    this.drive.exam.endDrive();
+    const { exam, session } = this.drive;
+    exam.endDrive();
+    const record = session && recordOf(exam, session, session.conditions ?? this.settings);
+    // Whoever only looked for a moment has not driven.
+    if (record && record.metres > 30) store.addDrive(record);
     // The map needs the size of the visible page.
     this.show('report');
-    this.report.show(this.drive.exam);
+    this.report.show(exam, record && {
+      save: () => saveReport(record),
+      practise: (n) => {
+        const again = sessionFor(this.town, record.faults[n]);
+        if (again) this.start(again);
+      },
+    });
   }
 
   private togglePause() {
+    if (this.screen === 'prepare' || this.screen === 'training') return;
     if (this.screen === 'drive' || this.screen === 'entry') {
       this.pausedFrom = this.screen;
       this.show('pause');
@@ -139,7 +244,7 @@ export class Game {
     if (action === 'reverse') drive.toggleReverse();
     if (action === 'handbrake') drive.toggleHandbrake();
     // An examiner sits in the car: there is no view from outside.
-    if (action === 'camera' && this.help) {
+    if (action === 'camera' && this.assistance.navigation) {
       view.camera.inside = !view.camera.inside;
       document.body.dataset.camera = view.camera.inside ? 'inside' : 'outside';
     }
@@ -159,28 +264,36 @@ export class Game {
       const shot = entryAt(this.entryTime);
       $('view').style.opacity = String(1 - shot.fade);
       engineSound(0, shot.sweep, shot.running);
-      rainSound(this.settings.weather === 'rain');
+      rainSound(this.weather === 'rain');
       if (shot.finished) this.beginDriving();
     } else if (this.screen === 'drive') this.advance(dt);
-    if (this.screen === 'menu') this.drive.moveOthers(dt, seconds, null);
+    if (this.inMenu) this.drive.moveOthers(dt, seconds, null);
     this.draw(dt, seconds);
   }
 
   private advance(dt: number) {
     const { drive, controls } = this;
+    controls.wheel.poll();
     const pedals = controls.pedals;
     drive.update(dt, pedals, controls);
-    this.hud.update(dt, drive, drive.driver(controls), this.settings.hints === 'on');
+    this.hud.update(dt, drive, drive.driver(controls), this.assistance.coach);
+    const { emergency } = drive.traffic;
+    sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
     for (const text of drive.exam.speech.splice(0)) speak(text);
     engineSound(drive.car.speed, pedals.throttle, true);
-    rainSound(this.settings.weather === 'rain');
+    rainSound(this.weather === 'rain');
     if (drive.exam.finished) this.finish();
+  }
+
+  /** The training page also has the town behind it. */
+  private get inMenu() {
+    return this.screen === 'menu' || this.screen === 'training';
   }
 
   private draw(dt: number, seconds: number) {
     const { shown: car, behind, indicator, traffic, pedestrians } = this.drive;
-    const others = { cars: traffic.cars, people: pedestrians.people, behind: this.screen === 'menu' ? 0 : behind };
-    if (this.screen === 'menu') return this.view.drawMenu(dt, seconds, others);
+    const others = { cars: traffic.cars, people: pedestrians.people, behind: this.inMenu ? 0 : behind, scenery: { hazards: this.drive.hazards, task: this.drive.exam.task } };
+    if (this.inMenu) return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;
     const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
@@ -188,17 +301,18 @@ export class Game {
     if (this.screen === 'entry' || (this.screen === 'pause' && this.pausedFrom === 'entry')) {
       info.entry = entryAt(this.entryTime);
     }
-    this.view.drawDrive(moved, car, this.controls, lights, info, others);
+    const eyes = this.screen === 'prepare' && this.preparation ? this.preparation.eyes : this.controls;
+    this.view.drawDrive(this.screen === 'prepare' ? dt : moved, car, eyes, lights, info, others);
   }
 
   /** What the displays in the car show. */
   private dashInfo({ signal, blink, head }: CarLights): DashInfo {
     const { car, exam, town, wipers } = this.drive;
     const { plan } = exam;
-    const { daytime, weather } = this.settings;
+    const { daytime, weather } = this.drive.session?.conditions ?? this.settings;
     return {
-      town, help: this.help,
-      route: this.help ? routeAhead(town.network, car, plan) : [],
+      town, help: this.assistance.navigation, grade: exam.gradeFor(car),
+      route: this.assistance.navigation ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,
       handbrake: !!car.handbrake,
       lights: head,
@@ -206,7 +320,7 @@ export class Game {
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
-      next: this.help && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
+      next: this.assistance.navigation && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
       daytime, weather,
       time: exam.time,
     };

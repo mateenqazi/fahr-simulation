@@ -1,4 +1,4 @@
-import { adviceFor, EXAM_JUNCTIONS, isSpeeding, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
+import { adviceFor, isSpeeding, STAGES, TASKS, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
 import type { Turn } from '../core/town';
 import { $, element } from './dom';
 import type { Drive } from './Drive';
@@ -12,6 +12,8 @@ const MOST_NOTES = 3;
 const HINT_SECONDS = 0.7;
 /** In the real test, the words of the examiner disappear after this time. The key for hearing them again also shows them again. */
 const WORDS_SECONDS = 9;
+
+const minutes = (time: number) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
 
 /** The displays during the drive: examiner, faults, hints and a small dashboard. */
 export class Hud {
@@ -79,7 +81,9 @@ export class Hud {
     $('sayEn').textContent = this.english ? exam.lastSpeech.en : '';
     $('arrow').textContent = this.help && exam.plan?.announced ? ARROWS[exam.plan.turn] : '';
     $('progress').textContent =
-      !this.help ? '' : exam.isPullingOver ? 'Final stop' : exam.mode === 'exam' ? `Junction ${Math.min(exam.passed + 1, EXAM_JUNCTIONS)} of ${EXAM_JUNCTIONS}` : 'Free drive';
+      !this.help ? '' : exam.isPullingOver ? 'Final stop' : exam.mode === 'exam' ? `${STAGES[exam.stages.current].en} · ${minutes(exam.time)} of ${minutes(exam.stages.seconds)} min`
+        : exam.mode === 'training' ? (exam.totalRounds > 1 ? `Round ${Math.min(exam.rounds + 1, exam.totalRounds)} of ${exam.totalRounds}` : 'Training') : 'Free drive';
+    $('taskHelp').textContent = this.help && exam.task && exam.task.state !== 'coming' ? TASKS[exam.task.id].help : '';
   }
 
   private showHint(advice: Advice | null) {
@@ -97,7 +101,7 @@ export class Hud {
     for (const fault of faults.slice(this.shownFaults)) {
       const item = element('li', '');
       item.classList.toggle('serious', fault.serious);
-      item.append(element('small', fault.serious ? 'Serious fault' : 'Minor fault'), element('b', fault.en), element('span', fault.de));
+      item.append(element('small', fault.serious ? 'Serious fault' : fault.weight > 1 ? 'Minor fault, counts more' : 'Minor fault'), element('b', fault.en), element('span', fault.de));
       item.lastElementChild!.setAttribute('lang', 'de');
       $('notes').append(item);
       this.notes.push({ item, left: NOTE_SECONDS });

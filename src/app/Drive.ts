@@ -1,10 +1,13 @@
 import { tick } from '../audio';
-import { stepCar, type CarState, type Pedals } from '../core/car';
+import { Handling, stepCar, type CarState, type Pedals } from '../core/car';
 import { isLeaving, touching } from './contact';
+import { carsFor, SHARE, type Hazards } from '../core/hazards';
+import { seeded } from '../core/random';
+import { prepareSession, type Session } from '../core/session';
 import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
-import { Exam, startIn, type Driver, type Mode, type Side } from '../core/exam';
+import { Exam, startIn, type Driver, type ExamOptions, type Mode, type Side } from '../core/exam';
 import { Pedestrians } from '../core/pedestrians';
-import { PRACTICE_TOWN, type Town } from '../core/town';
+import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
 import { Indicator } from './Indicator';
 
@@ -22,19 +25,28 @@ export class Drive {
   /** Switches that the driver has to think of */
   lights = false;
   wipers = false;
+  /** Obstacles and doors; null in a drive without them */
+  readonly hazards: Hazards | null;
+  private readonly handling: Handling;
   private readonly grip: number;
   /** Seconds that are not simulated yet: less than one step */
   private rest = 0;
   /** The car one step ago */
   private previous: CarState;
 
-  constructor(readonly mode: Mode, conditions: Conditions = CLEAR_DAY, readonly town: Town = PRACTICE_TOWN) {
-    this.car = { ...startIn(town), handbrake: true };
+  /** Without a session, the traffic is different each time and there are no special hazards. */
+  constructor(readonly mode: Mode, conditions: Conditions = CLEAR_DAY, readonly town: Town = PRACTICE_TOWN, readonly session: Session | null = null) {
+    const options: ExamOptions = session ? prepareSession(town, session) : {};
+    this.hazards = options.hazards ?? null;
+    this.handling = new Handling(session?.handling);
+    const settings = this.hazards?.settings;
+    const random = (n: number) => (session ? seeded(session.seed + n) : Math.random);
+    this.car = { ...startIn(town, options.start), handbrake: true };
     this.previous = { ...this.car };
     this.grip = gripOf(conditions);
-    this.exam = new Exam(mode, Math.random, conditions, town);
-    this.traffic = new Traffic(Math.random, this.car, this.grip, undefined, town);
-    this.pedestrians = new Pedestrians(Math.random, town);
+    this.exam = new Exam(mode, random(1), conditions, town, options);
+    this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards);
+    this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car);
   }
 
   /** The picture shows the moment this many seconds before the last step. Then everything moves evenly, however many steps fit into one picture. */
@@ -74,11 +86,35 @@ export class Drive {
     while (this.rest >= STEP && !this.exam.finished) {
       this.rest -= STEP;
       this.previous = { ...this.car };
-      this.move(pedals);
+      this.move(this.handling.update(STEP, pedals, this.car));
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
       this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians });
       this.indicator.update(STEP, this.car, this.exam.laneChange.changed);
+      this.hazards?.update(STEP, this.car);
+      this.showTask();
+      if (this.exam.restart) this.putAt(this.exam.restart);
     }
+  }
+
+  /** The cars of an exercise stand on the road like any other obstacle: the traffic drives around them. */
+  private showTask() {
+    if (!this.hazards) return;
+    const { task } = this.exam;
+    const { obstructions } = this.hazards;
+    if (!task?.parked.length) {
+      if (obstructions.extra.length) obstructions.extra = [];
+    } else if (obstructions.extra[0]?.bodies !== task.parked) {
+      const at = task.parked.map((p) => task.site.link.path.project(p).along);
+      obstructions.extra = [{ kind: 'narrow', link: task.site.link, from: Math.min(...at) - 2.4, to: Math.max(...at) + 2.4, width: 2.05, bodies: task.parked }];
+    }
+  }
+
+  /** Puts the car back for another round. */
+  private putAt({ x, z, heading }: StartSpot) {
+    Object.assign(this.car, { x, z, heading, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
+    this.previous = { ...this.car };
+    this.traffic.clearAround(this.car);
+    this.exam.afterRestart();
   }
 
   /** Without a player, this is the town behind the menu. */
@@ -91,7 +127,7 @@ export class Drive {
 
   private move(pedals: Pedals) {
     const before = { ...this.car };
-    if (stepCar(this.car, pedals, STEP, this.grip, this.town) && Math.abs(before.speed) > CRASH_FROM) this.exam.crash();
+    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) this.exam.crash();
     const touched = touching(this.car, this.traffic, this.pedestrians);
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
