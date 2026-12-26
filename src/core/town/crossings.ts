@@ -44,7 +44,7 @@ export interface CrossingAhead {
 }
 
 /** Metres to a crossing on the road where the car is now */
-function metresOnRoad({ road: { path }, metres }: Crossing, car: Vehicle) {
+export function metresOnRoad({ road: { path }, metres }: Crossing, car: Vehicle) {
   const place = path.project(car);
   if (place.far > HALF_ROAD) return null;
   const change = Math.abs(angleBetween(path.pose(place.along).heading, car.heading));

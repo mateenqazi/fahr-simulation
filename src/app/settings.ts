@@ -1,4 +1,6 @@
+import type { HandlingChoice } from '../core/car';
 import type { Conditions } from '../core/conditions';
+import type { Density } from '../core/hazards';
 import { findStreet, streetNames, type Town } from '../core/town';
 import { districtName, FIRST_PLACE } from '../core/town/districtNames';
 import type { MirrorChoice } from '../render/car';
@@ -18,6 +20,16 @@ export interface Settings extends Conditions {
   english: 'on' | 'off';
   /** The small picture of the right mirror */
   mirrorView: MirrorChoice;
+  /** Minutes of a test */
+  minutes: '10' | '20' | '30' | '45';
+  density: Density;
+  /** Cyclists, buses, roadworks, people on the road, sirens */
+  hazards: 'on' | 'off';
+  handling: HandlingChoice;
+  /** Seat, mirrors, belt and a question before a test */
+  preparation: 'on' | 'off';
+  /** A parking, turning or braking exercise in the test */
+  exercise: 'on' | 'off';
 }
 
 /** The first one is the choice at the beginning. */
@@ -28,6 +40,12 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   hints: ['on', 'off'],
   english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
+  minutes: ['20', '10', '30', '45'],
+  density: ['normal', 'light', 'dense'],
+  hazards: ['on', 'off'],
+  handling: ['easy', 'realistic'],
+  preparation: ['on', 'off'],
+  exercise: ['on', 'off'],
 };
 const KEY = 'fahrsimulation';
 
@@ -42,7 +60,9 @@ export function loadSettings(): Settings {
   // Unknown districts are replaced when the list of the districts is there.
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
-  return { place, street, daytime: known('daytime'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView') };
+  return { place, street, daytime: known('daytime'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'),
+    minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), preparation: known('preparation'), exercise: known('exercise'),
+  };
 }
 
 /** Writes the districts into the choice of the place. */
@@ -101,6 +121,12 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('hints');
   connect('english');
   connect('mirrorView');
+  connect('minutes');
+  connect('density');
+  connect('hazards');
+  connect('handling');
+  connect('preparation');
+  connect('exercise');
   onChange(settings);
   return settings;
 }

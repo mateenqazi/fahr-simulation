@@ -2,7 +2,7 @@ import { CAR, carPoint, type CarState, type Vehicle } from '../car';
 import { needsLights, needsWipers } from '../conditions';
 import type { Pedestrians } from '../pedestrians';
 import { lanesFor, lightState } from '../town';
-import { laneIsFree } from '../traffic';
+import { hears, laneIsFree, TrafficCar } from '../traffic';
 import { laneOf } from './checks/laneChange';
 import { isSpeeding } from './checks/speed';
 import type { Exam } from './Exam';
@@ -14,7 +14,7 @@ import type { Driver } from './types';
 export type Advice =
   | 'handbrake' | 'tooFast' | 'person' | 'redLight' | 'stopSign' | 'giveWay' | 'lights' | 'wipers' | 'wipersOff'
   | 'mirror' | 'signalLeft' | 'signalRight' | 'signalOff' | 'slowForTurn' | 'lookLeft' | 'lookRight' | 'pullOver'
-  | 'changeLeft' | 'changeRight' | 'laneTaken';
+  | 'changeLeft' | 'changeRight' | 'laneTaken' | 'siren';
 
 /** km/h that are right for a turn */
 export const TURN_SPEED = 15;
@@ -27,6 +27,7 @@ export function adviceFor(exam: Exam, car: CarState, driver: Driver, pedestrians
   const { town, conditions } = exam;
   if (car.handbrake) return 'handbrake';
   if (car.reverse) return null;
+  if (cars.some((c) => c instanceof TrafficCar && c.hasSiren && Math.cos(c.heading - car.heading) > 0.7 && hears(car, c))) return 'siren';
   if (isSpeeding(car.speed, town.network.limitAt(car))) return 'tooFast';
   if (pedestrians && pedestrians.distanceToStop(car) < stopWay(car.speed)) return 'person';
   return atJunction(exam, car) ?? equipment() ?? forLane(exam, car, driver, cars) ?? forTurn(exam, car, driver);

@@ -7,6 +7,8 @@ export interface Pedals {
   brake: number;
   /** -1 left to 1 right */
   steer: number;
+  /** The wheel is a real one: its position counts, not how long a key is held. */
+  isWheel?: boolean;
 }
 
 /** What the brakes can do and what dry tyres can hold, in m/s² */
@@ -37,17 +39,35 @@ function braking(car: CarState, pedal: number, grip: number, dt: number) {
   return possible * (car.abs < 0.7 ? 1 : 0.82);
 }
 
-/** Moves the car. Returns true when it has hit a house. `grip` is 1 on a dry road. */
-export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, town: Town = PRACTICE_TOWN) {
+/** How fast the front wheels follow a real steering wheel, in radians per second */
+const WHEEL_SPEED = 2.4;
+const GRAVITY = 9.81;
+
+/** On a hill, the car also rolls against its gear when nobody holds it. */
+function speedOnHill(car: CarState, throttle: number, brake: number, grade: number, grip: number, dt: number) {
+  const sign = car.reverse ? -1 : 1;
+  const top = car.reverse ? 6 : 42;
+  const drive = sign * Math.min(throttle * 3.4 * Math.max(0, 1 - Math.max(0, car.speed * sign) / top), TRACTION * grip);
+  const v = car.speed + (drive - GRAVITY * grade) * dt;
+  // Brakes and friction can only stop the car, not push it.
+  const hold = (brake + 0.25 + 0.0009 * v * v) * dt;
+  return Math.abs(v) <= hold ? 0 : v - Math.sign(v) * hold;
+}
+
+/** Moves the car. Returns true when it has hit a house. `grip` is 1 on a dry road; `grade` is the slope, 0.1 is 10 % uphill. */
+export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, town: Town = PRACTICE_TOWN, grade = 0) {
   const target = pedals.steer * maxSteer(car.speed);
-  car.steer = approach(car.steer, target, dt * (pedals.steer ? 0.9 : 1.6));
+  car.steer = approach(car.steer, target, dt * (pedals.isWheel ? WHEEL_SPEED : pedals.steer ? 0.9 : 1.6));
 
   const sign = car.reverse ? -1 : 1;
   const top = car.reverse ? 6 : 42;
   let v = Math.max(0, car.speed * sign);
   const brake = Math.max(braking(car, pedals.brake, grip, dt), car.handbrake ? HANDBRAKE * grip : 0);
-  v += Math.min(pedals.throttle * 3.4 * Math.max(0, 1 - v / top), TRACTION * grip) * dt;
-  v = Math.max(0, v - (brake + 0.25 + 0.0009 * v * v) * dt);
+  if (grade) v = sign * speedOnHill(car, pedals.throttle, brake, grade, grip, dt);
+  else {
+    v += Math.min(pedals.throttle * 3.4 * Math.max(0, 1 - v / top), TRACTION * grip) * dt;
+    v = Math.max(0, v - (brake + 0.25 + 0.0009 * v * v) * dt);
+  }
   car.speed = v * sign;
 
   const before = { x: car.x, z: car.z, heading: car.heading };

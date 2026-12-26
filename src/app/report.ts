@@ -1,16 +1,26 @@
-import { explain, MAX_MINOR, type Exam, type Fault } from '../core/exam';
-import { $, element } from './dom';
+import { COMPETENCIES, explain, GRADES, judge, MAX_MINOR, STAGES, TASKS, type Exam, type Fault } from '../core/exam';
+import { $, element, h } from './dom';
 import { FaultMap } from './FaultMap';
 
 export function verdict(exam: Exam) {
   if (exam.mode === 'free') return { title: 'Drive finished', text: '', look: '' };
+  if (exam.mode === 'training') return exam.result === 'trained' ? { title: 'Übung beendet', text: 'Exercise finished.', look: 'good' } : { title: 'Exercise ended early', text: '', look: '' };
   if (exam.result === 'failed') {
     // The list below may be longer than its place: the reason has to stand here.
     const serious = exam.faults.find((f) => f.serious);
-    return { title: 'Nicht bestanden', text: `Not passed: ${serious?.en ?? `more than ${MAX_MINOR} minor faults`}.`, look: 'bad' };
+    return { title: 'Nicht bestanden', text: `Not passed: ${serious?.en ?? (exam.weight > MAX_MINOR ? `the minor faults together weigh more than ${MAX_MINOR}` : `${weakAreas(exam)}: not sufficient`)}.`, look: 'bad' };
   }
   if (exam.result !== 'passed') return { title: 'Prüfung abgebrochen', text: 'Exam ended before completion.', look: '' };
   return { title: 'Bestanden', text: 'Passed. Well done!', look: 'good' };
+}
+
+const weakAreas = (exam: Exam) => judge(exam.faults).filter((j) => j.grade === 'insufficient').map((j) => COMPETENCIES[j.area].en).join(', ');
+
+/** What the buttons of the result do */
+export interface ReportActions {
+  save(): void;
+  /** Drives to the place of a fault, given by its number */
+  practise(fault: number): void;
 }
 
 function summary(exam: Exam) {
@@ -24,6 +34,7 @@ const clock = (time: number) => `${Math.floor(time / 60)}:${String(Math.floor(ti
 export class Report {
   private readonly map = new FaultMap($<HTMLCanvasElement>('faultMap'), (fault) => this.choose(fault, true));
   private items = new Map<Fault, HTMLButtonElement>();
+  private actions: ReportActions | null = null;
 
   constructor() {
     $('replayAll').onclick = () => this.choose(null);
@@ -33,7 +44,11 @@ export class Report {
     $('report').addEventListener('click', (e) => e.detail > 1 && e.stopPropagation(), true);
   }
 
-  show(exam: Exam) {
+  show(exam: Exam, actions: ReportActions | null = null) {
+    this.actions = actions;
+    $('saveReport').onclick = () => actions?.save();
+    $('saveReport').hidden = $('sameAgain').hidden = !actions;
+    this.showDetails(exam);
     const { title, text, look } = verdict(exam);
     $('verdict').textContent = title;
     $('verdict').className = look;
@@ -59,6 +74,19 @@ export class Report {
     this.map.close();
   }
 
+  /** The five areas, the parts of a test and the exercises */
+  private showDetails(exam: Exam) {
+    const areas = exam.time < 20 ? [] : judge(exam.faults).map(({ area, grade }) =>
+      h('li', { class: grade }, h('span', {}, COMPETENCIES[area].en, h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, GRADES[grade].en)));
+    $('areas').replaceChildren(...areas);
+    const stages = exam.mode !== 'exam' ? [] : exam.stages.log.filter((s) => s.to > s.from).map((s) => {
+      const count = exam.faults.filter((f) => f.time >= s.from && f.time < s.to).length;
+      return h('li', {}, `${STAGES[s.id].en}: ${clock(s.to - s.from)} min${count ? `, ${count} ${count === 1 ? 'fault' : 'faults'}` : ''}`);
+    });
+    const tasks = exam.taskResults.map((t) => h('li', { class: t.passed ? 'veryGood' : 'insufficient' }, `${TASKS[t.id].en}: ${t.passed ? 'done' : 'not done'}. ${t.notes.join(' ')}`));
+    $('stages').replaceChildren(...stages, ...tasks);
+  }
+
   private button(fault: Fault, number: number) {
     const button = element('button', '') as HTMLButtonElement;
     const de = element('span', fault.de);
@@ -78,6 +106,8 @@ export class Report {
     if (!fault) return;
     // Whoever clicks on the list sees the fault there already: nothing should move under the mouse.
     if (isFromMap) this.items.get(fault)!.scrollIntoView({ block: 'nearest' });
+    $('practisePlace').hidden = !this.actions;
+    $('practisePlace').onclick = () => this.actions?.practise([...this.items.keys()].indexOf(fault));
     const { happened, right } = explain(fault);
     const { link, speed, time } = fault.place;
     $('explainTitle').textContent = fault.en;

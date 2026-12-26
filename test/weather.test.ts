@@ -62,7 +62,7 @@ describe('a careful driver', () => {
   it('passes in rain, fog and in the dark', () => {
     for (const conditions of weathers)
       for (let seed = 1; seed <= 8; seed++)
-        expect({ conditions, ...driveInTraffic(seed, {}, conditions) }).toEqual({ conditions, seed, faults: [], finished: true, passed: 8 });
+        expect({ conditions, ...driveInTraffic(seed, {}, conditions) }).toEqual({ conditions, seed, faults: [], finished: true, passed: true });
   });
   it('gets faults without lights and wipers', () => {
     const { faults } = driveInTraffic(2, { equipment: false }, weathers[0]);
@@ -71,7 +71,8 @@ describe('a careful driver', () => {
   });
   it('gets a fault for each missing look', () => {
     expect(driveInTraffic(3, { mirror: false }).faults).toContain('mirror');
-    expect(driveInTraffic(3, { mirror: false }).faults).toContain('pullOverMirror');
+    // A short test: after more turns without a mirror, it would end before the last stop.
+    expect(driveInTraffic(3, { mirror: false }, undefined, 0.5).faults).toContain('pullOverMirror');
     expect(driveInTraffic(3, { look: false }).faults).toContain('shoulder');
   });
 });

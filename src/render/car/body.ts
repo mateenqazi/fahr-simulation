@@ -12,6 +12,8 @@ export interface CarLights {
   blink: boolean;
   /** Is the low beam on? */
   head: boolean;
+  /** Both sides blink */
+  hazard?: boolean;
 }
 
 /** From these distances in metres, a simpler shape is enough; for cars with two and with three shapes. */
@@ -77,12 +79,12 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   return {
     group,
     /** `rolled` is the way of the car in metres. */
-    update(steer: number, rolled: number, { braking, signal, blink, head: on }: CarLights) {
+    update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights) {
       steering.forEach((w) => (w.rotation.y = -steer));
       rolling.forEach((w) => (w.rotation.x = -rolled / WHEEL_RADIUS));
       head.level.value = on ? Math.max(1.5, LIVE.lamps.value * 5) : 0;
       tail.level.value = braking ? 2.2 : on ? 0.5 : 0;
-      amber.forEach((a, k) => (a.level.value = blink && signal === (k ? 1 : -1) ? 5 : 0));
+      amber.forEach((a, k) => (a.level.value = blink && (hazard || signal === (k ? 1 : -1)) ? 5 : 0));
     },
   };
 }

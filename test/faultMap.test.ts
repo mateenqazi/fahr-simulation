@@ -9,12 +9,12 @@ import { Traffic } from '../src/core/traffic';
 import { AVENUE_TOWN } from './helpers/avenueTown';
 import { FakeCanvas, fakePage, type Drawn } from './helpers/canvas';
 import { frankfurt } from './helpers/city';
-import { driveExam, DT, QUIET, type Habits } from './helpers/robot';
+import { driveExam, DT, QUIET, type Habits, SHORT } from './helpers/robot';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const drive = (seed: number, habits: Partial<Habits>, town = PRACTICE_TOWN) =>
-  driveExam(new Exam('exam', seeded(seed), undefined, town), habits, new Traffic(seeded(seed + 100), startIn(town), 1, undefined, town), new Pedestrians(seeded(seed), town), undefined, 900, town);
+  driveExam(new Exam('exam', seeded(seed), undefined, town, SHORT), habits, new Traffic(seeded(seed + 100), startIn(town), 1, undefined, town), new Pedestrians(seeded(seed), town), undefined, 900, town);
 
 /** The usual size of the map in pixels */
 const USUAL = [598, 374] as const;
@@ -196,7 +196,7 @@ it('finds a place for each step before a turn, also on short roads', () => {
       expect(places[2]).toBeGreaterThan(places[1]);
       expect(places[2]).toBeLessThan(end);
       const place = { ...link.path.pose(end), time: 0, speed: 5, limit: 30, link };
-      expect(stepsBefore({ id: 'mirror', serious: false, time: 0, de: '', en: '', place }).map((m) => m.text)).toEqual(['Mirror', 'Signal', 'Shoulder']);
+      expect(stepsBefore({ id: 'mirror', serious: false, weight: 1, time: 0, de: '', en: '', place }).map((m) => m.text)).toEqual(['Mirror', 'Signal', 'Shoulder']);
     }
   expect(short).toBeGreaterThan(2000);
 });

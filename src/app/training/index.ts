@@ -1,0 +1,56 @@
+import { TASK_IDS, TASKS } from '../../core/exam';
+import type { Session } from '../../core/session';
+import type { Town } from '../../core/town';
+import { h } from '../dom';
+import type { Wheel } from '../wheel';
+import { ProgressPanel } from './ProgressPanel';
+import { RoutePanel } from './RoutePanel';
+import { WheelPanel } from './WheelPanel';
+
+export type StartSession = (session: Partial<Session> & Pick<Session, 'kind'>) => void;
+interface Panel {
+  root: HTMLElement;
+  shown?(): void;
+  hidden?(): void;
+}
+
+/** The exercises for training alone */
+function exercises(start: StartSession): Panel {
+  const root = h('div', { class: 'cards' }, ...TASK_IDS.map((task) => h('div', { class: 'tile' },
+    h('b', {}, TASKS[task].en), h('span', { lang: 'de' }, TASKS[task].de), h('p', {}, TASKS[task].help), h('small', {}, TASKS[task].inExam ? 'Can be part of the test' : 'Not a part of the test, but useful'),
+    h('button', { onclick: () => start({ kind: 'task', task, repeat: 3, title: TASKS[task].en }) }, 'Practise three times'))));
+  return { root };
+}
+
+/** The training page with its tabs */
+export class Training {
+  private readonly panels: Record<string, Panel>;
+  private open = 'Progress';
+  private readonly tabs = new Map<string, HTMLButtonElement>();
+  private readonly place = h('div', { class: 'tabPlace' });
+  readonly routes: RoutePanel;
+
+  constructor(root: HTMLElement, town: Town, wheel: Wheel, start: StartSession, onClose: () => void) {
+    this.routes = new RoutePanel(town, start);
+    this.panels = { Progress: new ProgressPanel(town, start), Routes: this.routes, Exercises: exercises(start), 'Steering wheel': new WheelPanel(wheel) };
+    const bar = h('div', { class: 'tabs', role: 'tablist' }, ...Object.keys(this.panels).map((name) => {
+      const tab = h('button', { role: 'tab', onclick: () => this.choose(name) }, name);
+      this.tabs.set(name, tab);
+      return tab;
+    }));
+    root.replaceChildren(h('header', {}, h('h2', {}, 'Training'), h('small', {}, town.name), h('button', { class: 'second', onclick: onClose }, 'Back to menu')), bar, this.place);
+  }
+
+  choose(name = this.open) {
+    this.panels[this.open].hidden?.();
+    this.open = name;
+    for (const [n, tab] of this.tabs) tab.setAttribute('aria-selected', String(n === name));
+    const panel = this.panels[name];
+    this.place.replaceChildren(panel.root);
+    panel.shown?.();
+  }
+
+  close() {
+    this.panels[this.open].hidden?.();
+  }
+}

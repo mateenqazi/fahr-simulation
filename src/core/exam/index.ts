@@ -1,4 +1,7 @@
-export { Exam, EXAM_JUNCTIONS, MAX_MINOR, START, startIn } from './Exam';
+export { Exam, MAX_MINOR, START, startIn, type ExamOptions, type TaskResult } from './Exam';
+export { COMPETENCIES, GRADES, judge, type Competency, type Judgement } from './competencies';
+export { DEFAULT_MINUTES, EXAM_MINUTES, OFFICIAL_MINUTES, STAGES, type StageId } from './stages';
+export { BAY, siteNear, TASK_IDS, TASKS, type Site, type Task, type TaskId } from './tasks';
 export { laneOf } from './checks/laneChange';
 export { isSpeeding } from './checks/speed';
 export { BEFORE_TURN, type Fault, type FaultId } from './faults';

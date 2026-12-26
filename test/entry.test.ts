@@ -7,7 +7,7 @@ import type { DashInfo } from '../src/render/car';
 import { engineSound, speak } from '../src/audio';
 
 vi.mock('../src/audio', () => ({
-  startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), warn: vi.fn(),
+  startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), sirenSound: vi.fn(), warn: vi.fn(),
 }));
 vi.mock('../src/app/report', () => ({ Report: class { close() {} } }));
 vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} repeat() {} } }));
@@ -32,7 +32,7 @@ async function setup(reducedMotion = false) {
   let info!: DashInfo;
   const camera = { inside: false, reset() {} };
   const game = new Game({
-    camera, prepare() {}, onFrame(fn: typeof frame) { frame = fn; },
+    camera, prepare() {}, setConditions() {}, setPreparation() {}, goTo: async () => {}, onFrame(fn: typeof frame) { frame = fn; },
     drawDrive(...args: unknown[]) { info = args[4] as DashInfo; },
   } as unknown as View, PRACTICE_TOWN);
   await game.open();

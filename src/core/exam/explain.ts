@@ -60,6 +60,21 @@ const RIGHT: Record<FaultId, Sentence> = {
   distance: 'In a town, keep at least one second behind the car in front: about 15 metres at 50 km/h. On a wet road, keep more.',
   pullOverMirror: 'Look into the mirror before you slow down and drive to the edge of the road.',
   pullOver: 'Signal right before you stop, and keep the signal on until the car stands.',
+  crashCyclist: 'Cyclists are small and quick. Keep 1.5 metres to the side, and look over your right shoulder before you turn right.',
+  cyclistGap: 'Keep at least 1.5 metres to the side when you pass a cyclist in town, and 2 metres out of town. If there is no room, stay behind.',
+  cyclistCut: 'Look over your right shoulder directly before you turn right. Let cyclists who go straight on pass first.',
+  oncoming: 'When the obstacle is on your side of the road, stop before it and let oncoming cars pass. Drive around it when the road is free.',
+  pedestrianClose: 'Slow down when somebody is on the road, also without a zebra crossing. Stop if they cannot get out of your way in time.',
+  busPass: 'When a bus stands with its hazard lights on, pass it only at walking pace, in both directions, and be ready to stop.',
+  doorZone: 'Keep about one metre to parked cars. If there is no room, drive slowly: a door may open, or a child may come out between the cars.',
+  emergencyBlocked: 'When you hear the siren, signal right, move to the right edge and stop until the vehicle has passed. On two lanes, make way between the lanes.',
+  belt: 'Fasten the seat belt before you move off, also for a short drive.',
+  seat: 'Set the seat so that you can press the pedals fully, with your knees still a little bent.',
+  mirrorsSet: 'Set the mirrors after the seat: a narrow strip of your own car, the rest is the road behind you.',
+  vehicleCheck: 'Read about tyres, lights, brakes and warning lamps again. The examiner asks about them before the drive.',
+  rollBack: 'Keep the parking brake on, accelerate a little, and release the brake only when the car wants to move forward.',
+  taskLook: 'Look around before and during every exercise: over both shoulders and into the mirrors.',
+  taskFailed: 'Practise this exercise alone in the training menu. Drive slowly: there is no prize for speed.',
 };
 
 const tooFast = (fault: Fault) => `You drove ${kmh(fault)} km/h. ${fault.place.limit} km/h is allowed.`;
@@ -106,8 +121,23 @@ const HAPPENED: Record<FaultId, Sentence> = {
   distance: 'For more than 2 seconds, you were much too close to the car in front.',
   pullOverMirror: 'You stopped at the side without a look into the mirror in the 10 seconds before.',
   pullOver: 'You stopped at the side without a signal to the right in the 5 seconds before.',
+  crashCyclist: (f) => `You hit a cyclist at ${kmh(f)} km/h.`,
+  cyclistGap: 'You passed a cyclist with too little room to the side.',
+  cyclistCut: 'You turned right while a cyclist was beside or just behind your car.',
+  oncoming: 'You drove around an obstacle on your side although a car came towards you.',
+  pedestrianClose: (f) => `You passed somebody on the road very closely at ${kmh(f)} km/h.`,
+  busPass: (f) => `You passed the standing bus at ${kmh(f)} km/h.`,
+  doorZone: (f) => `You drove ${kmh(f)} km/h with less than 70 centimetres to the parked cars.`,
+  emergencyBlocked: 'An emergency vehicle with a siren had to wait behind you.',
+  belt: 'You moved off, and your seat belt was not fastened.',
+  seat: 'You moved off, and the seat was still in the position of the last driver.',
+  mirrorsSet: 'You moved off, and at least one mirror did not show the road behind you.',
+  vehicleCheck: 'Your answer before the drive was wrong.',
+  rollBack: 'The car rolled back more than 30 centimetres before it moved forward.',
+  taskLook: 'You did not look over your shoulder or into a mirror during the exercise.',
+  taskFailed: 'You did not complete the exercise in two attempts.',
 };
 
 const say = (sentence: Sentence, fault: Fault) => (typeof sentence === 'string' ? sentence : sentence(fault));
 
-export const explain = (fault: Fault) => ({ happened: say(HAPPENED[fault.id], fault), right: say(RIGHT[fault.id], fault) });
+export const explain = (fault: Fault) => ({ happened: [say(HAPPENED[fault.id], fault), fault.reason].filter(Boolean).join(' '), right: say(RIGHT[fault.id], fault) });
