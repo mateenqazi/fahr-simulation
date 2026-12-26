@@ -1,5 +1,5 @@
 import { corners, type CarState } from '../../car';
-import { angleBetween, type Network } from '../../town';
+import { angleBetween, directionInRing, isInRing, type Network } from '../../town';
 import type { ReportFault } from '../faults';
 import type { BayParking } from '../tasks/parking';
 
@@ -21,10 +21,18 @@ function againstTraffic(car: CarState, network: Network) {
   return link.closed && !link.isDeadEnd;
 }
 
+/** Does the car drive around the island of a roundabout with the clock? */
+function againstRing(car: CarState, network: Network) {
+  if (car.speed <= 0.5) return false;
+  const node = network.roundNear(car);
+  return !!node && isInRing(car, node) && Math.cos(angleBetween(directionInRing(car, node), car.heading)) < -0.3;
+}
+
 /** Watches the kerb, the edge of the road and the centre line. */
 export class LaneCheck {
   private wrongTime = 0;
   private againstTime = 0;
+  private ringTime = 0;
   private wasOnRoad = true;
   exiting: BayParking | null = null;
 
@@ -45,6 +53,8 @@ export class LaneCheck {
 
     this.wrongTime = onWrongSide(car, this.network) ? this.wrongTime + dt : 0;
     if (this.wrongTime > 2) this.report('wrongSide', 8);
+    this.ringTime = againstRing(car, this.network) ? this.ringTime + dt : 0;
+    if (this.ringTime > 0.7) this.report('wrongSide', 8);
     this.againstTime = againstTraffic(car, this.network) ? this.againstTime + dt : 0;
     if (this.againstTime > 1) this.report('noEntry', 8);
   }

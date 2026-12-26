@@ -65,6 +65,8 @@ const drain = () =>
     for (let y = 22; y < 230; y += 30) c.fillRect(24, y, 208, 15);
   });
 
+/** The kerb of a street goes to the side before a roundabout. */
+
 /** Cracks, repairs, manholes and drains: small things that make a road look used. */
 export function addRoadDetails(scene: THREE.Object3D, part: Part) {
   const random = seeded(77 + part.seed);

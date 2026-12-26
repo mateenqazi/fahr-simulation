@@ -1,4 +1,4 @@
-import { exitsByLane, exitsOf, laneInto, turnInto, type Link } from '../town';
+import { exitNumber, exitsByLane, exitsOf, laneInto, turnInto, type Link } from '../town';
 import { hasRoomForLane, planRoute, type Plan } from '../exam/route';
 import { findRoute } from './path';
 import type { RouteTarget } from './savedRoute';
@@ -74,7 +74,7 @@ export class RouteGuide implements Guide {
       // On a short road nobody can change the lane: the direction fits to the lane, and the way is calculated anew behind the junction.
       const open = exitsByLane(link)[Math.min(lane, link.lanes.length - 1)];
       const exit = link.lanes.length > 1 && !hasRoomForLane(link) && !open.includes(wanted) ? open[0] : wanted;
-      return exit ? { link, exit, turn: turnInto(link, exit), announced: false } : null;
+      return exit ? { link, exit, turn: turnInto(link, exit), ...(link.to.round && { ringExit: exitNumber(link, exit) }), announced: false } : null;
     }
     return null;
   }

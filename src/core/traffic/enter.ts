@@ -1,5 +1,6 @@
 import { covers, type Vehicle } from '../car';
 import { lanePoint, lightState } from '../town';
+import { aheadInRing, hasRoomInRing } from './ring';
 import { arrivesWithin, hasRed, mustGiveWay, sameNode, sameSide, waysMeet, type Approach } from './priority';
 
 /** A car needs about this many seconds of free road to cross or turn, counted from the edge of the junction. */
@@ -39,12 +40,18 @@ function mayClear(me: Approach, others: Approach[], vehicles: Vehicle[], time: n
 /** May this car drive into the junction now? `waited` is how long it has been standing at the open junction, `stood` how long at the line. */
 export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, waited: number, stood = waited): Permission {
   if (hasRed(me, time)) return mayClear(me, others, vehicles, time, stood) ? 'clear' : 'closed';
-  const here = others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
+  const { round } = me.arrival.node;
+  if (round && !hasRoomInRing(me, vehicles)) return 'closed';
+  const here = round ? [] : others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
   if (here.some((o) => o.entered)) return 'closed';
   if (!exitIsFree(me, vehicles)) return 'closed';
   // Two lanes that end in one: the car in front goes first.
   const beside = others.filter((o) => o.arrival === me.arrival && o.lane !== me.lane && o.exit === me.exit && o.into === me.into);
   if (beside.some((o) => o.entered || o.distance < me.distance || (o.distance === me.distance && o.lane < me.lane))) return 'wait';
+  if (round) {
+    const cars = aheadInRing(me, others);
+    return cars.length && !(cars.every((o) => o.speed < 0.3) && waited > PATIENCE) ? 'wait' : 'go';
+  }
   const seconds = FREE_SECONDS + me.distance / Math.max(me.speed, 3);
   const priority = here.filter((o) => mustGiveWay(me, o) && !hasRed(o, time) && (o.distance < 8 || arrivesWithin(o, seconds, EXPECTED_SPEED)));
   const allStand = priority.every((o) => o.speed < 0.3);

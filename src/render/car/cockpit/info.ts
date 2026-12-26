@@ -28,8 +28,8 @@ export interface DashInfo {
   /** -1 left, 0 none, 1 right */
   signal: number;
   blink: boolean;
-  /** The next direction of the examiner, and the lanes before the junction from left to right */
-  next: { turn: Turn; metres: number; lanes: { turns: Turn[]; fits: boolean }[] } | null;
+  /** The next direction of the examiner; at a roundabout, the number of the exit and its direction in radians, seen from the way in; and the lanes before the junction from left to right */
+  next: { turn: Turn; ring: { exit: number; turned: number } | null; metres: number; lanes: { turns: Turn[]; fits: boolean }[] } | null;
   /** The low beam of this car */
   lights: boolean;
   wipers: boolean;

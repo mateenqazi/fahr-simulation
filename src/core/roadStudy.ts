@@ -1,5 +1,5 @@
 import type { Plan } from './exam/route';
-import { turnInto, exitsByLane, isAllowed, laneAt, mappedExits, type Control, type Link } from './town';
+import { exitNumber, turnInto, exitsByLane, isAllowed, laneAt, mappedExits, type Control, type Link } from './town';
 
 const controls: Record<Control, string> = {
   stop: 'STOP · Halt', yield: 'Vorfahrt gewähren', priority: 'Vorfahrt',
@@ -17,10 +17,10 @@ export function roadStudy(link: Link, along: number, right: number, plan: Plan |
   const distance = (m: number) => Math.max(1, Math.round(m)) + ' m';
   if (nextLimit) return { title: distance(nextLimit[0] - along) + ' · ' + nextLimit[1] + ' km/h', detail: link.road.name };
   if (metres > 100 && !route) return null;
-  const rule = controls[link.arrival.control];
+  const rule = link.to.round ? 'Kreisverkehr · Vorfahrt gewähren' : controls[link.arrival.control];
   if (!rule && !route) return null;
   const street = route ? route.exit.road.name : cross.length === 1 ? cross[0] : '';
-  const arrow = route ? { left: '←', right: '→', straight: '↑' }[route.turn] : '';
+  const arrow = route?.ringExit ? route.ringExit + ". Ausfahrt" : route ? { left: '←', right: '→', straight: '↑' }[route.turn] : '';
   const lane = route ? laneAdvice(link, route.exit, right) : '';
   return { title: [distance(metres), rule, lane].filter(Boolean).join(' · '), detail: [arrow, street].filter(Boolean).join(' ') };
 }
@@ -42,7 +42,7 @@ export function studyRoute(links: readonly Link[], start: number, end: number) {
     const speeds = link.limits.filter(([s], k) => s < to && (link.limits[k + 1]?.[0] ?? link.path.length) > from)
       .map(([, speed, zone]) => (zone ? 'Zone ' : '') + speed);
     const lane = exit ? laneAdvice(link, exit) : '';
-    const action = exit ? { left: 'Turn left', right: 'Turn right', straight: 'Continue' }[turnInto(link, exit)] : 'Destination';
+    const action = exit && link.to.round ? "Roundabout · exit " + exitNumber(link, exit) : exit ? { left: 'Turn left', right: 'Turn right', straight: 'Continue' }[turnInto(link, exit)] : 'Destination';
     const target = exit?.road.name && exit.road.name !== link.road.name ? ' · ' + exit.road.name : '';
     return {
       street: link.road.name || 'Unnamed road', point: link.path.pose(to),

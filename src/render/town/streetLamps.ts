@@ -5,7 +5,7 @@ import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
-import { eachApproach, hasRoom } from './approaches';
+import { eachApproach, hasRoom, isBeforeRing } from './approaches';
 import type { Part } from './part';
 
 const HEIGHT = 5.6;
@@ -31,7 +31,7 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
   eachApproach(part, (link, at) => {
     const metres: number[] = [];
     // One lamp for each 40 metres
-    for (let m = 35; m === 35 ? hasRoom(link, m) : hasRoom(link, m + 25); m += 40) metres.push(m);
+    for (let m = 35; m === 35 ? hasRoom(link, m) : hasRoom(link, m + 25); m += 40) if (isBeforeRing(link, m)) metres.push(m);
     // At junctions, one lamp on every second corner is enough.
     if (Math.abs(Math.cos(link.arrival.heading)) > 0.7) metres.push(link.to.reach - 0.4);
     for (const before of metres) {

@@ -1,6 +1,6 @@
 import { carPoint, type CarState } from '../../car';
 import {
-  approachOn, arrivesWithin, hasRed, isRed, meetsRest, mustGiveWay, obstacleAhead, sameNode, sameSide, waysMeet, type TrafficCar,
+  approachOn, arrivesWithin, hasRed, isCutOff, isRed, meetsRest, mustGiveWay, obstacleAhead, sameNode, sameSide, waysMeet, type TrafficCar,
 } from '../../traffic';
 import type { Link } from '../../town';
 import type { ReportFault } from '../faults';
@@ -38,6 +38,7 @@ export class TrafficCheck {
     if (isRed(me, time)) return;
     const ignored = others.filter((other) => {
       const o = other.approach;
+      if (arrived.to.round) return isCutOff(me, o);
       if (!sameNode(me, o) || sameSide(me, o) || !waysMeet(me, o) || !mustGiveWay(me, o)) return false;
       if (o.speed <= 2 || !arrivesWithin(o, TOO_CLOSE_SECONDS)) return false;
       // On yellow, only cars count that will not stop any more.

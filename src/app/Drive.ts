@@ -91,7 +91,7 @@ export class Drive {
       this.move(this.handling.update(STEP, pedals, this.car));
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
       this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians });
-      this.indicator.update(STEP, this.car, this.exam.laneChange.changed);
+      this.indicator.update(STEP, this.car, this.exam.laneChange.changed || (this.exam.junction.leftRing ? 1 : 0));
       this.hazards?.update(STEP, this.car);
       this.showTask();
       if (this.exam.restart) this.putAt(this.exam.restart);

@@ -9,7 +9,7 @@ import { canvasTexture, matt } from '../materials';
 import { once, onceShape } from '../once';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
-import { eachApproach, hasRoom, isTight } from './approaches';
+import { eachApproach, hasRoom, isBeforeRing, isTight } from './approaches';
 import type { Part } from './part';
 
 interface Species {
@@ -173,7 +173,7 @@ function woods({ town, land, seed }: Part, x0: number, z0: number, size: number)
         const p = { x: x + random() * step, z: z + random() * step };
         if (!isInside(p, border) || islands.some((r) => isInside(p, r))) continue;
         const { far, road } = town.network.locate(p);
-        if (far > road.half + 4.5 && far < SEEN_FROM_ROAD && !isTight(town, { ...p, heading: 0 }, 2)) found.push(p);
+        if (far > road.half + 4.5 && far < SEEN_FROM_ROAD && !town.network.roundNear(p, 4.5) && !isTight(town, { ...p, heading: 0 }, 2)) found.push(p);
       }
   }
   return found;
@@ -220,7 +220,7 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
       if (!hasRoom(link, 5 - along) || random() < 0.3) continue;
       const size = 0.72 + random() * 0.24;
       const p = at(along + random() * 4, link.road.half + (hasCycleTrack(link) ? 2.7 : 1.6));
-      if (isTight(town, p, 1.9)) continue;
+      if (isTight(town, p, 1.9) || !isBeforeRing(link, -along - 4)) continue;
       places[species * SHAPES_EACH + Math.floor(random() * SHAPES_EACH)].push(
         new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(p.x, 0.1, p.z),
       );

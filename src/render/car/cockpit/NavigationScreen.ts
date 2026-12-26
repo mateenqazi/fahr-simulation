@@ -48,6 +48,37 @@ function drawTurn(c: Context, turn: 'straight' | 'left' | 'right') {
   c.fill();
 }
 
+/** The way around an island to an exit, with its number, around the point 0, 0 */
+function drawRing(c: Context, { exit, turned }: { exit: number; turned: number }) {
+  const radius = 27;
+  // From the entry below, against the clock, to the exit
+  const end = turned - Math.PI / 2;
+  c.strokeStyle = 'rgba(255,255,255,.35)';
+  c.lineWidth = 11;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.arc(0, 0, radius, 0, Math.PI * 2);
+  c.stroke();
+  c.strokeStyle = c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.moveTo(0, 54);
+  c.lineTo(0, radius);
+  c.stroke();
+  c.beginPath();
+  c.arc(0, 0, radius, Math.PI / 2, end, true);
+  c.stroke();
+  c.save();
+  c.rotate(turned);
+  c.beginPath();
+  for (const [x, y] of [[0, -56], [-19, -30], [19, -30]]) c.lineTo(x, y);
+  c.fill();
+  c.restore();
+  c.font = `700 34px ${FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(String(exit), 0, 2);
+}
+
 /** A heading-up map that turns with the car, with street names and the way ahead. */
 export class NavigationScreen {
   readonly mesh: THREE.Mesh;
@@ -223,7 +254,7 @@ export class NavigationScreen {
     c.fillText(name, WIDTH / 2, 50, w - 42);
   }
 
-  private drawNext(c: Context, { turn, metres, lanes }: NonNullable<DashInfo['next']>) {
+  private drawNext(c: Context, { turn, ring, metres, lanes }: NonNullable<DashInfo['next']>) {
     drawPill(c, 20, 18, 168, lanes.length > 1 ? 330 : 206, 24, 'rgba(0,97,88,.98)');
     // The lanes from left to right; those for this direction are white.
     if (lanes.length > 1)
@@ -236,7 +267,8 @@ export class NavigationScreen {
       });
     c.save();
     c.translate(104, 92);
-    drawTurn(c, turn);
+    if (ring) drawRing(c, ring);
+    else drawTurn(c, turn);
     c.restore();
     c.fillStyle = '#ffffff';
     c.font = `700 42px ${FONT}`;

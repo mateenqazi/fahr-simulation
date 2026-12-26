@@ -1,3 +1,4 @@
+import { tramLinks } from './tram';
 import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
 import { paintedBand, type Link, type Point, type Road, type Town } from '../town';
@@ -73,7 +74,7 @@ export class Obstructions {
   }
 
   private make(road: Road): Obstruction[] {
-    if (!this.share || !isNarrowable(this.town, road)) return [];
+    if (!this.share || !isNarrowable(this.town, road) || road.links.some(link => tramLinks(this.town).has(link))) return [];
     const random = seeded(this.seed + road.id * 7919);
     if (random() > this.share) return [];
     const link = road.links[random() < 0.5 ? 0 : 1];

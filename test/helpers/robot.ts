@@ -1,7 +1,7 @@
 import { CAR, stepCar, type CarState, type Pedals } from '../../src/core/car';
 import { CLEAR_DAY, gripOf, needsLights, needsWipers } from '../../src/core/conditions';
 import { startIn, TURN_SIDE, type Driver, type Exam, type Side } from '../../src/core/exam';
-import { curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, mayStopAtKerb, Path, PRACTICE_TOWN, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
+import { curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, mayStopAtKerb, Path, PRACTICE_TOWN, ringWay, type RingWay, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
 import type { Pedestrians } from '../../src/core/pedestrians';
 import { approachOn, laneIsFree, mayEnter, obstacleAhead, wayThrough, type Traffic } from '../../src/core/traffic';
 
@@ -37,6 +37,8 @@ class Robot {
   /** The road on which the car is; in a junction, the road after it */
   private link: Link;
   private path: Point[] = [];
+  /** The way through the roundabout in which the car is, and the metres on it at which something has to be done */
+  private ring: RingWay | null = null;
   private halted = false;
   /** The lane in which the car is or to which it goes, and its present distance to the centre line */
   private lane: LaneNumber = 0;
@@ -203,7 +205,7 @@ class Robot {
       slowTo(3, remaining - 17);
       slowTo(0, remaining);
     }
-    if (inCurve || turn !== 'straight') slowTo(4, inCurve ? 0 : toBox);
+    if (inCurve || turn !== 'straight' || this.link.to.round) slowTo(4, inCurve ? 0 : toBox);
     const { link } = this;
     const toLane = link.from.reach - link.path.project(this.car).along;
     const bends = [
@@ -242,6 +244,7 @@ class Robot {
     this.going = false;
     this.halted = false;
     this.path = curve(this.link, exit, this.lane);
+    this.ring = this.link.to.round ? ringWay(this.link, exit, this.lane) : null;
     this.lane = laneInto(this.link, this.lane, exit);
     this.stopAt = null;
     this.link = exit;
@@ -268,17 +271,24 @@ class Robot {
   }
 
   private driver(turn: Turn, toBox: number, inCurve: boolean): Driver {
-    const side: Side = inCurve ? 0 : TURN_SIDE[turn];
-    const signal = this.change && this.change.time > 0.6 ? this.change.side : this.stopAt !== null ? 1 : toBox < 40 ? side : 0;
+    // In a roundabout: nothing on the way in, and everything to the right before leaving it
+    const along = this.ring ? this.ring.way.project(this.car).along : 0;
+    if (this.ring && along > this.ring.way.length - 1) this.ring = null;
+    const leaves = !!this.ring && along > this.ring.signal;
+    const enters = !inCurve && !!this.link.to.round;
+    const side: Side = leaves ? 1 : inCurve || this.ring || enters ? 0 : TURN_SIDE[turn];
+    const signal = this.change && this.change.time > 0.6 ? this.change.side : this.stopAt !== null ? 1 : toBox < 40 || leaves ? side : 0;
     const { change } = this;
     const looks = !!change && change.to !== this.lane && change.time > 1.4 && (change.time - 1.4) % 2.5 < 0.6;
     // At a long red light renew the mirror check before looking over the shoulder again.
-    const needsMirror = this.habits.mirror && side && !this.exam.junction.observation.isReady(this.exam.time, side).mirror;
-    const look = !this.habits.look ? 0 : looks ? change!.side : toBox < 15 && !needsMirror ? side : 0;
+    const needsMirror = this.habits.mirror && side && !(leaves
+      ? this.exam.junction.roundabout.isReady(this.exam.time)
+      : this.exam.junction.observation.isReady(this.exam.time, side)).mirror;
+    const look = !this.habits.look ? 0 : looks ? change!.side : (toBox < 15 || leaves) && !needsMirror ? side : 0;
     return {
       signal: this.habits.signal ? signal : 0,
       look,
-      mirror: !look && this.habits.mirror && ((!!change && change.time < 0.6) || this.exam.isPullingOver || (!!side && toBox < 40)),
+      mirror: !look && this.habits.mirror && ((!!change && change.time < 0.6) || this.exam.isPullingOver || (!!side && (toBox < 40 || leaves))),
       lights: this.habits.equipment && needsLights(this.conditions),
       wipers: this.habits.equipment && needsWipers(this.conditions),
     };

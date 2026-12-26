@@ -3,6 +3,7 @@ import { angleBetween, exitsByLane, isAllowed, laneAt, lightState, turnBetween, 
 import type { ReportFault } from '../faults';
 import { TURN_SIDE } from '../route';
 import { Observation } from './observation';
+import { RoundaboutCheck } from './roundabout';
 import type { Driver, Side } from '../types';
 
 /** From this change of direction in radians, the car is turning. */
@@ -31,9 +32,13 @@ export class JunctionCheck {
   /** The road at whose end the car has stopped */
   stoppedFor: Link | null = null;
   readonly observation: Observation;
+  readonly roundabout: RoundaboutCheck;
+  /** Has the car left a roundabout at this moment? */
+  leftRing = false;
 
   constructor(private report: ReportFault, private network: Network) {
     this.observation = new Observation(report);
+    this.roundabout = new RoundaboutCheck(report);
   }
 
   /** The road on which the car has come into the junction where it is now; null outside of junctions */
@@ -49,6 +54,9 @@ export class JunctionCheck {
   /** Returns the exit in the moment when the car has left a junction. */
   update(time: number, car: CarState, driver: Driver): Exit | null {
     this.observation.watch(time, driver, this.isTurning(car), !!this.visit);
+    this.roundabout.watch(time, driver);
+    this.roundabout.update(time, car, driver);
+    this.leftRing = false;
     const front = carPoint(car, CAR.length / 2);
     if (!this.visit) {
       this.approach(time, car, front, driver);
@@ -56,8 +64,10 @@ export class JunctionCheck {
     }
     const node = this.visit.link.to;
     if (this.network.isInside(front, node) || this.network.isInside(car, node)) return null;
-    const exit = this.leave(time, this.visit, this.network.armTowards(car, node).out);
+    const exit = this.leave(time, car, this.visit, this.network.armTowards(car, node).out);
+    this.leftRing = !!node.round;
     this.observation.reset();
+    this.roundabout.reset();
     this.visit = null;
     this.stoppedFor = null;
     return exit;
@@ -84,6 +94,7 @@ export class JunctionCheck {
       return;
     }
     this.visit = { link, signal: driver.signal, lane: laneAt(link, link.path.project(car).right), car: { ...car }, time };
+    if (node.round && car.speed > 0) this.roundabout.enter(link, { car: { ...car }, time }, driver.signal);
     // Whoever comes the wrong way sees no light and no sign: that is another fault.
     if (car.speed <= 0 || !isAllowed(link)) return;
     const { control } = link.arrival;
@@ -96,12 +107,16 @@ export class JunctionCheck {
     return Math.abs(angleBetween(this.visit.link.arrival.heading, car.heading)) > TURNING;
   }
 
-  private leave(time: number, visit: Visit, link: Link): Exit {
+  private leave(time: number, car: CarState, visit: Visit, link: Link): Exit {
     const { arrival, road } = visit.link;
     const turn = turnBetween(arrival.heading, link.path.pose(0).heading);
     if (visit.link.forbidden?.has(link)) {
       this.report('forbiddenTurn');
       return { link, kind: 'passed' };
+    }
+    if (visit.link.to.round) {
+      this.roundabout.judge(time, car, link);
+      return { link, kind: link.road === road ? 'back' : 'passed' };
     }
     if (link.road === road || turn === 'back') return { link, kind: 'back' };
     if (arrival.control === 'bend') return { link, kind: 'bend' };

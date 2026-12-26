@@ -32,7 +32,7 @@ export function freeze(root: THREE.Object3D) {
 
 /** Everything of a part that is ready in one step */
 export function addStreets(group: THREE.Object3D, part: Part) {
-  addTracks(group, part.roads);
+  addTracks(group, part.roads, part.nodes);
   addRoadDetails(group, part);
   addMarkings(group, part);
   addLaneArrows(group, part);
@@ -50,6 +50,7 @@ export function addTown(scene: THREE.Scene, town: Town): TownView {
   const shapes = new LandShapes(town);
   // The small town is built at once.
   for (const face of facesOf(network)) for (const _ of shapes.add(face));
+  shapes.addIslands(network.nodes);
   for (const _ of shapes.build(group));
   addStreets(group, part);
   for (const _ of addCycleways(group, part));

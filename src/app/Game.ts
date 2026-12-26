@@ -22,6 +22,10 @@ import { store } from './training/store';
 const lanesOf = ({ link, exit }: Plan) =>
   exitsByLane(link).map((exits, lane) => ({ turns: turnsOfLane(link, lane), fits: exits.includes(exit) })).reverse();
 
+/** The exit of a roundabout that the examiner wants */
+const ringOf = ({ link, exit, ringExit }: Plan) =>
+  ringExit ? { exit: ringExit, turned: exit.path.pose(0).heading - link.arrival.heading } : null;
+
 type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report';
 
 /** Metres from the streets that are already built; farther away, a drive has to load first. */
@@ -331,7 +335,7 @@ export class Game {
       motion: car.motion, glass: car.glass,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
-      next: this.assistance.navigation && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
+      next: this.assistance.navigation && plan?.announced ? { turn: plan.turn, ring: ringOf(plan), metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
       daytime, weather,
       time: exam.time,
     };

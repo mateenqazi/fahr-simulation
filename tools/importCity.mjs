@@ -1,12 +1,14 @@
 // Turns the files from OpenStreetMap into the map of the game:
 //   node tools/importCity.mjs data/city public/maps/frankfurt
 // The game is flat and knows streets with one or two lanes for each direction. Avenues with two sides become one street,
-// roundabouts and crossings on bridges become normal junctions, and junctions that lie close together become one.
+// crossings on bridges become normal junctions, and junctions that lie close together become one. A real roundabout stays one
+// where its streets fit around it.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { architecture } from './architecture.mjs';
 import { bridgesOver, straightOnly } from './gradeSeparated.mjs';
 import { forbiddenTurns } from './turnRestrictions.mjs';
 import { place } from './coordinates.mjs';
+import { realRoundabouts, unlikeReal } from './roundabouts.mjs';
 import { namedPlaces } from './places.mjs';
 import { districtStarts } from './districts.mjs';
 import { createServer } from 'vite';
@@ -566,11 +568,18 @@ function reachOf(n) {
     .map(([h, e]) => [(h + FULL) % FULL, e]).sort((x, y) => x[0] - y[0]);
   let reach = HALF_ROAD;
   let sharp = { angle: Math.PI, pair: null };
+  const { round } = nodes.get(n);
+  const outer = round && game.roundOf(round.radius).outer;
   arms.forEach(([h, e], k) => {
     const [next, f] = arms[(k + 1) % arms.length];
     const angle = (next - h + FULL) % FULL || FULL;
     if (arms.length > 1 && angle < sharp.angle) sharp = { angle, pair: [e, f] };
     const [p, q] = [halfOf(e) + CORNER, halfOf(f) + CORNER];
+    if (round) {
+      // The same as finishRound in the game
+      const mouths = [e, f].map((g) => game.mouthOf(outer, halfOf(g), CORNER));
+      if (angle >= mouths[0].angle + mouths[1].angle) return void (reach = Math.max(reach, mouths[0].along, mouths[1].along));
+    }
     // The same as cornerOf in the game: one street goes on in the other without a corner.
     if (p !== q && Math.abs(angle - Math.PI) < 0.8) reach = Math.max(reach, 12);
     if (angle > Math.PI - 0.01 || (p !== q && angle > Math.PI - 0.8)) return;
@@ -835,6 +844,91 @@ for (let round = 0; round < 60; round++) {
 }
 log('wide in the game:', wideNow());
 
+// ---------- real roundabouts, where the streets of the game leave room for the ring
+/** Changes one junction into a roundabout. Returns how to undo it, or the reason why it does not fit. */
+function makeRound(real) {
+  const n = used().filter((m) => at(m).size > 2).sort((a, b) => dist(nodes.get(a), real) - dist(nodes.get(b), real))[0];
+  const here = [...at(n)];
+  if (dist(nodes.get(n), real) > 14) return 'no junction with three streets';
+  if (nodes.get(n).round) return 'two roundabouts in one junction';
+  const wrong = unlikeReal(real, here.map((e) => ({ name: e.name, points: fromNode({ ...e, points: e.shape }, n) })), nodes.get(n));
+  if (wrong) return wrong;
+  // One lane leads into the ring: a wide street becomes narrow at the junction before.
+  const narrow = new Set();
+  const follow = (e, from) => {
+    if (!e.wide || narrow.has(e)) return;
+    narrow.add(e);
+    const end = other(e, from);
+    if (at(end).size === 2) at(end).forEach((f) => follow(f, end));
+  };
+  here.forEach((e) => follow(e, n));
+  const before = { ...nodes.get(n) };
+  const shapes = here.map((e) => [e, e.shape, e.points]);
+  const undo = () => {
+    nodes.set(n, before);
+    shapes.forEach(([e, shape, points]) => Object.assign(e, { shape, points }));
+    narrow.forEach((e) => (e.wide = true));
+  };
+  narrow.forEach((e) => (e.wide = false));
+  nodes.set(n, { x: real.x, z: real.z, round: { radius: +real.radius.toFixed(1) } });
+  for (const e of here) {
+    e.shape = e.shape.map((p, k) => (k === (e.a === n ? 0 : e.shape.length - 1) ? { x: real.x, z: real.z } : p));
+    e.points = e.points.map((p, k) => (k === (e.a === n ? 0 : e.points.length - 1) ? { x: real.x, z: real.z } : p));
+  }
+  for (const e of new Set([...here, ...narrow])) {
+    const [ra, rb] = [reachOf(e.a).reach, reachOf(e.b).reach];
+    // Straight at both junctions
+    while (e.shape.length > 2 && dist(e.shape[0], e.shape[1]) < ra / 0.6 + 1) e.shape.splice(1, 1);
+    while (e.shape.length > 2 && dist(e.shape.at(-1), e.shape.at(-2)) < rb / 0.6 + 1) e.shape.splice(-2, 1);
+    const line = smooth(e.shape);
+    const reason = lengthOf(line) - ra - rb < ROOM ? 'too short' : tightest(line).radius < TIGHTEST ? 'too bent' : null;
+    if (!reason) continue;
+    undo();
+    return `${e.name || 'a street'} is ${reason}`;
+  }
+  return { real, n, undo };
+}
+/** The roundabouts whose ways or pavements do not fit on the map */
+function findBadRounds(made) {
+  const { network, number } = plain(used());
+  const bad = new Set(made.filter(({ n }) => {
+    const { arms } = network.nodes[number.get(n)];
+    return arms.some(({ in: link }) => !link.closed && game.exitsOf(link).some((exit) => game.curve(link, exit).some((p) => !network.onRoad(p))));
+  }));
+  // The streets that do not fit lie at one of the roundabouts: before them, everything did.
+  const nearest = (e) => made.reduce((best, m) => {
+    const far = Math.min(...e.points.map((p) => dist(p, m.real)));
+    return !best || far < best.far ? { m, far } : best;
+  }, null);
+  for (const e of [...findOverlaps(), ...findTightLanes()]) if (made.length) bad.add(nearest(e).m);
+  return bad;
+}
+{
+  const real = realRoundabouts(ways, place);
+  const no = ({ x, z, names }, reason) => log(`  no roundabout at ${x.toFixed()}, ${z.toFixed()} (${names.join(', ')}): ${reason}`);
+  let wanted = real.filter((one) => !one.reason || no(one, one.reason));
+  let made = [];
+  for (let again = true; again; ) {
+    made = [];
+    for (const one of wanted) {
+      const result = makeRound(one);
+      if (typeof result === 'string') no(one, result);
+      else made.push(result);
+    }
+    const bad = findBadRounds(made);
+    again = bad.size > 0;
+    wanted = made.filter((m) => !bad.has(m)).map((m) => m.real);
+    bad.forEach((m) => no(m.real, 'the pavements do not fit'));
+    // Two roundabouts may share a street: all of them begin anew.
+    if (again) made.reverse().forEach((m) => m.undo());
+  }
+  log(`roundabouts: ${made.length} of ${real.length}`);
+  for (const { real: { x, z, radius, names }, n } of made) log(`  roundabout at ${x.toFixed()}, ${z.toFixed()}: ${radius.toFixed(1)} m, ${at(n).size} streets, ${names.join(', ')}`);
+}
+/** The roundabout around a place, up to `space` metres behind its outer kerb */
+const rounds = used().filter((n) => nodes.get(n).round).map((n) => ({ ...nodes.get(n), ...game.roundOf(nodes.get(n).round.radius) }));
+const ringAt = (p, space) => rounds.find((c) => dist(p, c) < c.outer + space);
+
 // ---------- where a street passes over another one, nobody can turn
 const bridges = straightOnly(bridgesOver(ways, place), used().map((n) => [n, nodes.get(n)]), (n) =>
   [...at(n)].map((edge) => ({ edge, name: edge.name, heading: headingAt(edge, n) })));
@@ -894,6 +988,7 @@ const junctions = ids.map((n) => {
   const top = Math.max(...here.map((e) => e.rank));
   const base = { x: +p.x.toFixed(2), z: +p.z.toFixed(2) };
   if (here.length < 3) return { ...base, control: 'right' };
+  if (p.round) return { ...base, control: 'signs', minor: 'yield', round: p.round };
   if (lit.has(n)) {
     const main = headingAt(here.find((e) => e.rank === top), n);
     return { ...base, control: 'light', first: here.filter((e) => Math.abs(Math.cos(between(main, headingAt(e, n)))) > 0.7).map(mate), shift: (number.get(n) * 7) % 24 };
@@ -985,6 +1080,12 @@ for (const e of all) {
     const size = Math.abs(area(shape));
     let touched = false;
     shape = shape.map((p) => {
+      const ring = ringAt(p, SPACE);
+      if (ring) {
+        touched = true;
+        const s = (ring.outer + SPACE) / Math.max(dist(p, ring), 0.01);
+        return { x: ring.x + (p.x - ring.x) * s, z: ring.z + (p.z - ring.z) * s };
+      }
       const near = nearRoad(p, HALF_AVENUE + SPACE);
       const least = near.e ? halfOf(near.e) + SPACE : 0;
       if (!(near.far < least)) return p;
@@ -997,7 +1098,7 @@ for (const e of all) {
       const steps = Math.ceil(dist(p, q) / 2) || 1;
       return Array.from({ length: steps }, (_, m) => mix(p, q, m / steps)).some((c) => {
         const near = nearRoad(c, HALF_AVENUE + SPACE);
-        return near.e && near.far < halfOf(near.e) + SPACE - 0.6;
+        return (near.e && near.far < halfOf(near.e) + SPACE - 0.6) || ringAt(c, SPACE - 0.6);
       });
     });
     if (Math.abs(area(shape)) < 12 || blocked || Math.abs(area(shape)) < size * 0.5) { count.out++; continue; }
@@ -1027,7 +1128,8 @@ for (const e of all) {
   if (e.type !== 'node' || e.tags?.natural !== 'tree') continue;
   let p = place(e);
   const near = nearRoad(p, 10);
-  if (near.e && near.far < halfOf(near.e) + 1.4) continue;
+  const ring = ringAt(p, 1.4);
+  if (ring ? dist(p, ring) > ring.inner - 1.4 : near.e && near.far < halfOf(near.e) + 1.4) continue;
   // A tree does not stand on the cycle track, but directly behind it.
   const behind = near.e ? halfOf(near.e) + 2.6 : 0;
   if (near.far < behind && hasTrack(near, p)) p = mix(near, p, behind / near.far);
@@ -1081,7 +1183,8 @@ log(`trees: ${trees}; water, forests and parks: ${land.length}`);
 // ---------- districts: places to begin
 const layer = (name) => JSON.parse(readFileSync(`${from}/layers/${name}.json`, 'utf8')).elements;
 const city = new game.Network(junctions, roads);
-const restrictions = forbiddenTurns(layer('turns'), city, place, game.turnInto);
+// At a roundabout, such a rule is about the direction of the ring.
+const restrictions = forbiddenTurns(layer('turns'), city, place, game.turnInto).filter(([from]) => !city.links[from].to.round);
 log('prohibited turns:', restrictions.length);
 for (const [n, straight] of bridges)
   for (const [e, f] of straight) {

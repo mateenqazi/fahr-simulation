@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, min, smoothstep } from 'three/tsl';
-import { aroundHole, CORNER, cutOut, lawnOf, outline, turnBetween, type Box, type Face, type Point, type Road, type Town } from '../../core/town';
+import { aroundHole, CORNER, cutOut, islandOf, lawnOf, outline, Path, turnBetween, type Box, type Face, type Node, type Point, type Road, type Town } from '../../core/town';
 import { merged } from '../geometry';
 import { once } from '../once';
 import { groundMaterial } from '../surfaces/groundMaterial';
@@ -24,15 +24,36 @@ function slab(face: Face, { middle, size }: Town, line: Point[], next: Point[] |
   return new THREE.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, top, 0);
 }
 
+/** The island of a roundabout: a kerb around it, and grass inside of the kerb */
+function islandSlab(node: Node, inside: number, hole: number | null, top: number) {
+  const line = (metres: number) => islandOf(node, node.round!, metres).map((p) => new THREE.Vector2(p.x, p.z));
+  const shape = new THREE.Shape(line(inside));
+  if (hole !== null) shape.holes.push(new THREE.Path(line(hole)));
+  return new THREE.ExtrudeGeometry(shape, { depth: top, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, top, 0);
+}
+
+/** The tracks around an island, as a road that ends where it begins */
+function ringBand(node: Node) {
+  const { radius, outer } = node.round!;
+  const line = islandOf(node, { ...node.round!, inner: radius });
+  const path = new Path([...line, line[0]]);
+  return bandOn(path, 0, path.length, line.length, outer - radius, [[0], [0]], line);
+}
+
 /** A band on a whole road. `side` tells the material how far a point is from the centre line. */
 function band({ path, links, half, oneway }: Road) {
   // The middle of the lanes on each half of the road; beside a cycle lane they are nearer to the centre line.
   const [there, back] = links.map((link) => link.lanes);
   const halves = [oneway ? there : back.map((right) => -right), there];
   // Where no road goes on behind the junction, the tracks go on to the kerb.
-  const beyond = links.map(({ arrival, to }) => (to.arms.some((arm) => turnBetween(arrival.heading, arm.heading) === 'straight') ? 0 : half));
+  const beyond = links.map(({ arrival, to }) => (to.round ? -to.round.outer : to.arms.some((arm) => turnBetween(arrival.heading, arm.heading) === 'straight') ? 0 : half));
   const pieces = path.points.length === 2 ? 1 : Math.ceil(path.length / 3);
   const [start, end] = [-beyond[1], path.length + beyond[0]];
+  return bandOn(path, start, end, pieces, half, halves);
+}
+
+/** With `ring`, the points of a closed line are given, so that its two ends fit together exactly. */
+function bandOn(path: Path, start: number, end: number, pieces: number, half: number, halves: (readonly number[])[], ring?: readonly Point[]) {
   const position: number[] = [];
   const side: number[] = [];
   const lanes: number[] = [];
@@ -40,7 +61,7 @@ function band({ path, links, half, oneway }: Road) {
   const index: number[] = [];
   for (let k = 0; k <= pieces; k++) {
     for (const [n, right] of [-half, 0, 0, half].entries()) {
-      const p = path.beside(start + ((end - start) * k) / pieces, right);
+      const p = ring ? besideRing(ring, k % ring.length, right) : path.beside(start + ((end - start) * k) / pieces, right);
       const [first, second = first] = halves[n >> 1];
       position.push(p.x, 0.003, p.z);
       side.push(right);
@@ -55,6 +76,16 @@ function band({ path, links, half, oneway }: Road) {
   g.setAttribute('lanes', new THREE.Float32BufferAttribute(lanes, 2));
   g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1));
   return g.setIndex(index);
+}
+
+/** A place beside a point of a circle */
+function besideRing(ring: readonly Point[], k: number, right: number): Point {
+  const i = k + Math.floor(ring.length / 2);
+  const a = ring[i % ring.length], b = ring[(i + ring.length % 2) % ring.length];
+  const opposite = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  const across = { x: ring[k].x - opposite.x, z: ring[k].z - opposite.z };
+  const long = Math.hypot(across.x, across.z);
+  return { x: ring[k].x + (across.x / long) * right, z: ring[k].z + (across.z / long) * right };
 }
 
 /** Darker tracks where the wheels of the cars roll */
@@ -83,9 +114,10 @@ export function addAsphalt(scene: THREE.Object3D, { middle, size }: Town) {
   scene.add(road);
 }
 
-export function addTracks(scene: THREE.Object3D, roads: readonly Road[]) {
-  if (!roads.length) return;
-  const tracks = merged(roads.map(band), once('tracks', trackMaterial), false);
+export function addTracks(scene: THREE.Object3D, roads: readonly Road[], nodes: readonly Node[]) {
+  const bands = [...roads.map(band), ...nodes.filter((n) => n.round).map(ringBand)];
+  if (!bands.length) return;
+  const tracks = merged(bands, once('tracks', trackMaterial), false);
   tracks.receiveShadow = false;
   // Below all other things that lie on the road
   tracks.renderOrder = -1;
@@ -128,6 +160,16 @@ export class LandShapes {
     for (const [k, { top, slabs }] of this.layers.entries()) {
       yield;
       if (lines[k]) slabs.push(slab(face, this.town, lines[k], lines[k + 1] ?? null, top));
+    }
+  }
+
+  /** The islands of the roundabouts lie on the road like all other land. */
+  addIslands(nodes: readonly Node[]) {
+    const [kerb, , lawn] = this.layers;
+    for (const node of nodes) {
+      if (!node.round) continue;
+      kerb.slabs.push(islandSlab(node, 0, KERB, kerb.top));
+      lawn.slabs.push(islandSlab(node, KERB, null, lawn.top));
     }
   }
 

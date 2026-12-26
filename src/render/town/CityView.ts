@@ -1,3 +1,4 @@
+import { addMarkets } from './markets';
 import * as THREE from 'three/webgpu';
 import { facesOf, type Barrier, type Box, type Crossing, type Face, type Node, type Point, type Road, type Square, type Town } from '../../core/town';
 import { discard } from '../once';
@@ -183,6 +184,7 @@ export class CityView implements TownView {
       yield* shapes.addWide((w.land ??= wideLand(w.face, town)), box);
       yield;
     }
+    shapes.addIslands(items.nodes);
     yield* shapes.build(group);
     addStreets(small, part);
     yield* addCycleways(small, part);
@@ -194,6 +196,7 @@ export class CityView implements TownView {
     addTrees(small, part, piece.distant);
     yield;
     addNames(small, part);
+    addMarkets(small, part);
     yield;
     piece.windows = yield* addBlocks(group, part);
   }

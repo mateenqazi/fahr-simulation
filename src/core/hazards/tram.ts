@@ -1,28 +1,39 @@
-import { exitsOf, turnInto, type Link, type Town } from '../town';
+import { exitsByLane, laneInto, turnInto, type Link, type Town } from '../town';
+import { tracks } from '../town/transport.json';
 
 const lines = new WeakMap<Town, Set<Link>>();
+const mapped = new Map(tracks.map(track => [track.id, track]));
+const rails = new WeakSet<Link>();
+const stops = new WeakMap<Link, { name: string; along: number }>();
+export const tramStop = (link: Link) => stops.get(link);
 
-/** Where the next piece of a tram line is: only straight on, on a large street */
-export const tramExit = (link: Link): Link | null =>
-  exitsOf(link).find((exit) => isLarge(exit) && (link.arrival.control === 'bend' || turnInto(link, exit) === 'straight')) ?? null;
-const isLarge = (link: Link) => link.lanes.length > 1 && !link.road.oneway && !link.closed;
+/** Stay on the inside rail and never take an untracked turn at the end of a corridor. */
+export function tramExit(link: Link): Link | null {
+  const lane = link.lanes.length - 1;
+  return exitsByLane(link)[lane].find(exit => rails.has(exit) && laneInto(link, lane, exit) === exit.lanes.length - 1 &&
+    (link.arrival.control === 'bend' || turnInto(link, exit) === 'straight')) ?? null;
+}
 
-/** A line needs this length in metres. */
-const SHORTEST = 350;
-
-/**
- * Trams drive in the middle of large streets. The map has no rails, so these lines are not the real ones of Frankfurt.
- */
-export function tramLinks(town: Town): Set<Link> {
-  let known = lines.get(town);
+/** OSM track corridors snapped to the simplified road network, not scheduled services. */
+export function tramLinks(town: Town) {
+  const known = lines.get(town);
   if (known) return known;
-  known = new Set();
-  for (const first of town.network.links) {
-    if (!isLarge(first) || known.has(first)) continue;
-    const line = new Set<Link>();
-    for (let link: Link | null = first; link && !line.has(link); link = tramExit(link)) line.add(link);
-    if ([...line].reduce((sum, l) => sum + l.path.length, 0) >= SHORTEST) for (const l of line) known.add(l);
+  const result = new Set<Link>();
+  lines.set(town, result);
+  if (!town.squares) return result;
+  for (const road of town.network.roads) {
+    const track = mapped.get(road.id);
+    if (!track || track.name !== road.name) continue;
+    for (const link of road.links) {
+      if (link.closed || link.from.round || link.to.round) continue;
+      rails.add(link);
+      result.add(link);
+      if (track.stop) {
+        const { along } = link.path.project(track.stop);
+        if (along > link.from.reach + 14 && along < link.path.length - link.to.reach - 14)
+          stops.set(link, { name: track.stop.name, along });
+      }
+    }
   }
-  lines.set(town, known);
-  return known;
+  return result;
 }

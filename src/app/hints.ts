@@ -15,6 +15,7 @@ export const HINTS: Record<Advice, { key?: string; text: string }> = {
   signalLeft: { key: 'Q', text: 'Signal left' },
   signalRight: { key: 'E', text: 'Signal right' },
   signalOff: { text: 'You go straight on: signal off' },
+  signalOffRing: { text: 'Roundabout: signal only before you leave it' },
   slowForTurn: { key: '↓', text: `Slow to ${TURN_SPEED}` },
   lookLeft: { key: 'Z', text: 'Look left' },
   lookRight: { key: 'X', text: 'Look right' },
