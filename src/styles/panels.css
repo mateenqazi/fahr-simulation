@@ -23,11 +23,6 @@
 h1 { font-size: 2rem; letter-spacing: -0.02em; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
-#rule { font-size: 0.9rem; }
-#streetHelp { color: var(--red); font-size: 0.9rem; }
-#streetHelp:empty, #streetField[hidden] { display: none; }
-.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
-.choices label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 600; }
 select, #street { font: inherit; font-weight: 400; width: 100%; padding: 0.5rem; border: 1px solid #b7bfc3; border-radius: 8px; background: #fff; color: inherit; }
 select:focus-visible, #street:focus-visible { outline: 3px solid #f7b500; outline-offset: 2px; }
 dl { display: grid; gap: 0.4rem; font-size: 0.9rem; border-top: 1px solid #d4d9da; padding-top: 1rem; }
@@ -73,7 +68,6 @@ dl div { display: grid; grid-template-columns: 5rem 1fr; }
   #report { --top: 1rem; grid-template-columns: minmax(0, 1fr); }
   #explain dl { grid-template-columns: 1fr; }
 }
-#menu footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; font-size: 0.8rem; }
 .credit { font-size: 0.8rem; }
 .credit a { color: inherit; pointer-events: auto; }
-.panel .credit a, #menu footer a { color: var(--blue); }
+.panel .credit a { color: var(--blue); }

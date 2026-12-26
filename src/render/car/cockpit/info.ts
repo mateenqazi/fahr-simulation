@@ -38,8 +38,8 @@ export interface DashInfo {
 }
 
 export const FONT = 'system-ui, sans-serif';
-const CLOCK: Record<Daytime, number> = { day: 14 * 60 + 5, evening: 19 * 60 + 40, night: 22 * 60 + 15 };
-const DEGREES: Record<Daytime, number> = { day: 21, evening: 17, night: 9 };
+const CLOCK: Record<Daytime, number> = { morning: 7 * 60 + 40, noon: 12 * 60 + 15, day: 15 * 60 + 5, evening: 19 * 60 + 40, night: 22 * 60 + 15 };
+const DEGREES: Record<Daytime, number> = { morning: 14, noon: 22, day: 21, evening: 17, night: 9 };
 
 export function clockOf({ daytime, time }: DashInfo) {
   const minutes = CLOCK[daytime] + Math.floor(time / 60);

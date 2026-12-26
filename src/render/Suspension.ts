@@ -35,11 +35,12 @@ export class Suspension {
     return this.lift.value;
   }
 
-  reset() {
+  /** Everything rests, also when the car already drives at this `speed`. */
+  reset(speed = 0) {
     this.nose = new Spring(95, 11);
     this.side = new Spring(80, 10);
     this.lift = new Spring(160, 9);
-    this.lastSpeed = 0;
+    this.lastSpeed = speed;
   }
 
   update(dt: number, car: CarState) {

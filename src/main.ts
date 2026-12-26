@@ -1,5 +1,6 @@
 import './styles/base.css';
 import './styles/panels.css';
+import './styles/menu.css';
 import './styles/hud.css';
 import './styles/training.css';
 import './styles/loading/loading.css';
