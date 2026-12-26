@@ -106,7 +106,10 @@ export class Exam {
     this.stages.end(this.time);
   }
 
+  /** World time also drives traffic lights and replay timestamps. */
   time = 0;
+  drivingTime = 0;
+  private stationary = 0;
   plan: Plan | null = null;
   /** New sentences of the examiner; the app takes them out. */
   readonly speech: Text[] = [];
@@ -244,6 +247,12 @@ export class Exam {
       // Recorded after the first frame, so that the replay has a picture.
       for (const id of this.preparation?.faults ?? []) this.report(id);
     }
+    // Allow ordinary waits at lights and in queues, but not extended parking.
+    if (this.hasMoved) {
+      if (Math.abs(car.speed) > 0.5) this.stationary = 0;
+      else this.stationary += dt;
+      this.drivingTime += dt - Math.min(dt, Math.max(0, this.stationary - 60));
+    }
     this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? []);
     this.speed.update(dt, car);
     this.lane.update(dt, car);
@@ -312,7 +321,7 @@ export class Exam {
   /** Back to the directions of the examiner */
   private leaveTask(car: CarState) {
     this.task = null;
-    this.stages.close('task');
+    if (this.taskResults.some(result => result.passed)) this.stages.close('task');
     this.enter('city');
     const { link, right } = this.town.network.linkOf(car, car.heading);
     this.plan = this.guide.next(link, laneAt(link, right));
@@ -387,14 +396,13 @@ export class Exam {
 
   /** Goes on to the next part of the test. Returns true when there is no direction for the next junction. */
   private beginStage(link: Link, lane: number) {
-    const due = this.stages.due(this.time);
+    const due = this.stages.due(this.drivingTime);
     if (due === 'finish') {
       this.endOn(link, lane);
       return true;
     }
     if (this.stages.current === 'outside') {
-      // The way to a fast road and along it is driven to its end, however long that takes.
-      if (link !== this.outsideEnd) return false;
+      if (link !== this.outsideEnd && due !== 'task') return false;
       this.stages.close('outside');
       this.enter('city');
     } else if (due === 'outside') {
