@@ -121,7 +121,7 @@ export class View {
     const rain = this.rain.visible;
     this.rain.visible = true;
     this.player.group.visible = true;
-    this.player.update(car, true, lights, { ...info, weather: 'rain', wipers: true }, 0);
+    this.player.update(car, true, lights, { ...info, weather: 'rain', wipers: true }, 0, this.camera.suspension);
     this.player.showAll();
     this.camera.follow(0, car, { look: 0, mirror: false });
     this.showTraffic(others.cars, 0, 0);
@@ -231,7 +231,7 @@ export class View {
     LIVE.motion.value.set(Math.sin(car.heading), -Math.cos(car.heading)).multiplyScalar(Math.min(1, Math.abs(car.speed) * EXPOSURE));
     if (entry) this.camera.settle(entry.settle);
     this.player.group.visible = true;
-    this.player.update(car, this.camera.inside, lights, info, dt);
+    this.player.update(car, this.camera.inside, lights, info, dt, this.camera.suspension);
     if (this.camera.inside) this.entry.drive(this.player.cockpit, this.camera.suspension, entry);
     this.player.mirrorView.update(this.camera.camera, this.camera.inside && !entry);
     this.draw(dt, info.time, others, this.camera.inside);

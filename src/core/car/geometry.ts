@@ -17,6 +17,8 @@ export interface CarState {
   handbrake?: boolean;
   /** While ABS works: how far its present pulse is, from 0 to 1 */
   abs?: number;
+  /** Present while the dynamic vehicle model is active. */
+  motion?: import('./dynamics').Motion;
 }
 
 export const forward = (h: number) => ({ x: Math.sin(h), z: -Math.cos(h) });

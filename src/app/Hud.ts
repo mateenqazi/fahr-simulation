@@ -49,7 +49,7 @@ export class Hud {
     // Keep the glass clear throughout a mirror or shoulder check.
     $('hint').classList.toggle('glancing', driver.mirror || !!driver.look);
     this.showDashboard(drive);
-    this.showExaminer(dt, drive.exam);
+    this.showExaminer(dt, drive.exam, drive.mode === 'free' && !withHints);
     if (this.help) this.showFaults(dt, drive.exam.faults);
     this.hintFor += dt;
     if (this.hintFor < HINT_SECONDS) return;
@@ -62,7 +62,7 @@ export class Hud {
     $('speed').textContent = String(kmh);
     $('dash').classList.toggle('over', this.help && isSpeeding(car.speed, limit));
     $('limit').textContent = String(limit);
-    $('gear').textContent = car.reverse ? 'R' : car.handbrake ? 'P' : 'D';
+    $('gear').textContent = car.reverse ? 'R' : car.handbrake && kmh === 0 ? 'P' : car.motion && kmh > 0 ? 'D' + car.motion.gear : 'D';
     const lamps = {
       handbrake: !!car.handbrake, abs: car.abs !== undefined, lights, wipers,
       left: indicator.lit && indicator.side < 0, right: indicator.lit && indicator.side > 0,
@@ -70,13 +70,13 @@ export class Hud {
     for (const [id, on] of Object.entries(lamps)) $(id).classList.toggle('on', on);
   }
 
-  private showExaminer(dt: number, exam: Exam) {
+  private showExaminer(dt: number, exam: Exam, quietDrive: boolean) {
     if (exam.lastSpeech !== this.said) {
       this.said = exam.lastSpeech;
       this.repeat();
     }
     this.saidFor += dt;
-    $('say').classList.toggle('over', !this.help && this.saidFor > WORDS_SECONDS);
+    $('say').classList.toggle('over', (!this.help || quietDrive) && this.saidFor > WORDS_SECONDS);
     $('sayDe').textContent = exam.lastSpeech.de;
     $('sayEn').textContent = this.english ? exam.lastSpeech.en : '';
     $('arrow').textContent = this.help && exam.plan?.announced ? ARROWS[exam.plan.turn] : '';

@@ -39,23 +39,24 @@ export class Suspension {
     this.nose = new Spring(95, 11);
     this.side = new Spring(80, 10);
     this.lift = new Spring(160, 9);
-    this.lastSpeed = 0;
+    this.lastSpeed = this.way = 0;
   }
 
   update(dt: number, car: CarState) {
     if (dt <= 0) return;
     const speed = Math.abs(car.speed);
-    const push = Math.max(-9, Math.min(5, (car.speed - this.lastSpeed) / dt));
+    const m = car.motion;
+    const push = Math.max(-9, Math.min(5, m?.longitudinal ?? (car.speed - this.lastSpeed) / dt));
     this.lastSpeed = car.speed;
     this.way += speed * dt;
-    const sideways = (car.speed * car.speed * Math.tan(car.steer)) / CAR.wheelbase;
+    const sideways = m?.lateral ?? (car.speed * car.speed * Math.tan(car.steer)) / CAR.wheelbase;
     const bumps = Math.sin(this.way * 1.7) * 0.5 + Math.sin(this.way * 4.3 + 1) * 0.3 + Math.sin(this.way * 9.1) * 0.2;
     // Small steps keep the springs calm when the picture is slow.
     const steps = Math.ceil(dt / 0.01);
     for (let k = 0; k < steps; k++) {
-      this.nose.pull(push * 0.0062, dt / steps);
-      this.side.pull(sideways * 0.0075, dt / steps);
-      this.lift.pull(bumps * 0.0055 * Math.min(1, speed / 10), dt / steps);
+      this.nose.pull(push * 0.005 + (m?.roadPitch ?? 0), dt / steps);
+      this.side.pull(sideways * 0.006 + (m?.roadRoll ?? 0), dt / steps);
+      this.lift.pull(bumps * (0.003 + 0.018 * (m?.roughness ?? 0)) * Math.min(1, speed / 10), dt / steps);
     }
   }
 }

@@ -198,9 +198,11 @@ it('writes one crash down once, although the driver goes on pushing', () => {
   expect(explain(crashes()[0]).happened).toMatch(/at [1-9]\d* km\/h/);
   // Backwards and into it again: that is a new one.
   drive.toggleReverse();
-  go(3, 1);
-  go(2, 0);
-  drive.car.speed = 0;
+  // Back away a few metres and brake before reaching the opposite house.
+  go(1.2, 1);
+  for (let t = 0; t < 2; t += DT) drive.update(DT, { throttle: 0, brake: 1, steer: 0 }, { look: 0, mirror: false });
+  expect(drive.car.speed).toBe(0);
+  expect(crashes()).toHaveLength(1);
   drive.toggleReverse();
   go(6, 1);
   expect(crashes()).toHaveLength(2);

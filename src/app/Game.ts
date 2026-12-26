@@ -147,7 +147,7 @@ export class Game {
     const { daytime, weather } = settings;
     const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
     return {
-      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather }, handling: settings.handling ?? 'easy',
+      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather }, handling: settings.handling ?? 'realistic',
       hazards: { density: settings.density ?? 'normal', hazards: settings.hazards !== 'off' },
       ...(wanted.route || wanted.task ? {} : { start: { x, z, heading } }),
       ...(isTest ? { minutes: Number(settings.minutes ?? 20), withTask: settings.exercise !== 'off', preparation: settings.preparation === 'on' } : {}),
@@ -280,7 +280,7 @@ export class Game {
     const { emergency } = drive.traffic;
     sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
     for (const text of drive.exam.speech.splice(0)) speak(text);
-    engineSound(drive.car.speed, pedals.throttle, true);
+    engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain');
     rainSound(this.weather === 'rain');
     if (drive.exam.finished) this.finish();
   }
@@ -296,7 +296,7 @@ export class Game {
     if (this.inMenu) return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;
-    const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
+    const lights = { braking: (car.motion?.brake ?? this.controls.pedals.brake) > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
     const info = this.dashInfo(lights);
     if (this.screen === 'entry' || (this.screen === 'pause' && this.pausedFrom === 'entry')) {
       info.entry = entryAt(this.entryTime);
@@ -318,6 +318,7 @@ export class Game {
       lights: head,
       abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
+      motion: car.motion,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
       next: this.assistance.navigation && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,

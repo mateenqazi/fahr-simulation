@@ -1,3 +1,6 @@
+import { WHEEL_RADIUS } from '../../core/car/powertrain';
+import { CAR } from '../../core/car/geometry';
+import type { Suspension } from '../Suspension';
 import * as THREE from 'three/webgpu';
 import { color, float, positionLocal, smoothstep } from 'three/tsl';
 import { LIVE } from '../conditions';
@@ -18,7 +21,7 @@ export interface CarLights {
 
 /** From these distances in metres, a simpler shape is enough; for cars with two and with three shapes. */
 const DISTANCES: Record<number, number[]> = { 1: [0], 2: [0, 40], 3: [0, 20, 55] };
-const WHEEL_RADIUS = 0.32;
+
 
 /** The light of the headlights on the road. Without fog: its colour would be added to the road as a pale rectangle. */
 function beam(front: number) {
@@ -42,6 +45,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   const head = lampMaterial('#c9d0d4', '#fff2d8');
   const tail = lampMaterial('#5c0f0c', '#ff0a04');
   const amber = [0, 1].map(() => lampMaterial('#7a4a30', '#ff8a12'));
+  const shells: THREE.Group[] = [];
   const steering: THREE.Object3D[] = [];
   const rolling: THREE.Object3D[] = [];
 
@@ -52,12 +56,15 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
       front: head.material, rear: tail.material, left: amber[0].material, right: amber[1].material,
     };
     const car = new THREE.Group();
+    const shell = new THREE.Group();
+    shells.push(shell);
+    car.add(shell);
     for (const [part, geometry] of Object.entries(level.parts) as [CarPart, THREE.BufferGeometry][]) {
       const mesh = new THREE.Mesh(geometry, materials[part]);
       mesh.castShadow = part === 'paint' || part === 'glass';
       mesh.receiveShadow = part !== 'glass';
       fitPart?.(part, mesh);
-      car.add(mesh);
+      shell.add(mesh);
     }
     for (const { geometry, position, steers } of level.wheels) {
       const pivot = new THREE.Group();
@@ -79,8 +86,17 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   return {
     group,
     /** `rolled` is the way of the car in metres. */
-    update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights) {
-      steering.forEach((w) => (w.rotation.y = -steer));
+    update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights, suspension?: Suspension) {
+      // Only the sprung body pitches and rolls. The tyres stay on the ground.
+      if (suspension) for (const shell of shells) {
+        shell.rotation.set(suspension.pitch, 0, suspension.roll);
+        shell.position.y = suspension.bounce;
+      }
+      for (const w of steering) {
+        // Ackermann geometry puts both front wheels on concentric turning circles.
+        const curvature = Math.tan(steer) / CAR.wheelbase;
+        w.rotation.y = suspension ? -Math.atan2(CAR.wheelbase * curvature, 1 - w.position.x * curvature) : -steer;
+      }
       rolling.forEach((w) => (w.rotation.x = -rolled / WHEEL_RADIUS));
       head.level.value = on ? Math.max(1.5, LIVE.lamps.value * 5) : 0;
       tail.level.value = braking ? 2.2 : on ? 0.5 : 0;

@@ -15,7 +15,8 @@ import { frankfurt } from './helpers/city';
 vi.mock('../src/audio', () => ({ tick: () => {} }));
 
 /** Where to steer, how far to turn, and where to steer back */
-const PARK = [4.2, 0.7, 1.78];
+// Countersteer earlier as the rear axle now follows the parking arc.
+const PARK = [5.1, 0.7, 1.16];
 const DT = 1 / 60;
 const EYES = { look: 0 as const, mirror: true };
 const session = (task: TaskId, more: Partial<Session> = {}): Session => ({ kind: 'task', task, seed: 3, map: 'practice', repeat: 1, ...more });
@@ -105,7 +106,7 @@ describe('driving exercises', () => {
       expect(car.speed).toBe(0);
       if (holdBrake) run(drive, 0.4, () => ({ throttle: 0.9 }));
       drive.toggleHandbrake();
-      if (!holdBrake) run(drive, 1.2, () => ({}));
+      if (!holdBrake) run(drive, 2.5, () => ({}));
       run(drive, 15, () => ({ throttle: 0.9 }), () => exam.rounds === 1);
       return drive;
     };
@@ -133,7 +134,11 @@ describe('the car', () => {
     expect(new Handling('easy').update(DT, { ...none, throttle: 1 }, car()).throttle).toBe(1);
     const real = new Handling('realistic');
     expect(real.update(DT, { ...none, throttle: 1 }, car()).throttle).toBeLessThan(0.3);
-    expect(new Handling('realistic').update(DT, none, car()).throttle).toBeGreaterThan(0.1);
+    const auto = car();
+    const coast = new Handling('realistic').update(DT, none, auto);
+    expect(coast.throttle).toBe(0);
+    stepCar(auto, coast, DT);
+    expect(auto.speed).toBeGreaterThan(0);
     expect(new Handling('realistic').update(DT, { ...none, steer: 0.4, isWheel: true }, car()).steer).toBe(0.4);
   });
   it('has to be prepared: nothing fits at first', () => {
