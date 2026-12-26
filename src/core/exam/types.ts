@@ -1,4 +1,5 @@
-export type Mode = 'exam' | 'free';
+/** `training` gives directions like a test, but nobody can fail. */
+export type Mode = 'exam' | 'training' | 'free';
 /** -1 left, 0 none, 1 right */
 export type Side = -1 | 0 | 1;
 

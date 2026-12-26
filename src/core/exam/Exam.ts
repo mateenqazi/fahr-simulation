@@ -1,10 +1,15 @@
-import type { CarState } from '../car';
+import { forward, type CarState } from '../car';
 import { CLEAR_DAY, gripOf, type Conditions } from '../conditions';
+import type { Hazards } from '../hazards';
 import type { Pedestrians } from '../pedestrians';
+import { FAST, findRoute, generateRoute, RandomGuide, RouteGuide, type Guide, type Requirement } from '../routing';
 import type { TrafficCar } from '../traffic';
-import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Town } from '../town';
+import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
+import type { Preparation } from '../vehicle/preparation';
+import { assess } from './assess';
 import { CycleLaneCheck } from './checks/cycleLane';
 import { EquipmentCheck } from './checks/equipment';
+import { HazardCheck } from './checks/hazards';
 import { JunctionCheck, type Exit } from './checks/junction';
 import { LaneCheck } from './checks/lane';
 import { LaneChangeCheck } from './checks/laneChange';
@@ -13,12 +18,15 @@ import { SpeedCheck } from './checks/speed';
 import { TrafficCheck } from './checks/traffic';
 import { ZebraCheck } from './checks/zebra';
 import { BEFORE_TURN, FaultList, type FaultId, type FaultPlace, type ReportFault } from './faults';
-import { PHRASES } from './phrases';
+import { judge } from './competencies';
+import { directionText, PHRASES } from './phrases';
 import { Recorder } from './Recorder';
-import { planRoute, type Plan } from './route';
+import type { Plan } from './route';
+import { DEFAULT_MINUTES, Stages, type StageId } from './stages';
+import { createTask, siteOn, TASK_IDS, TASKS, type Site, type Task, type TaskId } from './tasks';
 import type { Driver, Mode, Text } from './types';
 
-export const EXAM_JUNCTIONS = 8;
+/** So much weight of minor faults is allowed; a usual one counts 1. */
 export const MAX_MINOR = 5;
 /** Metres before a junction at which the examiner speaks. */
 const ANNOUNCE_AT = 70;
@@ -27,7 +35,7 @@ const ANNOUNCE_WIDE = 230;
 const FIRST_DIRECTION_AFTER = 3;
 
 /** Every drive begins here. */
-export const startIn = ({ start }: Town): CarState => ({ x: start.x, z: start.z, heading: start.heading, speed: 0, steer: 0, reverse: false });
+export const startIn = (town: Town, start: StartSpot = town.start): CarState => ({ x: start.x, z: start.z, heading: start.heading, speed: 0, steer: 0, reverse: false });
 export const START = startIn(PRACTICE_TOWN);
 
 /** Everybody else on the road. */
@@ -36,12 +44,50 @@ export interface Surroundings {
   pedestrians?: Pedestrians;
 }
 
-const CRASHES = { house: 'crash', car: 'crashCar', person: 'crashPerson' } as const;
+const CRASHES = { house: 'crash', car: 'crashCar', cyclist: 'crashCyclist', person: 'crashPerson' } as const;
+
+/** Exercises that do not end with the first success */
+const ATTEMPTS = 2;
+/** What an examiner wants to see in the first part, if it is near */
+const IN_TOWN: readonly Requirement[] = ['light', 'rightFirst', 'left', 'right', 'zebra', 'zone30', 'lanes', 'yield', 'stop', 'oneway'];
+/** Seconds of driving in which such a place has to be */
+const NEARBY = 150;
+/** Metres on a fast road that are enough, and the part of the time in which it has to be reached */
+const OUTSIDE = { metres: 1200, share: 0.35 };
+/** Metres behind a junction at which a repetition begins again */
+const BEHIND_JUNCTION = 22;
+
+export interface TaskResult {
+  id: TaskId;
+  passed: boolean;
+  attempt: number;
+  notes: readonly string[];
+  time: number;
+}
+
+/** What makes this drive different from the usual one */
+export interface ExamOptions {
+  /** Length of a test in minutes */
+  minutes?: number;
+  start?: StartSpot;
+  /** Makes the guide for a route; a repetition needs a new one. */
+  guide?: () => Guide;
+  /** What happens at the end of the route: `stop` at the side, or go back to the start and repeat */
+  atEnd?: 'stop' | 'repeat';
+  /** How often a route or an exercise is driven */
+  repeat?: number;
+  /** Does the test contain a driving exercise? */
+  withTask?: boolean;
+  /** One exercise alone */
+  task?: { id: TaskId; site: Site };
+  hazards?: Hazards;
+  preparation?: Preparation | null;
+}
 
 /** Gives directions, runs all checks and decides the result. It knows nothing about graphics. */
 export class Exam {
   passed = 0;
-  private outcome: 'active' | 'passed' | 'failed' | 'cancelled' | 'free-ended' = 'active';
+  private outcome: 'active' | 'passed' | 'failed' | 'cancelled' | 'free-ended' | 'trained' = 'active';
 
   get result() {
     return this.outcome;
@@ -52,7 +98,12 @@ export class Exam {
   }
 
   endDrive() {
-    if (!this.finished) this.outcome = this.mode === 'free' ? 'free-ended' : 'cancelled';
+    if (!this.finished) this.finish(this.mode === 'free' ? 'free-ended' : 'cancelled');
+  }
+
+  private finish(outcome: Exclude<Exam['outcome'], 'active'>) {
+    this.outcome = outcome;
+    this.stages.end(this.time);
   }
 
   time = 0;
@@ -67,11 +118,17 @@ export class Exam {
   /** The car at the last moment */
   private car: CarState;
   private readonly report: ReportFault = (id, pause, { car, looked } = {}) => {
-    if (this.finished) return;
-    const fault = this.faultList.add(id, this.time, this.placeOf(id), pause, { other: car && this.recorder.numberOf(car), looked });
+    if (this.finished || this.task?.excuses(id)) return;
+    // Around an obstacle, one has to use the other side.
+    if ((id === 'wrongSide' || id === 'betweenLanes') && this.hazard?.isPassing(this.car, this.others.cars ?? [])) return;
+    const { cars = [], pedestrians } = this.others;
+    const place = this.placeOf(id);
+    const judged = (serious: boolean, before: number) =>
+      assess(id, serious, { car: this.car, cars, people: pedestrians?.people ?? [], conditions: this.conditions, limit: place.limit, before });
+    const fault = this.faultList.add(id, this.time, place, pause, { other: car && this.recorder.numberOf(car), looked }, judged);
     if (!fault) return;
     this.recorder.mark(fault);
-    if (this.mode === 'exam' && this.failed) this.outcome = 'failed';
+    if (this.mode === 'exam' && this.failed) this.finish('failed');
   };
   private readonly speed: SpeedCheck;
   private readonly lane: LaneCheck;
@@ -81,14 +138,40 @@ export class Exam {
   private readonly traffic: TrafficCheck;
   private readonly equipment: EquipmentCheck;
   private readonly zebra: ZebraCheck;
+  private readonly hazard: HazardCheck | null;
   pullOver: PullOverCheck | null = null;
+  private others: Surroundings = {};
+
+  /** The parts of a test */
+  readonly stages: Stages;
+  private guide: Guide;
+  /** The exercise that comes next or runs at the moment */
+  task: Task | null = null;
+  readonly taskResults: TaskResult[] = [];
+  private attempt = 1;
+  /** How often the route or exercise was driven to its end */
+  rounds = 0;
+  /** The app puts the car there and takes this away. */
+  restart: StartSpot | null = null;
+  readonly startSpot: StartSpot;
+  private recalculated = 0;
+  /** The last road of the fast part */
+  private outsideEnd: Link | null = null;
+  private hasMoved = false;
+  /** The route or the time is over; only a place to stop is still missing. */
+  private isEnding = false;
+  readonly preparation: Preparation | null;
 
   constructor(
     readonly mode: Mode, private readonly random: () => number = Math.random, readonly conditions: Conditions = CLEAR_DAY,
-    readonly town: Town = PRACTICE_TOWN,
+    readonly town: Town = PRACTICE_TOWN, private readonly options: ExamOptions = {},
   ) {
-    const { network, start } = town;
-    this.car = startIn(town);
+    const { network } = town;
+    this.startSpot = options.start ?? town.start;
+    this.car = startIn(town, this.startSpot);
+    this.preparation = options.preparation ?? null;
+    this.stages = new Stages((options.minutes ?? DEFAULT_MINUTES) * 60, mode === 'exam' && !!options.withTask);
+    this.hazard = options.hazards ? new HazardCheck(this.report, town, options.hazards) : null;
     this.speed = new SpeedCheck(this.report, network);
     this.lane = new LaneCheck(this.report, network);
     this.cycleLane = new CycleLaneCheck(this.report, network);
@@ -97,8 +180,41 @@ export class Exam {
     this.zebra = new ZebraCheck(this.report, town);
     this.traffic = new TrafficCheck(this.report, gripOf(conditions));
     this.equipment = new EquipmentCheck(this.report, conditions);
-    this.say(mode === 'exam' ? PHRASES.start : PHRASES.free);
-    if (mode === 'exam') this.plan = planRoute(start.link, random);
+    this.say(mode === 'exam' ? PHRASES.start : mode === 'training' ? PHRASES.training : PHRASES.free);
+    this.guide = this.newGuide();
+    if (options.task) this.prepareTask(options.task.id, options.task.site);
+    else if (mode !== 'free') this.plan = this.guide.next(this.startSpot.link, laneAt(this.startSpot.link, this.startSpot.link.path.project(this.startSpot).right));
+  }
+
+  /** A given route, or in a test a way that shows many different situations of this town */
+  private newGuide(): Guide {
+    const free = new RandomGuide(this.random);
+    if (this.options.guide) return this.options.guide();
+    if (this.mode !== 'exam') return free;
+    const { links } = generateRoute(this.town, this.startSpot.link, IN_TOWN, this.random, 0, NEARBY);
+    return new RouteGuide(links, links.slice(-1), free);
+  }
+
+  /** The weights of the minor faults together */
+  get weight() {
+    return this.faultList.weight;
+  }
+
+  /** Slope under the car; only the hill start has one. */
+  gradeFor(car: CarState) {
+    const { task } = this;
+    if (!task?.grade || task.state !== 'active') return 0;
+    const { link, along } = task.site;
+    const [f, up] = [forward(car.heading), forward(link.path.pose(along).heading)];
+    return task.grade * (f.x * up.x + f.z * up.z);
+  }
+
+  get totalRounds() {
+    return this.options.repeat ?? 1;
+  }
+
+  get recalculations() {
+    return this.guide.recalculated;
   }
 
   get faults() {
@@ -106,7 +222,7 @@ export class Exam {
   }
 
   get failed() {
-    return this.faultList.hasSerious || this.faults.length > MAX_MINOR;
+    return this.faultList.hasSerious || this.weight > MAX_MINOR;
   }
 
   get isPullingOver() {
@@ -117,10 +233,17 @@ export class Exam {
     this.report(CRASHES[into], 4);
   }
 
-  update(dt: number, car: CarState, driver: Driver, { cars = [], pedestrians }: Surroundings = {}) {
+  update(dt: number, car: CarState, driver: Driver, others: Surroundings = {}) {
     if (this.finished) return;
+    const { cars = [], pedestrians } = others;
+    this.others = others;
     this.time += dt;
     this.car = { ...car };
+    if (!this.hasMoved && Math.abs(car.speed) > 0.5) {
+      this.hasMoved = true;
+      // Recorded after the first frame, so that the replay has a picture.
+      for (const id of this.preparation?.faults ?? []) this.report(id);
+    }
     this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? []);
     this.speed.update(dt, car);
     this.lane.update(dt, car);
@@ -130,19 +253,101 @@ export class Exam {
     const exit = this.junction.update(this.time, car, driver);
     this.traffic.update(dt, this.time, car, driver, cars, this.junction.arrived);
     this.zebra.update(car, pedestrians);
+    this.hazard?.update(dt, car, cars, pedestrians, this.junction.arrived);
     if (this.finished) return;
+    this.updateTask(dt, car, driver);
+    if (this.finished || this.restart) return;
     if (exit) this.afterJunction(exit, car);
     this.announce(car);
+    this.checkRound(car);
     if (!this.pullOver) return;
     const mustWait = !!this.junction.arrived || this.zebra.isWaiting || standsInTraffic(car, driver, cars, this.town.network);
-    if (this.pullOver.update(dt, car, driver, mustWait) && !this.finished) this.outcome = 'passed';
+    if (this.pullOver.update(dt, car, driver, mustWait) && !this.finished) this.complete();
+  }
+
+  /** The end of the drive was reached. A test is only passed when every area was at least sufficient. */
+  private complete() {
+    if (this.mode !== 'exam') return this.finish('trained');
+    this.finish(judge(this.faults).some((j) => j.grade === 'insufficient') ? 'failed' : 'passed');
+  }
+
+  private prepareTask(id: TaskId, site: Site) {
+    this.plan = null;
+    this.task = createTask(id, site, (text) => this.say(text), (fault) => this.report(fault), this.random, gripOf(this.conditions));
+  }
+
+  private updateTask(dt: number, car: CarState, driver: Driver) {
+    const { task } = this;
+    if (!task) return;
+    task.update({ dt, time: this.time, car, driver, town: this.town });
+    // Another road before the exercise began: there is no exercise here any more.
+    if (task.state === 'coming' && !this.options.task && !this.junction.arrived && this.town.network.linkOf(car, car.heading).link !== task.site.link) return this.leaveTask(car);
+    if (task.state !== 'done' && task.state !== 'failed') return;
+    const passed = task.state === 'done';
+    this.taskResults.push({ id: task.id, passed, attempt: this.attempt, notes: [...task.notes], time: this.time });
+    const { site, id, approach } = task;
+    if (this.options.task) {
+      // Alone, an exercise is repeated until the wanted number of rounds, whether it worked or not.
+      this.rounds++;
+      this.task = null;
+      if (this.rounds >= (this.options.repeat ?? 1)) return this.finish('trained');
+      if (!passed) this.say(PHRASES.again);
+      this.prepareTask(id, site);
+      this.restart = { ...approach };
+      return;
+    }
+    if (passed || this.attempt >= ATTEMPTS) {
+      this.task = null;
+      if (!passed) this.report('taskFailed');
+      if (this.finished) return;
+      this.say(PHRASES.taskDone);
+      return this.leaveTask(car);
+    }
+    this.attempt++;
+    this.say(PHRASES.again);
+    this.prepareTask(id, site);
+    this.restart = { ...approach };
+  }
+
+  /** Back to the directions of the examiner */
+  private leaveTask(car: CarState) {
+    this.task = null;
+    this.stages.close('task');
+    this.enter('city');
+    const { link, right } = this.town.network.linkOf(car, car.heading);
+    this.plan = this.guide.next(link, laneAt(link, right));
+  }
+
+  private enter(id: StageId) {
+    this.stages.enter(id, this.time);
+  }
+
+  /** The car was put somewhere else. Looks, signals and roads from before do not count any more. */
+  afterRestart() {
+    this.restart = null;
+    this.junction.reset();
+  }
+
+  /** Ends a round of a repeated junction, a little behind the last junction. */
+  private checkRound(car: CarState) {
+    if (this.options.atEnd !== 'repeat' || this.pullOver || this.plan || this.options.task || this.junction.arrived) return;
+    if (!this.guide.isDone) return;
+    const { link, along } = this.town.network.linkOf(car, car.heading);
+    if (along < Math.min(link.from.reach + BEHIND_JUNCTION, link.path.length - link.to.reach - 2)) return;
+    this.rounds++;
+    if (this.rounds >= (this.options.repeat ?? 1)) return this.finish('trained');
+    this.say(PHRASES.repeat);
+    this.guide = this.newGuide();
+    this.plan = this.guide.next(this.startSpot.link, laneAt(this.startSpot.link, this.startSpot.link.path.project(this.startSpot).right));
+    this.restart = { ...this.startSpot };
   }
 
   private placeOf(id: FaultId): FaultPlace {
     const { junction, town: { network } } = this;
     const { car, time } = (BEFORE_TURN.has(id) && junction.entry) || { car: this.car, time: this.time };
     const { x, z, heading, speed } = car;
-    return { x, z, heading, speed, time, limit: network.limitAt({ x, z, heading }), link: junction.arrived ?? network.linkOf({ x, z }, heading).link };
+    const link = junction.arrived ?? network.linkOf({ x, z }, heading).link;
+    return { x, z, heading, speed, time, limit: network.limitAt({ x, z, heading }), link, ...(this.plan?.link === link ? { exit: this.plan.exit } : {}) };
   }
 
   private say(text: Text) {
@@ -152,16 +357,85 @@ export class Exam {
 
   private afterJunction({ link, kind }: Exit, car: CarState) {
     if (kind === 'passed' && !this.pullOver) this.passed++;
-    if (this.mode !== 'exam' || this.finished || this.pullOver || kind === 'bend') return;
+    if (this.mode === 'free' || this.finished || this.pullOver || kind === 'bend') return;
     if (kind === 'back' && car.speed <= 0) return;
-    // The examiner does not ask for a stop where a cycle lane forbids it. The test goes on to a street without one.
-    if (this.passed < EXAM_JUNCTIONS || !mayStopAtKerb(link)) {
-      this.plan = planRoute(link, this.random, laneAt(link, link.path.project(car).right));
-      return;
-    }
+    if (this.task) return;
+    const lane = laneAt(link, link.path.project(car).right);
+    if (this.isEnding) return this.endOn(link, lane);
+    if (this.mode === 'exam' && this.beginStage(link, lane)) return;
+    this.plan = this.guide.next(link, lane);
+    if (this.guide.recalculated > this.recalculated && this.options.guide) this.say(PHRASES.recalculated);
+    this.recalculated = this.guide.recalculated;
+    // The last road of a route is reached.
+    if (!this.plan && this.guide.isDone && this.options.atEnd !== 'repeat') this.endOn(link, lane);
+  }
+
+  /** The examiner does not ask for a stop where a cycle lane forbids it. The drive goes on to a street without one. */
+  private endOn(link: Link, lane: number) {
+    if (mayStopAtKerb(link)) return this.endAtKerb();
+    this.guide = new RandomGuide(this.random);
+    this.isEnding = true;
+    this.plan = this.guide.next(link, lane);
+  }
+
+  private endAtKerb() {
     this.plan = null;
+    this.enter('finish');
     this.pullOver = new PullOverCheck(this.report, this.town);
     this.say(PHRASES.stop);
+  }
+
+  /** Goes on to the next part of the test. Returns true when there is no direction for the next junction. */
+  private beginStage(link: Link, lane: number) {
+    const due = this.stages.due(this.time);
+    if (due === 'finish') {
+      this.endOn(link, lane);
+      return true;
+    }
+    if (this.stages.current === 'outside') {
+      // The way to a fast road and along it is driven to its end, however long that takes.
+      if (link !== this.outsideEnd) return false;
+      this.stages.close('outside');
+      this.enter('city');
+    } else if (due === 'outside') {
+      const way = this.wayOutside(link);
+      if (way) {
+        this.outsideEnd = way[way.length - 1];
+        this.guide = new RouteGuide(way, way.slice(-1), new RandomGuide(this.random));
+        this.recalculated = 0;
+        this.say(PHRASES.outside);
+        this.enter('outside');
+      } else this.stages.close('outside');
+    }
+    if (due !== 'task' || this.task) return false;
+    const possible = TASK_IDS.filter((id) => TASKS[id].inExam);
+    // Another exercise in each test, but one that fits to this road
+    const first = Math.floor(this.random() * possible.length);
+    for (let n = 0; n < possible.length; n++) {
+      const id = possible[(first + n) % possible.length];
+      const site = siteOn(this.town, id, link, link.from.reach + 15);
+      const isTaken = site && this.options.hazards?.obstructions.on(link.road).length;
+      if (!site || isTaken) continue;
+      this.enter('task');
+      this.prepareTask(id, site);
+      return true;
+    }
+    return false;
+  }
+
+  /** The way to the nearest fast road and along it; null when there is none in reach */
+  private wayOutside(link: Link): Link[] | null {
+    const isFast = (l: Link) => l.road.limit >= FAST;
+    const way = isFast(link) ? [link] : findRoute(link, isFast, { most: this.stages.seconds * OUTSIDE.share });
+    if (!way) return null;
+    for (let metres = 0; metres < OUTSIDE.metres;) {
+      const last = way[way.length - 1];
+      const next = findRoute(last, isFast, { most: 60, avoid: (l) => (way.includes(l) ? 500 : 0) });
+      if (!next || next.length > 4) break;
+      way.push(...next.slice(1));
+      metres += next.slice(1).reduce((sum, l) => sum + l.path.length, 0);
+    }
+    return way;
   }
 
   private announce(car: CarState) {
@@ -170,7 +444,7 @@ export class Exam {
     const metres = this.metresToPlan(car);
     if (metres === null || metres > (plan.link.lanes.length > 1 ? ANNOUNCE_WIDE : ANNOUNCE_AT)) return;
     plan.announced = true;
-    this.say(PHRASES[plan.turn]);
+    this.say(directionText(plan));
   }
 
   /** Metres to the junction of the next direction, or null while the car is on another road */

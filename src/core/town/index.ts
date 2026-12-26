@@ -12,3 +12,4 @@ export * from './Town';
 export * from './city';
 export { findStreet, streetNames } from './streetStart';
 export * from './practiceTown';
+export { spotAt, type StartSpot } from './spot';

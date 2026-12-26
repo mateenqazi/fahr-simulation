@@ -1,0 +1,88 @@
+[data-screen='training'] #training, [data-screen='prepare'] #prepare { display: grid; }
+#placeLoading { display: none; position: fixed; inset: 0; z-index: 5; place-items: center; background: rgb(16 32 46 / 78%); color: #fff; font-size: 1.15rem; font-weight: 600; }
+[data-loading] #placeLoading { display: grid; }
+
+#training { width: min(74rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); grid-template-rows: auto auto minmax(0, 1fr); align-content: start; }
+#training header { display: flex; align-items: baseline; gap: 0.8rem; }
+#training header button { margin-left: auto; padding: 0.45rem 0.9rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; border-bottom: 1px solid #d4d9da; padding-bottom: 0.6rem; }
+.tabs button { padding: 0.4rem 0.8rem; background: transparent; color: var(--blue); border-color: transparent; }
+.tabs [aria-selected='true'], .tabs [aria-pressed='true'] { background: var(--blue); color: #fff; }
+.tabs .done::after { content: ' ✓'; }
+.tabPlace { overflow: auto; min-height: 0; padding: 0 0.25rem 0.5rem 0; }
+.panel h3 { font-size: 1.05rem; margin-bottom: 0.4rem; }
+.panel ul { list-style: none; padding: 0; }
+.panel input[type='text'] { font: inherit; width: 100%; padding: 0.45rem 0.55rem; border: 1px solid #b7bfc3; border-radius: 8px; background: #fff; color: inherit; }
+.panel input:focus-visible { outline: 3px solid #f7b500; outline-offset: 2px; }
+.buttons.small { align-items: center; }
+.buttons.small button { padding: 0.35rem 0.75rem; }
+.buttons.small input { width: 13rem; }
+.buttons [aria-pressed='true'] { background: var(--blue); color: #fff; }
+button:disabled { opacity: 0.45; cursor: default; }
+.check { display: flex; gap: 0.45rem; align-items: baseline; font-size: 0.92rem; }
+
+.routePanel { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1.4rem; }
+.side, .editor, .progressPanel, .wheelPanel { display: grid; gap: 1rem; align-content: start; }
+.side section { display: grid; gap: 0.5rem; }
+.routes { display: grid; gap: 0.3rem; max-height: 14rem; overflow: auto; }
+.routes li { display: flex; }
+.plain { background: #eceFee; border-color: transparent; color: var(--ink); font-weight: 400; padding: 0.4rem 0.6rem; text-align: left; flex: 1; display: grid; }
+.plain.remove { flex: none; margin-left: 0.25rem; font-weight: 700; }
+.empty, .routes small, .history small, .mistakes small { font-size: 0.85rem; color: #4d5b64; }
+.routeMap { display: block; width: 100%; height: min(46vh, 30rem); border-radius: 10px; background: #e7ebe4; cursor: crosshair; touch-action: none; }
+.routeMap:focus-visible { outline: 3px solid #f7b500; }
+.facts, .fields { display: grid; gap: 0.4rem; font-size: 0.93rem; }
+.fields { grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.fields label { display: grid; gap: 0.2rem; font-weight: 600; }
+.message { min-height: 1.4em; font-weight: 600; }
+.problem { color: var(--red); font-weight: 600; }
+details { border-top: 1px solid #d4d9da; padding-top: 0.6rem; font-size: 0.93rem; }
+details[open] { display: grid; gap: 0.5rem; }
+summary { cursor: pointer; font-weight: 600; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.8rem; }
+.cards .tile { display: grid; gap: 0.35rem; align-content: start; padding: 0.9rem 1rem; border-radius: 10px; background: #eceFee; }
+.cards .tile p { font-size: 0.92rem; }
+.cards .tile button { justify-self: start; align-self: end; margin-top: 0.3rem; padding: 0.4rem 0.9rem; }
+.stats { display: flex; flex-wrap: wrap; gap: 2rem; }
+.stat { display: grid; font-size: 0.9rem; }
+.stat b { font-size: 1.6rem; line-height: 1.1; }
+.history, .mistakes { display: grid; gap: 0.35rem; margin-bottom: 0.7rem; }
+.history li, .mistakes li { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0.7rem; border-radius: 8px; background: #eceFee; }
+.history li > div, .mistakes li > div { flex: 1; display: grid; font-size: 0.93rem; }
+.history button, .mistakes button { padding: 0.3rem 0.7rem; }
+.mistakes li { background: #fdf0cc; }
+.mistakes .serious { background: #f9d9d9; }
+.tableFrame { overflow-x: auto; }
+.course { border-collapse: separate; border-spacing: 3px; font-size: 0.88rem; }
+.course th { text-align: left; font-weight: 600; padding-right: 0.5rem; white-space: nowrap; }
+.course td { width: 2.2rem; height: 1.9rem; text-align: center; border-radius: 5px; font-weight: 600; }
+.points4 { background: #1b7a3d; color: #fff; }
+.points3 { background: #b9dfc1; }
+.points2 { background: #fbdd8a; }
+.points1 { background: #c1121c; color: #fff; }
+
+.axis { display: grid; grid-template-columns: 7rem 1fr; align-items: center; }
+.axis span { position: relative; height: 0.9rem; border-radius: 9px; background: #d4d9da; overflow: hidden; }
+.axis i { position: absolute; inset: 0 auto 0 0; background: var(--blue); }
+.axis .steer i { width: 8%; transform: translateX(-50%); left: 50%; }
+
+/* The cabin stays visible beside the panel. */
+#prepare { inset: auto auto 1rem 1rem; top: auto; left: 1rem; transform: none; width: min(27rem, calc(100vw - 2rem)); max-height: 60vh; gap: 0.7rem; padding: 1.1rem; }
+#prepare h2 { font-size: 1.15rem; }
+#prepare .tabs button { padding: 0.25rem 0.55rem; font-size: 0.86rem; }
+#prepare p { font-size: 0.92rem; }
+#prepare p span { display: block; }
+#prepare label:not(.check) { display: grid; gap: 0.2rem; font-size: 0.9rem; font-weight: 600; }
+
+#areas, #stages { list-style: none; padding: 0; display: grid; gap: 0.25rem; font-size: 0.9rem; }
+#areas li { display: flex; justify-content: space-between; gap: 0.6rem; border-bottom: 1px solid #e0e4e4; padding-bottom: 0.2rem; }
+#areas small { display: block; color: #4d5b64; }
+#areas .insufficient b, #stages .insufficient { color: var(--red); }
+#areas .veryGood b, #areas .good b { color: #1b7a3d; }
+#areas:empty, #stages:empty, #taskHelp:empty { display: none; }
+#result .buttons button { padding: 0.5rem 0.85rem; }
+#practisePlace { justify-self: start; padding: 0.4rem 0.9rem; }
+#say #taskHelp { opacity: 0.95; font-size: 0.85rem; }
+@media (max-width: 860px) { .routePanel, .fields { grid-template-columns: minmax(0, 1fr); } .editor { order: -1; } }
+.checks { display: grid; gap: 0.15rem; }

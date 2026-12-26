@@ -6,7 +6,7 @@ import { seeded } from '../src/core/random';
 import { exitsByLane, laneInto, turnInto, type Link, type Turn } from '../src/core/town';
 import { Traffic, type TrafficCar } from '../src/core/traffic';
 import { AVENUE_TOWN as town } from './helpers/avenueTown';
-import { driveExam, QUIET, type Habits } from './helpers/robot';
+import { driveExam, QUIET, type Habits, SHORT } from './helpers/robot';
 
 const DT = 1 / 60;
 const { network } = town;
@@ -116,7 +116,7 @@ describe('two lanes with traffic', () => {
     });
 
   const drive = (seed: number, habits: Partial<Habits> = {}, watch?: (exam: Exam) => void) => {
-    const exam = new Exam('exam', seeded(seed), undefined, town);
+    const exam = new Exam('exam', seeded(seed), undefined, town, SHORT);
     watch?.(exam);
     return driveExam(exam, habits, new Traffic(seeded(seed + 100), startIn(town), 1, undefined, town), new Pedestrians(seeded(seed), town), undefined, 900, town);
   };

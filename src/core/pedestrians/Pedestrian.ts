@@ -31,7 +31,8 @@ export class Pedestrian {
   private facing: Spot = { across: 0, along: 1 };
   private timer: number;
 
-  constructor(readonly crossing: Crossing, private side: 1 | -1, private lane: number, private random: () => number) {
+  /** With `isStray`, there is no zebra: cars have priority until the person is on the road. */
+  constructor(readonly crossing: Crossing, private side: 1 | -1, private lane: number, private random: () => number, readonly isStray = false) {
     this.at = { across: side * PAVEMENT, along: this.farAway() };
     this.timer = random() * 6;
     this.place();
@@ -68,7 +69,7 @@ export class Pedestrian {
 
   /** Does a car in direction `heading` have to let this person cross first? */
   isInWayOf(heading: number) {
-    if (this.phase !== 'cross') return this.phase === 'wait' && !this.zebraIsBlocked;
+    if (this.phase !== 'cross') return this.phase === 'wait' && !this.zebraIsBlocked && !this.isStray;
     // Seen by the driver: positive is to the right of the centre line, where the car drives.
     const { across } = this.crossing;
     const view = across.x * Math.cos(heading) + across.z * Math.sin(heading) > 0 ? 1 : -1;

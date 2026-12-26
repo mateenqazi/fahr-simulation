@@ -58,6 +58,7 @@
         <span id="arrow" aria-hidden="true"></span>
         <p aria-live="polite"><b id="sayDe" lang="de"></b><span id="sayEn"></span></p>
         <small id="progress"></small>
+        <small id="taskHelp"></small>
       </div>
       <ul id="notes" role="status"></ul>
       <small id="mapCredit" class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
@@ -83,6 +84,7 @@
         <button id="startExam">Real test</button>
         <button id="startPractice" class="second">Practice test with help</button>
         <button id="startFree" class="second">Free drive</button>
+        <button id="openTraining" class="second">Training and progress</button>
       </div>
       <p id="rule"></p>
       <div class="choices">
@@ -90,6 +92,12 @@
         <label id="streetField">Street you know <input id="street" list="streetNames" placeholder="Any street" autocomplete="off" aria-describedby="streetHelp" /><datalist id="streetNames"></datalist></label>
         <label>Time <select id="daytime"><option value="day">Day</option><option value="evening">Evening</option><option value="night">Night</option></select></label>
         <label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label>
+        <label>Length of the test <select id="minutes"><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes (official)</option><option value="45">45 minutes</option></select></label>
+        <label>Traffic <select id="density"><option value="light">Light</option><option value="normal">Normal</option><option value="dense">Dense</option></select></label>
+        <label>Cyclists, buses, hazards <select id="hazards"><option value="on">On</option><option value="off">Off</option></select></label>
+        <label>Exercise in the test <select id="exercise"><option value="on">On</option><option value="off">Off</option></select></label>
+        <label>Prepare the car first <select id="preparation"><option value="on">On</option><option value="off">Off</option></select></label>
+        <label>Pedals and steering <select id="handling"><option value="easy">Easy</option><option value="realistic">Realistic</option></select></label>
         <label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <label>Driving hints <select id="hints"><option value="on">On</option><option value="off">Off</option></select></label>
         <label>English text <select id="english"><option value="on">On</option><option value="off">Off</option></select></label>
@@ -116,6 +124,10 @@
       </footer>
     </main>
 
+    <section id="training" class="panel" aria-label="Training"></section>
+    <section id="prepare" class="panel" aria-label="Prepare the car"></section>
+    <p id="placeLoading" role="status">Loading the streets around the start …</p>
+
     <section id="pause" class="panel">
       <h2>Paused</h2>
       <div class="buttons">
@@ -129,10 +141,15 @@
         <h2 id="verdict"></h2>
         <p id="verdictEn"></p>
         <p id="summary"></p>
+        <ul id="areas"></ul>
+        <ul id="stages"></ul>
         <p id="faultsHelp">Choose a fault to see it again and what was right.</p>
         <ol id="faults"></ol>
         <div class="buttons">
           <button id="again">Drive again</button>
+          <button id="sameAgain" class="second" title="The same traffic, obstacles and directions">Same drive again</button>
+          <button id="saveReport" class="second">Save the report</button>
+          <button id="toProgress" class="second">My progress</button>
           <button id="toMenu" class="second">Menu</button>
         </div>
       </div>
@@ -152,6 +169,7 @@
             <div><dt>What happened</dt><dd id="explainHappened"></dd></div>
             <div><dt>What was right</dt><dd id="explainRight"></dd></div>
           </dl>
+          <button id="practisePlace" class="second">Practise this place</button>
         </div>
       </div>
     </section>

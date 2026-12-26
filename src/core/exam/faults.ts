@@ -1,5 +1,6 @@
 import type { Link, Pose } from '../town';
 import type { TrafficCar } from '../traffic';
+import type { Assessment } from './assess';
 import type { Text } from './types';
 
 const FAULTS = {
@@ -41,6 +42,21 @@ const FAULTS = {
   pullOverMirror: { serious: false, de: 'Vor dem Anhalten nicht in den Spiegel geschaut', en: 'Did not check the mirror before pulling over' },
   pullOver: { serious: false, de: 'Beim Anhalten nicht rechts geblinkt', en: 'Did not signal right when pulling over' },
   pullOverCycle: { serious: false, de: 'Auf einem Radfahr- oder Schutzstreifen angehalten', en: 'Stopped on a cycle lane' },
+  crashCyclist: { serious: true, de: 'Zusammenstoß mit einem Radfahrer', en: 'Hit a cyclist' },
+  cyclistGap: { serious: false, de: 'Radfahrer mit zu wenig Abstand überholt', en: 'Passed a cyclist too closely' },
+  cyclistCut: { serious: true, de: 'Radfahrer beim Rechtsabbiegen gefährdet', en: 'Turned right across the way of a cyclist' },
+  oncoming: { serious: true, de: 'Gegenverkehr an der Engstelle behindert', en: 'Did not let oncoming traffic pass at an obstacle' },
+  pedestrianClose: { serious: true, de: 'Fußgänger auf der Fahrbahn gefährdet', en: 'Endangered a person who was crossing the road' },
+  busPass: { serious: false, de: 'Zu schnell an einem Bus mit Warnblinklicht vorbeigefahren', en: 'Passed a bus with hazard lights too fast' },
+  doorZone: { serious: false, de: 'Zu dicht und zu schnell an parkenden Autos vorbeigefahren', en: 'Passed parked cars too closely and too fast' },
+  emergencyBlocked: { serious: true, de: 'Einsatzfahrzeug nicht durchgelassen', en: 'Did not make way for an emergency vehicle' },
+  belt: { serious: false, de: 'Ohne Sicherheitsgurt losgefahren', en: 'Moved off without the seat belt' },
+  seat: { serious: false, de: 'Sitz vor der Fahrt nicht richtig eingestellt', en: 'Did not adjust the seat before driving' },
+  mirrorsSet: { serious: false, de: 'Spiegel vor der Fahrt nicht richtig eingestellt', en: 'Did not adjust the mirrors before driving' },
+  vehicleCheck: { serious: false, de: 'Frage zur Sicherheitskontrolle falsch beantwortet', en: 'Wrong answer about the safety check of the car' },
+  rollBack: { serious: false, de: 'Beim Anfahren am Berg zurückgerollt', en: 'Rolled back when starting on a hill' },
+  taskLook: { serious: false, de: 'Bei der Grundfahraufgabe nicht umgeschaut', en: 'Did not look around during the exercise' },
+  taskFailed: { serious: true, de: 'Grundfahraufgabe nicht geschafft', en: 'Did not complete the driving exercise' },
 } satisfies Record<string, Text & { serious: boolean }>;
 
 export type FaultId = keyof typeof FAULTS;
@@ -60,6 +76,8 @@ export interface FaultPlace extends Pose {
   limit: number;
   /** The road of the car; in a junction, the one on which it came */
   link: Link;
+  /** Where the examiner wanted to go at the next junction, if it was known */
+  exit?: Link;
 }
 
 /** What a check knows about a fault besides the car itself. The replay shows it. */
@@ -73,6 +91,10 @@ export interface Evidence {
 export interface Fault extends Text, Pick<Evidence, 'looked'> {
   id: FaultId;
   serious: boolean;
+  /** How much it counts: 1 is a usual minor fault. It depends on the situation. */
+  weight: number;
+  /** Why it counts more or less than usual */
+  reason?: string;
   /** When it was noticed, in seconds since the start */
   time: number;
   place: FaultPlace;
@@ -88,12 +110,21 @@ export class FaultList {
   private quietUntil: Partial<Record<FaultId, number>> = {};
 
   /** Returns null when this fault was noted a moment ago. */
-  add(id: FaultId, time: number, place: FaultPlace, pause = 0, more: Pick<Fault, 'other' | 'looked'> = {}): Fault | null {
+  add(
+    id: FaultId, time: number, place: FaultPlace, pause = 0, more: Pick<Fault, 'other' | 'looked'> = {},
+    judged: (serious: boolean, before: number) => Assessment = (serious) => ({ serious, weight: 1 }),
+  ): Fault | null {
     if (time < (this.quietUntil[id] ?? -1)) return null;
     this.quietUntil[id] = time + pause;
-    const fault = { id, time, place, ...more, ...FAULTS[id] };
+    const before = this.items.filter((f) => f.id === id).length;
+    const fault: Fault = { id, time, place, ...more, ...FAULTS[id], ...judged(FAULTS[id].serious, before) };
     this.items.push(fault);
     return fault;
+  }
+
+  /** The weights of all minor faults together */
+  get weight() {
+    return this.items.reduce((sum, f) => sum + (f.serious ? 0 : f.weight), 0);
   }
 
   get hasSerious() {

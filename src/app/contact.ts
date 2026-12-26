@@ -1,16 +1,19 @@
 import type { Vehicle } from '../core/car';
 import type { Pedestrians } from '../core/pedestrians';
-import type { Traffic } from '../core/traffic';
+import { TrafficCar, type Traffic } from '../core/traffic';
 
 export interface Contact {
-  kind: 'car' | 'person';
+  kind: 'car' | 'cyclist' | 'person' | 'house';
   other: { readonly x: number; readonly z: number };
 }
+
+const isBarrier = (v: Vehicle) => v.speed === 0 && (v.size?.length ?? 0) > 9 && !(v instanceof TrafficCar);
 
 /** Whom does this car touch? */
 export function touching(car: Vehicle, traffic: Traffic, pedestrians: Pedestrians): Contact | null {
   const other = traffic.hit(car);
-  if (other) return { kind: 'car', other };
+  // Barriers of roadworks have no wheels: they count like a wall.
+  if (other) return { kind: other instanceof TrafficCar && other.model === 'cyclist' ? 'cyclist' : isBarrier(other) ? 'house' : 'car', other };
   const person = pedestrians.hit(car);
   return person ? { kind: 'person', other: person } : null;
 }

@@ -5,7 +5,7 @@ import { adviceFor, Exam, routeAhead, START, type Advice, type Driver, type Side
 import { seeded } from '../src/core/random';
 import { PRACTICE_TOWN } from '../src/core/town';
 import { exitOf, linkTo } from './helpers/places';
-import { driveExam, QUIET } from './helpers/robot';
+import { driveExam, QUIET, SHORT } from './helpers/robot';
 
 const DT = 1 / 120;
 const { network } = PRACTICE_TOWN;
@@ -67,7 +67,7 @@ describe('advice', () => {
   it('leads a driver through the test who only does what it says', () => {
     const given = new Set<Advice>();
     for (let seed = 0; seed < 40; seed++) {
-      const exam = new Exam('exam', seeded(seed));
+      const exam = new Exam('exam', seeded(seed), undefined, undefined, SHORT);
       const update = exam.update.bind(exam);
       let signal: Side = 0;
       let plan = exam.plan;

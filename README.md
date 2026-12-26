@@ -32,12 +32,45 @@ chooses to download it. See [CREDITS.md](CREDITS.md) for sources and license ter
 
 Speed (30 and 50 km/h), red lights, stop signs, giving way, people at zebra crossings, distance to the car in
 front, changing the lane on large streets (signal, mirror, shoulder, enough room, the right lane for a turn), signalling, mirror and shoulder checks and their timing (missing, too early, too late, wrong side),
-headlights, wipers and the parking brake, kerbs, prohibited turns, the wrong side of the road and crashes.
+headlights, wipers and the parking brake, kerbs, prohibited turns, the wrong side of the road and crashes. With hazards switched on, also: the distance to cyclists and
+turning right across their way, oncoming traffic at an obstacle, people on the road, buses with hazard lights, parked cars, and making way for a siren.
 
-To pass, complete eight junctions and pull over on the right. Check the mirror, signal right, align the car
-within 70 cm of the kerb and stop for 1.5 seconds clear of junctions, crossings, parked cars and queues.
-The exam ends after one serious fault or six minor faults. Ending it manually gives an incomplete result.
 These are simulator rules. The game does not replace driving lessons.
+
+## The test
+
+You choose 10, 20, 30 or 45 minutes. The driving part of the official test for a car lasts at least 30 minutes. The parts follow the time, not a number of junctions
+(`core/exam/stages.ts`): in town, on a road with 70 km/h or more, one driving exercise, and pulling over on the right.
+From some districts, for example Zeilsheim, the nearest fast road is too far away; then this part is left out. A longer test reaches more of them, and Oberrad, Griesheim and Schwanheim are close to one.
+At the end, check the mirror, signal right, align the car within 70 cm of the kerb and stop for 1.5 seconds clear of junctions, crossings, parked cars and queues.
+
+Before it, you prepare the car: seat, three mirrors, belt and one question about its safety.
+
+**Judgement.** The same fault does not always count the same (`core/exam/assess.ts`). A usual minor fault weighs 1. It weighs less when nobody was near, and more in a 30 zone,
+beside people, on a wet road, or from the third time on. A forgotten shoulder check with a cyclist beside the car is serious. One serious fault, or minor faults that weigh more
+than 5 together, end the test. All faults belong to five areas (observation, position, speed, communication, control). Each gets a grade, and an area that is not sufficient fails the test.
+The areas are those of German examiners; the weights and limits are our own.
+
+**Help.** The real test has none: no hints, no map, no faults on the screen. The practice test, routes and exercises have a coach. The setting for hints can switch the coach off, but never on in the real test.
+
+## Training
+
+- **Routes.** Choose an exact start and points on a map, or let the game find a route that contains, for example, right before left, a stop sign and a fast road. Whoever leaves the
+  route gets a new way. Routes are saved in the browser and can be passed on as a file.
+- **Approved routes.** An instructor can approve a route with their name. The game checks before that it can be driven, and any change removes the approval. The name is not verified.
+  No approved routes come with the game.
+- **Difficult places.** After a drive, *Practise this place* repeats the junction of a fault three times.
+- **Exercises.** Parallel parking, parking in a bay, emergency braking, turning around, and a hill start. The map is flat: the hill is only felt in the car.
+- **Progress.** The browser keeps up to 150 drives with grades and mistakes, and suggests what to practise. Nothing is sent anywhere. *Same drive again* repeats traffic, obstacles and directions from the same seed.
+  *Save the report* writes a page for printing.
+
+**Steering wheel.** *Training → Steering wheel* finds the axes of a wheel or gamepad that the browser knows. There is no force feedback. *Realistic* pedals and steering need time, and the car creeps.
+
+## Traffic and hazards
+
+The menu sets how dense the traffic is and whether there are hazards: cyclists, buses with stops, trams, roadworks, delivery vans, rows of parked cars that leave room for one car, people who
+cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. The places are chosen by the game, not taken from the map:
+in particular, the tram lines and bus stops are not the real ones of Frankfurt.
 
 ## The map of Frankfurt
 
@@ -116,7 +149,8 @@ with `isEstimated` (`src/core/town/cycleways.ts`). The width of all lanes and tr
 The roads of the game do not become wider. A lane for cars beside a cycle lane keeps at least 2.75 metres; where a
 Radfahrstreifen has no room, mostly on streets with one lane for each direction, it is drawn as a Schutzstreifen with a
 broken line. Marks across side roads are drawn only at traffic lights and on priority roads. Lanes shared with buses and
-separate crossings for bicycles between junctions are left out. There are no cyclists yet.
+separate crossings for bicycles between junctions are left out. Cyclists in the traffic ride on the lanes on the road; on streets
+with a track behind the kerb, they still ride on the road.
 
 Driving along behind a solid line for more than three seconds is a minor fault, and so is the final stop on either kind of
 cycle lane. The examiner asks for this stop only on a street where it is allowed.
@@ -143,7 +177,7 @@ The keys on the steering wheel are only for the look.
 A map shows your route with a number for each fault. Choose one to see the seconds around it again from above: your car, your
 signals and looks, the other cars, people, traffic lights and barriers. A car that had priority is named. Beside it stands
 what happened and what was right. Before a turn, green marks show where to look into the mirror, to signal and to look over
-the shoulder. Nothing of this is saved.
+the shoulder. The moving replay is not saved; the list of faults is, see *Progress*.
 
 ## Finding a place you know
 
@@ -163,7 +197,7 @@ and tips explain German traffic rules (`src/app/loading.ts`, `src/styles/loading
 
 ## Not in it yet
 
-Real roundabouts, streets with more than two lanes for each direction, motorways, bridges with a height, trams, overtaking on streets with one lane, and parking.
+Real roundabouts, streets with more than two lanes for each direction, motorways, bridges and hills with a height, real tram lines, cycle paths, and force feedback for steering wheels.
 
 ## Files
 
@@ -177,7 +211,13 @@ src/
     car/         size and movement of the car
     traffic/     other cars: following and changing a lane, giving way, distance
     pedestrians/ people who cross at the zebra crossings
+    routing/     the quickest way, routes for a purpose, saved routes, and new ways after a wrong turn
+    hazards/     obstacles, doors, tram lines, and how dense the traffic is
+    vehicle/     preparing the car
+    progress/    what is kept of a drive, recommendations, and the report
+    session.ts   everything that makes a drive repeatable
     exam/        examiner, route and result
+      tasks/     the driving exercises
       checks/    one file for each group of faults
       advice.ts  what a driving instructor would say now
       steps.ts   where to look and to signal before a turn
@@ -193,8 +233,10 @@ src/
     car/         outside of the cars, windscreen, mirrors
       cockpit/   dashboard, steering wheel and its keys, instruments, navigation, materials and light inside
     people/      clothes and walking
+    hazards/     cyclists, buses, trams, the ambulance, roadworks and rails
   audio/         engine, rain, signals, voice
-  app/           screens, keys, settings, one drive
+  app/           screens, keys, settings, steering wheel, one drive
+    training/    routes, exercises, progress
   styles/        CSS
 tools/           importCity.mjs makes the map of Frankfurt; cycleways.ts finds its cycle lanes
 public/          the map (maps/frankfurt), 3D models and the texture reader

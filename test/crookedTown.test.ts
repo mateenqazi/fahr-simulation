@@ -5,7 +5,7 @@ import { Pedestrians } from '../src/core/pedestrians';
 import { seeded } from '../src/core/random';
 import { Traffic } from '../src/core/traffic';
 import { CROOKED_TOWN } from './helpers/crookedTown';
-import { driveExam, type Habits } from './helpers/robot';
+import { driveExam, type Habits, SHORT } from './helpers/robot';
 
 const DT = 1 / 60;
 
@@ -37,7 +37,7 @@ describe('a town without a grid', () => {
 
   const drive = (seed: number, habits: Partial<Habits> = {}) =>
     driveExam(
-      new Exam('exam', seeded(seed), undefined, town), habits, new Traffic(seeded(seed + 100), startIn(town), 1, 5, town),
+      new Exam('exam', seeded(seed), undefined, town, SHORT), habits, new Traffic(seeded(seed + 100), startIn(town), 1, 5, town),
       new Pedestrians(seeded(seed + 200), town), undefined, 600, town,
     );
 

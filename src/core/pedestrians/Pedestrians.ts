@@ -1,5 +1,6 @@
-import { covers, type Vehicle } from '../car';
-import { crossingAhead, PRACTICE_TOWN, type Crossing, type CrossingAhead, type Point, type Town } from '../town';
+import { covers, sizeOf, type Vehicle } from '../car';
+import { seeded } from '../random';
+import { crossingAhead, crossingOn, HALF_ROAD, metresOnRoad, PRACTICE_TOWN, ZEBRA, type Crossing, type CrossingAhead, type Point, type Road, type Town } from '../town';
 import { Pedestrian } from './Pedestrian';
 
 /** Half the width of a person */
@@ -36,6 +37,24 @@ function blocks(car: Vehicle, person: Pedestrian, next: Point) {
 /** Metres around the driver of a large town in which people walk */
 const AROUND = 330;
 
+/** Metres to the ends of a road and to zebra crossings in which nobody crosses just like that */
+const STRAY = { ends: 16, zebra: 30, seen: 60 };
+
+/** Metres from the bumper to the line on which somebody without a zebra crosses, or null on another road */
+function toStray(car: Vehicle, person: Pedestrian) {
+  if (Math.hypot(person.x - car.x, person.z - car.z) > STRAY.seen) return null;
+  const ahead = metresOnRoad(person.crossing, car);
+  const distance = ahead && ahead.metres - sizeOf(car).length / 2 - 1;
+  return ahead && distance !== null && distance > -sizeOf(car).length - 2 ? { distance, heading: ahead.heading } : null;
+}
+
+/** People look first: they go when every car can still stop without trouble. */
+function hasTime(car: Vehicle, person: Pedestrian) {
+  const ahead = toStray(car, person);
+  if (!ahead) return true;
+  return ahead.distance > 1 && (car.speed < STANDING || ahead.distance > (car.speed * car.speed) / 7 + car.speed * 1.1);
+}
+
 /** All people in the town. */
 export class Pedestrians {
   people: readonly Pedestrian[];
@@ -43,8 +62,11 @@ export class Pedestrians {
   /** Where the people were chosen the last time */
   private middle: Point;
 
-  constructor(private readonly random: () => number = Math.random, private readonly town: Town = PRACTICE_TOWN) {
-    this.middle = town.start;
+  constructor(private readonly random: () => number = Math.random, private readonly town: Town = PRACTICE_TOWN,
+    /** The part of the roads on which somebody crosses without a zebra */
+    private readonly strayShare = 0, private readonly seed = 0, middle: Point = town.start,
+  ) {
+    this.middle = middle;
     this.people = this.peopleAround();
   }
 
@@ -52,11 +74,31 @@ export class Pedestrians {
   private peopleAround() {
     const { town } = this;
     const crossings = town.squares ? [...town.crossingsNear(this.middle, AROUND)] : town.crossings;
-    return crossings.flatMap((crossing) => {
+    const atZebras = crossings.flatMap((crossing) => {
       let people = this.known.get(crossing);
       if (!people) this.known.set(crossing, (people = this.peopleAt(crossing)));
       return people;
     });
+    if (!this.strayShare) return atZebras;
+    const roads = town.squares ? town.network.roadsNear(this.middle, AROUND) : town.network.roads;
+    return [...atZebras, ...[...roads].flatMap((road) => this.strayOn(road) ?? [])];
+  }
+
+  private readonly strays = new Map<Road, Pedestrian | null>();
+  private strayOn(road: Road) {
+    const known = this.strays.get(road);
+    if (known !== undefined) return known;
+    const random = seeded(this.seed + road.id * 104729);
+    const [first, last] = [road.links[0].from.reach + STRAY.ends, road.path.length - road.links[0].to.reach - STRAY.ends];
+    let person: Pedestrian | null = null;
+    const fits = road.half === HALF_ROAD && !road.closed && road.limit <= 50 && last - first > 12;
+    if (fits && random() < this.strayShare) {
+      const crossing = crossingOn(road, first + random() * (last - first));
+      const isFree = [...this.town.crossingsNear(crossing, STRAY.zebra + ZEBRA)].every((c) => Math.hypot(c.x - crossing.x, c.z - crossing.z) > STRAY.zebra);
+      if (isFree) person = new Pedestrian(crossing, random() < 0.5 ? 1 : -1, 0, this.random, true);
+    }
+    this.strays.set(road, person);
+    return person;
   }
 
   private peopleAt(crossing: Crossing) {
@@ -75,6 +117,10 @@ export class Pedestrians {
   update(dt: number, cars: readonly Vehicle[]) {
     const coming = cars.map((car) => ({ car, ahead: crossingAhead(car, this.town) }));
     for (const person of this.people) {
+      if (person.isStray) {
+        person.update(dt, () => cars.every((car) => hasTime(car, person)), (next) => cars.some((car) => blocks(car, person, next)));
+        continue;
+      }
       person.zebraIsBlocked = coming.some((c) => standsOn(c, person));
       person.update(
         dt,
@@ -86,6 +132,22 @@ export class Pedestrians {
 
   /** Metres to the zebra if this car has to let somebody cross, otherwise Infinity. */
   distanceToStop(car: Vehicle) {
+    return Math.min(this.toZebra(car), this.toStrays(car));
+  }
+
+  /** Metres to somebody who is on the road without a zebra */
+  private toStrays(car: Vehicle) {
+    let least = Infinity;
+    if (!this.strayShare) return least;
+    for (const p of this.people) {
+      if (!p.isStray || !p.isOnRoad) continue;
+      const ahead = toStray(car, p);
+      if (ahead && ahead.distance > 0 && p.isInWayOf(ahead.heading)) least = Math.min(least, ahead.distance);
+    }
+    return least;
+  }
+
+  private toZebra(car: Vehicle) {
     const ahead = crossingAhead(car, this.town);
     if (!ahead || ahead.distance < 0) return Infinity;
     const somebody = this.people.some((p) => p.crossing === ahead.crossing && p.isInWayOf(ahead.heading));

@@ -1,0 +1,61 @@
+import type { FaultId } from '../faults';
+import type { Text } from '../types';
+import { cycleBand, type Link, type Town } from '../../town';
+import { EmergencyBraking, HillStart, TurnAround } from './moving';
+import { BayParking, hasRoomForBay, ParallelParking } from './parking';
+import type { Site, Task, TaskId } from './types';
+
+export { TASK_IDS, TASKS, Task, type Site, type TaskId, type TaskState } from './types';
+export { BAY } from './parking';
+
+/** Metres before and behind the middle of the place that have to be free */
+const ROOM: Record<TaskId, [number, number]> = { parallel: [30, 22], bay: [26, 16], emergency: [38, 36], turnAround: [22, 22], hill: [28, 25] };
+
+/** Metres to a zebra crossing */
+const ZEBRA = 14;
+
+/** A place for this exercise on a road, at least `after` metres along it. Null if the road does not fit. */
+export function siteOn(town: Town, id: TaskId, link: Link, after = 0): Site | null {
+  const { road, path } = link;
+  if (road.oneway || link.closed || road.closed || link.lanes.length > 1 || road.links.some((l) => l.closed) || road.limit > 50) return null;
+  // Nobody parks on a cycle lane, and no parking bay lies across a cycle track.
+  if ((id === 'parallel' || id === 'bay') && cycleBand(link)) return null;
+  const [before, behind] = ROOM[id];
+  const zebras = [...town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road)
+    .map((c) => (link === road.links[0] ? c.metres : path.length - c.metres));
+  const wide = id === 'emergency' ? 0 : ZEBRA;
+  for (let s = Math.max(link.from.reach + before, after + before); s <= path.length - link.to.reach - behind; s += 3) {
+    if (zebras.some((z) => Math.abs(z - s) < wide)) continue;
+    if (path.bends.some((b) => Math.abs(b.at - s) < 25 && b.radius < 90)) continue;
+    const site = { link, along: s };
+    if (id === 'bay' && !hasRoomForBay(town, site)) continue;
+    return site;
+  }
+  return null;
+}
+
+/** The nearest place for an exercise around a point, for training it alone */
+export function siteNear(town: Town, id: TaskId, p: { x: number; z: number }): Site | null {
+  const far = (l: Link) => {
+    const { x, z } = l.path.pose(l.path.length / 2);
+    return Math.hypot(x - p.x, z - p.z);
+  };
+  for (const radius of [250, 700]) {
+    const links = [...town.network.roadsNear(p, radius)].flatMap((r) => r.links).sort((a, b) => far(a) - far(b));
+    for (const link of links) {
+      const site = siteOn(town, id, link);
+      if (site) return site;
+    }
+  }
+  return null;
+}
+
+export function createTask(id: TaskId, site: Site, say: (text: Text) => void, report: (id: FaultId) => void, random: () => number, grip = 1): Task {
+  switch (id) {
+    case 'parallel': return new ParallelParking(site, say, report);
+    case 'bay': return new BayParking(site, say, report);
+    case 'emergency': return new EmergencyBraking(site, say, report, 0.4 + random() * 1.4, grip);
+    case 'turnAround': return new TurnAround(site, say, report);
+    case 'hill': return new HillStart(site, say, report);
+  }
+}

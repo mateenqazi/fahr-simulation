@@ -28,7 +28,7 @@ export function planRoute(link: Link, random: () => number, lane = 0): Plan | nu
       link = open[0];
       continue;
     }
-    const isShort = link.lanes.length > 1 && link.path.length - link.from.reach - link.to.reach < FOR_LANE_CHANGE;
+    const isShort = link.lanes.length > 1 && !hasRoomForLane(link);
     const choice = isShort ? exitsByLane(link)[Math.min(lane, link.lanes.length - 1)] : open;
     const exit = choice[Math.floor(random() * choice.length)];
     return { link, exit, turn: turnInto(link, exit), announced: false };
@@ -38,6 +38,7 @@ export function planRoute(link: Link, random: () => number, lane = 0): Plan | nu
 
 /** Free metres that a road needs, so that the examiner may ask for the other lane */
 const FOR_LANE_CHANGE = 130;
+export const hasRoomForLane = (link: Link) => link.path.length - link.from.reach - link.to.reach >= FOR_LANE_CHANGE;
 
 /** After the turn, the route is drawn for so many metres. */
 const BEHIND_TURN = 60;

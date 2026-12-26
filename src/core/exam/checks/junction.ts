@@ -63,6 +63,13 @@ export class JunctionCheck {
     return exit;
   }
 
+  /** The car was put somewhere else. */
+  reset() {
+    this.visit = null;
+    this.stoppedFor = null;
+    this.observation.reset();
+  }
+
   private approach(time: number, car: CarState, front: Point, driver: Driver) {
     const node = this.network.nearestNode(front);
     const arm = this.network.armTowards(car, node);
