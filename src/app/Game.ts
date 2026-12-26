@@ -1,4 +1,4 @@
-import { engineSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
+import { engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
 import { recordOf } from '../core/progress';
@@ -35,6 +35,7 @@ export class Game {
   private readonly report = new Report();
   private readonly controls = new Controls(() => this.screen === 'drive', (action) => this.act(action));
   private entryTime = 0;
+  private impactTime = 0;
   private pausedFrom: 'entry' | 'drive' = 'drive';
   private last = performance.now() / 1000;
 
@@ -179,6 +180,7 @@ export class Game {
 
   private enter(drive: Drive, session: Session) {
     this.drive = drive;
+    this.impactTime = 0;
     this.built = { x: drive.car.x, z: drive.car.z };
     this.assistance = assistanceFor(session.kind, this.settings.hints === 'on');
     this.isPrepared = !drive.exam.preparation;
@@ -275,14 +277,21 @@ export class Game {
     const { drive, controls } = this;
     controls.wheel.poll();
     const pedals = controls.pedals;
-    drive.update(dt, pedals, controls);
+    const previous = drive.car.impact, glass = drive.car.glass;
+    if (!drive.exam.finished) drive.update(dt, pedals, controls);
+    const hit = drive.car.impact;
+    if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass);
     this.hud.update(dt, drive, drive.driver(controls), this.assistance.coach);
     const { emergency } = drive.traffic;
     sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
     for (const text of drive.exam.speech.splice(0)) speak(text);
     engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain');
     rainSound(this.weather === 'rain');
-    if (drive.exam.finished) this.finish();
+    if (drive.exam.finished) {
+      // Keep the last impact visible briefly while the assessed drive stays frozen.
+      if (drive.car.glass && (this.impactTime += dt) < 1.4) return;
+      this.finish();
+    }
   }
 
   /** The training page also has the town behind it. */
@@ -311,6 +320,7 @@ export class Game {
     const { plan } = exam;
     const { daytime, weather } = this.drive.session?.conditions ?? this.settings;
     return {
+      plan: this.assistance.navigation && plan?.announced ? plan : null,
       town, help: this.assistance.navigation, grade: exam.gradeFor(car),
       route: this.assistance.navigation ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,
@@ -318,7 +328,7 @@ export class Game {
       lights: head,
       abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
-      motion: car.motion,
+      motion: car.motion, glass: car.glass,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
       next: this.assistance.navigation && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,

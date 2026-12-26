@@ -1,3 +1,4 @@
+import { surfaceFeatures } from '../../core/town/roadSurface';
 import * as THREE from 'three/webgpu';
 import { seeded } from '../../core/random';
 import { placeOn, type Road } from '../../core/town';
@@ -83,16 +84,10 @@ export function addRoadDetails(scene: THREE.Object3D, part: Part) {
       const s = start + random() * (end - start);
       return zebra && Math.abs(s - zebra.metres) < 6 ? s + 12 : s;
     };
-    // Turned like the road
-    const like = (metres: number) => -path.pose(metres).heading;
     for (let k = 0; k < 4; k++) put('crack', road, place(), (random() - 0.5) * 6, 1.6 + random() * 2, 1.6 + random() * 2, random() * 6);
-    if (random() < 0.7) {
-      const [w, d] = [1 + random() * 0.8, 2 + random() * 3];
-      const s = place();
-      put('patch', road, s, (random() < 0.5 ? -1 : 1) * (road.half / 2), w, d, like(s));
+    for (const f of surfaceFeatures(road, part.town)) {
+      lists[f.kind].push(new THREE.Matrix4().makeRotationY(f.turn).scale(new THREE.Vector3(f.w, 1, f.d)).setPosition(f.x, 0.006, f.z));
     }
-    put('manhole', road, place(), random() < 0.5 ? -1.6 : 1.4, 0.72, 0.72, random());
-    for (const side of [-1, 1]) for (const s of [24, path.length - 24]) put('drain', road, s, side * (road.half - 0.24), 0.42, 0.42, like(s));
   }
   const flat = onceShape('flat', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const add = (kind: string, map: () => THREE.Texture, more: THREE.MeshStandardMaterialParameters) =>

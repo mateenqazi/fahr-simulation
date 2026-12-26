@@ -57,7 +57,7 @@ export function buildCockpit() {
       wiperStalk.rotation.z = info.wipers ? -0.14 : 0;
       ignition.update(info.entry);
       dashboard.showHandbrake(info.handbrake && (!info.entry || info.entry.power > 0));
-      windscreen.update(info.weather === 'rain', info.wipers);
+      windscreen.update(info.weather === 'rain', info.wipers, info.glass);
       // The displays update independently of the wheel and stalks.
       cluster.update(dt, info);
       navigation.update(dt, info);

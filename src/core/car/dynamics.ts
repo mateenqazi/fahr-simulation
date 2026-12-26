@@ -1,3 +1,4 @@
+import { surfaceHeight, surfaceFeatures } from '../town/roadSurface';
 import { CAR, carPoint, forward, type CarState } from './geometry';
 import type { Pedals } from './physics';
 import { idle, transmission } from './powertrain';
@@ -12,7 +13,7 @@ const clamp = (x: number, low = 0, high = 1) => Math.min(high, Math.max(low, x))
 /** Body-frame speeds in m/s, yaw rate in rad/s, accelerations in m/s². */
 export function atRest() {
   return {
-    ...idle(), lateralSpeed: 0, yawRate: 0, longitudinal: 0, lateral: 0, brake: 0,
+    ...idle(), heights: [] as number[], jolt: 0, lateralSpeed: 0, yawRate: 0, longitudinal: 0, lateral: 0, brake: 0,
     frontLoad: REAR / CAR.wheelbase, slip: 0, roughness: 0, roadRoll: 0, roadPitch: 0,
   };
 }
@@ -20,10 +21,17 @@ export type Motion = ReturnType<typeof atRest>;
 
 /** Sample the tyre tracks separately. The map only distinguishes road from its surroundings. */
 function contact(car: CarState, town: Town) {
-  const outside = (ahead: number, side: number) =>
-    Number(!town.network.onRoad(carPoint(car, ahead * CAR.wheelbase / 2, side * TRACK / 2)));
+  const features = surfaceFeatures(town.network.locate(car).road, town);
+  const heights: number[] = [];
+  const outside = (ahead: number, side: number) => {
+    const p = carPoint(car, ahead * CAR.wheelbase / 2, side * TRACK / 2);
+    const off = !town.network.onRoad(p);
+    heights.push(off ? 0.065 : surfaceHeight(p, features));
+    return Number(off);
+  };
   const fl = outside(1, -1), fr = outside(1, 1), rl = outside(-1, -1), rr = outside(-1, 1);
   return {
+    heights,
     front: (fl + fr) / 2, rear: (rl + rr) / 2,
     roughness: (fl + fr + rl + rr) / 4,
     roadRoll: (fr + rr - fl - rl) * 0.022,
@@ -93,6 +101,10 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   car.heading += yawRate * dt;
   car.speed = next || 0;
   car.motion = {
+    heights: surface.heights,
+    // Preserve short tyre impulses between render frames, even at low frame rates.
+    jolt: last.jolt * Math.exp(-dt * 22) + Math.min(1, speed / 8) *
+      surface.heights.reduce((sum, h, i) => sum + Math.abs(h - (last.heights[i] ?? h)), 0),
     gear: motor.gear, rpm: motor.rpm, load: motor.load, shift: motor.shift, brake,
     yawRate, lateralSpeed, frontLoad,
     longitudinal: (next - v) / dt - dynamic * last.yawRate * last.lateralSpeed + grade * g,

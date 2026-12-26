@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { roadStudy } from '../../../core/roadStudy';
 import type { Landmark, Road } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { plate } from '../../geometry';
@@ -101,11 +102,24 @@ export class NavigationScreen {
     drawLine(c, d.route, 5.8, colors.route);
     c.restore();
 
-    const here = network.locate(d).road;
+    const { link, along, right } = network.linkOf(d, d.heading);
     this.drawNames(c, d, colors);
     this.drawLandmarks(c, d, colors);
     this.drawCar(c);
-    this.drawStreet(c, here);
+    this.drawStreet(c, link.road);
+    const guide = roadStudy(link, along, right, d.plan ?? null);
+    if (guide && network.onRoad(d)) {
+      const top = guide.detail ? 392 : 441;
+      drawPill(c, 12, top, WIDTH - 24, HEIGHT - top - 8, 16, 'rgba(5,24,34,.97)');
+      c.textBaseline = 'middle';
+      c.textAlign = 'center';
+      c.fillStyle = '#ffdb91';
+      c.font = '700 43px ' + FONT;
+      c.fillText(guide.title, WIDTH / 2, top + 29, WIDTH - 56);
+      c.fillStyle = '#ffffff';
+      c.font = '650 44px ' + FONT;
+      c.fillText(guide.detail, WIDTH / 2, top + 80, WIDTH - 56);
+    }
     drawPill(c, WIDTH - 155, 18, 137, 99, 18, 'rgba(6,23,29,.92)');
     c.fillStyle = '#ffffff';
     c.font = '650 39px ' + FONT;
@@ -200,7 +214,7 @@ export class NavigationScreen {
 
   private drawStreet(c: Context, { name }: Road) {
     if (!name) return;
-    c.font = `650 37px ${FONT}`;
+    c.font = `700 43px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const w = Math.min(549, c.measureText(name).width + 64);

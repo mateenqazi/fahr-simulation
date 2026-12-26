@@ -1,4 +1,5 @@
 import { ALL_REQUIREMENTS, changeRoute, checkRoute, generateRoute, mapOf, MAX_POINTS, POINT_LIMIT_MESSAGE, readRoute, REQUIREMENTS, tooManyPoints, validateRoute, type Requirement, type SavedRoute } from '../../core/routing';
+import { studyRoute } from '../../core/roadStudy';
 import { seeded } from '../../core/random';
 import { newSeed, type Session } from '../../core/session';
 import { findStreet, spotAt, streetNames, type Link, type Point, type Pose, type Town } from '../../core/town';
@@ -135,6 +136,23 @@ export class RoutePanel {
       h('p', {}, `Contains: ${names(check.covered) || 'nothing special'}.`),
       ...problems.map((p) => h('p', { class: 'problem' }, p)),
     );
+    const last = check.targets.at(-1);
+    if (!last || problems.length) return;
+    const steps = studyRoute(check.links, check.start.link.path.project(check.start).along, last.along);
+    const list = h('div', { class: 'studyList' });
+    steps.forEach((step, i) => {
+      const row = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => {
+        list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        row.setAttribute('aria-pressed', 'true');
+        this.map.lookAt(step.point);
+      } }, h('b', {}, (i + 1) + '. ' + step.street), h('span', {}, step.limits),
+      h('small', {}, [step.notes, step.action].filter(Boolean).join(' · ')));
+      list.append(row);
+    });
+    this.facts.append(h('details', { class: 'studyRoute' },
+      h('summary', {}, 'Study streets and junctions (' + steps.length + ')'),
+      h('p', {}, 'Select a step to centre the map. Rules reflect this simulation. “Sim. Spur” marks an inferred lane. Check current signs on the road.'),
+      list));
   }
 
   private generate() {
@@ -190,7 +208,7 @@ export class RoutePanel {
   private findStreet(written: string) {
     const name = findStreet(this.town.network, written);
     const road = name && this.town.network.roads.find((r) => r.name === name && streetNames(this.town.network).includes(name));
-    if (!road) return void (this.message.textContent = 'This street is not in the game.');
+    if (!road) return void (this.message.textContent = 'This street is not on the simulator map.');
     this.map.lookAt(road.path.pose(road.path.length / 2));
   }
 

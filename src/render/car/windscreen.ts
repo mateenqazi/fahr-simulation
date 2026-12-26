@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { acos, atan, clamp, color, float, min, mix, mod, positionLocal, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
+import { fractures } from './fractures';
 import { seeded } from '../../core/random';
 import { LIVE } from '../conditions';
 import { matt } from '../materials';
@@ -63,7 +64,8 @@ export function buildWindscreen() {
   material.opacityNode = picture.a.mul(shown).mul(mix(float(0.9), float(0.62), wiping));
   const drops = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, HEIGHT).translate(0, HEIGHT / 2, 0), material);
   drops.renderOrder = 5;
-  group.add(drops);
+  const damage = fractures(drops.geometry);
+  group.add(drops, damage.mesh);
 
   const black = matt('#0b0c0d', { roughness: 0.6 });
   const arms = WIPERS.map((w) => {
@@ -75,7 +77,8 @@ export function buildWindscreen() {
 
   return {
     group,
-    update(rain: boolean, wipers: boolean) {
+    update(rain: boolean, wipers: boolean, glass = 0) {
+      damage.update(glass);
       drops.visible = rain;
       wiping.value = wipers ? 1 : 0;
       const angle = wipers ? SWEEP * (0.5 - 0.5 * Math.cos((LIVE.time.value / PERIOD) * Math.PI * 2)) : 0.02;

@@ -9,6 +9,8 @@ export interface DashInfo {
   grade?: number;
   /** Without help, as in the real test, the car shows no map and does not warn of the speed. */
   help: boolean;
+  glass?: number;
+  plan?: import('../../../core/exam/route').Plan | null;
   /** For the map */
   town: Town;
   /** The way ahead, for the map */
