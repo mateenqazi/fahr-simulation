@@ -112,7 +112,8 @@ export class Drive {
 
   /** Puts the car back for another round. */
   private putAt({ x, z, heading }: StartSpot) {
-    Object.assign(this.car, { x, z, heading, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
+    this.handling.reset();
+    Object.assign(this.car, { x, z, heading, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
     this.previous = { ...this.car };
     this.traffic.clearAround(this.car);
     this.exam.afterRestart();
@@ -133,6 +134,6 @@ export class Drive {
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
     if (Math.abs(this.car.speed) > CRASH_FROM) this.exam.crash(touched.kind);
-    Object.assign(this.car, before, { speed: 0 });
+    Object.assign(this.car, before, { speed: 0, motion: undefined, abs: undefined });
   }
 }

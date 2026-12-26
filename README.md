@@ -64,7 +64,17 @@ The areas are those of German examiners; the weights and limits are our own.
 - **Progress.** The browser keeps up to 150 drives with grades and mistakes, and suggests what to practise. Nothing is sent anywhere. *Same drive again* repeats traffic, obstacles and directions from the same seed.
   *Save the report* writes a page for printing.
 
-**Steering wheel.** *Training → Steering wheel* finds the axes of a wheel or gamepad that the browser knows. There is no force feedback. *Realistic* pedals and steering need time, and the car creeps.
+## Driving model
+
+New profiles start with **Simulation · 6-speed automatic** and driving hints off. If the browser remembers **Easy**, select **Simulation** under *Driving model* to use the new handling.
+
+Hold the foot brake (↓) before releasing the parking brake (H). Release the foot brake gradually to creep forward. Stop before choosing reverse (R). On a steep uphill section, idle torque alone may let the car roll back. Use Space for a full emergency stop.
+
+The simulation runs at 120 Hz. It approximates a 1,390 kg front-wheel-drive hatchback with a 2.6 m wheelbase. The transmission changes gear with load and speed. Engine sound and dashboard revs follow the same engine model. At parking speeds the rear axle follows a rolling path. At road speeds, axle loads and tyre slip determine how much steering remains available during braking. Rain reduces grip. Each tyre samples whether it is on the road, so leaving the road changes drag, grip and body motion.
+
+*Training → Steering wheel* calibrates a wheel or gamepad. A physical wheel keeps a fixed steering ratio. Keyboard controls ease into pedal and steering inputs and limit steering at speed. The browser does not provide force feedback here.
+
+The parameters are estimates for practice. The map has no measured surface heights, collisions stop the car without modelling deformation, and the vehicle has not been calibrated against an instrumented road test.
 
 ## Traffic and hazards
 

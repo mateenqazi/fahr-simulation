@@ -19,6 +19,7 @@ export interface DashInfo {
   /** m/s */
   speed: number;
   throttle: number;
+  motion?: import('../../../core/car').CarState['motion'];
   limit: number;
   reverse: boolean;
   handbrake: boolean;

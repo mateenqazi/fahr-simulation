@@ -85,3 +85,14 @@ describe('the screen during the test', () => {
     expect(at('sayEn').textContent).toBe('');
   });
 });
+
+it('clears the free drive introduction when coaching is off and repeats it on request', () => {
+  const hud = new Hud(() => {});
+  const drive = new Drive('free');
+  hud.reset();
+  hud.update(10, drive, QUIET, false);
+  expect(at('say').classes.has('over')).toBe(true);
+  hud.repeat();
+  hud.update(0.1, drive, QUIET, false);
+  expect(at('say').classes.has('over')).toBe(false);
+});

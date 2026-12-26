@@ -37,13 +37,13 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   daytime: ['day', 'evening', 'night'],
   weather: ['clear', 'rain', 'fog'],
   quality: ['auto', 'low', 'medium', 'high'],
-  hints: ['on', 'off'],
+  hints: ['off', 'on'],
   english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
   minutes: ['20', '10', '30', '45'],
   density: ['normal', 'light', 'dense'],
   hazards: ['on', 'off'],
-  handling: ['easy', 'realistic'],
+  handling: ['realistic', 'easy'],
   preparation: ['on', 'off'],
   exercise: ['on', 'off'],
 };
@@ -84,7 +84,7 @@ function connectStreet(town: Town, settings: Settings, save: () => void) {
   field.onchange = () => {
     const found = findStreet(town.network, field.value);
     const isKnown = !!found && streetNames(town.network).includes(found);
-    help.textContent = field.value.trim() && !isKnown ? 'This street is not in the game. Please choose one from the list.' : '';
+    help.textContent = field.value.trim() && !isKnown ? 'This street is not in the simulator. Please choose one from the list.' : '';
     if ((field.value.trim() && !isKnown) || (found ?? '') === settings.street) return;
     settings.street = found ?? '';
     save();
