@@ -40,6 +40,10 @@ export class Hud {
     this.showHint(null);
   }
 
+  setEnglish(english: boolean) {
+    this.english = english;
+  }
+
   /** The examiner says the last sentence again. */
   repeat() {
     this.saidFor = 0;

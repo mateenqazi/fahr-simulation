@@ -1,3 +1,4 @@
+import type { Daytime } from '../core/conditions';
 import type { PrepareStep } from '../render/View';
 import { $ } from './dom';
 import type { Settings } from './settings';
@@ -29,9 +30,31 @@ const drawn = () => new Promise<void>((done) => {
   requestAnimationFrame(() => setTimeout(done));
 });
 
+/** The films in `public/start`; each has a first picture with the same name. */
+export const FILMS: Record<Daytime, 'day' | 'evening' | 'night'> = { morning: 'day', noon: 'day', day: 'day', evening: 'evening', night: 'night' };
+
+/** Shows a drive that was filmed in the game. The first picture is there at once, and it stays when the film cannot play. */
+function openFilm(daytime: Daytime) {
+  const film = $<HTMLVideoElement>('loadingFilm');
+  const file = `${import.meta.env.BASE_URL}start/${FILMS[daytime]}`;
+  film.poster = `${file}.webp`;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  film.src = `${file}.mp4`;
+  film.play().catch(() => {
+    // Some browsers save power and play nothing by themselves.
+  });
+  // Behind the menu, the film would only cost power.
+  $('loading').addEventListener('animationend', ({ animationName }) => {
+    if (animationName !== 'away') return;
+    film.removeAttribute('src');
+    film.load();
+  });
+}
+
 export function openLoading({ place, street, daytime }: Pick<Settings, 'place' | 'street' | 'daytime'>) {
   $('loadingPlace').textContent = place === PRACTICE ? 'Practice town' : `Frankfurt ${street || place}`;
   $('loading').dataset.daytime = daytime;
+  openFilm(daytime);
   void showStep('map');
 }
 

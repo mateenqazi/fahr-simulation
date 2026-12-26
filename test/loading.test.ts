@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { STEPS } from '../src/app/loading';
+import { FILMS, STEPS } from '../src/app/loading';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 
@@ -17,6 +17,16 @@ describe('loading screen', () => {
     const changed = [...frames.matchAll(/([\w-]+):/g)].map((m) => m[1]);
     expect(changed.length).toBeGreaterThan(5);
     expect(new Set(changed)).toEqual(new Set(['transform', 'opacity', 'visibility']));
+  });
+  it('has a real film and a light first picture for each time of day', () => {
+    const used = new Set(Object.values(FILMS).flatMap((name) => [`${name}.mp4`, `${name}.webp`]));
+    for (const file of used) expect(existsSync(`public/start/${file}`), file).toBe(true);
+    expect(readdirSync('public/start').filter((f) => !f.startsWith('.')).sort()).toEqual([...used].sort());
+    const sizes = [...used].map((file) => ({ file, size: statSync(`public/start/${file}`).size }));
+    for (const { file, size } of sizes) if (file.endsWith('.webp')) expect(size, file).toBeLessThan(200_000);
+    expect(sizes.reduce((sum, { size }) => sum + size, 0)).toBeLessThan(4_000_000);
+    // The film only starts by itself without sound and inside of the page.
+    expect(read('index.html')).toMatch(/<video id="loadingFilm" muted loop playsinline/);
   });
   it('shows each tip once in every round', () => {
     const tips = read('index.html').match(/<ul class="tips">[\s\S]*?<\/ul>/)![0].match(/<li>/g)!;
