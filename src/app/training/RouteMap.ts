@@ -1,4 +1,4 @@
-import type { SavedRoute } from '../../core/routing';
+import { isFast, type SavedRoute } from '../../core/routing';
 import type { Link, Point, Pose, Town } from '../../core/town';
 import { drawLine, drawTown, type MapColors } from '../../render/mapDrawing';
 
@@ -134,7 +134,7 @@ export class RouteMap {
     c.translate(-middle.x, -middle.z);
     drawTown(c, town, middle, reach, COLORS, scale > 0.8 ? [...town.loaded.values()].flatMap((s) => s.blocks) : [], 1.3 / scale);
     // Fast roads are what one looks for on a large map.
-    for (const road of town.network.roadsNear(middle, reach)) if (road.limit >= 70 && !road.closed) drawLine(c, road.path.points, 2.2 / scale, FAST);
+    for (const road of town.network.roadsNear(middle, reach)) if (road.links.some(l => !l.closed && isFast(l))) drawLine(c, road.path.points, 2.2 / scale, FAST);
     c.globalAlpha = 0.8;
     for (const link of shown.links) drawLine(c, link.path.points, Math.max(3.5, 5 / scale), BLUE);
     c.globalAlpha = 1;

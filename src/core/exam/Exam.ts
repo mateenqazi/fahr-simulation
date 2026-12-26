@@ -2,7 +2,7 @@ import { forward, type CarState } from '../car';
 import { CLEAR_DAY, gripOf, type Conditions } from '../conditions';
 import type { Hazards } from '../hazards';
 import type { Pedestrians } from '../pedestrians';
-import { FAST, findRoute, generateRoute, RandomGuide, RouteGuide, type Guide, type Requirement } from '../routing';
+import { findRoute, generateRoute, isFast, RandomGuide, RouteGuide, type Guide, type Requirement } from '../routing';
 import type { TrafficCar } from '../traffic';
 import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
@@ -446,7 +446,7 @@ export class Exam {
 
   /** The way to the nearest fast road and along it; null when there is none in reach */
   private wayOutside(link: Link): Link[] | null {
-    const isFast = (l: Link) => l.road.limit >= FAST;
+
     const way = isFast(link) ? [link] : findRoute(link, isFast, { most: this.stages.seconds * OUTSIDE.share });
     if (!way) return null;
     for (let metres = 0; metres < OUTSIDE.metres;) {

@@ -131,3 +131,10 @@ describe('the words of the examiner', () => {
     expect(directionText({ link: wide, exit: exitsOf(wide)[0], turn: 'right', announced: false }).de).toMatch(/^Ordnen Sie sich bitte rechts ein\./);
   });
 });
+
+it('selects fast roads by signed sections in the direction of travel', () => {
+  const slow = city.network.links.find(l => l.road.name === 'Theodor-Heuss-Allee' && l.road.limit === 80 && l.limits.every(s => s[1] === 50))!;
+  const fast = city.network.links.find(l => l.road.name === 'Isenburger Schneise' && l.road.limit === 60 && l.limits.some(s => s[1] === 80))!;
+  expect(coverageOf(city, [slow]).has('fast')).toBe(false);
+  expect(coverageOf(city, [fast]).has('fast')).toBe(true);
+});

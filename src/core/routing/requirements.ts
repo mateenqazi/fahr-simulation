@@ -4,6 +4,7 @@ import { findRoute, metresOf } from './path';
 
 /** From this limit in km/h on, a road counts as one outside of the town. */
 export const FAST = 70;
+export const isFast = (link: Link) => link.limits.some(([, limit]) => limit >= FAST);
 
 /** What an examination should contain. Each one can be asked of a road and the road before it. */
 export const REQUIREMENTS = {
@@ -41,10 +42,10 @@ export function fulfils(town: Town, what: Requirement, link: Link, before?: Link
     case 'left': return !!before && came?.control !== 'bend' && turnInto(before, link) === 'left';
     case 'right': return !!before && came?.control !== 'bend' && turnInto(before, link) === 'right';
     case 'zebra': return hasZebra(town, link);
-    case 'zone30': return link.road.limit <= 30;
+    case 'zone30': return link.limits.some(([, limit]) => limit === 30);
     case 'lanes': return link.lanes.length > 1;
     case 'oneway': return link.road.oneway;
-    case 'fast': return link.road.limit >= FAST;
+    case 'fast': return isFast(link);
   }
 }
 

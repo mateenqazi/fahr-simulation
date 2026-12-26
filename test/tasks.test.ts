@@ -170,3 +170,12 @@ describe('judging', () => {
     expect(Object.keys(AREA_OF).length).toBeGreaterThan(45);
   });
 });
+
+it('never asks for emergency braking on a 20 km/h approach in Weckmarkt', async () => {
+  const town = frankfurt();
+  const link = town.network.links.find(l => l.road.name === 'Weckmarkt' && !l.closed && l.limits.every(s => s[1] === 20) && l.path.length > 120)!;
+  const { siteOn } = await import('../src/core/exam/tasks');
+  expect(siteOn(town, 'emergency', link)?.link.id).toBeUndefined();
+  const alternative = siteNear(town, 'emergency', link.path.pose(30))!;
+  expect(alternative.link.limits.every(([, limit]) => limit >= 30 && limit <= 50)).toBe(true);
+});
