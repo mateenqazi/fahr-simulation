@@ -28,6 +28,7 @@ const FAULTS = {
   laneShoulder: { serious: false, de: 'Schulterblick beim Fahrstreifenwechsel vergessen', en: 'Forgot the shoulder check before changing the lane' },
   laneCut: { serious: true, de: 'Beim Fahrstreifenwechsel ein anderes Auto gefährdet', en: 'Changed the lane too close to another car' },
   betweenLanes: { serious: false, de: 'Zwischen zwei Fahrstreifen gefahren', en: 'Drove between two lanes' },
+  cycleLane: { serious: false, de: 'Auf dem Radfahrstreifen gefahren', en: 'Drove on the cycle lane' },
   forbiddenTurn: { serious: true, de: 'Verbotene Fahrtrichtung gewählt', en: 'Took a prohibited turn at the junction' },
   turnLane: { serious: false, de: 'Falsch eingeordnet: Richtung passt nicht zum Fahrstreifen', en: 'Went this way from the wrong lane' },
   noEntry: { serious: true, de: 'Verbotene Einfahrt: falsche Richtung in der Einbahnstraße', en: 'Ignored a no-entry sign: wrong way in a one-way street' },
@@ -39,6 +40,7 @@ const FAULTS = {
   distance: { serious: false, de: 'Zu dicht aufgefahren', en: 'Drove too close to the car in front' },
   pullOverMirror: { serious: false, de: 'Vor dem Anhalten nicht in den Spiegel geschaut', en: 'Did not check the mirror before pulling over' },
   pullOver: { serious: false, de: 'Beim Anhalten nicht rechts geblinkt', en: 'Did not signal right when pulling over' },
+  pullOverCycle: { serious: false, de: 'Auf einem Radfahr- oder Schutzstreifen angehalten', en: 'Stopped on a cycle lane' },
 } satisfies Record<string, Text & { serious: boolean }>;
 
 export type FaultId = keyof typeof FAULTS;

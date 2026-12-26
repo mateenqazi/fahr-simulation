@@ -1,3 +1,4 @@
+import { shareRoad, type CycleDefinition } from './cycleways';
 import { Grid } from './Grid';
 import { limitAcross } from './limits';
 import { angleBetween, insideConvex, Path, smooth, type Point } from './geometry';
@@ -55,6 +56,8 @@ export interface RoadDefinition {
   closed?: 'forth' | 'back' | 'both';
   /** No centre line, as usual in 30 zones */
   plain?: boolean;
+  /** Cycle lanes and tracks, where the map knows them */
+  cycle?: CycleDefinition;
   /** km/h; where it changes on the way, the one on most metres */
   limit: number;
   /** The limit belongs to a real zone. */
@@ -82,6 +85,9 @@ export interface Road {
   closed: boolean;
   /** Half the width, from the centre line to the kerb */
   half: number;
+  cycle?: CycleDefinition;
+  /** Metres that the cycle lanes on the road take at the kerb, right and left; 0 without one, or where there is no room */
+  cycleWidths: readonly number[];
   /** The centre line */
   path: Path;
   /** Both directions: along the centre line and back */
@@ -194,13 +200,15 @@ export class Network {
   private makeRoad(id: number, r: RoadDefinition): Road {
     const [a, b] = [this.nodes[r.from], this.nodes[r.to]];
     const path = new Path(smooth([{ x: a.x, z: a.z }, ...(r.via ?? []), { x: b.x, z: b.z }]));
-    const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path } as Road;
+    const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path, cycle: r.cycle } as Road;
     // Two lanes of a one-way street have room on a road of normal width, but then nobody can park there.
     const isWide = r.lanes === 2;
     road.half = isWide && !r.oneway ? HALF_AVENUE : HALF_ROAD;
-    const lanes = r.oneway ? (isWide ? [LANE, -LANE] : [0]) : isWide ? [WIDE_LANE * 1.5, WIDE_LANE * 0.5] : [LANE];
+    // Beside a cycle lane, the cars drive a little nearer to the middle.
+    const { widths, lanes } = shareRoad(road.half, isWide ? 2 : 1, road.oneway, r.cycle);
+    road.cycleWidths = widths;
     const link = (n: 0 | 1, start: Node, end: Node, line: Path) =>
-      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), isDeadEnd: r.closed !== 'both' && !road.oneway && r.closed === (n ? 'back' : 'forth'), lanes, limits: r.limits?.[n] ?? [r.zone ? [0, r.limit, 1] : [0, r.limit]] }) as unknown as Link;
+      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), isDeadEnd: r.closed !== 'both' && !road.oneway && r.closed === (n ? 'back' : 'forth'), lanes: lanes[n], limits: r.limits?.[n] ?? [r.zone ? [0, r.limit, 1] : [0, r.limit]] }) as unknown as Link;
     road.links = [link(0, a, b, path), link(1, b, a, path.reversed())];
     a.arms.push({ heading: 0, out: road.links[0], in: road.links[1] });
     b.arms.push({ heading: 0, out: road.links[1], in: road.links[0] });

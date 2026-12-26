@@ -4,6 +4,7 @@ export * from './network';
 export * from './lanes';
 export * from './limits';
 export * from './junctions';
+export * from './cycleways';
 export * from './buildings';
 export * from './crossings';
 export * from './outlines';

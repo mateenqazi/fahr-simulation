@@ -66,12 +66,16 @@ export class TrafficCar implements Vehicle {
   speed = 0;
   braking = false;
   waited = 0;
+  /** Seconds at the line in front of the junction, whatever the reason was */
+  stood = 0;
   /** Angle of the front wheels in radians, to the right */
   steer = 0;
   readonly size: ModelSize;
 
   private inCurve = false;
   private going = false;
+  /** It leaves the junction at yellow, after waiting for a gap to turn left. */
+  private clearing = false;
   private stopped = false;
   private turn: Turn = 'straight';
   private road: Path;
@@ -173,6 +177,7 @@ export class TrafficCar implements Vehicle {
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);
     this.waited = this.isWaitingAtLine ? this.waited + dt : 0;
+    this.stood = this.isWaitingAtLine ? this.stood + dt : 0;
 
     this.s += this.speed * dt;
     this.changePath();
@@ -321,13 +326,14 @@ export class TrafficCar implements Vehicle {
     const decide = toLine < (this.speed * this.speed) / (2 * COMFORT) + 1.5;
     // A car that was held up decides again, and one that can still stop does so when the light changes.
     const canStop = distance > (this.speed * this.speed) / (2 * FOR_YELLOW) + 0.2;
-    if (this.going && (!decide || (notGreen && canStop))) this.going = false;
+    if (this.going && (!decide || (notGreen && canStop && !this.clearing))) this.going = false;
     if (this.going) return Infinity;
     if (decide && !mustStop) {
       // In a bend nobody crosses, but two lanes may end in one.
       const permission = rule === 'bend' && this.link.lanes.length <= this.exit.lanes.length ? 'go' : ask();
       if (permission === 'closed') this.waited = 0;
-      if (permission === 'go') {
+      if (permission === 'go' || permission === 'clear') {
+        this.clearing = permission === 'clear';
         this.going = true;
         return Infinity;
       }

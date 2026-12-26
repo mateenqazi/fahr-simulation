@@ -4,6 +4,7 @@ import { discard } from '../once';
 import { addBlocks } from './blocks';
 import { addNames } from './names';
 import { addSkyline } from './blocks/skyline';
+import { addCycleways } from './cycleways';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
 import { addStreets, freeze, type TownView } from './index';
@@ -184,6 +185,7 @@ export class CityView implements TownView {
     }
     yield* shapes.build(group);
     addStreets(small, part);
+    yield* addCycleways(small, part);
     yield;
     addGardens(small, part);
     piece.lights = addTrafficLights(small, part);

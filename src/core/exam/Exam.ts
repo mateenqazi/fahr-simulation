@@ -2,7 +2,8 @@ import type { CarState } from '../car';
 import { CLEAR_DAY, gripOf, type Conditions } from '../conditions';
 import type { Pedestrians } from '../pedestrians';
 import type { TrafficCar } from '../traffic';
-import { laneAt, PRACTICE_TOWN, type Town } from '../town';
+import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Town } from '../town';
+import { CycleLaneCheck } from './checks/cycleLane';
 import { EquipmentCheck } from './checks/equipment';
 import { JunctionCheck, type Exit } from './checks/junction';
 import { LaneCheck } from './checks/lane';
@@ -74,6 +75,7 @@ export class Exam {
   };
   private readonly speed: SpeedCheck;
   private readonly lane: LaneCheck;
+  private readonly cycleLane: CycleLaneCheck;
   readonly junction: JunctionCheck;
   readonly laneChange: LaneChangeCheck;
   private readonly traffic: TrafficCheck;
@@ -89,6 +91,7 @@ export class Exam {
     this.car = startIn(town);
     this.speed = new SpeedCheck(this.report, network);
     this.lane = new LaneCheck(this.report, network);
+    this.cycleLane = new CycleLaneCheck(this.report, network);
     this.junction = new JunctionCheck(this.report, network);
     this.laneChange = new LaneChangeCheck(this.report, network);
     this.zebra = new ZebraCheck(this.report, town);
@@ -121,6 +124,7 @@ export class Exam {
     this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? []);
     this.speed.update(dt, car);
     this.lane.update(dt, car);
+    this.cycleLane.update(dt, car, driver);
     this.equipment.update(dt, car, driver);
     this.laneChange.update(dt, this.time, car, driver, cars);
     const exit = this.junction.update(this.time, car, driver);
@@ -150,7 +154,8 @@ export class Exam {
     if (kind === 'passed' && !this.pullOver) this.passed++;
     if (this.mode !== 'exam' || this.finished || this.pullOver || kind === 'bend') return;
     if (kind === 'back' && car.speed <= 0) return;
-    if (this.passed < EXAM_JUNCTIONS) {
+    // The examiner does not ask for a stop where a cycle lane forbids it. The test goes on to a street without one.
+    if (this.passed < EXAM_JUNCTIONS || !mayStopAtKerb(link)) {
       this.plan = planRoute(link, this.random, laneAt(link, link.path.project(car).right));
       return;
     }

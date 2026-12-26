@@ -1,5 +1,5 @@
 import { covers, type Vehicle } from '../car';
-import { lanePoint } from '../town';
+import { lanePoint, lightState } from '../town';
 import { arrivesWithin, hasRed, mustGiveWay, sameNode, sameSide, waysMeet, type Approach } from './priority';
 
 /** A car needs about this many seconds of free road to cross or turn, counted from the edge of the junction. */
@@ -8,6 +8,10 @@ const FREE_SECONDS = 4.5;
 const EXPECTED_SPEED = 10;
 /** After this time, a car goes although others with priority stand still too. */
 const PATIENCE = 5;
+/** Seconds at the line after which a car that wants to turn left has seen that the oncoming cars leave no gap */
+const NO_GAP = 3;
+/** How hard an oncoming car brakes for a yellow light, in m/s². Who would have to brake harder drives on. */
+const FOR_YELLOW = 3.5;
 
 function exitIsFree(me: Approach, vehicles: Vehicle[]) {
   // The whole car has to fit behind the junction, with a little space in front.
@@ -18,12 +22,23 @@ function exitIsFree(me: Approach, vehicles: Vehicle[]) {
   return true;
 }
 
-/** `closed` means red light, cars inside or a full exit: this car could not go, so this waiting time does not count for patience. */
-export type Permission = 'go' | 'wait' | 'closed';
+/**
+ * `closed` means red light, cars inside or a full exit: this car could not go, so this waiting time does not count for patience.
+ * `clear` means that it has waited for a gap in the oncoming traffic all the time, and turns left now that the others stop.
+ */
+export type Permission = 'go' | 'wait' | 'closed' | 'clear';
 
-/** May this car drive into the junction now? `waited` is how long it has been standing at the open junction. */
-export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, waited: number): Permission {
-  if (hasRed(me, time)) return 'closed';
+/** At yellow, the oncoming cars stop. That is the moment for those who have waited to turn left. */
+function mayClear(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, stood: number) {
+  if (me.turn !== 'left' || stood < NO_GAP || !me.arrival.light || lightState(me.arrival, time) !== 'yellow') return false;
+  const here = others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
+  const drivesOn = (o: Approach) => o.entered || (o.speed > 0.3 && o.distance < o.speed ** 2 / (2 * FOR_YELLOW) + 1);
+  return !here.some(drivesOn) && exitIsFree(me, vehicles);
+}
+
+/** May this car drive into the junction now? `waited` is how long it has been standing at the open junction, `stood` how long at the line. */
+export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, waited: number, stood = waited): Permission {
+  if (hasRed(me, time)) return mayClear(me, others, vehicles, time, stood) ? 'clear' : 'closed';
   const here = others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
   if (here.some((o) => o.entered)) return 'closed';
   if (!exitIsFree(me, vehicles)) return 'closed';

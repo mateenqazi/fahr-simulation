@@ -105,6 +105,22 @@ estimates dimensions from floors, building type and size. The renderer uses mapp
 colours and materials where available. Complex roofs are simplified. Building finishes without source tags,
 storefronts, landmark crowns and extra garden trees are artistic approximations.
 
+### Cycle lanes and tracks
+
+`tools/cycleways.ts` compares each finished road with the original streets beside it and gives each side what most of
+its length has: a Radfahrstreifen, a Schutzstreifen, bicycle symbols on the lane, or a track behind the kerb. A side without
+a tag has nothing. **Estimated:** where the map only says that the cycle track is drawn separately (`cycleway=separate`), the
+track is real, but its distance to the road is not in our files. The game draws it directly behind the kerb and marks it
+with `isEstimated` (`src/core/town/cycleways.ts`). The width of all lanes and tracks is also simplified.
+
+The roads of the game do not become wider. A lane for cars beside a cycle lane keeps at least 2.75 metres; where a
+Radfahrstreifen has no room, mostly on streets with one lane for each direction, it is drawn as a Schutzstreifen with a
+broken line. Marks across side roads are drawn only at traffic lights and on priority roads. Lanes shared with buses and
+separate crossings for bicycles between junctions are left out. There are no cyclists yet.
+
+Driving along behind a solid line for more than three seconds is a minor fault, and so is the final stop on either kind of
+cycle lane. The examiner asks for this stop only on a street where it is allowed.
+
 The survey script reads the existing district list, queries the state service and stores compact records in
 `data/city/layers/frankfurt-heights.json`. Without that file the importer falls back to OpenStreetMap alone.
 Normal builds and drives need no external map service, API key or survey download. See [data credits](CREDITS.md).
@@ -171,7 +187,7 @@ src/
     conditions.ts, quality.ts   time, weather and graphics levels
     surfaces/    asphalt, bricks, plaster, grass: calculated, not loaded
     sky/         sky, sun, fog, shadows
-    town/        ground, road details, markings, signs, lamps, houses, gardens, trees, parked cars;
+    town/        ground, road details, markings, cycle lanes, signs, lamps, houses, gardens, trees, parked cars;
                  blocks/ draws real buildings from their ground plans, CityView.ts what is around the car
     models/      loads the car and people files and joins their small pieces
     car/         outside of the cars, windscreen, mirrors
@@ -180,7 +196,7 @@ src/
   audio/         engine, rain, signals, voice
   app/           screens, keys, settings, one drive
   styles/        CSS
-tools/           importCity.mjs makes the map of Frankfurt
+tools/           importCity.mjs makes the map of Frankfurt; cycleways.ts finds its cycle lanes
 public/          the map (maps/frankfurt), 3D models and the texture reader
 test/            tests; helpers/robot.ts is a robot driver, helpers/crookedTown.ts a second town with bent roads
 ```

@@ -76,7 +76,7 @@ export class Traffic {
       const ask = () => {
         const approaches: Approach[] = others.map((c) => c.approach);
         if (playerApproach) approaches.push(playerApproach);
-        return mayEnter(car.approach, approaches, vehicles, time, car.waited);
+        return mayEnter(car.approach, approaches, vehicles, time, car.waited, car.stood);
       };
       car.update(dt, vehicles, ask, stopFor(car), hasRed(car.approach, time));
     }

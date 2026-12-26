@@ -49,6 +49,7 @@ const RIGHT: Record<FaultId, Sentence> = {
   laneShoulder: 'Look over your shoulder just before you move to the side. The mirror does not show who is beside you.',
   laneCut: 'Change the lane only when there is enough room in front of you and behind you. If a car is close, wait and let it pass.',
   betweenLanes: 'Drive in the middle of one lane. Change over quickly, and do not stay on the line.',
+  cycleLane: 'The lane behind the solid line is only for bicycles. Stay left of it, and cross it only where you turn.',
   forbiddenTurn: 'This turn is not allowed. Follow the arrows and signs, and take the next way that is allowed.',
   turnLane: 'Look at the arrows on the road. Change into the lane for your direction early. If it is too late, go where your lane leads.',
   noEntry: 'Do not drive into a street with a red no-entry sign. It is a one-way street, and cars come towards you.',
@@ -60,6 +61,7 @@ const RIGHT: Record<FaultId, Sentence> = {
   distance: 'In a town, keep at least one second behind the car in front: about 15 metres at 50 km/h. On a wet road, keep more.',
   pullOverMirror: 'Look into the mirror before you slow down and drive to the edge of the road.',
   pullOver: 'Signal right before you stop, and keep the signal on until the car stands.',
+  pullOverCycle: 'Stopping on a cycle lane is not allowed, with a solid or a broken line. Drive on to a street without one.',
 };
 
 const tooFast = (fault: Fault) => `You drove ${kmh(fault)} km/h. ${fault.place.limit} km/h is allowed.`;
@@ -95,6 +97,7 @@ const HAPPENED: Record<FaultId, Sentence> = {
   laneShoulder: 'You changed the lane without a look over the shoulder on that side in the 5 seconds before.',
   laneCut: 'Another car in that lane was too close when you changed over.',
   betweenLanes: 'You drove for more than 4 seconds on the line between the two lanes.',
+  cycleLane: 'You drove for more than 3 seconds over the solid line of the cycle lane.',
   forbiddenTurn: 'You went in a direction that is not allowed at this junction.',
   turnLane: 'Your lane does not lead in the direction in which you went.',
   noEntry: 'You drove against the direction of a one-way street.',
@@ -106,6 +109,7 @@ const HAPPENED: Record<FaultId, Sentence> = {
   distance: 'For more than 2 seconds, you were much too close to the car in front.',
   pullOverMirror: 'You stopped at the side without a look into the mirror in the 10 seconds before.',
   pullOver: 'You stopped at the side without a signal to the right in the 5 seconds before.',
+  pullOverCycle: 'There was a cycle lane at the kerb where you stopped.',
 };
 
 const say = (sentence: Sentence, fault: Fault) => (typeof sentence === 'string' ? sentence : sentence(fault));

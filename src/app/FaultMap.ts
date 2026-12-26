@@ -1,6 +1,6 @@
 import { CAR, sizeOf, type Size } from '../core/car';
 import { BEFORE_TURN, frameAt, stepsOn, type Exam, type Fault, type Frame } from '../core/exam';
-import { isAllowed, laneAt, lanePoint, lightState, WIDE_LANE, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
+import { isAllowed, laneAt, laneLine, lanePoint, lightState, paintedBand, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
 import { drawLine, drawPill, drawTown, type MapColors } from '../render/mapDrawing';
 
 const COLORS: MapColors = { land: '#e7ebe4', block: '#cfd4d2', edge: '#bcc5c8', road: '#ffffff', zebra: '#8d999f', water: '#a6cbe6', forest: '#bfd6b6', park: '#d3e5c8' };
@@ -281,9 +281,14 @@ export class FaultMap {
       if (to <= from) continue;
       const isWide = there.lanes.length > 1;
       c.setLineDash([3, 3]);
-      if (isWide) for (const right of oneway ? [0] : [-WIDE_LANE, WIDE_LANE]) drawLine(c, along(right), 0.2, '#9aa5aa');
+      if (isWide) for (const right of oneway ? [laneLine(there)] : [-laneLine(back), laneLine(there)]) drawLine(c, along(right), 0.2, '#9aa5aa');
       if (isWide) c.setLineDash([]);
       if (!oneway && !plain) drawLine(c, along(0), isWide ? 0.45 : 0.2, '#7f8b91');
+      for (const [n, link] of [there, back].entries()) {
+        const band = paintedBand(link);
+        c.setLineDash(band?.isSolid ? [] : [1, 1]);
+        if (band) drawLine(c, along(n ? -band.from : band.from), 0.2, '#9aa5aa');
+      }
       c.setLineDash([]);
       for (const link of [there, back]) if (link && isAllowed(link)) this.drawControl(c, link);
     }
