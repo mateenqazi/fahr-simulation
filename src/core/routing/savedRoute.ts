@@ -47,10 +47,16 @@ export interface ResolvedRoute {
 const TOLERANCE = 30;
 /** A practice route is at least this long, in metres. */
 const SHORTEST = 300;
+export const MAX_POINTS = 60;
+export const POINT_LIMIT_MESSAGE = `A route can have at most ${MAX_POINTS} points after the start.`;
+export function tooManyPoints(data: unknown) {
+  return !!data && typeof data === 'object' && 'via' in data && Array.isArray(data.via) && data.via.length > MAX_POINTS;
+}
 
 /** Finds the roads of a saved route on the present map, and the way between them. */
 export function resolveRoute(town: Town, route: Pick<SavedRoute, 'start' | 'via' | 'map'>): ResolvedRoute {
   const problems: string[] = [];
+  if (tooManyPoints(route)) problems.push(POINT_LIMIT_MESSAGE);
   if (route.map !== mapOf(town)) problems.push('This route belongs to another map.');
   const place = (p: Pose, name: string) => {
     if (town.network.locate(p).far > TOLERANCE) problems.push(`${name} is not on a road of this map.`);
@@ -117,15 +123,18 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.is
 const isPose = (p: unknown): p is Pose => !!p && typeof p === 'object' && ['x', 'z', 'heading'].every((k) => isNumber((p as Record<string, unknown>)[k]));
 
 /** Reads a route from a file or the storage. Anything that is not a route becomes null. */
-export function readRoute(data: unknown): SavedRoute | null {
+export function readRoute(data: unknown, source: 'file' | 'storage' = 'file'): SavedRoute | null {
+  // Keep old browser drafts available for editing, without silently dropping their last points.
+  if (source === 'file' && tooManyPoints(data)) return null;
   if (!data || typeof data !== 'object') return null;
   const r = data as Partial<SavedRoute>;
   if (typeof r.id !== 'string' || typeof r.name !== 'string' || !isPose(r.start) || !Array.isArray(r.via) || !r.via.every(isPose)) return null;
   if (r.map !== 'practice' && r.map !== 'frankfurt') return null;
   const pose = ({ x, z, heading }: Pose): Pose => ({ x, z, heading });
-  const v = r.validation;
+  const changed = r.name.length > 80 || (typeof r.notes === 'string' && r.notes.length > 500) || tooManyPoints(r);
+  const v = changed ? undefined : r.validation;
   return {
-    id: r.id, name: r.name.slice(0, 80), map: r.map, start: pose(r.start), via: r.via.slice(0, 60).map(pose),
+    id: r.id, name: r.name.slice(0, 80), map: r.map, start: pose(r.start), via: r.via.map(pose),
     created: typeof r.created === 'string' ? r.created : '',
     ...(typeof r.notes === 'string' ? { notes: r.notes.slice(0, 500) } : {}),
     ...(v && typeof v.by === 'string' && typeof v.date === 'string' ? { validation: { by: v.by.slice(0, 80), date: v.date } } : {}),

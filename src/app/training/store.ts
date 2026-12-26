@@ -1,5 +1,5 @@
 import { isRecord, type DriveRecord } from '../../core/progress';
-import { readRoute, type SavedRoute } from '../../core/routing';
+import { readRoute, tooManyPoints, type SavedRoute } from '../../core/routing';
 
 const KEYS = { drives: 'fahrsimulation-drives', routes: 'fahrsimulation-routes' };
 /** Older drives are forgotten: the browser has little space. */
@@ -32,8 +32,9 @@ export const store = {
     while (!write(KEYS.drives, list) && list.length > 1) list = list.slice(0, Math.floor(list.length / 2));
   },
   clearDrives: () => write(KEYS.drives, []),
-  routes: (): SavedRoute[] => read(KEYS.routes).flatMap((r) => readRoute(r) ?? []),
+  routes: (): SavedRoute[] => read(KEYS.routes).flatMap((r) => readRoute(r, 'storage') ?? []),
   saveRoute(route: SavedRoute) {
+    if (tooManyPoints(route)) return false;
     const list = store.routes();
     const at = list.findIndex((r) => r.id === route.id);
     if (at < 0) list.unshift(route);

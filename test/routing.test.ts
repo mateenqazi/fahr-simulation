@@ -163,3 +163,18 @@ it('does not count a crossing beyond the destination or approve a backwards pin'
   expect(to(130).covered.has('zebra')).toBe(true);
   expect(to(185).problems.join()).toMatch(/behind/);
 });
+
+it('preserves the approved destination at the limit and rejects an extra pin without truncation', () => {
+  const way = generateRoute(PRACTICE_TOWN, PRACTICE_TOWN.start.link, [], seeded(2), 7000);
+  const via = way.links.slice(1, 62).map(l => l.path.beside(50, l.lanes[0]));
+  const { x, z, heading } = PRACTICE_TOWN.start;
+  const full = route({ start: { x, z, heading }, via: via.slice(0, 60) });
+  const approved = validateRoute(PRACTICE_TOWN, full, 'Instructor', '2026-01-02');
+  expect(readRoute(JSON.parse(JSON.stringify(approved)))).toEqual(approved);
+  const tooLong = { ...approved, via };
+  expect(readRoute(tooLong)).toBeNull();
+  const recovered = readRoute(tooLong, 'storage')!;
+  expect(recovered.via).toEqual(via);
+  expect(recovered.validation).toBeUndefined();
+  expect(() => validateRoute(PRACTICE_TOWN, tooLong, 'Instructor', '')).toThrow(/60/);
+});
