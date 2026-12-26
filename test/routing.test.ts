@@ -88,7 +88,7 @@ describe('driving a route', () => {
     const { links, targets, start } = resolveRoute(PRACTICE_TOWN, route());
     const exam = driveExam(new Exam('training', seeded(1), undefined, PRACTICE_TOWN, { start, guide: () => new RouteGuide(links, targets) }));
     expect({ result: exam.result, faults: exam.faults.map((f) => f.id), again: exam.recalculations }).toEqual({ result: 'trained', faults: [], again: 0 });
-    for (const t of targets) expect(exam.recorder.track.some((p) => t.path.project(p).far < 4 && t.path.project(p).along > 5 && t.path.project(p).along < t.path.length)).toBe(true);
+    for (const { link, along } of targets) expect(exam.recorder.track.some(p => link.path.project(p).far < 4 && Math.abs(link.path.project(p).along - along) < 5)).toBe(true);
   });
 
   it('calculates a new way after a wrong turn and still reaches the goal', () => {
@@ -100,13 +100,14 @@ describe('driving a route', () => {
     const seen = new Set<Link>([link]);
     for (let n = 0; n < 30 && !guide.isDone; n++) {
       const next = guide.next(link, laneAt(link, 2));
+      guide.advance(link, link.path.length - link.to.reach);
       if (!next) break;
       link = next.exit;
       seen.add(link);
     }
     expect(guide.recalculated).toBe(1);
     expect(guide.isDone).toBe(true);
-    for (const t of targets) expect(seen.has(t)).toBe(true);
+    for (const t of targets) expect(seen.has(t.link)).toBe(true);
   });
 
   it('repeats a difficult junction as often as wanted', () => {
@@ -137,4 +138,28 @@ it('selects fast roads by signed sections in the direction of travel', () => {
   const fast = city.network.links.find(l => l.road.name === 'Isenburger Schneise' && l.road.limit === 60 && l.limits.some(s => s[1] === 80))!;
   expect(coverageOf(city, [slow]).has('fast')).toBe(false);
   expect(coverageOf(city, [fast]).has('fast')).toBe(true);
+});
+
+it('measures only the selected stretch and waits for every same-road waypoint', () => {
+  const link = city.network.links.find(l => !l.closed && l.road.name === 'Schüttenhelmweg' && l.path.length > 500)!;
+  const at = (s: number) => link.path.beside(s, link.lanes[0]);
+  const short = route({ map: 'frankfurt', start: at(100), via: [at(110)] });
+  expect(checkRoute(city, short).metres).toBeCloseTo(10, 0);
+  expect(() => validateRoute(city, short, 'Instructor', '')).toThrow(/too short/);
+  const longer = { ...short, via: [at(200), at(450)] };
+  expect(checkRoute(city, longer).metres).toBeCloseTo(350, 0);
+  const options = prepareSession(city, { kind: 'route', map: 'frankfurt', seed: 1, route: longer });
+  const exam = new Exam('training', seeded(1), undefined, city, options);
+  for (const s of [100, 201, 449, 451]) {
+    exam.update(0.1, { ...at(s), speed: 6, steer: 0, reverse: false }, { signal: 0, look: 0, mirror: false, lights: false, wipers: false });
+    expect(exam.isPullingOver, String(s)).toBe(s > 450);
+  }
+});
+
+it('does not count a crossing beyond the destination or approve a backwards pin', () => {
+  const start = { x: 102, z: 180, heading: 0 };
+  const to = (z: number) => checkRoute(PRACTICE_TOWN, route({ start, via: [{ ...start, z }] }));
+  expect(to(165).covered.has('zebra')).toBe(false);
+  expect(to(130).covered.has('zebra')).toBe(true);
+  expect(to(185).problems.join()).toMatch(/behind/);
 });

@@ -91,6 +91,12 @@ export class Path {
     return best;
   }
 
+  /** The selected stretch of a road, including its bends. */
+  section(from: number, to: number): readonly Point[] {
+    if (from === 0 && to === this.length) return this.points;
+    return [this.pose(from), ...this.points.filter((_, i) => this.at[i] > from && this.at[i] < to), this.pose(to)];
+  }
+
   /** The same line in the other direction */
   reversed() {
     return new Path([...this.points].reverse());

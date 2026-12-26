@@ -199,7 +199,7 @@ export class Exam {
     if (this.options.guide) return this.options.guide();
     if (this.mode !== 'exam') return free;
     const { links } = generateRoute(this.town, this.startSpot.link, IN_TOWN, this.random, 0, NEARBY);
-    return new RouteGuide(links, links.slice(-1), free);
+    return new RouteGuide(links, undefined, free);
   }
 
   /** The weights of the minor faults together */
@@ -280,6 +280,12 @@ export class Exam {
     this.updateTask(dt, car, driver);
     if (this.finished || this.restart) return;
     if (exit) this.afterJunction(exit, car);
+    if (this.options.guide && this.guide.advance && !this.pullOver && !this.junction.arrived && car.speed > 0) {
+      const { link, along, right } = this.town.network.linkOf(car, car.heading);
+      if (Math.abs(right) <= link.road.half && this.guide.advance(link, along) && this.options.atEnd !== 'repeat') {
+        this.endOn(link, laneAt(link, right));
+      }
+    }
     this.announce(car);
     this.checkRound(car);
     if (!this.pullOver) return;
@@ -424,7 +430,7 @@ export class Exam {
       const way = this.wayOutside(link);
       if (way) {
         this.outsideEnd = way[way.length - 1];
-        this.guide = new RouteGuide(way, way.slice(-1), new RandomGuide(this.random));
+        this.guide = new RouteGuide(way, undefined, new RandomGuide(this.random));
         this.recalculated = 0;
         this.say(PHRASES.outside);
         this.enter('outside');

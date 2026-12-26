@@ -29,11 +29,16 @@ export interface SavedRoute {
 export type MapName = 'practice' | 'frankfurt';
 export const mapOf = (town: Town): MapName => (town.squares ? 'frankfurt' : 'practice');
 
+export interface RouteTarget {
+  link: Link;
+  /** Metres into the road, in the chosen direction. */
+  along: number;
+}
+
 export interface ResolvedRoute {
   start: StartSpot;
   links: Link[];
-  /** The roads of the places in `via` */
-  targets: Link[];
+  targets: RouteTarget[];
   /** Why the route cannot be driven; empty when everything is fine */
   problems: string[];
 }
@@ -55,12 +60,16 @@ export function resolveRoute(town: Town, route: Pick<SavedRoute, 'start' | 'via'
   };
   const start = place(route.start, 'The start') ?? town.start;
   const links = [start.link];
-  const targets: Link[] = [];
+  const targets: RouteTarget[] = [];
+  let previous = start.link.path.project(start).along;
   route.via.forEach((p, n) => {
     const spot = place(p, `Point ${n + 1}`);
     if (!spot) return;
-    targets.push(spot.link);
     const from = links[links.length - 1];
+    const along = spot.link.path.project(spot).along;
+    if (spot.link === from && along < previous - 0.1) problems.push(`Point ${n + 1} is behind the previous position. Add a way around the block first.`);
+    targets.push({ link: spot.link, along });
+    previous = along;
     if (spot.link === from) return;
     const way = findRoute(from, (l) => l === spot.link);
     if (way) links.push(...way.slice(1));
@@ -80,11 +89,13 @@ export interface RouteCheck extends ResolvedRoute {
 /** Everything that an instructor needs to know before approving a route */
 export function checkRoute(town: Town, route: SavedRoute): RouteCheck {
   const resolved = resolveRoute(town, route);
-  const metres = metresOf(resolved.links);
+  const last = resolved.targets.at(-1);
+  const before = resolved.start.link.path.project(resolved.start).along;
+  const metres = last ? Math.max(0, metresOf(resolved.links) - before - (last.link.path.length - last.along)) : 0;
   if (!route.name.trim()) resolved.problems.push('The route needs a name.');
   if (!route.via.length) resolved.problems.push('The route needs at least one point after the start.');
   else if (metres < SHORTEST) resolved.problems.push(`The route is too short: ${Math.round(metres)} of ${SHORTEST} metres.`);
-  const covered = coverageOf(town, resolved.links);
+  const covered = coverageOf(town, resolved.links, before, last?.along);
   return { ...resolved, metres, minutes: metres / 1000 / 25 * 60, covered, missing: ALL_REQUIREMENTS.filter((r) => !covered.has(r)) };
 }
 

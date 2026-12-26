@@ -1,11 +1,14 @@
 import { exitsByLane, exitsOf, laneInto, turnInto, type Link } from '../town';
 import { hasRoomForLane, planRoute, type Plan } from '../exam/route';
 import { findRoute } from './path';
+import type { RouteTarget } from './savedRoute';
 
 /** Decides where the examiner sends the driver. */
 export interface Guide {
   /** The next direction for a driver who comes into this road */
   next(link: Link, lane: number): Plan | null;
+  /** True when reaching the final pin between junctions. */
+  advance?(link: Link, along: number): boolean;
   /** Has the driver reached the end of the route? */
   readonly isDone: boolean;
   /** How often a new way was calculated because the driver went elsewhere */
@@ -30,13 +33,13 @@ export class RouteGuide implements Guide {
   private way: Link[];
   /** The number of the road in `way` where the driver is */
   private at = 0;
-  private readonly targets: Link[];
+  private readonly targets: RouteTarget[];
 
-  /** `targets` are the roads that have to be visited; without them, only the last road counts. */
-  constructor(links: readonly Link[], targets: readonly Link[] = links.slice(-1), private readonly fallback: Guide | null = null) {
+  /** Without explicit pins the guide ends on entry to the last road. */
+  constructor(links: readonly Link[], targets: readonly RouteTarget[] = [], private readonly fallback: Guide | null = null) {
     this.way = [...links];
     this.targets = [...targets];
-    if (links.length) this.visit(links[0]);
+    if (!targets.length && links.length) this.targets.push({ link: links[links.length - 1], along: 0 });
   }
 
   get isDone() {
@@ -47,9 +50,11 @@ export class RouteGuide implements Guide {
     return this.way.slice(this.at);
   }
 
-  /** The target is in the way at any time: a route may pass it before a detour. */
-  private visit(link: Link) {
-    if (this.targets[0] === link) this.targets.shift();
+  /** Planning ahead around a bend must never count as driving past a pin. */
+  advance(link: Link, along: number) {
+    const before = this.targets.length;
+    while (this.targets[0]?.link === link && this.targets[0].along <= along) this.targets.shift();
+    return before > 0 && this.isDone;
   }
 
   next(link: Link, lane: number): Plan | null {
@@ -77,21 +82,21 @@ export class RouteGuide implements Guide {
   /** Goes on to this road. Returns false when the route is over or nothing leads to it any more. */
   private reach(link: Link) {
     if (this.way[this.at] === link) {
-      this.visit(link);
+      this.advance(link, 0);
       return true;
     }
     if (this.way[this.at + 1] === link) {
       this.at++;
-      this.visit(link);
+      this.advance(link, 0);
       return true;
     }
-    const goal = this.targets[0] ?? this.way[this.way.length - 1];
+    const goal = this.targets[0]?.link ?? this.way[this.way.length - 1];
     if (!goal) return false;
     this.recalculated++;
     if (goal === link) {
       this.way = [link];
       this.at = 0;
-      this.visit(link);
+      this.advance(link, 0);
       return this.lead(link);
     }
     this.way = [link];
@@ -103,7 +108,7 @@ export class RouteGuide implements Guide {
   private lead(link: Link) {
     const goals = this.targets.length ? [...this.targets] : [];
     let from = link;
-    for (const goal of goals) {
+    for (const { link: goal } of goals) {
       if (goal === from) continue;
       const way = findRoute(from, (l) => l === goal);
       if (!way) continue;
