@@ -10,6 +10,8 @@ const COMFORT = 2.5;
 /** For a light that changes, a car brakes harder than usual. */
 const FOR_YELLOW = 3.5;
 const HARDEST = 7;
+/** Outside the town, 100 may be allowed. The other cars look less far ahead than that needs, so they stay slower, in km/h. */
+const FASTEST = 70;
 const CURVE_SPEED = 4.5;
 /** How hard the passengers are pushed to the side in a bend, in m/s² */
 const SIDEWAYS = 2.2;
@@ -284,7 +286,7 @@ export class TrafficCar implements Vehicle {
 
   private freeSpeed() {
     // On a wet road, people drive a little slower.
-    return (this.network.limitAt(this) / 3.6) * this.care * (0.75 + 0.25 * this.grip);
+    return (Math.min(FASTEST, this.network.limitAt(this)) / 3.6) * this.care * (0.75 + 0.25 * this.grip);
   }
 
   private roadSpeed() {

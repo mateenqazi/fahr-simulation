@@ -4,6 +4,7 @@
 // roundabouts and crossings on bridges become normal junctions, and junctions that lie close together become one.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { architecture } from './architecture.mjs';
+import { bridgesOver, straightOnly } from './gradeSeparated.mjs';
 import { forbiddenTurns } from './turnRestrictions.mjs';
 import { place } from './coordinates.mjs';
 import { namedPlaces } from './places.mjs';
@@ -834,6 +835,11 @@ for (let round = 0; round < 60; round++) {
 }
 log('wide in the game:', wideNow());
 
+// ---------- where a street passes over another one, nobody can turn
+const bridges = straightOnly(bridgesOver(ways, place), used().map((n) => [n, nodes.get(n)]), (n) =>
+  [...at(n)].map((edge) => ({ edge, name: edge.name, heading: headingAt(edge, n) })));
+log('bridges with only straight on:', bridges.size, [...bridges.keys()].map((n) => [...new Set([...at(n)].map((e) => e.name))].join(' / ')).join(', '));
+
 // ---------- directions without a way back are closed
 function closeDeadEnds() {
   const ways2 = [...edges].flatMap((e) => (e.oneway ? [{ e, way: 0, from: e.a, to: e.b }] : [{ e, way: 0, from: e.a, to: e.b }, { e, way: 1, from: e.b, to: e.a }]));
@@ -842,7 +848,7 @@ function closeDeadEnds() {
     const open = ways2.filter((l) => !l.e.shut[l.way]);
     const starts = new Map();
     open.forEach((l, k) => starts.set(l.from, [...(starts.get(l.from) ?? []), k]));
-    const next = open.map((l) => (starts.get(l.to) ?? []).filter((k) => open[k].e !== l.e));
+    const next = open.map((l) => (starts.get(l.to) ?? []).filter((k) => open[k].e !== l.e && (bridges.get(l.to)?.get(l.e) ?? open[k].e) === open[k].e));
     const before = open.map(() => []);
     next.forEach((list, k) => list.forEach((m) => before[m].push(k)));
     const reach = (graph, start) => {
@@ -1065,9 +1071,21 @@ const layer = (name) => JSON.parse(readFileSync(`${from}/layers/${name}.json`, '
 const city = new game.Network(junctions, roads);
 const restrictions = forbiddenTurns(layer('turns'), city, place, game.turnInto);
 log('prohibited turns:', restrictions.length);
+for (const [n, straight] of bridges)
+  for (const [e, f] of straight) {
+    const into = city.roads[roadList.indexOf(e)].links.find((l) => l.to.id === number.get(n));
+    for (const { out } of into.to.arms) {
+      const isKnown = restrictions.some(([from, to]) => from === into.id && to === out.id);
+      if (!into.closed && !out.closed && out.road !== into.road && out.road.id !== roadList.indexOf(f) && !isKnown) restrictions.push([into.id, out.id]);
+    }
+  }
+log('with the bridges:', restrictions.length);
 const { applyRoadRules } = await server.ssrLoadModule('/tools/roadRules.ts');
+const { applySpeedLimits } = await server.ssrLoadModule('/tools/speedLimits.ts');
+log('speed limits:', JSON.stringify(applySpeedLimits(ways, place, city, roads)));
 const mapped = applyRoadRules(ways, all.filter(e => e.type === 'node'), place, new game.Network(junctions, roads, restrictions), junctions);
-log('mapped approaches:', JSON.stringify(mapped));
+log('mapped approaches:', JSON.stringify(mapped.counts));
+log('  not mapped:', JSON.stringify(mapped.missed));
 const suburbs = all.filter((e) => e.type === 'node' && e.tags?.place === 'suburb');
 const districts = districtStarts(layer('areas'), suburbs, place, city, crossings, game.lanePoint);
 log('districts:', districts.length, districts.map((d) => d.name).join(', '));

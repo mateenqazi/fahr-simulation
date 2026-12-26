@@ -74,21 +74,29 @@ narrow corners are omitted. Only explicit zebra crossings are included.
 
 ### Frankfurt road rules
 
-The importer uses the existing OpenStreetMap extracts. It follows each incoming road up to 35 metres back from
-the source junction for a STOP or give-way marker. The street name, direction and junction position must match
-the simplified network. Ambiguous signs, signs facing away and markers on omitted roads are skipped. Working
-traffic lights take precedence. An explicit STOP applies only to its own approach.
+The importer uses the existing OpenStreetMap extracts. It follows the street from each STOP or give-way marker to the
+next source junction (up to 35 metres, or 60 when the marker has a direction). The street name, direction and junction
+position must match the simplified network; a junction that was moved must also have the same crossing street. Signs between
+the two sides of an avenue are left out, because the game has only one junction there. Ambiguous signs, signs facing
+away and markers on omitted roads are skipped. Working traffic lights take precedence. An explicit STOP applies only to its own approach.
 
-The current import matched 36 STOP signs, 29 give-way signs and 50 incoming priority-road designations.
+The current import matched 38 STOP signs, 37 give-way signs and 50 incoming priority-road designations.
 Other approaches at those junctions use the through road and junction geometry to infer priority.
 Elsewhere the simulator falls back to road class and right-before-left. These estimates and the OSM
 snapshot may differ from today's signs on the street.
 
-The simulator uses mapped turn arrows on 47 approaches. It reads directional `turn:lanes` tags in travel order,
-checks lane counts and restrictions, and verifies that the turns stay on the road. Where tags are incomplete,
-conflict with the simplified street or require reserved lanes, arrows are estimated from the available exits.
+Speed limits come from the source ways beside each finished road. A limit may change on the way or be different in both
+directions, but stretches under 80 metres are left out. Streets that the source marks as a zone have the signs for the start
+and the end of the zone; other limits have round signs. The limit changes exactly at the sign. Limits only at night are ignored.
+
+The simulator uses mapped turn arrows on 136 approaches. It reads directional `turn:lanes` tags in travel order,
+checks lane counts and restrictions, and verifies that the turns stay on the road. Where tags are incomplete
+or conflict with the simplified street, arrows are estimated from the available exits.
 The examiner, navigation, lane arrows and traffic share these lane choices. Conditional restrictions, turns
 spanning several junctions and rules that would leave no simulated exit are skipped.
+
+The world is flat, so streets on two levels meet in a junction. Where the source shows a bridge that is a clean crossing of
+two streets, turning is prohibited, as in reality (4 places). The junction itself, with its light or sign, is still wrong there.
 
 The included map combines OpenStreetMap with 8,360 matched heights from the open Hessen LoD2 survey.
 Survey coverage is concentrated around district starts and the central skyline. The importer keeps mapped
@@ -111,7 +119,7 @@ Normal builds and drives need no external map service, API key or survey downloa
 With help, a hint above the steering wheel says what to do next, for example *Look into the mirror* or *Slow to 15*. It can be
 switched off in the menu, and so can the English text of the examiner. `I` repeats the last direction. Every drive begins with
 the parking brake on: `H` releases it. The navigation shows the direction only when the examiner has said it. The display with
-the speed limit also works in the real test, because the simulation does not have a sign at every place where a limit begins.
+the speed limit also works in the real test, because nobody passes a sign before the place where the drive begins.
 The keys on the steering wheel are only for the look.
 
 ## After the drive

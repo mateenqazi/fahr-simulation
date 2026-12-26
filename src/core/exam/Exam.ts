@@ -138,7 +138,7 @@ export class Exam {
     const { junction, town: { network } } = this;
     const { car, time } = (BEFORE_TURN.has(id) && junction.entry) || { car: this.car, time: this.time };
     const { x, z, heading, speed } = car;
-    return { x, z, heading, speed, time, limit: network.limitAt({ x, z }), link: junction.arrived ?? network.linkOf({ x, z }, heading).link };
+    return { x, z, heading, speed, time, limit: network.limitAt({ x, z, heading }), link: junction.arrived ?? network.linkOf({ x, z }, heading).link };
   }
 
   private say(text: Text) {

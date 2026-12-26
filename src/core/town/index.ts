@@ -2,6 +2,7 @@ export * from './geometry';
 export * from './Grid';
 export * from './network';
 export * from './lanes';
+export * from './limits';
 export * from './junctions';
 export * from './buildings';
 export * from './crossings';

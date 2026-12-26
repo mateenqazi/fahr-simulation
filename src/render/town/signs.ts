@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { ZEBRA, type Pose } from '../../core/town';
+import { limitSigns, ZEBRA, type Pose } from '../../core/town';
 import { instanced } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
@@ -47,11 +47,10 @@ export function addSigns(scene: THREE.Object3D, part: Part) {
     if (control === 'stop') put('stop', at(-reach - 0.6, beside));
     if (control === 'yield') put('yield', at(-reach - 0.6, beside));
     if (control === 'priority' && hasRoom(link, reach + 8)) put('priority', at(-reach - 8, beside));
-    // In a large 30 zone, only the streets that lead into it have the sign.
-    const isInZone = road.plain && from.arms.every((arm) => arm.out.road.limit === road.limit);
-    const limit = LIMITS.find((l) => l === road.limit);
-    // In a town, 50 is normal; only after a slower street it needs a sign.
-    if (limit && !isInZone && (limit !== 50 || (part.town.squares && from.arms.some((arm) => arm.out.road.limit < 50)))) put(`limit${limit}`, start(5));
+    for (const { kind, limit, along } of limitSigns(link, !!part.town.squares)) {
+      const place = link.path.beside(along, beside);
+      if (LIMITS.some((l) => l === limit)) put(`${kind}${limit}` as SignKind, place);
+    }
   });
   const metal = once('sign metal', () => matt('#8d9296', { metalness: 0.7, roughness: 0.45 }));
   const pole = onceShape('sign pole', () => new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8).translate(0, 1.3, 0));
