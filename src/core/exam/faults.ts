@@ -1,3 +1,4 @@
+import type { CarState } from '../car';
 import type { Link, Pose } from '../town';
 import type { TrafficCar } from '../traffic';
 import type { Assessment } from './assess';
@@ -86,6 +87,10 @@ export interface Evidence {
   car?: TrafficCar;
   /** The moment of a look that came too early, in seconds since the start */
   looked?: number;
+  /** The car and the time, when the fault has happened earlier */
+  at?: { car: CarState; time: number };
+  /** In a roundabout: the road on which the car has left it */
+  exit?: Link;
 }
 
 export interface Fault extends Text, Pick<Evidence, 'looked'> {

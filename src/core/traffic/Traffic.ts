@@ -1,5 +1,5 @@
 import { FLEET, forward, overlap, type CarState, type SpecialModel, type Vehicle, type VehicleModel } from '../car';
-import { SPECIALS, tramLinks, type Hazards } from '../hazards';
+import { tramExit, SPECIALS, tramLinks, type Hazards } from '../hazards';
 import { exitsOf, PRACTICE_TOWN, type Link, type Point, type Town } from '../town';
 import { mayEnter } from './enter';
 import { approachOf, hasRed, sameNode, sameSide, waysMeet, type Approach } from './priority';
@@ -60,15 +60,15 @@ export class Traffic {
   private untilEmergency: number;
   private emergencyFor = 0;
 
-  private addSpecials(middle: Point) {
+  private addSpecials(middle: Point, entering = false) {
     const { cyclist, bus, tram } = SPECIALS[this.hazards!.settings.density];
-    const wanted: SpecialModel[] = [...Array(bus).fill('bus'), ...Array(tram).fill('tram'), ...Array(cyclist).fill('cyclist')];
+    const wanted: SpecialModel[] = entering ? ['tram'] : [...Array(bus).fill('bus'), ...Array(tram).fill('tram'), ...Array(cyclist).fill('cyclist')];
     for (const model of wanted) {
       for (let attempt = 0; attempt < 12; attempt++) {
-        const links = this.linksFor(model, middle, 0);
+        const links = this.linksFor(model, middle, entering ? AROUND.near : 0);
         if (!links.length) break;
         const car = this.carOn(links[Math.floor(this.random() * links.length)], this.cars.length, model);
-        if (Math.hypot(car.x - middle.x, car.z - middle.z) < FREE_AT_START || !this.isAlone(car, null)) continue;
+        if (Math.hypot(car.x - middle.x, car.z - middle.z) < (entering ? AROUND.near : FREE_AT_START) || !this.clearOfCrossings(car) || !this.isAlone(car, null)) continue;
         this.cars.push(car);
         this.specials.push(model);
         break;
@@ -84,10 +84,18 @@ export class Traffic {
     const room = model === 'bus' || model === 'tram' ? 60 : ROOM;
     return roads.flatMap((r) => r.links).filter((l) => {
       if (l.closed || l.path.length - l.from.reach - l.to.reach < room || (squares && !this.isAround(l, p, near))) return false;
-      if (trams) return trams.has(l);
+      if (trams) return trams.has(l) && !!tramExit(l);
       if (model === 'cyclist') return l.road.limit <= 50;
       return model !== 'bus' || l.road.limit > 30;
     });
+  }
+
+  /** A replacement vehicle has no approach phase in which pedestrians can see it. */
+  private clearOfCrossings(car: TrafficCar) {
+    const radius = car.size.length / 2 + 5;
+    for (const crossing of this.town.crossingsNear(car, radius))
+      if (Math.hypot(car.x - crossing.x, car.z - crossing.z) < radius) return false;
+    return true;
   }
 
   private readonly isAlone = (car: TrafficCar, except: TrafficCar | null) =>
@@ -174,6 +182,10 @@ export class Traffic {
   /** Cars that are far behind come back on another street around the player. */
   private stayAround(p: Point) {
     const { cars, random, town } = this;
+    // A drive can start outside the rail network and reach it later.
+    if (this.hazards?.settings.hazards && !this.emergency && cars.length === this.normal + this.specials.length &&
+        this.specials.filter(model => model === 'tram').length < SPECIALS[this.hazards.settings.density].tram)
+      this.addSpecials(p, true);
     cars.forEach((car, n) => {
       if (Math.hypot(car.x - p.x, car.z - p.z) < AROUND.far || car.hasSiren) return;
       if (n >= this.normal) {
@@ -181,13 +193,13 @@ export class Traffic {
         const places = this.linksFor(model, p, AROUND.near);
         if (!places.length) return;
         const next = this.carOn(places[Math.floor(random() * places.length)], n, model);
-        if (this.isAlone(next, car)) cars[n] = next;
+        if (this.clearOfCrossings(next) && this.isAlone(next, car)) cars[n] = next;
         return;
       }
       const links = [...town.network.roadsNear(p, AROUND.most)].flatMap((r) => r.links).filter((l) => !l.closed && this.isAround(l, p, AROUND.near));
       if (!links.length) return;
       const fresh = this.carOn(links[Math.floor(random() * links.length)], n);
-      if (cars.every((o) => o === car || Math.hypot(o.x - fresh.x, o.z - fresh.z) > 18)) cars[n] = fresh;
+      if (this.clearOfCrossings(fresh) && cars.every((o) => o === car || Math.hypot(o.x - fresh.x, o.z - fresh.z) > 18)) cars[n] = fresh;
     });
   }
 
@@ -228,7 +240,7 @@ export class Traffic {
       const links = model ? this.linksFor(model, p, 0) : [...network.roadsNear(p, AROUND.most)].flatMap((r) => r.links).filter((l) => !l.closed && this.isAround(l, p, 0));
       for (let attempt = 0; attempt < 30 && links.length; attempt++) {
         const fresh = this.carOn(links[Math.floor(this.random() * links.length)], n, model);
-        if (Math.hypot(fresh.x - p.x, fresh.z - p.z) < 60 || !this.isAlone(fresh, car)) continue;
+        if (Math.hypot(fresh.x - p.x, fresh.z - p.z) < 60 || !this.clearOfCrossings(fresh) || !this.isAlone(fresh, car)) continue;
         this.cars[n] = fresh;
         return;
       }

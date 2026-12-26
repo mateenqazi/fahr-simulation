@@ -17,9 +17,9 @@ import { PullOverCheck, standsInTraffic } from './checks/pullOver';
 import { SpeedCheck } from './checks/speed';
 import { TrafficCheck } from './checks/traffic';
 import { ZebraCheck } from './checks/zebra';
-import { BEFORE_TURN, FaultList, type FaultId, type FaultPlace, type ReportFault } from './faults';
+import { BEFORE_TURN, FaultList, type Evidence, type FaultId, type FaultPlace, type ReportFault } from './faults';
 import { judge } from './competencies';
-import { directionText, PHRASES } from './phrases';
+import { takeExit, directionText, PHRASES } from './phrases';
 import { Recorder } from './Recorder';
 import type { Plan } from './route';
 import { DEFAULT_MINUTES, Stages, type StageId } from './stages';
@@ -122,12 +122,12 @@ export class Exam {
   /** The car at the last moment */
   private car: CarState;
   private atEntry: Pick<Situation, 'car' | 'cars' | 'people'> | null = null;
-  private readonly report: ReportFault = (id, pause, { car, looked } = {}) => {
+  private readonly report: ReportFault = (id, pause, { car, looked, at, exit } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
     // Around an obstacle, one has to use the other side.
     if ((id === 'wrongSide' || id === 'betweenLanes') && this.hazard?.isPassing(this.car, this.others.cars ?? [])) return;
     const { cars = [], pedestrians } = this.others;
-    const place = this.placeOf(id);
+    const place = { ...this.placeOf(id, at), ...(exit && { exit }) };
     const scene = BEFORE_TURN.has(id) && this.junction.entry && this.atEntry
       ? this.atEntry : { car: this.car, cars, people: pedestrians?.people ?? [] };
     const judged = (serious: boolean, before: number) =>
@@ -373,9 +373,9 @@ export class Exam {
     this.restart = { ...this.startSpot };
   }
 
-  private placeOf(id: FaultId): FaultPlace {
+  private placeOf(id: FaultId, at?: Evidence['at']): FaultPlace {
     const { junction, town: { network } } = this;
-    const { car, time } = (BEFORE_TURN.has(id) && junction.entry) || { car: this.car, time: this.time };
+    const { car, time } = at ?? ((BEFORE_TURN.has(id) && junction.entry) || { car: this.car, time: this.time });
     const { x, z, heading, speed } = car;
     const link = junction.arrived ?? network.linkOf({ x, z }, heading).link;
     return { x, z, heading, speed, time, limit: network.limitAt({ x, z, heading }), link, ...(this.plan?.link === link ? { exit: this.plan.exit } : {}) };
@@ -474,7 +474,7 @@ export class Exam {
     const metres = this.metresToPlan(car);
     if (metres === null || metres > (plan.link.lanes.length > 1 ? ANNOUNCE_WIDE : ANNOUNCE_AT)) return;
     plan.announced = true;
-    this.say(directionText(plan));
+    this.say(plan.ringExit ? takeExit(plan.ringExit) : directionText(plan));
   }
 
   /** Metres to the junction of the next direction, or null while the car is on another road */

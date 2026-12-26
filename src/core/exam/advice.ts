@@ -1,7 +1,7 @@
 import { CAR, carPoint, type CarState, type Vehicle } from '../car';
 import { needsLights, needsWipers } from '../conditions';
 import type { Pedestrians } from '../pedestrians';
-import { lanesFor, lightState, mayStopAtKerb } from '../town';
+import { lanesFor, lightState, ringWay, mayStopAtKerb } from '../town';
 import { hears, laneIsFree, TrafficCar } from '../traffic';
 import { laneOf } from './checks/laneChange';
 import { isSpeeding } from './checks/speed';
@@ -13,7 +13,7 @@ import type { Driver } from './types';
 /** What a driving instructor would say at this moment. */
 export type Advice =
   | 'handbrake' | 'tooFast' | 'person' | 'redLight' | 'stopSign' | 'giveWay' | 'lights' | 'wipers' | 'wipersOff'
-  | 'mirror' | 'signalLeft' | 'signalRight' | 'signalOff' | 'slowForTurn' | 'lookLeft' | 'lookRight' | 'pullOver'
+  | 'mirror' | 'signalLeft' | 'signalRight' | 'signalOff' | 'signalOffRing' | 'slowForTurn' | 'lookLeft' | 'lookRight' | 'pullOver'
   | 'changeLeft' | 'changeRight' | 'laneTaken' | 'siren';
 
 /** km/h that are right for a turn */
@@ -83,6 +83,7 @@ function forTurn(exam: Exam, car: CarState, driver: Driver): Advice | null {
     if (!pullOver.mirrored) return 'mirror';
     return pullOver.signalled ? 'pullOver' : 'signalRight';
   }
+  if (plan?.announced && plan.link.to.round) return atRoundabout(exam, car, driver);
   const metres = exam.metresToPlan(car);
   if (!plan?.announced || metres === null || junction.arrived) return null;
   const toLine = metres - CAR.length / 2;
@@ -94,4 +95,25 @@ function forTurn(exam: Exam, car: CarState, driver: Driver): Advice | null {
   if (toLine < STEPS.slow && car.speed * 3.6 > TURN_SPEED + 5) return 'slowForTurn';
   if (toLine < STEPS.shoulder && !done.shoulder) return side < 0 ? 'lookLeft' : 'lookRight';
   return null;
+}
+
+/** On the way to a roundabout, without a signal; then around the island, and in time out of it */
+function atRoundabout(exam: Exam, car: CarState, driver: Driver): Advice | null {
+  const { junction, time } = exam;
+  const { link, exit } = exam.plan!;
+  const done = junction.roundabout.isReady(time);
+  if (junction.arrived === link) {
+    const { way, ...steps } = ringWay(link, exit);
+    const { along } = way.project(car);
+    if (along < steps.signal) return driver.signal ? 'signalOffRing' : null;
+    if (driver.signal !== 1) return 'signalRight';
+    if (!done.mirror) return 'mirror';
+    return done.shoulder || along > steps.leave ? null : 'lookRight';
+  }
+  const metres = exam.metresToPlan(car);
+  if (junction.arrived || metres === null) return null;
+  const toLine = metres - CAR.length / 2;
+  if (toLine < STEPS.signal && driver.signal) return 'signalOffRing';
+  if (toLine < STEPS.mirror && !done.mirror) return 'mirror';
+  return toLine < STEPS.slow && car.speed * 3.6 > TURN_SPEED + 5 ? 'slowForTurn' : null;
 }

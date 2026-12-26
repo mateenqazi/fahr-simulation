@@ -1,5 +1,5 @@
 import type { CarState } from '../car';
-import { curve, exitsByLane, exitsOf, laneAt, laneInto, lanePoint, lanesFor, turnInto, type Link, type Network, type Point, type Turn } from '../town';
+import { curve, exitNumber, exitsByLane, exitsOf, laneAt, laneInto, lanePoint, lanesFor, ringWay, turnInto, type Link, type Network, type Point, type Turn } from '../town';
 import type { Side } from './types';
 
 /** The next junction and what to do there. */
@@ -8,6 +8,8 @@ export interface Plan {
   link: Link;
   exit: Link;
   turn: Turn;
+  /** At a roundabout: the number of the exit, counted in the direction of the ring */
+  ringExit?: number;
   announced: boolean;
 }
 
@@ -31,7 +33,7 @@ export function planRoute(link: Link, random: () => number, lane = 0): Plan | nu
     const isShort = link.lanes.length > 1 && !hasRoomForLane(link);
     const choice = isShort ? exitsByLane(link)[Math.min(lane, link.lanes.length - 1)] : open;
     const exit = choice[Math.floor(random() * choice.length)];
-    return { link, exit, turn: turnInto(link, exit), announced: false };
+    return { link, exit, turn: turnInto(link, exit), announced: false, ...(link.to.round && { ringExit: exitNumber(link, exit) }) };
   }
   return null;
 }
@@ -39,6 +41,17 @@ export function planRoute(link: Link, random: () => number, lane = 0): Plan | nu
 /** Free metres that a road needs, so that the examiner may ask for the other lane */
 const FOR_LANE_CHANGE = 130;
 export const hasRoomForLane = (link: Link) => link.path.length - link.from.reach - link.to.reach >= FOR_LANE_CHANGE;
+
+/** The way around the island that is still to come, and the road behind it; null outside of the roundabout of the next direction */
+function restOfRing(network: Network, car: CarState, { link, exit }: Plan): Point[] | null {
+  if (!link.to.round || network.junctionAt(car) !== link.to) return null;
+  const { way } = ringWay(link, exit);
+  const points: Point[] = [];
+  for (let s = way.project(car).along + STEP; s < way.length; s += STEP / 2) points.push(way.pose(s));
+  const end = Math.min(exit.from.reach + BEHIND_TURN, exit.path.length - exit.to.reach);
+  for (let s = exit.from.reach; s < end; s += STEP) points.push(lanePoint(exit, s, laneInto(link, 0, exit)));
+  return points;
+}
 
 /** After the turn, the route is drawn for so many metres. */
 const BEHIND_TURN = 60;
@@ -52,6 +65,8 @@ export function routeAhead(network: Network, car: CarState, plan: Plan | null): 
   let { link, along, right } = network.linkOf(car, car.heading);
   let lane = laneAt(link, right);
   const points: Point[] = [{ x: car.x, z: car.z }];
+  const rest = plan?.announced && restOfRing(network, car, plan);
+  if (rest) return [...points, ...rest];
   const follow = (on: Link, from: number, to: number) => {
     for (let s = from; s < to; s += STEP) points.push(lanePoint(on, s, lane));
     points.push(lanePoint(on, to, lane));

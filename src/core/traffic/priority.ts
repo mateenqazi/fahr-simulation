@@ -1,7 +1,7 @@
 import { CAR, carPoint, type CarState } from '../car';
 import {
-  angleBetween, curveBetween, exitsByLane, laneAt, laneInto, lanePoint, lightState, turnBetween, turnInto,
-  type Arrival, type LaneNumber, type Link, type Network, type Node, type Point, type Pose, type Turn,
+  angleBetween, curve, curveBetween, exitsByLane, exitsInRing, laneAt, laneInto, lanePoint, lightState, turnBetween, turnInto,
+  seenFrom, type Arrival, type LaneNumber, type Link, type Network, type Node, type Point, type Pose, type Turn,
 } from '../town';
 
 /** A car on its way to a junction or inside it. */
@@ -14,6 +14,8 @@ export interface Approach {
   into: LaneNumber;
   /** The way through the junction and out of it. Equal ways are the same object. */
   way: readonly Point[];
+  /** The middle of the car. Only a roundabout asks for it, because several cars drive in it. */
+  place?: Point;
   /** Metres from the front bumper to the junction. */
   distance: number;
   speed: number;
@@ -28,9 +30,8 @@ const NARROW = 3;
 /** The longest car, for the way out of a junction */
 const LONGEST = 6;
 
-/** A curve from the end of a lane, continued into the road behind the junction */
-function throughJunction(start: Pose, exit: Link, into: LaneNumber): Point[] {
-  const way = curveBetween(start, lanePoint(exit, exit.from.reach, into));
+/** A curve through a junction, continued into the road behind it */
+function throughJunction(way: Point[], exit: Link, into: LaneNumber): Point[] {
   for (let s = 1; s <= LONGEST; s++) way.push(lanePoint(exit, exit.from.reach + s, into));
   return way;
 }
@@ -51,7 +52,7 @@ const nameOf = (node: Node) => {
 };
 
 export const wayThrough = (link: Link, exit: Link, lane: LaneNumber = 0) =>
-  remembered(`${nameOf(link.to)}:${link.id}.${lane}>${exit.id}`, () => throughJunction(lanePoint(link, link.path.length - link.to.reach, lane), exit, laneInto(link, lane, exit)));
+  remembered(`${nameOf(link.to)}:${link.id}.${lane}>${exit.id}`, () => throughJunction(curve(link, exit, lane), exit, laneInto(link, lane, exit)));
 
 const near = (a: readonly Point[], b: readonly Point[]) => a.some((p) => b.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < NARROW));
 
@@ -113,8 +114,9 @@ function exitFor(arrival: Arrival, signal: number) {
 /** A car with a person at the wheel that arrives on this road. The signal tells the others about its turn. */
 export function approachOn(link: Link, car: CarState, signal: number, distance: number): Approach | null {
   const lane = laneAt(link, link.path.project(car).right);
-  let way = exitFor(link.arrival, signal);
-  if (link.arrival.turnLanes) {
+  // Before a roundabout, nobody shows where to leave it: the car may drive all the way round.
+  let way = link.to.round ? { exit: backOf(link), turn: 'left' as const } : exitFor(link.arrival, signal);
+  if (link.arrival.turnLanes && !link.to.round) {
     const choices = exitsByLane(link)[lane];
     const exit = choices.find(e => turnInto(link, e) === way?.turn) ?? choices[0];
     if (exit) way = { exit, turn: turnInto(link, exit) };
@@ -122,12 +124,38 @@ export function approachOn(link: Link, car: CarState, signal: number, distance: 
   if (!way) return null;
   return {
     arrival: link.arrival, ...way, lane, into: laneInto(link, lane, way.exit), way: wayThrough(link, way.exit, lane), distance,
-    speed: Math.max(0, car.speed), length: CAR.length, entered: distance <= 0,
+    place: { x: car.x, z: car.z }, speed: Math.max(0, car.speed), length: CAR.length, entered: distance <= 0,
   };
 }
 
+const backOf = (link: Link) => link.road.links.find((l) => l !== link)!;
+
+/** So far behind an arm, in radians, the way of a car that comes from there has reached the ring. */
+const IN_RING = 0.55;
+/** A car in a roundabout: as if it had come from the last arm. With a signal to the right it takes the next exit, without one it stays in the ring. */
+function approachInRing(node: Node, car: CarState, signal: number): Approach {
+  const FULL = Math.PI * 2;
+  const here = seenFrom(node, car);
+  const since = ({ in: link }: Node['arms'][number]) => (link.arrival.heading + Math.PI - here + 2 * FULL) % FULL;
+  // Somebody who is still on the way in comes from the road below the car.
+  const own = node.arms.find((arm) => Math.hypot(car.x - node.x, car.z - node.z) > node.round!.outer && Math.cos(arm.in.arrival.heading - car.heading) > 0.5 && arm === nearestArm(node, here));
+  const link = (own ?? node.arms.reduce((best, arm) => {
+    const [a, b] = [since(arm), since(best)];
+    return a > IN_RING && (a < b || b <= IN_RING) ? arm : best;
+  })).in;
+  const next = exitsInRing(link).find((exit) => (here - exit.path.pose(0).heading + 2 * FULL) % FULL < Math.PI * 1.5 && !(own && exit === backOf(link)));
+  const exit = signal > 0 && next ? next : backOf(link);
+  return {
+    arrival: link.arrival, exit, turn: turnInto(link, exit), lane: 0, into: laneInto(link, 0, exit), way: wayThrough(link, exit), distance: 0,
+    place: { x: car.x, z: car.z }, speed: Math.max(0, car.speed), length: CAR.length, entered: true,
+  };
+}
+const nearestArm = (node: Node, heading: number) =>
+  node.arms.reduce((best, arm) => (Math.abs(angleBetween(arm.heading, heading)) < Math.abs(angleBetween(best.heading, heading)) ? arm : best));
+
 /** A car inside a junction may already look into another direction than the one from which it came. */
 function approachInside(node: Node, car: CarState, signal: number): Approach | null {
+  if (node.round) return approachInRing(node, car, signal);
   let best: { arrival: Arrival; start: Pose; key: string; lane: LaneNumber; change: number } | null = null;
   for (const { in: link } of node.arms) {
     const arriving = Math.abs(angleBetween(link.arrival.heading, car.heading));
@@ -150,7 +178,7 @@ function approachInside(node: Node, car: CarState, signal: number): Approach | n
   if (!way) return null;
   const into = way.turn === 'right' ? 0 : way.turn === 'left' ? way.exit.lanes.length - 1 : Math.min(lane, way.exit.lanes.length - 1);
   return {
-    arrival, ...way, lane, into, way: remembered(`${nameOf(node)}:${key}>${way.exit.id}`, () => throughJunction(start, way.exit, into)), distance: 0,
+    arrival, ...way, lane, into, way: remembered(`${nameOf(node)}:${key}>${way.exit.id}`, () => throughJunction(curveBetween(start, lanePoint(way.exit, way.exit.from.reach, into)), way.exit, into)), distance: 0,
     speed: Math.max(0, car.speed), length: CAR.length, entered: true,
   };
 }
