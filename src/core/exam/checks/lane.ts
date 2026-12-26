@@ -1,6 +1,7 @@
 import { corners, type CarState } from '../../car';
 import { angleBetween, type Network } from '../../town';
 import type { ReportFault } from '../faults';
+import type { BayParking } from '../tasks/parking';
 
 const CENTRE_LINE = -0.4;
 
@@ -25,13 +26,19 @@ export class LaneCheck {
   private wrongTime = 0;
   private againstTime = 0;
   private wasOnRoad = true;
+  exiting: BayParking | null = null;
 
   constructor(private report: ReportFault, private network: Network) {}
 
   update(dt: number, car: CarState) {
     const isOnRoad = this.network.onRoad(car);
     if (isOnRoad) {
-      if (corners(car).some((p) => !this.network.onRoad(p))) this.report('kerb', 6);
+      const outside = corners(car).filter(p => !this.network.onRoad(p));
+      if (!outside.length) this.exiting = null;
+      else if (outside.some(p => !this.exiting?.inside(p))) this.report('kerb', 6);
+    } else if (this.exiting && !this.exiting.inside(car)) {
+      this.exiting = null;
+      this.report('offRoad', 6);
     } else if (this.wasOnRoad) this.report('offRoad', 6);
     // A car that stays beside the road has left it only once.
     this.wasOnRoad = isOnRoad;

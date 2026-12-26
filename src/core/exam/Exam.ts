@@ -24,6 +24,7 @@ import { Recorder } from './Recorder';
 import type { Plan } from './route';
 import { DEFAULT_MINUTES, Stages, type StageId } from './stages';
 import { createTask, siteOn, TASK_IDS, TASKS, type Site, type Task, type TaskId } from './tasks';
+import { BayParking } from './tasks/parking';
 import type { Driver, Mode, Text } from './types';
 
 /** So much weight of minor faults is allowed; a usual one counts 1. */
@@ -317,6 +318,7 @@ export class Exam {
       this.restart = { ...approach };
       return;
     }
+    if (passed && task instanceof BayParking) this.lane.exiting = task;
     if (passed || this.attempt >= ATTEMPTS) {
       this.task = null;
       if (!passed) this.report('taskFailed');

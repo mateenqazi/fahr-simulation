@@ -72,7 +72,7 @@ export class BayParking extends Parking {
     return super.excuses(id) || (this.state === 'active' && (id === 'kerb' || id === 'offRoad'));
   }
 
-  private inside(p: Point) {
+  inside(p: Point) {
     const { link, along } = this.site;
     const { along: at, right } = link.path.project(p);
     return Math.abs(at - along) < BAY.width / 2 + 0.05 && right > link.road.half - 0.25 && right < link.road.half + BAY.depth + 0.1;
