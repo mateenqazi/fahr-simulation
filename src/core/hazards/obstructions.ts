@@ -1,6 +1,6 @@
 import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
-import type { Link, Point, Road, Town } from '../town';
+import { paintedBand, type Link, type Point, type Road, type Town } from '../town';
 
 export type ObstructionKind = 'roadworks' | 'delivery' | 'narrow';
 
@@ -77,8 +77,8 @@ export class Obstructions {
     const random = seeded(this.seed + road.id * 7919);
     if (random() > this.share) return [];
     const link = road.links[random() < 0.5 ? 0 : 1];
-    // Residential streets are narrow because of parked cars.
-    const kind: ObstructionKind = random() < (road.limit <= 30 ? 0.6 : 0.2) ? 'narrow' : random() < 0.5 ? 'roadworks' : 'delivery';
+    // Residential streets are narrow because of parked cars, but not where a cycle lane forbids parking.
+    const kind: ObstructionKind = random() < (road.limit <= 30 ? 0.6 : 0.2) && !paintedBand(link) ? 'narrow' : random() < 0.5 ? 'roadworks' : 'delivery';
     const room = LENGTH[kind] / 2 + RAMP + CLEAR;
     const [first, last] = [link.from.reach + room, link.path.length - link.to.reach - room];
     if (last < first) return [];

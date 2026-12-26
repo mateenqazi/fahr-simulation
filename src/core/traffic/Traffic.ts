@@ -212,7 +212,7 @@ export class Traffic {
         }
         const approaches: Approach[] = others.map((c) => c.approach);
         if (playerApproach) approaches.push(playerApproach);
-        return mayEnter(car.approach, approaches, vehicles, time, car.waited);
+        return mayEnter(car.approach, approaches, vehicles, time, car.waited, car.stood);
       };
       car.makesWay = !!emergency && car !== emergency && hears(car, emergency);
       car.update(dt, vehicles, ask, stopFor(car), !car.hasSiren && hasRed(car.approach, time));

@@ -1,12 +1,14 @@
 import { CAR, forward, sizeOf, type CarState, type Vehicle } from '../../car';
 import type { Hazards } from '../../hazards';
 import type { Pedestrians } from '../../pedestrians';
-import { angleBetween, type Link, type Network, type Town } from '../../town';
+import { angleBetween, paintedBand, type Link, type Network, type Town } from '../../town';
 import type { TrafficCar } from '../../traffic';
 import type { ReportFault } from '../faults';
 
 /** Metres to a cyclist in town and on faster roads. Below `danger`, it is a serious fault in the report of the examiner. */
 const CYCLIST = { town: 1.5, outside: 2, tolerance: 0.15 };
+/** On a cycle lane behind a solid line, cyclists have their own part of the road: who drives in the lane beside it keeps enough room. */
+const OWN_LANE = 0.8;
 /** km/h beside a bus with hazard lights: walking pace, with some room for the speedometer */
 const BUS = 15;
 const DOOR = { gap: 0.7, speed: 30 / 3.6, seconds: 1 };
@@ -72,7 +74,8 @@ export class HazardCheck {
     }
     if (!isSameWay || Math.abs(ahead) > (CAR.length + cyclist.size.length) / 2 || car.speed < Math.max(4, cyclist.speed + 1)) return;
     const gap = Math.abs(right) - (CAR.width + cyclist.size.width) / 2;
-    const least = limit > 50 ? CYCLIST.outside : CYCLIST.town;
+    const band = paintedBand(this.network.linkOf(cyclist, cyclist.heading).link);
+    const least = band?.isSolid ? OWN_LANE : limit > 50 ? CYCLIST.outside : CYCLIST.town;
     if (right > 0 && gap < least - CYCLIST.tolerance) this.report('cyclistGap', 8, { car: cyclist });
   }
 

@@ -1,6 +1,6 @@
 import type { FaultId } from '../faults';
 import type { Text } from '../types';
-import type { Link, Town } from '../../town';
+import { cycleBand, type Link, type Town } from '../../town';
 import { EmergencyBraking, HillStart, TurnAround } from './moving';
 import { BayParking, hasRoomForBay, ParallelParking } from './parking';
 import type { Site, Task, TaskId } from './types';
@@ -18,6 +18,8 @@ const ZEBRA = 14;
 export function siteOn(town: Town, id: TaskId, link: Link, after = 0): Site | null {
   const { road, path } = link;
   if (road.oneway || link.closed || road.closed || link.lanes.length > 1 || road.links.some((l) => l.closed) || road.limit > 50) return null;
+  // Nobody parks on a cycle lane, and no parking bay lies across a cycle track.
+  if ((id === 'parallel' || id === 'bay') && cycleBand(link)) return null;
   const [before, behind] = ROOM[id];
   const zebras = [...town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road)
     .map((c) => (link === road.links[0] ? c.metres : path.length - c.metres));

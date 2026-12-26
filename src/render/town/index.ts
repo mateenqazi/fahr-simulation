@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { facesOf, type Town } from '../../core/town';
 import { addBarriers } from './barriers';
 import { CityView } from './CityView';
+import { addCycleways } from './cycleways';
 import { addGardens } from './gardens';
 import { addAsphalt, addTracks, LandShapes } from './ground';
 import { addHouses } from './houses';
@@ -51,6 +52,7 @@ export function addTown(scene: THREE.Scene, town: Town): TownView {
   for (const face of facesOf(network)) for (const _ of shapes.add(face));
   for (const _ of shapes.build(group));
   addStreets(group, part);
+  for (const _ of addCycleways(group, part));
   addHouses(group, town);
   addGardens(group, part);
   addTrees(group, part);

@@ -1,7 +1,7 @@
 import { sizeOfModel, type ModelSize, type Vehicle, type VehicleModel } from '../car';
 import { detourAt, RAMP, type Obstruction } from '../hazards/obstructions';
 import { tramExit } from '../hazards/tram';
-import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
+import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, paintedBand, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
 import type { Permission } from './enter';
 import { obstacleAhead, type Obstacle } from './gap';
 import { laneIsFree, neighboursIn } from './laneGap';
@@ -13,6 +13,8 @@ const COMFORT = 2.5;
 /** For a light that changes, a car brakes harder than usual. */
 const FOR_YELLOW = 3.5;
 const HARDEST = 7;
+/** Outside the town, 100 may be allowed. The other cars look less far ahead than that needs, so they stay slower, in km/h. */
+const FASTEST = 70;
 const CURVE_SPEED = 4.5;
 /** How hard the passengers are pushed to the side in a bend, in m/s² */
 const SIDEWAYS = 2.2;
@@ -67,12 +69,16 @@ export class TrafficCar implements Vehicle {
   speed = 0;
   braking = false;
   waited = 0;
+  /** Seconds at the line in front of the junction, whatever the reason was */
+  stood = 0;
   /** Angle of the front wheels in radians, to the right */
   steer = 0;
   readonly size: ModelSize;
 
   private inCurve = false;
   private going = false;
+  /** It leaves the junction at yellow, after waiting for a gap to turn left. */
+  private clearing = false;
   private stopped = false;
   private turn: Turn = 'straight';
   private road: Path;
@@ -163,7 +169,9 @@ export class TrafficCar implements Vehicle {
 
   /** The usual distance to the middle of the lane */
   private sideWay() {
-    const { side = 0, betweenLanes } = this.manner;
+    const { side = 0, betweenLanes, onCycleLane } = this.manner;
+    const band = onCycleLane && paintedBand(this.link);
+    if (band) return (band.from + band.to) / 2 - this.link.lanes[this.lane];
     if (!betweenLanes) return this.link.road.oneway ? side * 0.7 : side;
     // An emergency vehicle drives where the others make room.
     if (this.link.road.oneway) return this.link.lanes.length > 1 ? -this.link.lanes[this.lane] : 0;
@@ -243,6 +251,7 @@ export class TrafficCar implements Vehicle {
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);
     this.waited = this.isWaitingAtLine ? this.waited + dt : 0;
+    this.stood = this.isWaitingAtLine ? this.stood + dt : 0;
 
     this.s += this.speed * dt;
     this.changePath();
@@ -425,7 +434,7 @@ export class TrafficCar implements Vehicle {
   private freeSpeed() {
     // On a wet road, people drive a little slower.
     const { fastest = Infinity, haste = 1 } = this.manner;
-    return Math.min(fastest, (this.network.limitAt(this) / 3.6) * this.care * haste * (0.75 + 0.25 * this.grip));
+    return Math.min(fastest, (Math.min(FASTEST, this.network.limitAt(this)) / 3.6) * this.care * haste * (0.75 + 0.25 * this.grip));
   }
 
   private roadSpeed() {
@@ -460,13 +469,14 @@ export class TrafficCar implements Vehicle {
     const decide = toLine < (this.speed * this.speed) / (2 * COMFORT) + 1.5;
     // A car that was held up decides again, and one that can still stop does so when the light changes.
     const canStop = distance > (this.speed * this.speed) / (2 * FOR_YELLOW) + 0.2;
-    if (this.going && (!decide || (notGreen && canStop))) this.going = false;
+    if (this.going && (!decide || (notGreen && canStop && !this.clearing))) this.going = false;
     if (this.going) return Infinity;
     if (decide && !mustStop) {
       // In a bend nobody crosses, but two lanes may end in one.
       const permission = rule === 'bend' && this.link.lanes.length <= this.exit.lanes.length ? 'go' : ask();
       if (permission === 'closed') this.waited = 0;
-      if (permission === 'go') {
+      if (permission === 'go' || permission === 'clear') {
+        this.clearing = permission === 'clear';
         this.going = true;
         return Infinity;
       }

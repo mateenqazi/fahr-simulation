@@ -4,9 +4,10 @@ import type { Hazards } from '../hazards';
 import type { Pedestrians } from '../pedestrians';
 import { FAST, findRoute, generateRoute, RandomGuide, RouteGuide, type Guide, type Requirement } from '../routing';
 import type { TrafficCar } from '../traffic';
-import { laneAt, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
+import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
 import { assess } from './assess';
+import { CycleLaneCheck } from './checks/cycleLane';
 import { EquipmentCheck } from './checks/equipment';
 import { HazardCheck } from './checks/hazards';
 import { JunctionCheck, type Exit } from './checks/junction';
@@ -131,6 +132,7 @@ export class Exam {
   };
   private readonly speed: SpeedCheck;
   private readonly lane: LaneCheck;
+  private readonly cycleLane: CycleLaneCheck;
   readonly junction: JunctionCheck;
   readonly laneChange: LaneChangeCheck;
   private readonly traffic: TrafficCheck;
@@ -156,6 +158,8 @@ export class Exam {
   /** The last road of the fast part */
   private outsideEnd: Link | null = null;
   private hasMoved = false;
+  /** The route or the time is over; only a place to stop is still missing. */
+  private isEnding = false;
   readonly preparation: Preparation | null;
 
   constructor(
@@ -170,6 +174,7 @@ export class Exam {
     this.hazard = options.hazards ? new HazardCheck(this.report, town, options.hazards) : null;
     this.speed = new SpeedCheck(this.report, network);
     this.lane = new LaneCheck(this.report, network);
+    this.cycleLane = new CycleLaneCheck(this.report, network);
     this.junction = new JunctionCheck(this.report, network);
     this.laneChange = new LaneChangeCheck(this.report, network);
     this.zebra = new ZebraCheck(this.report, town);
@@ -242,6 +247,7 @@ export class Exam {
     this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? []);
     this.speed.update(dt, car);
     this.lane.update(dt, car);
+    this.cycleLane.update(dt, car, driver);
     this.equipment.update(dt, car, driver);
     this.laneChange.update(dt, this.time, car, driver, cars);
     const exit = this.junction.update(this.time, car, driver);
@@ -341,7 +347,7 @@ export class Exam {
     const { car, time } = (BEFORE_TURN.has(id) && junction.entry) || { car: this.car, time: this.time };
     const { x, z, heading, speed } = car;
     const link = junction.arrived ?? network.linkOf({ x, z }, heading).link;
-    return { x, z, heading, speed, time, limit: network.limitAt({ x, z }), link, ...(this.plan?.link === link ? { exit: this.plan.exit } : {}) };
+    return { x, z, heading, speed, time, limit: network.limitAt({ x, z, heading }), link, ...(this.plan?.link === link ? { exit: this.plan.exit } : {}) };
   }
 
   private say(text: Text) {
@@ -355,12 +361,21 @@ export class Exam {
     if (kind === 'back' && car.speed <= 0) return;
     if (this.task) return;
     const lane = laneAt(link, link.path.project(car).right);
-    if (this.mode === 'exam' && this.beginStage(link)) return;
+    if (this.isEnding) return this.endOn(link, lane);
+    if (this.mode === 'exam' && this.beginStage(link, lane)) return;
     this.plan = this.guide.next(link, lane);
     if (this.guide.recalculated > this.recalculated && this.options.guide) this.say(PHRASES.recalculated);
     this.recalculated = this.guide.recalculated;
     // The last road of a route is reached.
-    if (!this.plan && this.guide.isDone && this.options.atEnd !== 'repeat') this.endAtKerb();
+    if (!this.plan && this.guide.isDone && this.options.atEnd !== 'repeat') this.endOn(link, lane);
+  }
+
+  /** The examiner does not ask for a stop where a cycle lane forbids it. The drive goes on to a street without one. */
+  private endOn(link: Link, lane: number) {
+    if (mayStopAtKerb(link)) return this.endAtKerb();
+    this.guide = new RandomGuide(this.random);
+    this.isEnding = true;
+    this.plan = this.guide.next(link, lane);
   }
 
   private endAtKerb() {
@@ -371,10 +386,10 @@ export class Exam {
   }
 
   /** Goes on to the next part of the test. Returns true when there is no direction for the next junction. */
-  private beginStage(link: Link) {
+  private beginStage(link: Link, lane: number) {
     const due = this.stages.due(this.time);
     if (due === 'finish') {
-      this.endAtKerb();
+      this.endOn(link, lane);
       return true;
     }
     if (this.stages.current === 'outside') {

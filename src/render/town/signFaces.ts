@@ -4,21 +4,47 @@ import { canvasTexture } from '../materials';
 const SIGN_SIZE = 256;
 
 /** Speed limits that have a sign, in km/h */
-export const LIMITS = [10, 20, 30, 40, 50, 60, 70] as const;
-const limitSign = (limit: number) => () =>
+export const LIMITS = [10, 20, 30, 40, 50, 60, 70, 80, 100] as const;
+/** Limits of zones that have a sign */
+const ZONES = [20, 30] as const;
+/** The round sign with a number, `size` as a share of the whole face */
+function drawLimit(c: CanvasRenderingContext2D, limit: number, y = 128, size = 1, ring = '#c1121c', ink = '#111111') {
+  for (const [r, color] of [[126, '#ffffff'], [122, ring], [96, '#ffffff']] as const) {
+    c.beginPath();
+    c.arc(128, y, r * size, 0, 7);
+    c.fillStyle = color;
+    c.fill();
+  }
+  c.fillStyle = ink;
+  c.font = `bold ${118 * size}px Arial`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(String(limit), 128, y + 8 * size, 164 * size);
+}
+const limitSign = (limit: number) => () => canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => drawLimit(c, limit));
+
+/** Zeichen 274.1 at the start of a zone; at its end (274.2), the same in grey with black lines across */
+const zoneSign = (limit: number, isEnd = false) => () =>
   canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
-    for (const [r, color] of [[126, '#ffffff'], [122, '#c1121c'], [96, '#ffffff']] as const) {
-      c.beginPath();
-      c.arc(128, 128, r, 0, 7);
-      c.fillStyle = color;
-      c.fill();
-    }
     c.fillStyle = '#111111';
-    c.font = 'bold 118px Arial';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(String(limit), 128, 136);
+    c.fillRect(4, 4, 248, 248);
+    c.fillStyle = '#ffffff';
+    c.fillRect(8, 8, 240, 240);
+    const [ring, ink] = isEnd ? ['#a3a6a8', '#8b8e90'] : ['#c1121c', '#111111'];
+    drawLimit(c, limit, 96, 0.66, ring, ink);
+    c.font = 'bold 52px Arial';
+    c.fillText('ZONE', 128, 216);
+    if (!isEnd) return;
+    c.strokeStyle = '#111111';
+    c.lineWidth = 6;
+    c.beginPath();
+    for (const off of [-32, -16, 0, 16, 32]) {
+      c.moveTo(40 + off, 216 + off);
+      c.lineTo(216 + off, 40 + off);
+    }
+    c.stroke();
   });
+const zoneFaces = (kind: 'zone' | 'zoneEnd') => ZONES.map((limit) => [`${kind}${limit}`, zoneSign(limit, kind === 'zoneEnd')]);
 
 /** Draws the face of each traffic sign. */
 export const signFaces = {
@@ -132,6 +158,7 @@ export const signFaces = {
       c.fillStyle = '#c1121c';
       c.fillRect(56, 44, 144, 44);
     }),
+  ...(Object.fromEntries([...zoneFaces('zone'), ...zoneFaces('zoneEnd')]) as Record<`${'zone' | 'zoneEnd'}${(typeof ZONES)[number]}`, () => THREE.CanvasTexture>),
   ...(Object.fromEntries(LIMITS.map((limit) => [`limit${limit}`, limitSign(limit)])) as Record<`limit${(typeof LIMITS)[number]}`, () => THREE.CanvasTexture>),
 };
 

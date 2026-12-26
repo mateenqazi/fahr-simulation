@@ -1,7 +1,7 @@
 import { CAR, carPoint, type CarState, type Vehicle } from '../car';
 import { needsLights, needsWipers } from '../conditions';
 import type { Pedestrians } from '../pedestrians';
-import { lanesFor, lightState } from '../town';
+import { lanesFor, lightState, mayStopAtKerb } from '../town';
 import { hears, laneIsFree, TrafficCar } from '../traffic';
 import { laneOf } from './checks/laneChange';
 import { isSpeeding } from './checks/speed';
@@ -75,8 +75,11 @@ function forLane(exam: Exam, car: CarState, driver: Driver, cars: readonly Vehic
 
 /** The steps before a turn, or before stopping at the end of the test */
 function forTurn(exam: Exam, car: CarState, driver: Driver): Advice | null {
-  const { plan, pullOver, junction, time } = exam;
+  const { plan, pullOver, junction, time, town } = exam;
   if (pullOver) {
+    // On a street with a cycle lane, one drives on.
+    const here = laneOf(car, town.network);
+    if (here && !mayStopAtKerb(here.link)) return null;
     if (!pullOver.mirrored) return 'mirror';
     return pullOver.signalled ? 'pullOver' : 'signalRight';
   }

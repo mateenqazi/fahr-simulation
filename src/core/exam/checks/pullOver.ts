@@ -1,5 +1,5 @@
 import { CAR, carPoint, corners, overlap, type CarState } from '../../car';
-import type { Network, Town } from '../../town';
+import { mayStopAtKerb, type Network, type Town } from '../../town';
 import { approachOf, obstacleAhead, type TrafficCar } from '../../traffic';
 import type { ReportFault } from '../faults';
 import type { Driver } from '../types';
@@ -64,6 +64,8 @@ export class PullOverCheck {
     if (this.still < STILL_FOR) return false;
     if (!this.mirrored) this.report('pullOverMirror');
     if (!this.signalled) this.report('pullOver');
+    const here = laneOf(car, this.town.network);
+    if (here && !mayStopAtKerb(here.link)) this.report('pullOverCycle');
     return true;
   }
 }

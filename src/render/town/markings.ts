@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { HALF_ROAD, isAllowed, WIDE_LANE, ZEBRA, type Point, type Road } from '../../core/town';
+import { HALF_ROAD, isAllowed, laneLine, ZEBRA, type Point, type Road } from '../../core/town';
 import { matt } from '../materials';
 import { instanced } from '../geometry';
 import { once, onceShape } from '../once';
@@ -10,6 +10,8 @@ const STRIPE = 0.5;
 const DASH = 3;
 /** Pieces of a long line on straight streets; on bent ones they are shorter. */
 const LONG = 6;
+
+export const paintMaterial = () => once('paint', () => matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 
 /** Centre lines, stop lines and zebra crossings. */
 export function addMarkings(scene: THREE.Object3D, part: Part) {
@@ -29,8 +31,8 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
           paint(p, p.heading, 0.12, long + 0.05);
         }
       }
-    // Between the two lanes of each direction; in a one-way street, that is the middle.
-    for (const right of oneway ? [0] : [-WIDE_LANE, WIDE_LANE]) {
+    // Between the two lanes of each direction
+    for (const right of oneway ? [laneLine(links[0])] : [-laneLine(links[1]), laneLine(links[0])]) {
       for (let s = start + 1; s < end - DASH; ) {
         const p = path.beside(s + DASH / 2, right);
         paint(p, p.heading, 0.12, DASH);
@@ -79,6 +81,5 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
       const p = road.path.beside(metres, right);
       paint(p, p.heading, STRIPE, ZEBRA);
     }
-  const paintMaterial = once('paint', () => matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  scene.add(instanced(onceShape('flat', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), paintMaterial, places, false));
+  scene.add(instanced(onceShape('flat', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), paintMaterial(), places, false));
 }

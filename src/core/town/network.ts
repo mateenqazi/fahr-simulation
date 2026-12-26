@@ -1,4 +1,6 @@
+import { shareRoad, type CycleDefinition } from './cycleways';
 import { Grid } from './Grid';
+import { limitAcross } from './limits';
 import { angleBetween, insideConvex, Path, smooth, type Point } from './geometry';
 
 /** Half the width of a normal road; each direction has one lane. */
@@ -36,6 +38,9 @@ export interface NodeDefinition extends Point {
   style?: number;
 }
 
+/** From this many metres after the start of a direction, this limit in km/h counts; with 1, it is the limit of a zone (Zeichen 274.1). */
+export type LimitSection = [metres: number, limit: number, zone?: 1];
+
 /** A road between two nodes, given by their numbers. The points in `via` bend it like magnets. */
 export interface RoadDefinition {
   from: number;
@@ -51,8 +56,14 @@ export interface RoadDefinition {
   closed?: 'forth' | 'back' | 'both';
   /** No centre line, as usual in 30 zones */
   plain?: boolean;
-  /** km/h */
+  /** Cycle lanes and tracks, where the map knows them */
+  cycle?: CycleDefinition;
+  /** km/h; where it changes on the way, the one on most metres */
   limit: number;
+  /** The limit belongs to a real zone. */
+  zone?: boolean;
+  /** Only for roads whose limit changes on the way or is not the same in both directions: forth and back */
+  limits?: readonly [readonly LimitSection[], readonly LimitSection[]];
 }
 
 /** Everything that matters to a driver who reaches a junction. */
@@ -74,6 +85,9 @@ export interface Road {
   closed: boolean;
   /** Half the width, from the centre line to the kerb */
   half: number;
+  cycle?: CycleDefinition;
+  /** Metres that the cycle lanes on the road take at the kerb, right and left; 0 without one, or where there is no room */
+  cycleWidths: readonly number[];
   /** The centre line */
   path: Path;
   /** Both directions: along the centre line and back */
@@ -94,6 +108,8 @@ export interface Link {
   isDeadEnd: boolean;
   /** Exits prohibited specifically for traffic arriving from this direction. */
   forbidden?: Set<Link>;
+  /** The speed limits on the way; the first one begins at 0. */
+  limits: readonly LimitSection[];
   /** Metres from the centre line to the middle of each lane, beginning with the right one */
   lanes: readonly number[];
   arrival: Arrival;
@@ -184,13 +200,15 @@ export class Network {
   private makeRoad(id: number, r: RoadDefinition): Road {
     const [a, b] = [this.nodes[r.from], this.nodes[r.to]];
     const path = new Path(smooth([{ x: a.x, z: a.z }, ...(r.via ?? []), { x: b.x, z: b.z }]));
-    const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path } as Road;
+    const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path, cycle: r.cycle } as Road;
     // Two lanes of a one-way street have room on a road of normal width, but then nobody can park there.
     const isWide = r.lanes === 2;
     road.half = isWide && !r.oneway ? HALF_AVENUE : HALF_ROAD;
-    const lanes = r.oneway ? (isWide ? [LANE, -LANE] : [0]) : isWide ? [WIDE_LANE * 1.5, WIDE_LANE * 0.5] : [LANE];
+    // Beside a cycle lane, the cars drive a little nearer to the middle.
+    const { widths, lanes } = shareRoad(road.half, isWide ? 2 : 1, road.oneway, r.cycle);
+    road.cycleWidths = widths;
     const link = (n: 0 | 1, start: Node, end: Node, line: Path) =>
-      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), isDeadEnd: r.closed !== 'both' && !road.oneway && r.closed === (n ? 'back' : 'forth'), lanes }) as unknown as Link;
+      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), isDeadEnd: r.closed !== 'both' && !road.oneway && r.closed === (n ? 'back' : 'forth'), lanes: lanes[n], limits: r.limits?.[n] ?? [r.zone ? [0, r.limit, 1] : [0, r.limit]] }) as unknown as Link;
     road.links = [link(0, a, b, path), link(1, b, a, path.reversed())];
     a.arms.push({ heading: 0, out: road.links[0], in: road.links[1] });
     b.arms.push({ heading: 0, out: road.links[1], in: road.links[0] });
@@ -342,13 +360,13 @@ export class Network {
       : { link: road.links[1], along: road.path.length - along, right: -right };
   }
 
-  /** Speed limit in km/h. Where roads cross, the higher one counts. */
-  limitAt(p: Point) {
+  /** Speed limit in km/h, for a driver with this heading. Where roads cross, the higher one counts. */
+  limitAt(p: Point & { heading?: number }) {
     let limit = 0;
-    for (const { path, half, limit: own } of this.near(p).roads) {
-      const { along, far } = path.project(p);
-      const margin = half + CORNER;
-      if (far < margin && along > -margin && along < path.length + margin) limit = Math.max(limit, own);
+    for (const road of this.near(p).roads) {
+      const { along, right, far } = road.path.project(p);
+      const margin = road.half + CORNER;
+      if (far < margin && along > -margin && along < road.path.length + margin) limit = Math.max(limit, limitAcross(road, along, right, p.heading));
     }
     return limit || 50;
   }

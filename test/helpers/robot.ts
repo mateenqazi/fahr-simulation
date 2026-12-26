@@ -1,7 +1,7 @@
 import { CAR, stepCar, type CarState, type Pedals } from '../../src/core/car';
 import { CLEAR_DAY, gripOf, needsLights, needsWipers } from '../../src/core/conditions';
 import { startIn, TURN_SIDE, type Driver, type Exam, type Side } from '../../src/core/exam';
-import { curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, Path, PRACTICE_TOWN, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
+import { curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, mayStopAtKerb, Path, PRACTICE_TOWN, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
 import type { Pedestrians } from '../../src/core/pedestrians';
 import { approachOn, laneIsFree, mayEnter, obstacleAhead, wayThrough, type Traffic } from '../../src/core/traffic';
 
@@ -156,7 +156,7 @@ class Robot {
   /** Mirror, signal, shoulder, and only then to the other lane, if it is free */
   private changeLane(toBox: number, inCurve: boolean) {
     const { link, lane, exam } = this;
-    if (exam.isPullingOver && !inCurve && lane === 0 && !this.change && this.stopAt === null) {
+    if (exam.isPullingOver && !inCurve && lane === 0 && !this.change && this.stopAt === null && mayStopAtKerb(link)) {
       // Look ahead for a clear stretch of kerb and allow time to steer and brake.
       const here = link.path.project(this.car).along;
       const parked = this.town.parkedOn(link.road).map((p) => link.path.project(p)).filter((p) => p.right > 0);

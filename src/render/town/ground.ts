@@ -25,9 +25,10 @@ function slab(face: Face, { middle, size }: Town, line: Point[], next: Point[] |
 }
 
 /** A band on a whole road. `side` tells the material how far a point is from the centre line. */
-function band({ path, links, half }: Road) {
-  // The middle of the lanes; both sides of the road are the same.
-  const [first, second = first] = links[0].lanes.map(Math.abs);
+function band({ path, links, half, oneway }: Road) {
+  // The middle of the lanes on each half of the road; beside a cycle lane they are nearer to the centre line.
+  const [there, back] = links.map((link) => link.lanes);
+  const halves = [oneway ? there : back.map((right) => -right), there];
   // Where no road goes on behind the junction, the tracks go on to the kerb.
   const beyond = links.map(({ arrival, to }) => (to.arms.some((arm) => turnBetween(arrival.heading, arm.heading) === 'straight') ? 0 : half));
   const pieces = path.points.length === 2 ? 1 : Math.ceil(path.length / 3);
@@ -38,14 +39,15 @@ function band({ path, links, half }: Road) {
   const edge: number[] = [];
   const index: number[] = [];
   for (let k = 0; k <= pieces; k++) {
-    for (const right of [-half, half]) {
+    for (const [n, right] of [-half, 0, 0, half].entries()) {
       const p = path.beside(start + ((end - start) * k) / pieces, right);
+      const [first, second = first] = halves[n >> 1];
       position.push(p.x, 0.003, p.z);
       side.push(right);
       lanes.push(first, second);
       edge.push(half);
     }
-    if (k) index.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k - 1, 2 * k, 2 * k + 1);
+    if (k) for (const n of [4 * k, 4 * k + 2]) index.push(n - 4, n, n - 3, n - 3, n, n + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
@@ -60,10 +62,11 @@ function trackMaterial() {
   const material = new THREE.MeshBasicNodeMaterial({
     color: '#000000', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
-  const fromCentre = attribute<'float'>('side', 'float').abs();
+  const side = attribute<'float'>('side', 'float');
+  const fromCentre = side.abs();
   const lanes = attribute<'vec2'>('lanes', 'vec2');
   const edge = attribute<'float'>('edge', 'float');
-  const wheel = min(fromCentre.sub(lanes.x).abs(), fromCentre.sub(lanes.y).abs()).sub(0.75).abs();
+  const wheel = min(side.sub(lanes.x).abs(), side.sub(lanes.y).abs()).sub(0.75).abs();
   // From the edge of the track to its middle
   const track = float(1).sub(smoothstep(0.05, 0.55, wheel)).mul(float(1).sub(smoothstep(edge.sub(0.4), edge, fromCentre)));
   material.opacityNode = track.mul(0.17);
