@@ -85,7 +85,7 @@ export class Hud {
     $('say').classList.toggle('over', (!this.help || quietDrive) && this.saidFor > WORDS_SECONDS);
     $('sayDe').textContent = exam.lastSpeech.de;
     $('sayEn').textContent = this.english ? exam.lastSpeech.en : '';
-    $('arrow').textContent = this.help && exam.plan?.announced ? ARROWS[exam.plan.turn] : '';
+    $('arrow').textContent = this.help && exam.plan?.announced ? (exam.plan.ringExit ? `↺${exam.plan.ringExit}` : ARROWS[exam.plan.turn]) : '';
     $('progress').textContent =
       !this.help ? '' : exam.isPullingOver ? 'Final stop' : exam.mode === 'exam' ? `${STAGES[exam.stages.current].en} · ${minutes(exam.drivingTime)} of ${minutes(exam.stages.seconds)} min`
         : exam.mode === 'training' ? (exam.totalRounds > 1 ? `Round ${Math.min(exam.rounds + 1, exam.totalRounds)} of ${exam.totalRounds}` : 'Training') : 'Free drive';

@@ -1,6 +1,7 @@
 import { laneInto, lanePoint } from './lanes';
 import type { Arrival, Link } from './network';
 import { angleBetween, Path, type Point, type Pose } from './geometry';
+import { aroundIsland, stepsInRing } from './roundabout';
 
 export type Light = 'red' | 'redyellow' | 'green' | 'yellow';
 
@@ -66,6 +67,28 @@ export function curveBetween(a: Pose, b: Pose): Point[] {
   return curved;
 }
 
-/** The way through a junction from the end of one lane to the start of another */
-export const curve = (link: Link, exit: Link, lane = 0, into = laneInto(link, lane, exit)) =>
-  curveBetween(lanePoint(link, link.path.length - link.to.reach, lane), lanePoint(exit, exit.from.reach, into));
+/** The way through a junction from the end of one lane to the start of another; in a roundabout, around the island */
+export function curve(link: Link, exit: Link, lane = 0, into = laneInto(link, lane, exit)): Point[] {
+  const { to: node } = link;
+  const [a, b] = [lanePoint(link, link.path.length - node.reach, lane), lanePoint(exit, node.reach, into)];
+  return node.round ? aroundIsland(node, node.round, a, b) : curveBetween(a, b);
+}
+
+/** A way through a roundabout: metres on it from which one signals, and at which the car leaves the ring */
+export interface RingWay {
+  way: Path;
+  signal: number;
+  leave: number;
+}
+const ringWays = new WeakMap<Link, Map<string, RingWay>>();
+export function ringWay(link: Link, exit: Link, lane = 0): RingWay {
+  let list = ringWays.get(link);
+  if (!list) ringWays.set(link, (list = new Map()));
+  const key = `${exit.id}.${lane}`;
+  let found = list.get(key);
+  if (!found) {
+    const way = new Path(curve(link, exit, lane));
+    list.set(key, (found = { way, ...stepsInRing(link, exit, way) }));
+  }
+  return found;
+}

@@ -110,6 +110,29 @@ export const signFaces = {
         c.fill();
       }
     }),
+  /** Three white arrows that follow each other against the clock */
+  roundabout: () =>
+    canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
+      for (const [r, color] of [[126, '#ffffff'], [120, '#14559c']] as const) {
+        c.beginPath();
+        c.arc(128, 128, r, 0, 7);
+        c.fillStyle = color;
+        c.fill();
+      }
+      c.translate(128, 128);
+      c.fillStyle = c.strokeStyle = '#ffffff';
+      c.lineWidth = 22;
+      for (let k = 0; k < 3; k++) {
+        c.beginPath();
+        c.arc(0, 0, 66, -0.35, -1.5, true);
+        c.stroke();
+        c.beginPath();
+        const [cos, sin] = [Math.cos(-1.5), Math.sin(-1.5)];
+        for (const [r, on] of [[38, 0], [94, 0], [64, 40]]) c.lineTo(cos * r + sin * on, sin * r - cos * on);
+        c.fill();
+        c.rotate((Math.PI * 2) / 3);
+      }
+    }),
   oneWay: () =>
     canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
       c.fillStyle = '#ffffff';

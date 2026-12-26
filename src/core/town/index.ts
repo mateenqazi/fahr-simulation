@@ -3,6 +3,7 @@ export * from './Grid';
 export * from './network';
 export * from './lanes';
 export * from './limits';
+export * from './roundabout';
 export * from './junctions';
 export * from './cycleways';
 export * from './buildings';

@@ -4,6 +4,8 @@ A small driving test simulator for the browser. You drive on the real streets of
 practice town; an examiner gives directions in
 German and notes your mistakes.
 
+[Review 100 simulation checks, demonstration locations and current limitations](SIMULATION_RULES.md). The verification approach draws on [CARLA ScenarioRunner](https://github.com/carla-simulator/scenario_runner).
+
 ## Start
 
 You need Node.js 20 or newer.
@@ -35,7 +37,7 @@ front, changing the lane on large streets (signal, mirror, shoulder, enough room
 headlights, wipers and the parking brake, kerbs, prohibited turns, the wrong side of the road and crashes. With hazards switched on, also: the distance to cyclists and
 turning right across their way, oncoming traffic at an obstacle, people on the road, buses with hazard lights, parked cars, and making way for a siren.
 
-These are simulator rules. The game does not replace driving lessons.
+These are simulator rules. The simulator does not replace driving lessons.
 
 ## The test
 
@@ -55,10 +57,10 @@ The areas are those of German examiners; the weights and limits are our own.
 
 ## Training
 
-- **Routes.** Choose an exact start and points on a map, or let the game find a route that contains, for example, right before left, a stop sign and a fast road. Whoever leaves the
+- **Routes.** Choose an exact start and points on a map, or let the simulator find a route that contains, for example, right before left, a stop sign and a fast road. Whoever leaves the
   route gets a new way. Routes are saved in the browser and can be passed on as a file.
-- **Approved routes.** An instructor can approve a route with their name. The game checks before that it can be driven, and any change removes the approval. The name is not verified.
-  No approved routes come with the game.
+- **Approved routes.** An instructor can approve a route with their name. The simulator checks before that it can be driven, and any change removes the approval. The name is not verified.
+  No approved routes come with the simulator.
 - **Difficult places.** After a drive, *Practise this place* repeats the junction of a fault three times.
 - **Exercises.** Parallel parking, parking in a bay, emergency braking, turning around, and a hill start. The map is flat: the hill is only felt in the car.
 - **Progress.** The browser keeps up to 150 drives with grades and mistakes, and suggests what to practise. Nothing is sent anywhere. *Same drive again* repeats traffic, obstacles and directions from the same seed.
@@ -79,8 +81,7 @@ The parameters are estimates for practice. The map has no measured surface heigh
 ## Traffic and hazards
 
 The menu sets how dense the traffic is and whether there are hazards: cyclists, buses with stops, trams, roadworks, delivery vans, rows of parked cars that leave room for one car, people who
-cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. The places are chosen by the game, not taken from the map:
-in particular, the tram lines and bus stops are not the real ones of Frankfurt.
+cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. Tram corridors and stop candidates come from OpenStreetMap. Bus stops and temporary hazards are generated. Named markets can have stalls where space permits. Shop signs and advertising are fictional.
 
 ## The map of Frankfurt
 
@@ -112,7 +113,7 @@ becomes one street without a strip in the middle, streets with three or more lan
 on a large street. The other cars change the lane too: for their next turn, or to pass somebody who is slow or stands. They
 signal for two seconds first, wait for a gap, and let you go first when you signal to the same side.
 When you signal into their lane, the calmer drivers (more than half) slow down and make room for some seconds.
-Everything is flat. Bridge and tunnel crossings become normal junctions, as do roundabouts. Motorways and a few
+Everything is flat. The importer fitted 26 single-lane roundabouts. Unmatched rings remain simplified junctions. Motorways and a few
 narrow corners are omitted. Only explicit zebra crossings are included.
 
 ### Frankfurt road rules
@@ -120,7 +121,7 @@ narrow corners are omitted. Only explicit zebra crossings are included.
 The importer uses the existing OpenStreetMap extracts. It follows the street from each STOP or give-way marker to the
 next source junction (up to 35 metres, or 60 when the marker has a direction). The street name, direction and junction
 position must match the simplified network; a junction that was moved must also have the same crossing street. Signs between
-the two sides of an avenue are left out, because the game has only one junction there. Ambiguous signs, signs facing
+the two sides of an avenue are left out, because the simulator has only one junction there. Ambiguous signs, signs facing
 away and markers on omitted roads are skipped. Working traffic lights take precedence. An explicit STOP applies only to its own approach.
 
 The current import matched 38 STOP signs, 37 give-way signs and 50 incoming priority-road designations.
@@ -153,10 +154,10 @@ storefronts, landmark crowns and extra garden trees are artistic approximations.
 `tools/cycleways.ts` compares each finished road with the original streets beside it and gives each side what most of
 its length has: a Radfahrstreifen, a Schutzstreifen, bicycle symbols on the lane, or a track behind the kerb. A side without
 a tag has nothing. **Estimated:** where the map only says that the cycle track is drawn separately (`cycleway=separate`), the
-track is real, but its distance to the road is not in our files. The game draws it directly behind the kerb and marks it
+track is real, but its distance to the road is not in our files. The simulator draws it directly behind the kerb and marks it
 with `isEstimated` (`src/core/town/cycleways.ts`). The width of all lanes and tracks is also simplified.
 
-The roads of the game do not become wider. A lane for cars beside a cycle lane keeps at least 2.75 metres; where a
+The roads of the simulator do not become wider. A lane for cars beside a cycle lane keeps at least 2.75 metres; where a
 Radfahrstreifen has no room, mostly on streets with one lane for each direction, it is drawn as a Schutzstreifen with a
 broken line. Marks across side roads are drawn only at traffic lights and on priority roads. Lanes shared with buses and
 separate crossings for bicycles between junctions are left out. Cyclists in the traffic ride on the lanes on the road; on streets
@@ -207,13 +208,13 @@ and tips explain German traffic rules (`src/app/loading.ts`, `src/styles/loading
 
 ## Not in it yet
 
-Real roundabouts, streets with more than two lanes for each direction, motorways, bridges and hills with a height, real tram lines, cycle paths, and force feedback for steering wheels.
+Additional roundabout shapes, streets with more than two lanes for each direction, motorways, bridges and hills with a height, scheduled tram services, cycle paths, and force feedback for steering wheels.
 
 ## Files
 
 ```
 src/
-  main.ts        starts the game
+  main.ts        starts the simulator
   core/          the rules; no graphics, no browser
     conditions.ts   time and weather, and what they mean for driving
     town/        the road network (junctions, roads, lanes, kerbs), zebra crossings, houses, traffic light times;
@@ -259,4 +260,4 @@ To add a fault: put its text in `core/exam/faults.ts` and report it from a file 
 
 The town, the cockpit and the sounds are made in code. The cars and people are free models, see [CREDITS.md](CREDITS.md).
 The voice is the German system voice of the computer, if there is one. three.js (MIT) and its texture reader Basis
-Universal (Apache 2.0) ship with the game.
+Universal (Apache 2.0) ship with the simulator.

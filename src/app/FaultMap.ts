@@ -1,6 +1,6 @@
 import { CAR, sizeOf, type Size } from '../core/car';
 import { BEFORE_TURN, frameAt, stepsOn, type Exam, type Fault, type Frame } from '../core/exam';
-import { isAllowed, laneAt, laneLine, lanePoint, lightState, paintedBand, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
+import { exitsInRing, ringWay, isAllowed, laneAt, laneLine, lanePoint, lightState, paintedBand, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
 import { drawLine, drawPill, drawTown, type MapColors } from '../render/mapDrawing';
 
 const COLORS: MapColors = { land: '#e7ebe4', block: '#cfd4d2', edge: '#bcc5c8', road: '#ffffff', zebra: '#8d999f', water: '#a6cbe6', forest: '#bfd6b6', park: '#d3e5c8' };
@@ -66,10 +66,15 @@ function freePlace(at: Pixel, taken: readonly Pixel[], { clientWidth, clientHeig
 
 const NAMES = { mirror: 'Mirror', signal: 'Signal', shoulder: 'Shoulder' };
 /** The places before a turn for the mirror, the signal and the shoulder check */
-export function stepsBefore({ id, place: { link, x, z } }: Fault): Mark[] {
+export function stepsBefore({ id, place: { link, x, z, exit } }: Fault): Mark[] {
   if (!BEFORE_TURN.has(id) || id === 'forbiddenTurn' || id === 'turnLane' || id === 'signalWrong') return [];
   const lane = laneAt(link, link.path.project({ x, z }).right);
-  return stepsOn(link).map(({ step, along }) => ({ text: NAMES[step], color: GREEN, ...lanePoint(link, along, lane) }));
+  const marks = stepsOn(link).map(({ step, along }) => ({ text: NAMES[step], color: GREEN, ...lanePoint(link, along, lane) }));
+  if (!link.to.round) return marks;
+  // In a roundabout, the signal and the shoulder check come only before the exit.
+  const { way, signal, leave } = ringWay(link, exit ?? exitsInRing(link)[0]);
+  const into = Math.max(signal, Math.min(leave / 2, 7));
+  return [marks[0], { ...marks[1], ...way.pose(into) }, { ...marks[2], ...way.pose(Math.max((into + leave) / 2, leave - 4)) }];
 }
 
 /** A map on the result page: the whole route with a pin for each fault, or the replay of one fault. */

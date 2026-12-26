@@ -120,6 +120,12 @@ describe('what was right', () => {
     for (const link of town.network.links) {
       const here = { place: { ...place(8), link } };
       expect(about('mirror', here).right.includes('60 metres')).toBe(free(link) >= 60);
+      if (link.to.round) {
+        expect(about('mirrorEarly', here).right).toContain('before you leave the roundabout');
+        expect(about('signal', here).right).toContain('Signal right before you leave');
+        expect(about('signal', here).right).not.toContain('50 metres');
+        continue;
+      }
       expect(about('mirrorEarly', here).right.includes('60 metres')).toBe(free(link) >= 60);
       expect(about('signal', here).right.includes('50 metres')).toBe(free(link) >= 50);
     }

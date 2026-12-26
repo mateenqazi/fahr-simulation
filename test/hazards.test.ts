@@ -1,3 +1,5 @@
+import { tracks } from '../src/core/town/transport.json';
+import { tramExit, tramStop } from '../src/core/hazards/tram';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { overlap, type SpecialModel } from '../src/core/car';
 import { gripOf } from '../src/core/conditions';
@@ -90,10 +92,22 @@ describe('special traffic', () => {
     expect(slow / 3).toBeLessThan(0.7);
   });
 
-  it('keeps trams on lines that go straight on large streets', () => {
+  it('keeps tram movements on mapped tracks and stops clear of junctions', () => {
     const lines = tramLinks(city);
     expect(lines.size).toBeGreaterThan(20);
-    for (const link of lines) expect(link.lanes.length).toBe(2);
+    let named = 0;
+    for (const link of lines) {
+      expect(tracks.some(t => t.id === link.road.id && t.name === link.road.name)).toBe(true);
+      const next = tramExit(link);
+      if (next) expect(lines.has(next)).toBe(true);
+      const stop = tramStop(link);
+      if (!stop) continue;
+      expect(stop.name).toBeTruthy();
+      expect(stop.along).toBeGreaterThan(link.from.reach + 14);
+      expect(stop.along).toBeLessThan(link.path.length - link.to.reach - 14);
+      named++;
+    }
+    expect(named).toBeGreaterThan(20);
   });
 
   it('sends an ambulance from behind that passes whoever makes way, and blames whoever does not', () => {
