@@ -1,4 +1,4 @@
-import type { SavedRoute } from '../../core/routing';
+import { isFast, type SavedRoute } from '../../core/routing';
 import type { Link, Point, Pose, Town } from '../../core/town';
 import { drawLine, drawTown, type MapColors } from '../../render/mapDrawing';
 
@@ -77,13 +77,22 @@ export class RouteMap {
 
   private fit() {
     const { start, via, links } = this.shown;
-    const points = [...(start ? [start] : []), ...via, ...links.flatMap((l) => l.path.points)];
+    const points = [...(start ? [start] : []), ...via, ...links.flatMap((_, i) => this.routeLine(i))];
     if (!points.length) return;
     const [xs, zs] = [points.map((p) => p.x), points.map((p) => p.z)];
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     this.middle = { x: (left + right) / 2, z: (top + bottom) / 2 };
     const { clientWidth: w, clientHeight: h } = this.canvas;
     this.scale = Math.min(2.5, Math.max(ZOOM.least, Math.min((w - 60) / Math.max(1, right - left), (h - 60) / Math.max(1, bottom - top))));
+  }
+
+  private routeLine(index: number) {
+    const { links, start, via } = this.shown;
+    const { path } = links[index];
+    const end = via.at(-1);
+    const from = index === 0 && start ? path.project(start).along : 0;
+    const to = index === links.length - 1 && end ? path.project(end).along : path.length;
+    return path.section(from, to);
   }
 
   private drag(e: PointerEvent) {
@@ -134,9 +143,9 @@ export class RouteMap {
     c.translate(-middle.x, -middle.z);
     drawTown(c, town, middle, reach, COLORS, scale > 0.8 ? [...town.loaded.values()].flatMap((s) => s.blocks) : [], 1.3 / scale);
     // Fast roads are what one looks for on a large map.
-    for (const road of town.network.roadsNear(middle, reach)) if (road.limit >= 70 && !road.closed) drawLine(c, road.path.points, 2.2 / scale, FAST);
+    for (const road of town.network.roadsNear(middle, reach)) if (road.links.some(l => !l.closed && isFast(l))) drawLine(c, road.path.points, 2.2 / scale, FAST);
     c.globalAlpha = 0.8;
-    for (const link of shown.links) drawLine(c, link.path.points, Math.max(3.5, 5 / scale), BLUE);
+    shown.links.forEach((_, i) => drawLine(c, this.routeLine(i), Math.max(3.5, 5 / scale), BLUE));
     c.globalAlpha = 1;
     c.restore();
     if (scale > 0.7) this.drawNames(c);

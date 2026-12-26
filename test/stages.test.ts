@@ -10,7 +10,7 @@ import { driveExam, DT, QUIET } from './helpers/robot';
 describe('the parts of a test', () => {
   it('follow the time, and leave out what the place does not offer', () => {
     const stages = new Stages(600, true);
-    expect([0, 200, 280, 460, 599, 700].map((t) => stages.due(t))).toEqual(['city', 'city', 'outside', 'task', 'task', 'finish']);
+    expect([0, 200, 280, 460, 599, 700].map((t) => stages.due(t))).toEqual(['city', 'city', 'outside', 'task', 'task', 'task']);
     const plain = new Stages(600, false);
     plain.close('outside');
     expect([280, 460, 601].map((t) => plain.due(t))).toEqual(['city', 'city', 'finish']);
@@ -48,4 +48,25 @@ describe('the parts of a test', () => {
     expect(exam.faults.map((f) => f.id)).toEqual(['seat', 'mirrorsSet', 'belt', 'vehicleCheck']);
     expect(exam.finished).toBe(false);
   });
+});
+
+it('does not advance the test by waiting at spawn or parking after moving off', () => {
+  const exam = new Exam('exam', seeded(2), undefined, PRACTICE_TOWN, { minutes: 10, withTask: true });
+  const car = startIn(PRACTICE_TOWN);
+  for (let i = 0; i < 7000; i++) exam.update(0.1, car, QUIET);
+  expect(exam.drivingTime).toBe(0);
+  exam.update(0.1, { ...car, speed: 2 }, QUIET);
+  for (let i = 0; i < 7000; i++) exam.update(0.1, car, QUIET);
+  driveExam(exam, {}, undefined, undefined, undefined, 60);
+  expect(exam.result).toBe('active');
+  expect(exam.stages.current).toBe('city');
+  expect(exam.drivingTime).toBeLessThan(160);
+  expect(exam.time).toBeGreaterThan(1400);
+});
+
+it('keeps an enabled exercise due until it has been completed', () => {
+  const stages = new Stages(600, true);
+  expect(stages.due(720)).toBe('task');
+  stages.close('task');
+  expect(stages.due(721)).toBe('finish');
 });

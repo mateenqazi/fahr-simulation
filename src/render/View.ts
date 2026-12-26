@@ -14,7 +14,7 @@ import { loadCars, type CarLevels } from './models/carModel';
 import { modelLoader } from './models/load';
 import { loadPeople, type PersonModel } from './models/personModel';
 import { buildPedestrians } from './people';
-import { QualityControl, type QualityChoice } from './quality';
+import { MirrorSchedule, QualityControl, type QualityChoice } from './quality';
 import { HazardView, type Scenery } from './hazards';
 import { addRain } from './rain';
 import { Sky } from './sky';
@@ -68,6 +68,7 @@ export class View {
   private isLate = false;
   private hasGlow = true;
   private refreshMirrors = true;
+  private readonly mirrorSchedule = new MirrorSchedule();
   private last = 0;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
@@ -248,12 +249,13 @@ export class View {
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, overview ? this.town.start : null);
     // A resized render target is blank. Fill all three before showing the cockpit.
     const refresh = inside && this.refreshMirrors;
+    const mirrorDue = inside && this.mirrorSchedule.due(this.last, level.quality, this.isLate, refresh);
     if (refresh) this.player.renderMirror(this.renderer, this.scene, true);
     this.refreshMirrors = !inside;
     // While driving, the glow does not come or go.
     if (!this.isMoving) this.hasGlow = level.glow;
     (this.hasGlow ? this.glowing : this.plain).render();
-    if (inside && !refresh && !this.isLate && this.frame % level.mirrorEvery === 0) this.player.renderMirror(this.renderer, this.scene);
+    if (mirrorDue && !refresh) this.player.renderMirror(this.renderer, this.scene);
   }
 
   private applyQuality() {

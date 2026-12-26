@@ -170,3 +170,43 @@ describe('judging', () => {
     expect(Object.keys(AREA_OF).length).toBeGreaterThan(45);
   });
 });
+
+it('never asks for emergency braking on a 20 km/h approach in Weckmarkt', async () => {
+  const town = frankfurt();
+  const link = town.network.links.find(l => l.road.name === 'Weckmarkt' && !l.closed && l.limits.every(s => s[1] === 20) && l.path.length > 120)!;
+  const { siteOn } = await import('../src/core/exam/tasks');
+  expect(siteOn(town, 'emergency', link)?.link.id).toBeUndefined();
+  const alternative = siteNear(town, 'emergency', link.path.pose(30))!;
+  expect(alternative.link.limits.every(([, limit]) => limit >= 30 && limit <= 50)).toBe(true);
+});
+
+it('allows leaving a completed exam bay once and then grades kerbs normally', async () => {
+  const { Exam, startIn } = await import('../src/core/exam');
+  const { QUIET } = await import('./helpers/robot');
+  const town = PRACTICE_TOWN;
+  const exam = new Exam('exam', () => 0.3, undefined, town, { minutes: 0.01, withTask: true });
+  const car = startIn(town);
+  const tick = () => exam.update(DT, car, { ...QUIET, mirror: true });
+  for (let n = 0; n < 1800 && !exam.task; n++) {
+    car.speed = 4;
+    car.z -= car.speed * DT;
+    tick();
+  }
+  expect(exam.task?.id).toBe('bay');
+  const { link, along } = exam.task!.site;
+  const at = (depth: number) => {
+    Object.assign(car, link.path.beside(along, link.road.half + depth));
+    car.heading += Math.PI / 2;
+    tick();
+  };
+  Object.assign(car, link.path.beside(along - 15, link.lanes[0]));
+  tick();
+  car.speed = 0;
+  for (let i = 0; i < 130; i++) at(2.45);
+  expect(exam.taskResults[0]?.passed).toBe(true);
+  car.speed = -1;
+  for (let d = 2.45; d > -3; d -= DT) at(d);
+  expect(exam.faults.map(f => f.id)).toEqual([]);
+  at(-1);
+  expect(exam.faults.map(f => f.id)).toEqual(['kerb']);
+});

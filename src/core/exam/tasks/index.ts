@@ -17,7 +17,9 @@ const ZEBRA = 14;
 /** A place for this exercise on a road, at least `after` metres along it. Null if the road does not fit. */
 export function siteOn(town: Town, id: TaskId, link: Link, after = 0): Site | null {
   const { road, path } = link;
-  if (road.oneway || link.closed || road.closed || link.lanes.length > 1 || road.links.some((l) => l.closed) || road.limit > 50) return null;
+  if (road.oneway || link.closed || road.closed || link.lanes.length > 1 || road.links.some((l) => l.closed)) return null;
+  // The braking call can come anywhere along the approach, including after a change of limit.
+  if (link.limits.some(([, limit]) => limit > 50 || (id === 'emergency' && limit < 30))) return null;
   // Nobody parks on a cycle lane, and no parking bay lies across a cycle track.
   if ((id === 'parallel' || id === 'bay') && cycleBand(link)) return null;
   const [before, behind] = ROOM[id];

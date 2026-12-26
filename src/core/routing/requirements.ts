@@ -4,6 +4,7 @@ import { findRoute, metresOf } from './path';
 
 /** From this limit in km/h on, a road counts as one outside of the town. */
 export const FAST = 70;
+export const isFast = (link: Link) => link.limits.some(([, limit]) => limit >= FAST);
 
 /** What an examination should contain. Each one can be asked of a road and the road before it. */
 export const REQUIREMENTS = {
@@ -30,7 +31,8 @@ function hasZebra(town: Town, link: Link) {
 }
 
 /** Does this road, reached from `before`, contain what is asked for? A junction counts for the road that leads to it. */
-export function fulfils(town: Town, what: Requirement, link: Link, before?: Link): boolean {
+export function fulfils(town: Town, what: Requirement, link: Link, before?: Link, from = 0, to = link.path.length): boolean {
+  const within = (i: number) => link.limits[i][0] < to && (link.limits[i + 1]?.[0] ?? link.path.length) > from;
   const came = before?.arrival;
   // The first road has no junction before it.
   switch (what) {
@@ -40,17 +42,24 @@ export function fulfils(town: Town, what: Requirement, link: Link, before?: Link
     case 'rightFirst': return came?.control === 'right';
     case 'left': return !!before && came?.control !== 'bend' && turnInto(before, link) === 'left';
     case 'right': return !!before && came?.control !== 'bend' && turnInto(before, link) === 'right';
-    case 'zebra': return hasZebra(town, link);
-    case 'zone30': return link.road.limit <= 30;
+    case 'zebra':
+      if (!from && to === link.path.length) return hasZebra(town, link);
+      return town.crossings.some(c => {
+        if (c.road !== link.road) return false;
+        const at = link === c.road.links[0] ? c.metres : link.path.length - c.metres;
+        return at >= from && at <= to;
+      });
+    case 'zone30': return link.limits.some(([, limit], i) => limit === 30 && within(i));
     case 'lanes': return link.lanes.length > 1;
     case 'oneway': return link.road.oneway;
-    case 'fast': return link.road.limit >= FAST;
+    case 'fast': return link.limits.some(([, limit], i) => limit >= FAST && within(i));
   }
 }
 
 /** What a route contains */
-export function coverageOf(town: Town, links: readonly Link[]): Set<Requirement> {
-  return new Set(ALL_REQUIREMENTS.filter((what) => links.some((link, k) => fulfils(town, what, link, links[k - 1]))));
+export function coverageOf(town: Town, links: readonly Link[], start = 0, end?: number): Set<Requirement> {
+  return new Set(ALL_REQUIREMENTS.filter(what => links.some((link, k) =>
+    fulfils(town, what, link, links[k - 1], k === 0 ? start : 0, k === links.length - 1 ? end : undefined))));
 }
 
 /** Seconds of driving after which the search for something gives up */

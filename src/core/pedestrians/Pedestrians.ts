@@ -66,7 +66,7 @@ export class Pedestrians {
     /** The part of the roads on which somebody crosses without a zebra */
     private readonly strayShare = 0, private readonly seed = 0, middle: Point = town.start,
   ) {
-    this.middle = middle;
+    this.middle = { x: middle.x, z: middle.z };
     this.people = this.peopleAround();
   }
 

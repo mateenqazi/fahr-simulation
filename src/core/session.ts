@@ -80,7 +80,8 @@ export function prepareSession(town: Town, session: Session): ExamOptions & { ha
     const { start, links, targets, problems } = resolveRoute(town, session.route);
     if (problems.length) throw new Error(problems[0]);
     const atEnd = session.kind === 'junction' ? 'repeat' as const : 'stop' as const;
-    return { ...more, hazards: make(start), start, atEnd, guide: () => new RouteGuide(links, targets) };
+    if (!targets.length) throw new Error('The route needs at least one point after the start.');
+    return { ...more, hazards: make(start), start, atEnd, guide: () => new RouteGuide(links, atEnd === 'repeat' ? undefined : targets) };
   }
   const start = session.start ? spotAt(town, session.start, session.start.heading) : null;
   if (session.start && !start) throw new Error('Nobody can start at this place.');

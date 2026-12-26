@@ -76,3 +76,17 @@ describe('mirror fit and sightlines', () => {
     expect(inset.group.visible).toBe(false);
   });
 });
+
+it('keeps refreshing mirrors at 30 fps regardless of which frames are late', async () => {
+  const { MirrorSchedule } = await import('../src/render/quality');
+  for (const parity of [0, 1]) {
+    const schedule = new MirrorSchedule();
+    let last = 0;
+    for (let frame = 1; frame <= 300; frame++) {
+      const now = frame / 30;
+      if (schedule.due(now, 'low', frame % 2 === parity)) last = now;
+      expect(now - last).toBeLessThan(0.1);
+    }
+    expect(schedule.due(12, 'low', true)).toBe(true);
+  }
+});

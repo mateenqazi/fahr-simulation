@@ -272,10 +272,13 @@ class Robot {
     const signal = this.change && this.change.time > 0.6 ? this.change.side : this.stopAt !== null ? 1 : toBox < 40 ? side : 0;
     const { change } = this;
     const looks = !!change && change.to !== this.lane && change.time > 1.4 && (change.time - 1.4) % 2.5 < 0.6;
+    // At a long red light renew the mirror check before looking over the shoulder again.
+    const needsMirror = this.habits.mirror && side && !this.exam.junction.observation.isReady(this.exam.time, side).mirror;
+    const look = !this.habits.look ? 0 : looks ? change!.side : toBox < 15 && !needsMirror ? side : 0;
     return {
       signal: this.habits.signal ? signal : 0,
-      look: this.habits.look && looks ? change!.side : this.habits.look && toBox < 15 ? side : 0,
-      mirror: this.habits.mirror && ((!!change && change.time < 0.6) || this.exam.isPullingOver || (!!side && toBox < 40)),
+      look,
+      mirror: !look && this.habits.mirror && ((!!change && change.time < 0.6) || this.exam.isPullingOver || (!!side && toBox < 40)),
       lights: this.habits.equipment && needsLights(this.conditions),
       wipers: this.habits.equipment && needsWipers(this.conditions),
     };

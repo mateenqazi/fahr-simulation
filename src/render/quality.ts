@@ -8,8 +8,6 @@ export interface Level {
   shadowSize: number;
   /** Shadows are drawn again in every n-th picture. */
   shadowEvery: number;
-  /** A mirror is drawn in every n-th picture. */
-  mirrorEvery: number;
   mirrorSize: number;
   /** Glow around lamps */
   glow: boolean;
@@ -20,7 +18,6 @@ const level = (quality: Quality, pixels: number): Level => ({
   pixels,
   shadowSize: { low: 1024, medium: 2048, high: 4096 }[quality],
   shadowEvery: quality === 'low' ? 2 : 1,
-  mirrorEvery: { low: 2, medium: 1, high: 1 }[quality],
   mirrorSize: { low: 256, medium: 384, high: 512 }[quality],
   glow: quality !== 'low',
 });
@@ -30,6 +27,18 @@ const LADDER = [
   level('low', 0.7), level('low', 1), level('medium', 1), level('medium', 1.4), level('high', 1.5), level('high', 2),
 ];
 const FIXED: Record<Quality, Level> = { low: LADDER[1], medium: LADDER[3], high: LADDER[5] };
+
+/** Use wall time so skipped frames cannot coincide with every scheduled mirror update. */
+export class MirrorSchedule {
+  private last = -Infinity;
+
+  due(now: number, quality: Quality, late: boolean, force = false) {
+    const interval = late ? 1 / 15 : quality === 'low' ? 1 / 30 : 0;
+    if (!force && now - this.last + 0.0001 < interval) return false;
+    this.last = now;
+    return true;
+  }
+}
 
 const SLOW = 1 / 45;
 const SMOOTH = 1 / 55;

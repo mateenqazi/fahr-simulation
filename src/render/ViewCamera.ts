@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CarState } from '../core/car';
+import { lookingInMirror } from '../core/exam/types';
 import type { Point } from '../core/town';
 import { EYE } from './car';
 import { REAR_CENTRE } from './car/mirrors';
@@ -78,7 +79,7 @@ export class ViewCamera {
 
   follow(dt: number, car: CarState, { look, mirror }: Eyes, grade = 0) {
     this.grade += (Math.atan(grade) * 0.6 - this.grade) * Math.min(1, dt * 2);
-    this.glance += (Number(mirror && !look && this.inside) - this.glance) * Math.min(1, dt * 11);
+    this.glance += (Number(lookingInMirror(look, mirror) && this.inside) - this.glance) * Math.min(1, dt * 11);
     this.yaw += (-look * SHOULDER_ANGLE - this.yaw) * Math.min(1, dt * 9);
     const right = this.inside ? Math.max(0, -this.yaw / SHOULDER_ANGLE) : 0;
     this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right);
