@@ -25,7 +25,7 @@ import type { Plan } from './route';
 import { DEFAULT_MINUTES, Stages, type StageId } from './stages';
 import { createTask, siteOn, TASK_IDS, TASKS, type Site, type Task, type TaskId } from './tasks';
 import { BayParking } from './tasks/parking';
-import type { Driver, Mode, Text } from './types';
+import { lookingInMirror, type Driver, type Mode, type Text } from './types';
 
 /** So much weight of minor faults is allowed; a usual one counts 1. */
 export const MAX_MINOR = 5;
@@ -242,6 +242,7 @@ export class Exam {
 
   update(dt: number, car: CarState, driver: Driver, others: Surroundings = {}) {
     if (this.finished) return;
+    if (driver.mirror && !lookingInMirror(driver.look, driver.mirror)) driver = { ...driver, mirror: false };
     const { cars = [], pedestrians } = others;
     this.others = others;
     this.time += dt;

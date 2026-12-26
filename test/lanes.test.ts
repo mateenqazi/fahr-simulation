@@ -152,3 +152,7 @@ describe('two lanes with traffic', () => {
     for (const advice of ['changeLeft', 'changeRight', 'signalLeft', 'signalRight', 'lookLeft', 'mirror'] as const) expect(given).toContain(advice);
   });
 });
+
+it('credits only the shoulder when both gaze controls are held throughout a lane change', () => {
+  expect(change(0, 1, () => ({ signal: -1, look: -1, mirror: true }))).toEqual(['laneMirror']);
+});

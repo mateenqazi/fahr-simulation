@@ -6,6 +6,7 @@ import { seeded } from '../core/random';
 import { prepareSession, type Session } from '../core/session';
 import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
 import { Exam, startIn, type Driver, type ExamOptions, type Mode, type Side } from '../core/exam';
+import { lookingInMirror } from '../core/exam/types';
 import { Pedestrians } from '../core/pedestrians';
 import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
@@ -77,7 +78,7 @@ export class Drive {
 
   /** Everything that the driver does besides steering and pedals */
   driver({ look, mirror }: { look: Side; mirror: boolean }): Driver {
-    return { look, mirror, signal: this.indicator.side, lights: this.lights, wipers: this.wipers };
+    return { look, mirror: lookingInMirror(look, mirror), signal: this.indicator.side, lights: this.lights, wipers: this.wipers };
   }
 
   /** Moves on in small equal steps, so the drive is the same on slow and fast computers. */
