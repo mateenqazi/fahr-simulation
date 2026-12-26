@@ -23,16 +23,6 @@ export interface Look {
 }
 
 const DAYTIMES: Record<Daytime, Look> = {
-  morning: {
-    zenith: '#4a7fb8', middle: '#a9c3d6', horizon: '#f0dcc0',
-    sun: { color: '#ffdca8', strength: 3.3, from: [95, 36, 30] },
-    ambient: 0.85, fill: 0.95, clouds: 0.38, cloudColor: '#fff1e0', fog: 0.0028, exposure: 0.84, wet: 0, lamps: 0,
-  },
-  noon: {
-    zenith: '#2a6cba', middle: '#78afe0', horizon: '#d6e6ee',
-    sun: { color: '#fff7ea', strength: 3.8, from: [15, 100, 45] },
-    ambient: 1, fill: 1.2, clouds: 0.34, cloudColor: '#ffffff', fog: 0.002, exposure: 0.8, wet: 0, lamps: 0,
-  },
   day: {
     zenith: '#2f6fb8', middle: '#7fb2de', horizon: '#d3e2ea',
     sun: { color: '#fff1da', strength: 3.6, from: [45, 80, 60] },
@@ -51,8 +41,6 @@ const DAYTIMES: Record<Daytime, Look> = {
 };
 
 const GREY: Record<Daytime, [string, string, string]> = {
-  morning: ['#87919b', '#a5adb3', '#bdc2c4'],
-  noon: ['#8c98a3', '#a7b1b9', '#bcc4c9'],
   day: ['#8c98a3', '#a7b1b9', '#bcc4c9'],
   evening: ['#4d5361', '#77767f', '#98908e'],
   night: ['#05070b', '#0b0f16', '#161c26'],

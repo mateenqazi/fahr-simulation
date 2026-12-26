@@ -56,15 +56,13 @@ export class Sky {
 
   /**
    * Keeps the shadows in front of the camera and lets them be drawn again. From above, in the menu, they lie around
-   * `overview` and reach `wide` metres; while driving, the smaller area is sharper.
+   * `overview` and reach farther; while driving, the smaller area is sharper.
    */
-  follow(camera: THREE.Camera, overview: Point | null = null, wide = OVERVIEW_AREA) {
+  follow(camera: THREE.Camera, overview: Point | null = null) {
     const { shadow, position, target } = this.sun;
-    const area = overview ? wide : SHADOW_AREA;
-    // The farther away the sun stands, the less exact the shadows are: cars would seem to float.
-    const away = overview ? area * 1.95 : 130;
+    const area = overview ? OVERVIEW_AREA : SHADOW_AREA;
     if (shadow.camera.right !== area) {
-      Object.assign(shadow.camera, { left: -area, right: area, top: area, bottom: -area, far: overview ? away * 2 : 260 });
+      Object.assign(shadow.camera, { left: -area, right: area, top: area, bottom: -area, far: overview ? 800 : 260 });
       shadow.camera.updateProjectionMatrix();
     }
     const fog = this.scene.fog as THREE.FogExp2;
@@ -82,7 +80,7 @@ export class Sky {
       const along = middle.dot(axis);
       middle.addScaledVector(axis, Math.round(along / pixel) * pixel - along);
     }
-    position.copy(middle).addScaledVector(from, away);
+    position.copy(middle).addScaledVector(from, overview ? 400 : 130);
     target.position.copy(middle);
     shadow.needsUpdate = true;
   }

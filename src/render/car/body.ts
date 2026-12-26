@@ -44,8 +44,6 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   const amber = [0, 1].map(() => lampMaterial('#7a4a30', '#ff8a12'));
   const steering: THREE.Object3D[] = [];
   const rolling: THREE.Object3D[] = [];
-  /** Everything above the wheels, for each shape */
-  const shells: THREE.Object3D[] = [];
 
   levels.forEach((level, n) => {
     const last = n === levels.length - 1;
@@ -54,15 +52,12 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
       front: head.material, rear: tail.material, left: amber[0].material, right: amber[1].material,
     };
     const car = new THREE.Group();
-    const shell = new THREE.Group();
-    shells.push(shell);
-    car.add(shell);
     for (const [part, geometry] of Object.entries(level.parts) as [CarPart, THREE.BufferGeometry][]) {
       const mesh = new THREE.Mesh(geometry, materials[part]);
       mesh.castShadow = part === 'paint' || part === 'glass';
       mesh.receiveShadow = part !== 'glass';
       fitPart?.(part, mesh);
-      shell.add(mesh);
+      car.add(mesh);
     }
     for (const { geometry, position, steers } of level.wheels) {
       const pivot = new THREE.Group();
@@ -83,13 +78,6 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
 
   return {
     group,
-    /** Swings on the springs, in radians and metres; the wheels stay on the road. */
-    lean(pitch: number, roll: number, bounce: number) {
-      for (const shell of shells) {
-        shell.rotation.set(pitch, 0, roll);
-        shell.position.y = bounce;
-      }
-    },
     /** `rolled` is the way of the car in metres. */
     update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights) {
       steering.forEach((w) => (w.rotation.y = -steer));

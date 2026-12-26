@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Block, CityFiles } from '../src/core/town';
 import { sidesOf } from '../src/render/town/blocks/plan';
 import { drawRoof, roofPlan } from '../src/render/town/blocks/roofs';
-import { HIGHEST } from '../src/render/menu/shots';
+import { ViewCamera } from '../src/render/ViewCamera';
 import { ABOVE_ALL_CAMERAS, towerGeometry } from '../src/render/town/blocks/skyline';
 import { Surfaces } from '../src/render/town/blocks/surfaces';
 import { frankfurt } from './helpers/city';
@@ -62,7 +62,9 @@ describe('Frankfurt roof geometry', () => {
 
 describe('Frankfurt architecture data', () => {
   it('leaves out only the roofs of towers that no camera can see', () => {
-    expect(HIGHEST).toBeLessThan(ABOVE_ALL_CAMERAS - 5);
+    const view = new ViewCamera();
+    view.circleTown(3, { x: 0, z: 0 }, 900, true);
+    expect(view.camera.position.y).toBeLessThan(ABOVE_ALL_CAMERAS - 5);
     const outline = [{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 20, z: 20 }, { x: 0, z: 20 }];
     const roofs = (height: number) => {
       const { normal } = towerGeometry([{ crown: 'office', style: 2, height, outline }]).trim.build().attributes;

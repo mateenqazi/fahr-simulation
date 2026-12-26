@@ -1,7 +1,6 @@
 import { engineSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
-import { densityAt } from '../core/hazards';
 import { recordOf } from '../core/progress';
 import { mapOf } from '../core/routing';
 import { assistanceFor, modeOf, newSeed, type Assistance, type Session } from '../core/session';
@@ -16,7 +15,6 @@ import { Hud } from './Hud';
 import { PreparationPanel } from './PreparationPanel';
 import { Report } from './report';
 import { connectSettings, type Settings } from './settings';
-import { SettingsPanel } from './SettingsPanel';
 import { Training } from './training';
 import { saveReport, sessionFor } from './training/ProgressPanel';
 import { store } from './training/store';
@@ -54,7 +52,6 @@ export class Game {
   private built: { x: number; z: number };
   private isLoading = false;
   private readonly fullScreen: FullScreen;
-  private readonly settingsPanel = new SettingsPanel();
 
   constructor(private readonly view: View, private readonly town: Town) {
     this.drive = new Drive('free', undefined, town);
@@ -62,19 +59,16 @@ export class Game {
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
     $('rule').textContent = `The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least ${OFFICIAL_MINUTES} minutes. One serious fault, or minor faults that weigh more than ${MAX_MINOR} together, end the test. No test has a map in the car: listen to the examiner. In the real test, there are also no hints, and you see your faults only at the end.`;
     this.connectButtons();
-    this.fullScreen = new FullScreen([$('fullScreen'), $('pauseFullScreen'), $('settingsFullScreen')], () => {
+    this.fullScreen = new FullScreen([$('fullScreen'), $('pauseFullScreen')], () => {
       if (this.screen === 'drive' || this.screen === 'entry') this.togglePause();
     });
     let start: string | undefined;
     this.settings = connectSettings(town, (s) => {
       start ??= s.place + s.street;
       if (s.place + s.street !== start) return location.reload();
+      view.setConditions(s);
       view.setQuality(s.quality);
       view.setMirrorView(s.mirrorView);
-      if (this.screen !== 'pause') return view.setConditions(s);
-      // A drive that waits keeps its own time and weather; only help and language change.
-      this.assistance = assistanceFor(this.drive.session!.kind, s.hints === 'on');
-      this.hud.setEnglish(s.english === 'on');
     });
     addEventListener('keydown', (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey) return;
@@ -99,17 +93,15 @@ export class Game {
   }
 
   private connectButtons() {
-    $('start').onclick = () => this.start({ kind: this.settings.drive });
-    $('openSettings').onclick = () => this.settingsPanel.open($('openSettings'), false);
-    $('pauseSettings').onclick = () => this.settingsPanel.open($('pauseSettings'), true);
+    $('startExam').onclick = () => this.start({ kind: 'exam' });
+    $('startPractice').onclick = () => this.start({ kind: 'practice' });
+    $('startFree').onclick = () => this.start({ kind: 'free' });
     $('openTraining').onclick = () => this.openTraining();
     $('skipEntry').onclick = () => this.beginDriving();
     $('resume').onclick = () => this.show(this.pausedFrom);
     $('end').onclick = () => {
-      if (this.pausedFrom === 'entry') {
-        this.view.setConditions(this.settings);
-        this.show('menu');
-      } else this.finish();
+      if (this.pausedFrom === 'entry') this.show('menu');
+      else this.finish();
     };
     $('again').onclick = () => {
       const { seed: _, ...session } = this.drive.session!;
@@ -130,8 +122,6 @@ export class Game {
   private leave() {
     this.drive = new Drive('free', undefined, this.town);
     this.built = this.town.start;
-    // A repeated drive can have had another weather than the menu says.
-    this.view.setConditions(this.settings);
   }
 
   private openTraining(tab?: string) {
@@ -162,12 +152,11 @@ export class Game {
   private complete(wanted: Partial<Session> & Pick<Session, 'kind'>): Session {
     const { settings, town } = this;
     const { x, z, heading } = town.start;
-    const { daytime, weather, week } = settings;
-    const density = !settings.density || settings.density === 'auto' ? densityAt(daytime, week) : settings.density;
+    const { daytime, weather } = settings;
     const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
     return {
-      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week }, handling: settings.handling ?? 'easy',
-      hazards: { density, hazards: settings.hazards !== 'off' },
+      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather }, handling: settings.handling ?? 'easy',
+      hazards: { density: settings.density ?? 'normal', hazards: settings.hazards !== 'off' },
       ...(wanted.route || wanted.task ? {} : { start: { x, z, heading } }),
       ...(isTest ? { minutes: Number(settings.minutes ?? 20), withTask: settings.exercise !== 'off', preparation: settings.preparation === 'on' } : {}),
       ...wanted,
@@ -259,7 +248,6 @@ export class Game {
   }
 
   private togglePause() {
-    if (this.settingsPanel.isOpen) return this.settingsPanel.close();
     if (this.screen === 'prepare' || this.screen === 'training') return;
     if (this.screen === 'drive' || this.screen === 'entry') {
       this.pausedFrom = this.screen;

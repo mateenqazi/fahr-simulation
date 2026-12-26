@@ -10,23 +10,17 @@ vi.mock('../src/audio', () => ({
   startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), sirenSound: vi.fn(), warn: vi.fn(),
 }));
 vi.mock('../src/app/report', () => ({ Report: class { close() {} } }));
-vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} repeat() {} setEnglish() {} } }));
-const menu = vi.hoisted(() => ({ settings: {} as Record<string, string>, change: (_: Record<string, string>) => {} }));
+vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} repeat() {} } }));
 vi.mock('../src/app/settings', () => ({
-  connectSettings: (_town: unknown, onChange: (s: unknown) => void) => {
-    onChange(menu.settings);
-    menu.change = (changes) => onChange(Object.assign(menu.settings, changes));
-    return menu.settings;
-  },
+  connectSettings: () => ({ daytime: 'day', weather: 'clear', hints: 'on', english: 'on' }),
 }));
 
 // Use real input handling and drive state, replacing the browser, audio and graphics.
 async function setup(reducedMotion = false) {
-  menu.settings = { place: 'practice', street: '', drive: 'exam', daytime: 'day', weather: 'clear', hints: 'on', english: 'on' };
   const events = new EventTarget();
   const elements = new Map<string, { onclick?: () => void; style: { removeProperty(): void } }>();
-  const element = (id: string): { onclick?: () => void } => {
-    if (!elements.has(id)) elements.set(id, { style: { removeProperty() {} }, toggleAttribute() {}, hasAttribute: (name: string) => name !== 'hidden', getAttribute: () => 'group', focus() {}, querySelectorAll: () => [element('tab')] } as never);
+  const element = (id: string) => {
+    if (!elements.has(id)) elements.set(id, { style: { removeProperty() {} }, toggleAttribute() {} } as never);
     return elements.get(id)!;
   };
   vi.stubGlobal('document', {
@@ -37,21 +31,15 @@ async function setup(reducedMotion = false) {
   let frame!: (time: number) => void;
   let info!: DashInfo;
   const camera = { inside: false, reset() {} };
-  const [setConditions, setQuality] = [vi.fn(), vi.fn()];
   const game = new Game({
-    camera, prepare() {}, setConditions, setQuality, setMirrorView() {}, setPreparation() {}, goTo: async () => {}, onFrame(fn: typeof frame) { frame = fn; },
+    camera, prepare() {}, setConditions() {}, setPreparation() {}, goTo: async () => {}, onFrame(fn: typeof frame) { frame = fn; },
     drawDrive(...args: unknown[]) { info = args[4] as DashInfo; },
   } as unknown as View, PRACTICE_TOWN);
   await game.open();
   let time = performance.now() / 1000;
-  const click = (id: string) => element(id).onclick!();
   return {
-    game, camera, setConditions, setQuality, dash: () => info,
-    click,
-    start(kind: string) {
-      menu.settings.drive = kind;
-      click('start');
-    },
+    game, camera, dash: () => info,
+    click: (id: string) => element(id).onclick!(),
     key: (code: string) => events.dispatchEvent(Object.assign(new Event('keydown'), { code })),
     blur: () => events.dispatchEvent(new Event('blur')),
     run(seconds: number) {
@@ -76,8 +64,8 @@ describe('starting a drive', () => {
   });
 
   it('holds the exam, speech and controls until the driver is seated and the engine is running', async () => {
-    const { game, start, camera, key, run, dash } = await setup();
-    start('exam');
+    const { game, click, camera, key, run, dash } = await setup();
+    click('startExam');
     key('KeyH');
     key('KeyC');
     key('ArrowUp');
@@ -101,8 +89,8 @@ describe('starting a drive', () => {
   });
 
   it('resumes the same pose after a pause and skips directly into free drive', async () => {
-    const { game, click, start, key, run, dash, blur } = await setup();
-    start('free');
+    const { game, click, key, run, dash, blur } = await setup();
+    click('startFree');
     run(1.7);
     const before = dash().entry;
     blur();
@@ -124,13 +112,13 @@ describe('starting a drive', () => {
   });
 
   it('can cancel the intro without an exam result and restart with a fresh clock', async () => {
-    const { game, click, start, key, run, dash } = await setup();
-    start('exam');
+    const { game, click, key, run, dash } = await setup();
+    click('startExam');
     run(4.5);
     key('Escape');
     click('end');
     expect(game.screen).toBe('menu');
-    start('free');
+    click('startFree');
     run(0.1);
     expect(dash().entry!.time).toBeCloseTo(0.1);
     click('skipEntry');
@@ -138,22 +126,22 @@ describe('starting a drive', () => {
   });
 
   it('honours reduced motion', async () => {
-    const { game, start } = await setup(true);
-    start('exam');
+    const { game, click } = await setup(true);
+    click('startExam');
     expect(game.screen).toBe('drive');
   });
 });
 
 describe('help in the car', () => {
-  const inDrive = async (kind: string) => {
+  const inDrive = async (button: string) => {
     const all = await setup(true);
-    all.start(kind);
+    all.click(button);
     all.run(5);
     return all;
   };
 
   it('is missing in the real test: no way on the map, no direction, no view from outside', async () => {
-    const { game, camera, key, dash } = await inDrive('exam');
+    const { game, camera, key, dash } = await inDrive('startExam');
     expect(game.drive.mode).toBe('exam');
     game.drive.exam.plan!.announced = true;
     key('KeyC');
@@ -162,50 +150,24 @@ describe('help in the car', () => {
   });
 
   it('shows arrows and the view from outside in the practice test, but the map only without a test', async () => {
-    const { game, camera, key, dash, run } = await inDrive('practice');
+    const { game, camera, key, dash, run } = await inDrive('startPractice');
     expect(game.drive.mode).toBe('exam');
     game.drive.exam.plan!.announced = true;
     run(0.1);
     expect(dash()).toMatchObject({ help: false, route: [], next: null });
     key('KeyC');
     expect(camera.inside).toBe(false);
-    const free = await inDrive('free');
+    const free = await inDrive('startFree');
     expect(free.dash().help).toBe(true);
     expect(free.dash().route.length).toBeGreaterThan(1);
   });
 
   it('stays the same when one drives again', async () => {
-    for (const [kind, help] of [['exam', false], ['free', true]] as const) {
-      const { click, dash, run } = await inDrive(kind);
+    for (const [button, help] of [['startExam', false], ['startFree', true]] as const) {
+      const { click, dash, run } = await inDrive(button);
       click('again');
       run(0.5);
       expect(dash().help).toBe(help);
     }
-  });
-});
-
-describe('settings in a pause', () => {
-  it('change the help and the picture, but never the time and weather of the drive', async () => {
-    const { key, start, setConditions, setQuality, run, dash } = await setup(true);
-    start('free');
-    run(1);
-    key('Escape');
-    setConditions.mockClear();
-    menu.change({ quality: 'low', hints: 'off' });
-    expect(setQuality).toHaveBeenLastCalledWith('low');
-    expect(setConditions).not.toHaveBeenCalled();
-    run(0.1);
-    expect(dash().help).toBe(true);
-  });
-
-  it('close with Esc before the drive goes on', async () => {
-    const { game, click, key, start } = await setup(true);
-    start('exam');
-    key('Escape');
-    click('pauseSettings');
-    key('Escape');
-    expect(game.screen).toBe('pause');
-    key('Escape');
-    expect(game.screen).toBe('drive');
   });
 });

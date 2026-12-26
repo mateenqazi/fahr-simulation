@@ -1,5 +1,5 @@
 import type { HandlingChoice } from '../core/car';
-import type { Conditions, Week } from '../core/conditions';
+import type { Conditions } from '../core/conditions';
 import type { Density } from '../core/hazards';
 import { findStreet, streetNames, type Town } from '../core/town';
 import { districtName, FIRST_PLACE } from '../core/town/districtNames';
@@ -7,11 +7,8 @@ import type { MirrorChoice } from '../render/car';
 import type { QualityChoice } from '../render/quality';
 import { $ } from './dom';
 import { PRACTICE } from './towns';
-import { trafficLine } from './trafficLine';
 
 export interface Settings extends Conditions {
-  /** What the button on the main page starts */
-  drive: 'exam' | 'practice' | 'free';
   /** Where one drives: a district of Frankfurt, or `practice`. Another place needs a new start of the page. */
   place: string;
   /** A street of Frankfurt in which the drive begins; empty for the usual place in the district */
@@ -25,9 +22,7 @@ export interface Settings extends Conditions {
   mirrorView: MirrorChoice;
   /** Minutes of a test */
   minutes: '10' | '20' | '30' | '45';
-  /** `auto` fits the traffic to the time and the day. */
-  density: Density | 'auto';
-  week: Week;
+  density: Density;
   /** Cyclists, buses, roadworks, people on the road, sirens */
   hazards: 'on' | 'off';
   handling: HandlingChoice;
@@ -39,16 +34,14 @@ export interface Settings extends Conditions {
 
 /** The first one is the choice at the beginning. */
 const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Settings[K][] } = {
-  drive: ['exam', 'practice', 'free'],
-  daytime: ['day', 'morning', 'noon', 'evening', 'night'],
-  week: ['workday', 'free'],
+  daytime: ['day', 'evening', 'night'],
   weather: ['clear', 'rain', 'fog'],
   quality: ['auto', 'low', 'medium', 'high'],
   hints: ['on', 'off'],
   english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
   minutes: ['20', '10', '30', '45'],
-  density: ['auto', 'quiet', 'light', 'normal', 'dense', 'rush'],
+  density: ['normal', 'light', 'dense'],
   hazards: ['on', 'off'],
   handling: ['easy', 'realistic'],
   preparation: ['on', 'off'],
@@ -67,7 +60,7 @@ export function loadSettings(): Settings {
   // Unknown districts are replaced when the list of the districts is there.
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
-  return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'),
+  return { place, street, daytime: known('daytime'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'),
     minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), preparation: known('preparation'), exercise: known('exercise'),
   };
 }
@@ -107,23 +100,14 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
     } catch {
       // Not remembered, but it works for this visit.
     }
-    show();
-  };
-  const show = () => {
-    $('trafficLine').textContent = trafficLine(settings);
     onChange(settings);
   };
-  /** A list, a switch for on and off, or a group of radio buttons */
   const connect = <K extends keyof Settings>(key: K) => {
-    const field = $<HTMLSelectElement | HTMLInputElement | HTMLFieldSetElement>(key);
-    if (key === 'place' && !Array.from((field as HTMLSelectElement).options).some((o) => o.value === settings.place)) settings.place = FIRST_PLACE;
-    const isSwitch = field.type === 'checkbox';
-    if (isSwitch) (field as HTMLInputElement).checked = settings[key] === 'on';
-    else if (field.type === 'fieldset') for (const radio of field.querySelectorAll('input')) radio.checked = radio.value === settings[key];
-    else (field as HTMLSelectElement).value = settings[key]!;
-    field.onchange = ({ target }) => {
-      const { value, checked } = target as HTMLInputElement;
-      settings[key] = (isSwitch ? (checked ? 'on' : 'off') : value) as Settings[K];
+    const select = $<HTMLSelectElement>(key);
+    if (key === 'place' && !Array.from(select.options).some((o) => o.value === settings.place)) settings.place = FIRST_PLACE;
+    select.value = settings[key];
+    select.onchange = () => {
+      settings[key] = select.value as Settings[K];
       // The street belongs to the place before.
       if (key === 'place') settings.street = '';
       save();
@@ -131,9 +115,7 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   };
   connect('place');
   connectStreet(town, settings, save);
-  connect('drive');
   connect('daytime');
-  connect('week');
   connect('weather');
   connect('quality');
   connect('hints');
@@ -145,6 +127,6 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('handling');
   connect('preparation');
   connect('exercise');
-  show();
+  onChange(settings);
   return settings;
 }

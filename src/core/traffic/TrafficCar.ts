@@ -2,7 +2,6 @@ import { sizeOfModel, type ModelSize, type Vehicle, type VehicleModel } from '..
 import { detourAt, RAMP, type Obstruction } from '../hazards/obstructions';
 import { tramExit } from '../hazards/tram';
 import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
-import { CROWDS, pick, type Crowd } from './crowd';
 import type { Permission } from './enter';
 import { obstacleAhead, type Obstacle } from './gap';
 import { laneIsFree, neighboursIn } from './laneGap';
@@ -20,8 +19,6 @@ const SIDEWAYS = 2.2;
 /** Metres between the bumper and the junction or zebra when waiting. */
 const LINE = 1.2;
 const STANDING_GAP = 2;
-/** In busy times, fewer people turn left: at each green, only one or two get through. */
-const LEFT = 0.4;
 const FOLLOW_SECONDS = 1.3;
 /** How fast a driver turns the front wheels, in radians per second */
 const STEER_SPEED = 0.7;
@@ -84,8 +81,6 @@ export class TrafficCar implements Vehicle {
   speed = 0;
   braking = false;
   waited = 0;
-  /** Seconds at the line, also those in which nobody could have gone */
-  stood = 0;
   /** Angle of the front wheels in radians, to the right */
   steer = 0;
   readonly size: ModelSize;
@@ -130,10 +125,6 @@ export class TrafficCar implements Vehicle {
   obstructionsOf: (link: Link) => readonly Obstruction[] = () => [];
   /** Roads that an emergency vehicle prefers */
   goal: ReadonlySet<Link> | null = null;
-  /** How much the driver would like to drive into a road; without it, all are the same. The traffic sets it in busy times. */
-  attraction: ((link: Link) => number) | null = null;
-  /** How people drive at this time of the day; the traffic sets it. */
-  crowd: Pick<Crowd, 'gap' | 'haste' | 'gathers'> = CROWDS.normal;
   private waitedAtNarrow = 0;
   /** The cyclist beside whom this car drives */
   private passing: Vehicle | null = null;
@@ -184,10 +175,6 @@ export class TrafficCar implements Vehicle {
   /** Does it stand at a stop with its hazard lights on? */
   get hasHazardLights() {
     return this.stopFor > 0 && this.speed < 0.1;
-  }
-
-  get isOnRails() {
-    return this.model === 'tram';
   }
 
   get hasSiren() {
@@ -292,7 +279,6 @@ export class TrafficCar implements Vehicle {
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);
     this.waited = this.isWaitingAtLine ? this.waited + dt : 0;
-    this.stood = this.isWaitingAtLine ? this.stood + dt : 0;
 
     this.s += this.speed * dt;
     this.changePath();
@@ -522,7 +508,7 @@ export class TrafficCar implements Vehicle {
   private freeSpeed() {
     // On a wet road, people drive a little slower.
     const { fastest = Infinity, haste = 1 } = this.manner;
-    return Math.min(fastest, (this.network.limitAt(this) / 3.6) * this.care * haste * this.crowd.haste * (0.75 + 0.25 * this.grip));
+    return Math.min(fastest, (this.network.limitAt(this) / 3.6) * this.care * haste * (0.75 + 0.25 * this.grip));
   }
 
   private roadSpeed() {
@@ -571,15 +557,14 @@ export class TrafficCar implements Vehicle {
     const decide = toLine < (this.speed * this.speed) / (2 * COMFORT) + 1.5;
     // A car that was held up decides again, and one that can still stop does so when the light changes.
     const canStop = distance > (this.speed * this.speed) / (2 * FOR_YELLOW) + 0.2;
-    // In busy times, whoever is held up before the line does not keep the junction closed for the others.
-    const isHeldUp = this.crowd.gathers && this.speed < 0.1 && distance > 0.3 && !!this.front && this.front.gap < STANDING_GAP + 1;
-    if (this.going && (!decide || (notGreen && canStop) || isHeldUp)) {
+    if (this.going && (!decide || (notGreen && canStop))) {
       this.going = false;
       this.holdAt = null;
     }
     if (this.going) return Infinity;
     if (decide && !mustStop) {
-      const permission = ask();
+      // In a bend nobody crosses, but two lanes may end in one.
+      const permission = rule === 'bend' && this.link.lanes.length <= this.exit.lanes.length ? 'go' : ask();
       if (permission === 'closed') this.waited = 0;
       if (permission === 'go' || permission === 'hold') {
         this.going = true;
@@ -596,7 +581,7 @@ export class TrafficCar implements Vehicle {
     if (!obstacle) return Infinity;
     // Whoever wants to drive around a standing car keeps more room.
     const free = obstacle.gap - (this.isBlocked ? CHANGE.around : STANDING_GAP);
-    return Math.min(before(free, obstacle.speed), (Math.max(0, free) / this.crowd.gap) * this.grip);
+    return Math.min(before(free, obstacle.speed), (Math.max(0, free) / FOLLOW_SECONDS) * this.grip);
   }
 
   /** The speed at which a gap opens for a person in the other lane who signals and is a little ahead */
@@ -666,7 +651,7 @@ export class TrafficCar implements Vehicle {
     const { link } = this;
     const open = exitsByLane(link)[this.lane];
     const preferred = this.model === 'tram' ? tramExit(link) : this.goal && open.find((e) => this.goal!.has(e));
-    this.exit = wanted ?? (preferred && open.includes(preferred) ? preferred : null) ?? (this.attraction ? pick(open, (e) => this.attraction!(e) * (link.arrival.control !== 'bend' && turnInto(link, e) === 'left' ? LEFT : 1), this.random) : open[Math.floor(this.random() * open.length)]);
+    this.exit = wanted ?? (preferred && open.includes(preferred) ? preferred : null) ?? open[Math.floor(this.random() * open.length)];
     this.turn = turnInto(link, this.exit);
     this.into = laneInto(link, this.lane, this.exit);
     this.next = lanePath(this.exit, this.into);

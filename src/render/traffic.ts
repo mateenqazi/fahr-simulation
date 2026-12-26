@@ -29,15 +29,15 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
     scene.add(...all);
     return () => scene.remove(...all);
   };
-  /** Shows the cars where they were `behind` seconds ago, at the same moment as the car of the player. Somebody else draws the `star`. */
-  const show = (cars: readonly TrafficCar[], time: number, dt: number, behind = 0, star: TrafficCar | null = null) => {
+  /** Shows the cars where they were `behind` seconds ago, at the same moment as the car of the player. */
+  const show = (cars: readonly TrafficCar[], time: number, dt: number, behind = 0) => {
     for (const { body } of bodies.values()) body.group.visible = false;
     cars.forEach((car, n) => {
       // The n-th car of each drive is the same model, see FLEET.
       const shown = bodyFor(car, n);
       const { group, update } = shown.body;
       const { x, z, heading } = car.ahead(-car.speed * behind);
-      group.visible = car !== star;
+      group.visible = true;
       group.position.set(x, 0, z);
       group.rotation.y = -heading;
       shown.rolled += car.speed * dt;
