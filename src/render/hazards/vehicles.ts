@@ -118,7 +118,7 @@ function tram(): Shown {
   const half = l / 2 - 0.35;
   for (const end of [-1, 1]) {
     const part = new THREE.Group();
-    coach(part, w, half, 3.35, 0.32, '#1d7f86', '#e8e8e4', '16  Messe');
+    coach(part, w, half, 3.35, 0.32, '#1d7f86', '#e8e8e4', 'Straßenbahn');
     part.position.z = end * (half / 2 + 0.3);
     if (end > 0) part.rotation.y = Math.PI;
     group.add(part);
@@ -126,7 +126,7 @@ function tram(): Shown {
   group.add(merged([
     box(w - 0.3, 2.7, 0.7, 0, 1.75, 0, '#22262a'),
     ...[-1, 1].flatMap((s) => [box(w - 0.5, 0.3, 2.1, 0, 0.2, s * 5.6, '#2a2d30')]),
-    // Pantograph; the wire is not shown
+    // Pantograph meets the overhead contact wire
     bar([0, 3.6, 1.6], [0, 4.3, 0.7], 0.03, '#3a3f43'), bar([0, 4.3, 0.7], [0, 5, 1.5], 0.03, '#3a3f43'), box(1.5, 0.05, 0.24, 0, 5.02, 1.5, '#3a3f43'),
   ], coloured()));
   const light = lamps(group, w, l, 0.75);

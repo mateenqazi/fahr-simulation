@@ -22,10 +22,11 @@ export class InstrumentCluster {
     const v = Math.abs(d.speed), speed = Math.round(v * 3.6);
     const gear = Math.min(5, 1 + GEARS.slice(1, 5).filter((threshold) => v >= threshold).length);
     const fraction = (v - GEARS[gear - 1]) / (GEARS[gear] - GEARS[gear - 1]);
-    this.rpm += (850 + fraction * 2600 + d.throttle * 650 - this.rpm) * Math.min(dt * 8, 1);
+    if (d.motion) this.rpm = d.motion.rpm;
+    else this.rpm += (850 + fraction * 2600 + d.throttle * 650 - this.rpm) * Math.min(dt * 8, 1);
     const power = d.entry?.power ?? 1;
-    const bars = Math.round(d.entry ? 5 * power + 27 * d.entry.sweep : this.rpm / 175);
-    const mode = d.reverse ? 'R' : d.handbrake && v < 0.2 ? 'P' : v < 0.2 ? 'D' : 'D' + gear;
+    const bars = Math.round(d.entry ? 5 * power + 27 * d.entry.sweep : this.rpm / 200);
+    const mode = d.reverse ? 'R' : d.handbrake && v < 0.2 ? 'P' : v < 0.2 ? 'D' : 'D' + (d.motion?.gear ?? gear);
     const over = d.help && isSpeeding(v, d.limit);
     const lamps = LAMPS.map((key) => d.entry?.check || d[key]);
     this.screen.brightness = (1.08 - LIVE.lamps.value * 0.24) * power;

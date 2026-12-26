@@ -7,6 +7,9 @@ export type LaneNumber = number;
 /** A point in a lane, `along` metres after the start of the link */
 export const lanePoint = (link: Link, along: number, lane: LaneNumber = 0): Pose => link.path.beside(along, link.lanes[lane] ?? link.lanes[0]);
 
+/** The line between the two lanes of a direction, in metres from the centre line */
+export const laneLine = ({ lanes }: Link) => (lanes[0] + lanes[1]) / 2;
+
 /** The roads on which a car may go on, without turning back */
 export const exitsOf = (link: Link) => link.to.arms.map((arm) => arm.out).filter((out) => out.road !== link.road && !out.closed && !link.forbidden?.has(out));
 

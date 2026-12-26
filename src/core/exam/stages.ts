@@ -13,10 +13,8 @@ export const STAGES = {
 } satisfies Record<string, Text>;
 export type StageId = keyof typeof STAGES;
 
-/** Parts of the time at which a stage begins. The task and the fast roads can fall away. */
+/** A fast road is optional. An enabled exercise stays due until completed. */
 const BEGIN = { outside: 0.45, task: 0.75 };
-/** After this part of the time, a stage that found no place is left out. */
-const GIVE_UP = { outside: 0.75, task: 1.15 };
 
 /** One stage as it really happened */
 export interface StageLog {
@@ -41,11 +39,9 @@ export class Stages {
   /** The stage that should begin now, if there is another one */
   due(time: number): StageId {
     const share = time / this.seconds;
-    for (const id of ['outside', 'task'] as const) {
-      if (this.closed.has(id) || share < BEGIN[id]) continue;
-      if (share < GIVE_UP[id]) return id;
-      this.closed.add(id);
-    }
+    if (share >= BEGIN.task) this.close('outside');
+    if (!this.closed.has('outside') && share >= BEGIN.outside) return 'outside';
+    if (!this.closed.has('task') && share >= BEGIN.task) return 'task';
     return share >= 1 ? 'finish' : 'city';
   }
 

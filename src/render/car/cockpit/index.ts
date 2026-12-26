@@ -11,7 +11,8 @@ import { buildSteeringWheel } from './SteeringWheel';
 export type { DashInfo };
 
 /** Steering wheel turns for one turn of the front wheels */
-const WHEEL_RATIO = 7;
+// About 2.5 steering-wheel turns from lock to lock.
+const WHEEL_RATIO = 13;
 /** The middle of the steering wheel */
 const HUB = new THREE.Vector3(-0.37, 0.891, -0.312);
 
@@ -56,7 +57,7 @@ export function buildCockpit() {
       wiperStalk.rotation.z = info.wipers ? -0.14 : 0;
       ignition.update(info.entry);
       dashboard.showHandbrake(info.handbrake && (!info.entry || info.entry.power > 0));
-      windscreen.update(info.weather === 'rain', info.wipers);
+      windscreen.update(info.weather === 'rain', info.wipers, info.glass);
       // The displays update independently of the wheel and stalks.
       cluster.update(dt, info);
       navigation.update(dt, info);

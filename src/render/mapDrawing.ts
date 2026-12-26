@@ -19,6 +19,13 @@ export function drawPill(c: Context, x: number, y: number, w: number, h: number,
   c.fill();
 }
 
+function disc(c: Context, x: number, z: number, radius: number, color: string) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, z, radius, 0, 2 * Math.PI);
+  c.fill();
+}
+
 /** Fills an area and leaves its islands free. */
 export function fillLand(c: Context, { rings }: Land, color: string) {
   c.fillStyle = color;
@@ -50,8 +57,16 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
     c.fill();
   }
   const roads = [...town.network.roadsNear(at, reach)];
+  const rings = [...town.network.nodesNear(at, reach)].filter((n) => n.round);
+  const drawRings = (wider: number, color: string) => {
+    for (const { x, z, round } of rings) disc(c, x, z, round!.outer + wider, color);
+  };
   for (const { path, half } of roads) drawLine(c, path.points, Math.max(thin * 1.5, 2 * half + 3.5), colors.edge);
+  drawRings(1.75, colors.edge);
   for (const { path, half } of roads) drawLine(c, path.points, Math.max(thin, 2 * half + 1), colors.road);
+  drawRings(0.5, colors.road);
+  // On a map of the whole city, the islands are too small.
+  for (const { x, z, round } of rings) if (thin < round!.outer) for (const [inside, color] of [[0, colors.edge], [0.8, colors.park]] as const) disc(c, x, z, round!.inner - inside, color);
   // Zebra crossings: short light bars across the road
   c.lineCap = 'butt';
   for (const { x, z, across } of town.crossingsNear(at, reach))

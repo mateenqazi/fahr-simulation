@@ -29,11 +29,16 @@ export interface SavedRoute {
 export type MapName = 'practice' | 'frankfurt';
 export const mapOf = (town: Town): MapName => (town.squares ? 'frankfurt' : 'practice');
 
+export interface RouteTarget {
+  link: Link;
+  /** Metres into the road, in the chosen direction. */
+  along: number;
+}
+
 export interface ResolvedRoute {
   start: StartSpot;
   links: Link[];
-  /** The roads of the places in `via` */
-  targets: Link[];
+  targets: RouteTarget[];
   /** Why the route cannot be driven; empty when everything is fine */
   problems: string[];
 }
@@ -42,10 +47,16 @@ export interface ResolvedRoute {
 const TOLERANCE = 30;
 /** A practice route is at least this long, in metres. */
 const SHORTEST = 300;
+export const MAX_POINTS = 60;
+export const POINT_LIMIT_MESSAGE = `A route can have at most ${MAX_POINTS} points after the start.`;
+export function tooManyPoints(data: unknown) {
+  return !!data && typeof data === 'object' && 'via' in data && Array.isArray(data.via) && data.via.length > MAX_POINTS;
+}
 
 /** Finds the roads of a saved route on the present map, and the way between them. */
 export function resolveRoute(town: Town, route: Pick<SavedRoute, 'start' | 'via' | 'map'>): ResolvedRoute {
   const problems: string[] = [];
+  if (tooManyPoints(route)) problems.push(POINT_LIMIT_MESSAGE);
   if (route.map !== mapOf(town)) problems.push('This route belongs to another map.');
   const place = (p: Pose, name: string) => {
     if (town.network.locate(p).far > TOLERANCE) problems.push(`${name} is not on a road of this map.`);
@@ -55,12 +66,16 @@ export function resolveRoute(town: Town, route: Pick<SavedRoute, 'start' | 'via'
   };
   const start = place(route.start, 'The start') ?? town.start;
   const links = [start.link];
-  const targets: Link[] = [];
+  const targets: RouteTarget[] = [];
+  let previous = start.link.path.project(start).along;
   route.via.forEach((p, n) => {
     const spot = place(p, `Point ${n + 1}`);
     if (!spot) return;
-    targets.push(spot.link);
     const from = links[links.length - 1];
+    const along = spot.link.path.project(spot).along;
+    if (spot.link === from && along < previous - 0.1) problems.push(`Point ${n + 1} is behind the previous position. Add a way around the block first.`);
+    targets.push({ link: spot.link, along });
+    previous = along;
     if (spot.link === from) return;
     const way = findRoute(from, (l) => l === spot.link);
     if (way) links.push(...way.slice(1));
@@ -80,11 +95,13 @@ export interface RouteCheck extends ResolvedRoute {
 /** Everything that an instructor needs to know before approving a route */
 export function checkRoute(town: Town, route: SavedRoute): RouteCheck {
   const resolved = resolveRoute(town, route);
-  const metres = metresOf(resolved.links);
+  const last = resolved.targets.at(-1);
+  const before = resolved.start.link.path.project(resolved.start).along;
+  const metres = last ? Math.max(0, metresOf(resolved.links) - before - (last.link.path.length - last.along)) : 0;
   if (!route.name.trim()) resolved.problems.push('The route needs a name.');
   if (!route.via.length) resolved.problems.push('The route needs at least one point after the start.');
   else if (metres < SHORTEST) resolved.problems.push(`The route is too short: ${Math.round(metres)} of ${SHORTEST} metres.`);
-  const covered = coverageOf(town, resolved.links);
+  const covered = coverageOf(town, resolved.links, before, last?.along);
   return { ...resolved, metres, minutes: metres / 1000 / 25 * 60, covered, missing: ALL_REQUIREMENTS.filter((r) => !covered.has(r)) };
 }
 
@@ -106,15 +123,18 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.is
 const isPose = (p: unknown): p is Pose => !!p && typeof p === 'object' && ['x', 'z', 'heading'].every((k) => isNumber((p as Record<string, unknown>)[k]));
 
 /** Reads a route from a file or the storage. Anything that is not a route becomes null. */
-export function readRoute(data: unknown): SavedRoute | null {
+export function readRoute(data: unknown, source: 'file' | 'storage' = 'file'): SavedRoute | null {
+  // Keep old browser drafts available for editing, without silently dropping their last points.
+  if (source === 'file' && tooManyPoints(data)) return null;
   if (!data || typeof data !== 'object') return null;
   const r = data as Partial<SavedRoute>;
   if (typeof r.id !== 'string' || typeof r.name !== 'string' || !isPose(r.start) || !Array.isArray(r.via) || !r.via.every(isPose)) return null;
   if (r.map !== 'practice' && r.map !== 'frankfurt') return null;
   const pose = ({ x, z, heading }: Pose): Pose => ({ x, z, heading });
-  const v = r.validation;
+  const changed = r.name.length > 80 || (typeof r.notes === 'string' && r.notes.length > 500) || tooManyPoints(r);
+  const v = changed ? undefined : r.validation;
   return {
-    id: r.id, name: r.name.slice(0, 80), map: r.map, start: pose(r.start), via: r.via.slice(0, 60).map(pose),
+    id: r.id, name: r.name.slice(0, 80), map: r.map, start: pose(r.start), via: r.via.map(pose),
     created: typeof r.created === 'string' ? r.created : '',
     ...(typeof r.notes === 'string' ? { notes: r.notes.slice(0, 500) } : {}),
     ...(v && typeof v.by === 'string' && typeof v.date === 'string' ? { validation: { by: v.by.slice(0, 80), date: v.date } } : {}),

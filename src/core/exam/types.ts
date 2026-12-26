@@ -3,6 +3,9 @@ export type Mode = 'exam' | 'training' | 'free';
 /** -1 left, 0 none, 1 right */
 export type Side = -1 | 0 | 1;
 
+/** A shoulder look takes precedence when both controls are held. */
+export const lookingInMirror = (look: number, mirror: boolean) => mirror && look === 0;
+
 export interface Text {
   de: string;
   en: string;

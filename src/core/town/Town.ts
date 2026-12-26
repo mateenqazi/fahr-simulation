@@ -2,6 +2,7 @@ import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
 import { isNear, wallsOf, type Block, type Building, type Tower } from './buildings';
 import { crossingOn, type Crossing } from './crossings';
+import { paintedBand } from './cycleways';
 import type { Point, Pose } from './geometry';
 import { Grid } from './Grid';
 import { lanePoint } from './lanes';
@@ -180,7 +181,9 @@ export class Town {
     // Where a two-way street goes on as this one, everybody moves from the right lane to the middle. That needs room.
     const isNarrower = links[0].from.arms.length === 2 && links[0].from.arms.some((arm) => !arm.out.road.oneway);
     const [start, end] = [links[0].from.reach + (isNarrower ? FREE.narrower : FREE.junction), path.length - links[0].to.reach - FREE.junction];
-    for (const side of [-1, 1])
+    for (const side of [-1, 1]) {
+      // Nobody may park on a cycle lane.
+      if (paintedBand(links[side > 0 ? 0 : 1])) continue;
       for (let s = start + PLACE / 2; s < end - PLACE / 2; s += PLACE) {
         const [there, which, shift] = [random(), random(), random()];
         const along = s + (shift - 0.5) * 0.7;
@@ -192,6 +195,7 @@ export class Town {
         const place = path.beside(along, side * (HALF_ROAD - 0.12 - size.width / 2));
         if (Math.hypot(place.x - this.start.x, place.z - this.start.z) > FREE.start) cars.push({ ...place, speed: 0, size, model });
       }
+    }
     return cars;
   }
 

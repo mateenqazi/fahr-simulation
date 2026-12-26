@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CarState } from '../core/car';
+import { lookingInMirror } from '../core/exam/types';
 import type { Point } from '../core/town';
 import { EYE } from './car';
 import { REAR_CENTRE } from './car/mirrors';
@@ -69,6 +70,7 @@ export class ViewCamera {
   }
 
   reset() {
+    this.grade = 0;
     this.yaw = 0;
     this.glance = 0;
     this.chase = null;
@@ -93,7 +95,7 @@ export class ViewCamera {
 
   follow(dt: number, car: CarState, { look, mirror }: Eyes, grade = 0) {
     this.grade += (Math.atan(grade) * 0.6 - this.grade) * Math.min(1, dt * 2);
-    this.glance += (Number(mirror && !look && this.inside) - this.glance) * Math.min(1, dt * 11);
+    this.glance += (Number(lookingInMirror(look, mirror) && this.inside) - this.glance) * Math.min(1, dt * 11);
     this.yaw += (-look * SHOULDER_ANGLE - this.yaw) * Math.min(1, dt * 9);
     const right = this.inside ? Math.max(0, -this.yaw / SHOULDER_ANGLE) : 0;
     this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right);
@@ -115,14 +117,16 @@ export class ViewCamera {
     const { pitch, roll, bounce } = this.suspension;
     // Lean a little towards the side window when looking over the shoulder.
     const eye = EYE.clone();
-    eye.x += -this.yaw * 0.05 + roll * 0.5;
+    eye.x += -this.yaw * 0.05 - roll * 0.5;
     eye.y += bounce;
     eye.z += pitch * 0.6 - this.seat * 0.16;
     eye.y += this.seat * 0.02;
     eye.applyEuler(new THREE.Euler(0, -car.heading, 0));
     this.camera.position.set(car.x + eye.x, eye.y, car.z + eye.z);
     // The driver looks a little into the curve.
-    const intoCurve = -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
+    const intoCurve = car.motion
+      ? -Math.max(-0.12, Math.min(0.12, car.motion.yawRate * 0.18))
+      : -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
     this.camera.rotation.set(
       PITCH + this.grade + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance,
       -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance,

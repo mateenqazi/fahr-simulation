@@ -100,4 +100,62 @@ describe('matching OpenStreetMap rules to approaches', () => {
     expect(north.arrival.turnLanes).toBeUndefined();
     expect(exitsByLane(north).flat().includes(west.road.links[1])).toBe(false);
   });
+
+  it('leaves out real lanes between the outer ones when no direction is lost', () => {
+    for (const raw of ['left|through|through;right', 'left|left|through;right', 'left|left;through|through|through;right']) {
+      const [, , north] = crossroad({ north: { 'turn:lanes:forward': raw } });
+      expect(north.arrival.turnLanes, raw).toEqual([['straight', 'right'], ['left']]);
+    }
+    expect(crossroad({ north: { 'turn:lanes:forward': 'left|through|through|right' } })[2].arrival.turnLanes).toBeUndefined();
+  });
+
+  it('understands slight turns by their order, and lanes without an arrow as straight on', () => {
+    const lanes = (raw: string, noLeft = false) => crossroad({ north: { 'turn:lanes:forward': raw }, noLeft })[2].arrival.turnLanes;
+    expect(lanes('slight_left|through;slight_right')).toEqual([['straight', 'right'], ['left']]);
+    expect(lanes('left|none;right')).toEqual([['straight', 'right'], ['left']]);
+    expect(lanes('|slight_right', true)).toEqual([['right'], ['straight']]);
+    // One direction less than there are streets, a U-turn, a lane that ends, and no arrows at all
+    for (const raw of ['slight_left|through', 'reverse|through;right', 'left|merge_to_left', '|', 'none|none']) expect(lanes(raw), raw).toBeUndefined();
+  });
+
+  it('leaves out lanes that are only for buses or bicycles', () => {
+    const lanes = (extra: Tags) => crossroad({ north: { 'turn:lanes:forward': 'left|through;right|through', ...extra } })[2].arrival.turnLanes;
+    expect(lanes({ 'access:lanes:forward': 'yes|yes|no' })).toEqual([['straight', 'right'], ['left']]);
+    expect(lanes({ 'bus:lanes:forward': '||designated' })).toEqual([['straight', 'right'], ['left']]);
+    expect(lanes({ 'access:lanes:forward': 'yes|no' })).toBeUndefined();
+    expect(lanes({ 'access:lanes': 'yes|yes|no' })).toBeUndefined();
+  });
+
+  it('does not give a sign between the two sides of an avenue to the way into the junction', () => {
+    const rule = (first: string) => {
+      const defs: NodeDefinition[] = [[0, 0], [0, -100], [100, 0], [0, 100], [-100, 0]].map(([x, z]) => ({ x, z, control: 'right' }));
+      const net = new Network(defs, [1, 2, 3, 4].map(from => ({ from, to: 0, name: from % 2 ? 'Nord' : 'Ost', limit: 50 })));
+      const line = (ids: number[], name: string, geometry: number[][]) => ({ nodes: ids, tags: { name }, geometry: geometry.map(([lon, lat]) => ({ lon, lat })) });
+      const ways = [
+        line([3, 10, 11, 12, 1], 'Nord', [[0, 100], [0, 8], [0, -3], [0, -8], [0, -100]]),
+        line([20, 10, 21], first, [[-100, 8], [0, 8], [100, 8]]), line([22, 12, 23], 'Ost', [[-100, -8], [0, -8], [100, -8]]),
+      ];
+      const { counts, missed } = applyRoadRules(ways, [{ id: 11, tags: { highway: 'stop', direction: 'forward' } }], place, net, defs);
+      return { stops: defs[0].stops, count: counts.stop, missed: missed.stop };
+    };
+    expect(rule('Ost')).toEqual({ stops: undefined, count: 0, missed: { 'inside a larger junction': 1 } });
+    // Whoever passes a small street just before the sign still comes to it.
+    expect(rule('Gasse')).toEqual({ stops: [3], count: 1, missed: {} });
+  });
+
+  it('follows a street into its next way, and to a junction that was moved when both names fit', () => {
+    const defs: NodeDefinition[] = [[0, -20], [0, -120], [100, -20], [40, 100], [-100, -20]].map(([x, z]) => ({ x, z, control: 'right' }));
+    const net = new Network(defs, [1, 2, 3, 4].map(from => ({ from, to: 0, name: from === 3 ? 'Süd' : from === 1 ? 'Nord' : 'Ost', limit: 50 })));
+    const line = (ids: number[], name: string, geometry: number[][]) => ({ nodes: ids, tags: { name }, geometry: geometry.map(([lon, lat]) => ({ lon, lat })) });
+    const ways = [
+      line([3, 10, 11], 'Süd', [[0, 100], [0, 14], [0, 9]]), line([11, 0], 'Süd', [[0, 9], [0, 0]]),
+      line([4, 0, 2], 'Ost', [[-100, 0], [0, 0], [100, 0]]),
+    ];
+    const sign = [{ id: 10, tags: { highway: 'stop', direction: 'forward' } }];
+    expect(applyRoadRules(ways, sign, place, net, defs).counts.stop).toBe(1);
+    expect(defs[0].stops).toEqual([3]);
+    // Without the other street, it could be any junction.
+    ways[2].tags.name = 'West';
+    expect(applyRoadRules(ways, sign, place, net, defs).missed.stop).toEqual({ 'junction not in the game': 1 });
+  });
 });

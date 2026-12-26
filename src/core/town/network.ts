@@ -1,5 +1,8 @@
+import { shareRoad, type CycleDefinition } from './cycleways';
 import { Grid } from './Grid';
+import { limitAcross } from './limits';
 import { angleBetween, insideConvex, Path, smooth, type Point } from './geometry';
+import { mouthOf, roundOf, type Round } from './roundabout';
 
 /** Half the width of a normal road; each direction has one lane. */
 export const HALF_ROAD = 4;
@@ -32,9 +35,14 @@ export interface NodeDefinition extends Point {
   /** For `light`: the neighbours that get green first, and the seconds by which the lights are shifted. */
   first?: readonly number[];
   shift?: number;
+  /** A real roundabout: metres from its middle to the middle of the lane around the island. It needs three roads or more. */
+  round?: { radius: number };
   /** Any number; it chooses the kind of trees. */
   style?: number;
 }
+
+/** From this many metres after the start of a direction, this limit in km/h counts; with 1, it is the limit of a zone (Zeichen 274.1). */
+export type LimitSection = [metres: number, limit: number, zone?: 1];
 
 /** A road between two nodes, given by their numbers. The points in `via` bend it like magnets. */
 export interface RoadDefinition {
@@ -51,8 +59,14 @@ export interface RoadDefinition {
   closed?: 'forth' | 'back' | 'both';
   /** No centre line, as usual in 30 zones */
   plain?: boolean;
-  /** km/h */
+  /** Cycle lanes and tracks, where the map knows them */
+  cycle?: CycleDefinition;
+  /** km/h; where it changes on the way, the one on most metres */
   limit: number;
+  /** The limit belongs to a real zone. */
+  zone?: boolean;
+  /** Only for roads whose limit changes on the way or is not the same in both directions: forth and back */
+  limits?: readonly [readonly LimitSection[], readonly LimitSection[]];
 }
 
 /** Everything that matters to a driver who reaches a junction. */
@@ -74,6 +88,9 @@ export interface Road {
   closed: boolean;
   /** Half the width, from the centre line to the kerb */
   half: number;
+  cycle?: CycleDefinition;
+  /** Metres that the cycle lanes on the road take at the kerb, right and left; 0 without one, or where there is no room */
+  cycleWidths: readonly number[];
   /** The centre line */
   path: Path;
   /** Both directions: along the centre line and back */
@@ -94,6 +111,8 @@ export interface Link {
   isDeadEnd: boolean;
   /** Exits prohibited specifically for traffic arriving from this direction. */
   forbidden?: Set<Link>;
+  /** The speed limits on the way; the first one begins at 0. */
+  limits: readonly LimitSection[];
   /** Metres from the centre line to the middle of each lane, beginning with the right one */
   lanes: readonly number[];
   arrival: Arrival;
@@ -125,6 +144,8 @@ export interface Node extends Point {
   /** The junction reaches this far along each arm. */
   reach: number;
   corners: Corner[];
+  /** The ring of a roundabout; null for all other junctions */
+  round: Round | null;
   style: number;
 }
 
@@ -167,7 +188,7 @@ export class Network {
   private readonly nodeGrid = new Grid<Node>(100);
 
   constructor(nodes: readonly NodeDefinition[], roads: readonly RoadDefinition[], restrictions: readonly [number, number][] = []) {
-    this.nodes = nodes.map((n, id) => ({ id, x: n.x, z: n.z, arms: [], reach: 0, corners: [], style: n.style ?? id }));
+    this.nodes = nodes.map((n, id) => ({ id, x: n.x, z: n.z, arms: [], reach: 0, corners: [], round: null, style: n.style ?? id }));
     this.roads = roads.map((r, id) => this.makeRoad(id, r));
     this.links = this.roads.flatMap((r) => r.links);
     for (const [from, to] of restrictions) {
@@ -184,13 +205,15 @@ export class Network {
   private makeRoad(id: number, r: RoadDefinition): Road {
     const [a, b] = [this.nodes[r.from], this.nodes[r.to]];
     const path = new Path(smooth([{ x: a.x, z: a.z }, ...(r.via ?? []), { x: b.x, z: b.z }]));
-    const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path } as Road;
+    const road = { id, name: r.name ?? '', limit: r.limit, oneway: !!r.oneway, plain: !!r.plain, closed: r.closed === 'both', path, cycle: r.cycle } as Road;
     // Two lanes of a one-way street have room on a road of normal width, but then nobody can park there.
     const isWide = r.lanes === 2;
     road.half = isWide && !r.oneway ? HALF_AVENUE : HALF_ROAD;
-    const lanes = r.oneway ? (isWide ? [LANE, -LANE] : [0]) : isWide ? [WIDE_LANE * 1.5, WIDE_LANE * 0.5] : [LANE];
+    // Beside a cycle lane, the cars drive a little nearer to the middle.
+    const { widths, lanes } = shareRoad(road.half, isWide ? 2 : 1, road.oneway, r.cycle);
+    road.cycleWidths = widths;
     const link = (n: 0 | 1, start: Node, end: Node, line: Path) =>
-      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), isDeadEnd: r.closed !== 'both' && !road.oneway && r.closed === (n ? 'back' : 'forth'), lanes }) as unknown as Link;
+      ({ id: id * 2 + n, road, from: start, to: end, path: line, closed: r.closed === 'both' || r.closed === (n ? 'back' : 'forth') || (road.oneway && n === 1), isDeadEnd: r.closed !== 'both' && !road.oneway && r.closed === (n ? 'back' : 'forth'), lanes: lanes[n], limits: r.limits?.[n] ?? [r.zone ? [0, r.limit, 1] : [0, r.limit]] }) as unknown as Link;
     road.links = [link(0, a, b, path), link(1, b, a, path.reversed())];
     a.arms.push({ heading: 0, out: road.links[0], in: road.links[1] });
     b.arms.push({ heading: 0, out: road.links[1], in: road.links[0] });
@@ -202,7 +225,9 @@ export class Network {
     for (const arm of node.arms) arm.heading = (arm.out.path.pose(0).heading + FULL) % FULL;
     node.arms.sort((a, b) => a.heading - b.heading);
     const { arms } = node;
-    arms.forEach((arm, k) => {
+    if (definition.round && arms.length > 2) node.round = roundOf(definition.round.radius);
+    if (node.round) this.finishRound(node, node.round);
+    else arms.forEach((arm, k) => {
       const next = arms[(k + 1) % arms.length];
       const angle = (next.heading - arm.heading + FULL) % FULL || FULL;
       if (arms.length < 2) return;
@@ -239,6 +264,8 @@ export class Network {
       const neighbour = link.from.id;
       const control = (): Control => {
         if (arms.length <= 2) return 'bend';
+        // Who comes into a roundabout always gives way.
+        if (node.round) return 'yield';
         if (definition.control !== 'signs') return definition.control;
         if (definition.stops?.includes(neighbour)) return 'stop';
         return definition.priority?.includes(neighbour) ? 'priority' : definition.minor ?? 'stop';
@@ -247,10 +274,41 @@ export class Network {
         node,
         heading: link.path.pose(link.path.length).heading,
         control: control(),
-        turnLanes: definition.turnLanes?.[neighbour],
-        light: definition.control === 'light' ? { shift: definition.shift ?? 0, second: !definition.first?.includes(neighbour) } : null,
+        turnLanes: node.round ? undefined : definition.turnLanes?.[neighbour],
+        light: definition.control === 'light' && !node.round ? { shift: definition.shift ?? 0, second: !definition.first?.includes(neighbour) } : null,
       };
     }
+  }
+
+  /** The corners of a roundabout: each kerb goes over into the outer circle. */
+  private finishRound(node: Node, { outer }: Round) {
+    const { arms } = node;
+    arms.forEach((arm, k) => {
+      const next = arms[(k + 1) % arms.length];
+      const angle = (next.heading - arm.heading + FULL) % FULL || FULL;
+      const [a, b] = [arm.out.road.half, next.out.road.half];
+      const [first, second] = [mouthOf(outer, a, CORNER), mouthOf(outer, b, CORNER)];
+      if (angle < first.angle + second.angle) {
+        // The two roads meet before they reach the circle.
+        const [tip] = cornerOf(angle, a, b, 0).trims;
+        const trims = cornerOf(angle, a, b, CORNER).trims.map(exact);
+        node.reach = Math.max(node.reach, ...trims);
+        const middle = from(node, arm.heading, trims[0], a + CORNER);
+        node.corners.push({
+          shape: [from(node, arm.heading, tip, a), from(node, arm.heading, trims[0], a), middle, from(node, next.heading, trims[1], -b)],
+          round: { ...middle, radius: CORNER },
+        });
+        return;
+      }
+      for (const [{ heading }, half, mouth, side] of [[arm, a, first, 1], [next, b, second, -1]] as const) {
+        node.reach = Math.max(node.reach, exact(mouth.along));
+        const middle = from(node, heading, mouth.along, side * (half + CORNER));
+        node.corners.push({
+          shape: [from(node, heading, Math.sqrt(outer ** 2 - half ** 2), side * half), from(node, heading, mouth.along, side * half), middle, from(node, heading + side * mouth.angle, outer, 0)],
+          round: { ...middle, radius: CORNER },
+        });
+      }
+    });
   }
 
   /** The roads near a point. The town is divided into squares, so that not every road has to be asked. */
@@ -342,19 +400,29 @@ export class Network {
       : { link: road.links[1], along: road.path.length - along, right: -right };
   }
 
-  /** Speed limit in km/h. Where roads cross, the higher one counts. */
-  limitAt(p: Point) {
+  /** Speed limit in km/h, for a driver with this heading. Where roads cross, the higher one counts. */
+  limitAt(p: Point & { heading?: number }) {
     let limit = 0;
-    for (const { path, half, limit: own } of this.near(p).roads) {
-      const { along, far } = path.project(p);
-      const margin = half + CORNER;
-      if (far < margin && along > -margin && along < path.length + margin) limit = Math.max(limit, own);
+    for (const road of this.near(p).roads) {
+      const { along, right, far } = road.path.project(p);
+      const margin = road.half + CORNER;
+      if (far < margin && along > -margin && along < road.path.length + margin) limit = Math.max(limit, limitAcross(road, along, right, p.heading));
     }
+    // In a wide roundabout, the middle of the next road may be far away.
+    const round = this.roundNear(p, CORNER);
+    if (round) limit = Math.max(limit, ...round.arms.map((arm) => arm.out.road.limit));
     return limit || 50;
+  }
+
+  /** The roundabout whose outer kerb is closer than `space` metres, or around this place */
+  roundNear(p: Point, space = 0) {
+    return this.near(p).nodes.find((n) => n.round && Math.hypot(p.x - n.x, p.z - n.z) < n.round.outer + space);
   }
 
   onRoad(p: Point) {
     const { roads, nodes } = this.near(p);
+    const round = this.roundNear(p);
+    if (round) return Math.hypot(p.x - round.x, p.z - round.z) >= round.round!.inner;
     for (const { path, half } of roads) {
       const { along, far } = path.project(p);
       if (far <= half && along >= 0 && along <= path.length) return true;

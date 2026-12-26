@@ -85,3 +85,28 @@ describe('suspension', () => {
     expect(s.roll).toBeLessThan(0.08);
   });
 });
+
+it('retires ordinary and instanced meshes while preserving shared scenery resources', async () => {
+  const { Group, Mesh, InstancedMesh, BoxGeometry, MeshBasicMaterial } = await import('three/webgpu');
+  const { discard, onceShape } = await import('../src/render/once');
+  const shared = onceShape('test street lamp', () => new BoxGeometry());
+  const material = new MeshBasicMaterial();
+  const scene = new Group();
+  let retired = 0, sharedDisposals = 0, geometryDisposals = 0;
+  shared.addEventListener('dispose', () => sharedDisposals++);
+  material.addEventListener('dispose', () => sharedDisposals++);
+  for (let i = 0; i < 100; i++) {
+    const tile = new Group();
+    const building = new Mesh(new BoxGeometry(), material);
+    const lamps = new InstancedMesh(shared, material, 3);
+    building.addEventListener('dispose', () => retired++);
+    lamps.addEventListener('dispose', () => retired++);
+    building.geometry.addEventListener('dispose', () => geometryDisposals++);
+    scene.add(tile.add(building, lamps));
+    discard(tile);
+  }
+  expect(scene.children).toHaveLength(0);
+  expect(retired).toBe(200);
+  expect(geometryDisposals).toBe(100);
+  expect(sharedDisposals).toBe(0);
+});

@@ -15,7 +15,8 @@ import { frankfurt } from './helpers/city';
 vi.mock('../src/audio', () => ({ tick: () => {} }));
 
 /** Where to steer, how far to turn, and where to steer back */
-const PARK = [4.2, 0.7, 1.78];
+// Countersteer earlier as the rear axle now follows the parking arc.
+const PARK = [5.1, 0.7, 1.16];
 const DT = 1 / 60;
 const EYES = { look: 0 as const, mirror: true };
 const session = (task: TaskId, more: Partial<Session> = {}): Session => ({ kind: 'task', task, seed: 3, map: 'practice', repeat: 1, ...more });
@@ -105,7 +106,7 @@ describe('driving exercises', () => {
       expect(car.speed).toBe(0);
       if (holdBrake) run(drive, 0.4, () => ({ throttle: 0.9 }));
       drive.toggleHandbrake();
-      if (!holdBrake) run(drive, 1.2, () => ({}));
+      if (!holdBrake) run(drive, 2.5, () => ({}));
       run(drive, 15, () => ({ throttle: 0.9 }), () => exam.rounds === 1);
       return drive;
     };
@@ -133,7 +134,11 @@ describe('the car', () => {
     expect(new Handling('easy').update(DT, { ...none, throttle: 1 }, car()).throttle).toBe(1);
     const real = new Handling('realistic');
     expect(real.update(DT, { ...none, throttle: 1 }, car()).throttle).toBeLessThan(0.3);
-    expect(new Handling('realistic').update(DT, none, car()).throttle).toBeGreaterThan(0.1);
+    const auto = car();
+    const coast = new Handling('realistic').update(DT, none, auto);
+    expect(coast.throttle).toBe(0);
+    stepCar(auto, coast, DT);
+    expect(auto.speed).toBeGreaterThan(0);
     expect(new Handling('realistic').update(DT, { ...none, steer: 0.4, isWheel: true }, car()).steer).toBe(0.4);
   });
   it('has to be prepared: nothing fits at first', () => {
@@ -169,4 +174,44 @@ describe('judging', () => {
     expect(grades(fault('red', 5, true)).observation).toBe('insufficient');
     expect(Object.keys(AREA_OF).length).toBeGreaterThan(45);
   });
+});
+
+it('never asks for emergency braking on a 20 km/h approach in Weckmarkt', async () => {
+  const town = frankfurt();
+  const link = town.network.links.find(l => l.road.name === 'Weckmarkt' && !l.closed && l.limits.every(s => s[1] === 20) && l.path.length > 120)!;
+  const { siteOn } = await import('../src/core/exam/tasks');
+  expect(siteOn(town, 'emergency', link)?.link.id).toBeUndefined();
+  const alternative = siteNear(town, 'emergency', link.path.pose(30))!;
+  expect(alternative.link.limits.every(([, limit]) => limit >= 30 && limit <= 50)).toBe(true);
+});
+
+it('allows leaving a completed exam bay once and then grades kerbs normally', async () => {
+  const { Exam, startIn } = await import('../src/core/exam');
+  const { QUIET } = await import('./helpers/robot');
+  const town = PRACTICE_TOWN;
+  const exam = new Exam('exam', () => 0.3, undefined, town, { minutes: 0.01, withTask: true });
+  const car = startIn(town);
+  const tick = () => exam.update(DT, car, { ...QUIET, mirror: true });
+  for (let n = 0; n < 1800 && !exam.task; n++) {
+    car.speed = 4;
+    car.z -= car.speed * DT;
+    tick();
+  }
+  expect(exam.task?.id).toBe('bay');
+  const { link, along } = exam.task!.site;
+  const at = (depth: number) => {
+    Object.assign(car, link.path.beside(along, link.road.half + depth));
+    car.heading += Math.PI / 2;
+    tick();
+  };
+  Object.assign(car, link.path.beside(along - 15, link.lanes[0]));
+  tick();
+  car.speed = 0;
+  for (let i = 0; i < 130; i++) at(2.45);
+  expect(exam.taskResults[0]?.passed).toBe(true);
+  car.speed = -1;
+  for (let d = 2.45; d > -3; d -= DT) at(d);
+  expect(exam.faults.map(f => f.id)).toEqual([]);
+  at(-1);
+  expect(exam.faults.map(f => f.id)).toEqual(['kerb']);
 });

@@ -1,5 +1,6 @@
 import type { Fault, FaultId } from './faults';
 import { isTooShort, STEPS } from './steps';
+import { exitNumber } from '../town';
 
 /** Every sentence has to be true whenever its check reports the fault: in rain, at the final stop, after waiting. */
 type Sentence = string | ((fault: Fault) => string);
@@ -7,6 +8,7 @@ type Sentence = string | ((fault: Fault) => string);
 const kmh = ({ place }: Fault) => Math.round(Math.abs(place.speed) * 3.6);
 
 function whoGoesFirst({ place }: Fault) {
+  if (place.link.to.round) return 'Everybody who drives into a roundabout gives way to the cars in it. They come from the left: slow down, look, and wait for a gap.';
   const oncoming = 'When you turn left, oncoming cars go first too.';
   switch (place.link.arrival.control) {
     case 'right': return `There is no sign here, so cars from the right go first. ${oncoming}`;
@@ -49,6 +51,7 @@ const RIGHT: Record<FaultId, Sentence> = {
   laneShoulder: 'Look over your shoulder just before you move to the side. The mirror does not show who is beside you.',
   laneCut: 'Change the lane only when there is enough room in front of you and behind you. If a car is close, wait and let it pass.',
   betweenLanes: 'Drive in the middle of one lane. Change over quickly, and do not stay on the line.',
+  cycleLane: 'The lane behind the solid line is only for bicycles. Stay left of it, and cross it only where you turn.',
   forbiddenTurn: 'This turn is not allowed. Follow the arrows and signs, and take the next way that is allowed.',
   turnLane: 'Look at the arrows on the road. Change into the lane for your direction early. If it is too late, go where your lane leads.',
   noEntry: 'Do not drive into a street with a red no-entry sign. It is a one-way street, and cars come towards you.',
@@ -60,6 +63,7 @@ const RIGHT: Record<FaultId, Sentence> = {
   distance: 'In a town, keep at least one second behind the car in front: about 15 metres at 50 km/h. On a wet road, keep more.',
   pullOverMirror: 'Look into the mirror before you slow down and drive to the edge of the road.',
   pullOver: 'Signal right before you stop, and keep the signal on until the car stands.',
+  pullOverCycle: 'Stopping on a cycle lane is not allowed, with a solid or a broken line. Drive on to a street without one.',
   crashCyclist: 'Cyclists are small and quick. Keep 1.5 metres to the side, and look over your right shoulder before you turn right.',
   cyclistGap: 'Keep at least 1.5 metres to the side when you pass a cyclist in town, and 2 metres out of town. If there is no room, stay behind.',
   cyclistCut: 'Look over your right shoulder directly before you turn right. Let cyclists who go straight on pass first.',
@@ -110,6 +114,7 @@ const HAPPENED: Record<FaultId, Sentence> = {
   laneShoulder: 'You changed the lane without a look over the shoulder on that side in the 5 seconds before.',
   laneCut: 'Another car in that lane was too close when you changed over.',
   betweenLanes: 'You drove for more than 4 seconds on the line between the two lanes.',
+  cycleLane: 'You drove for more than 3 seconds over the solid line of the cycle lane.',
   forbiddenTurn: 'You went in a direction that is not allowed at this junction.',
   turnLane: 'Your lane does not lead in the direction in which you went.',
   noEntry: 'You drove against the direction of a one-way street.',
@@ -121,6 +126,7 @@ const HAPPENED: Record<FaultId, Sentence> = {
   distance: 'For more than 2 seconds, you were much too close to the car in front.',
   pullOverMirror: 'You stopped at the side without a look into the mirror in the 10 seconds before.',
   pullOver: 'You stopped at the side without a signal to the right in the 5 seconds before.',
+  pullOverCycle: 'There was a cycle lane at the kerb where you stopped.',
   crashCyclist: (f) => `You hit a cyclist at ${kmh(f)} km/h.`,
   cyclistGap: 'You passed a cyclist with too little room to the side.',
   cyclistCut: 'You turned right while a cyclist was beside or just behind your car.',
@@ -138,6 +144,41 @@ const HAPPENED: Record<FaultId, Sentence> = {
   taskFailed: 'You did not complete the exercise in two attempts.',
 };
 
+/** In a roundabout, the steps belong to the exit and not to the way in. */
+const RIGHT_IN_RING: Partial<Record<FaultId, Sentence>> = {
+  signal: 'Signal right before you leave a roundabout: as soon as you have passed the last exit before yours. For the first exit, signal directly behind the entry.',
+  signalWrong: 'Never signal when you drive into a roundabout. In it, signal right only when you have passed the last exit before yours.',
+  shoulder: 'Look over your right shoulder just before you leave the roundabout. A cyclist may be beside you.',
+  shoulderEarly: 'Look over your right shoulder just before you leave the roundabout, not more than 6 seconds earlier.',
+  shoulderLate: 'Look over your right shoulder before you steer out of the roundabout, not while you are leaving it.',
+  mirror: (f) => `Check the mirror ${whereToLook(f).replace('the turn', 'the roundabout')} and again before leaving the roundabout.`,
+  mirrorEarly: 'Look into the mirror again before you leave the roundabout, not more than 10 seconds before.',
+  mirrorLate: 'Look into the mirror before you leave the roundabout, not when you are already on the next road.',
+  wrongSide: 'Turn right into a roundabout, and drive around the island against the clock.',
+};
+const HAPPENED_IN_RING: Partial<Record<FaultId, Sentence>> = {
+  signal: ({ place: { link, exit } }) => `You left the roundabout at exit ${exit ? exitNumber(link, exit) : 1} without a signal to the right.`,
+  signalWrong: ({ place: { link, x, z } }) => {
+    if (Math.hypot(x - link.to.x, z - link.to.z) < link.to.round!.outer) return 'Your signal to the right was on, but you drove past the next exit.';
+    return link.path.project({ x, z }).far < link.road.half ? 'Your signal was on when you drove into the roundabout.' : 'You left the roundabout with a signal to the left.';
+  },
+  shoulder: 'You left the roundabout without a look over your right shoulder.',
+  shoulderEarly: ({ looked, place }) => `You looked over your right shoulder ${Math.ceil(place.time - (looked ?? place.time))} seconds before you left the roundabout, and not again.`,
+  shoulderLate: 'You looked over your right shoulder when the car was already leaving the roundabout.',
+  mirror: 'You drove through the roundabout without a look into the mirror.',
+  mirrorEarly: ({ looked, place }) => `You looked into the mirror ${Math.ceil(place.time - (looked ?? place.time))} seconds before you left the roundabout, and not again.`,
+  mirrorLate: 'You looked into the mirror when the car was already leaving the roundabout.',
+  giveWay: 'You drove into the roundabout although a car in it was close.',
+  wrongSide: 'You drove around the island of the roundabout with the clock, against the traffic.',
+};
+function isInRoundabout({ id, place: { link, x, z } }: Fault) {
+  if (!link.to.round) return false;
+  return id !== 'wrongSide' || Math.hypot(x - link.to.x, z - link.to.z) < link.to.reach;
+}
+
 const say = (sentence: Sentence, fault: Fault) => (typeof sentence === 'string' ? sentence : sentence(fault));
 
-export const explain = (fault: Fault) => ({ happened: [say(HAPPENED[fault.id], fault), fault.reason].filter(Boolean).join(' '), right: say(RIGHT[fault.id], fault) });
+export const explain = (fault: Fault) => {
+  const ring = isInRoundabout(fault);
+  return { happened: [say((ring && HAPPENED_IN_RING[fault.id]) || HAPPENED[fault.id], fault), fault.reason].filter(Boolean).join(' '), right: say((ring && RIGHT_IN_RING[fault.id]) || RIGHT[fault.id], fault) };
+};

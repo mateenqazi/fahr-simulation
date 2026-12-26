@@ -62,7 +62,7 @@ export abstract class Task {
 
   /** Faults that belong to the exercise and are none here */
   excuses(id: FaultId): boolean {
-    return this.state === 'active' && ['wrongSide', 'betweenLanes', 'noEntry', 'oncoming', 'doorZone', 'cyclistGap'].includes(id);
+    return this.state === 'active' && ['wrongSide', 'betweenLanes', 'noEntry', 'oncoming', 'doorZone', 'cyclistGap', 'cycleLane'].includes(id);
   }
 
   update(input: TaskInput) {

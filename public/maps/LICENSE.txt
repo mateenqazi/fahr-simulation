@@ -1,4 +1,4 @@
-Frankfurt am Main map data for Fahrsimulation
+Frankfurt am Main map data for Fahrschule Simulation Frankfurt
 
 Contains information from OpenStreetMap, © OpenStreetMap contributors.
 https://www.openstreetmap.org/copyright

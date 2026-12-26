@@ -1,4 +1,5 @@
-import { ALL_REQUIREMENTS, changeRoute, checkRoute, generateRoute, mapOf, readRoute, REQUIREMENTS, validateRoute, type Requirement, type SavedRoute } from '../../core/routing';
+import { ALL_REQUIREMENTS, changeRoute, checkRoute, generateRoute, mapOf, MAX_POINTS, POINT_LIMIT_MESSAGE, readRoute, REQUIREMENTS, tooManyPoints, validateRoute, type Requirement, type SavedRoute } from '../../core/routing';
+import { studyRoute } from '../../core/roadStudy';
 import { seeded } from '../../core/random';
 import { newSeed, type Session } from '../../core/session';
 import { findStreet, spotAt, streetNames, type Link, type Point, type Pose, type Town } from '../../core/town';
@@ -22,9 +23,12 @@ export const newRoute = (town: Town, name: string, start: Pose, via: Pose[]): Sa
 /** Makes a route for some requirements, from a place or the usual start. */
 export function routeFor(town: Town, wanted: readonly Requirement[], name: string, from: Pose | null, metres = 1500) {
   const start = (from && spotAt(town, from, from.heading)) ?? town.start;
-  const { links, missing } = generateRoute(town, start.link, wanted, seeded(newSeed()), metres);
-  // Every road is a point of the route: then nothing that was asked for gets lost.
-  return { route: newRoute(town, name, start, viaOf(links, 1).slice(0, 60)), missing };
+  const { links } = generateRoute(town, start.link, wanted, seeded(newSeed()), metres);
+  // Keep the destination even on long routes. Check coverage again after spacing out the pins.
+  const every = Math.max(1, Math.ceil((links.length - 1) / MAX_POINTS));
+  const route = newRoute(town, name, start, viaOf(links, every));
+  const { covered } = checkRoute(town, route);
+  return { route, missing: wanted.filter(r => !covered.has(r)) };
 }
 
 /** Making, checking, saving and driving routes */
@@ -109,7 +113,8 @@ export class RoutePanel {
     if (this.mode === 'start') {
       this.change({ start: pose(spot) });
       this.setMode('via');
-    } else this.change({ via: [...this.route.via, pose(spot)] });
+    } else if (this.route.via.length >= MAX_POINTS) this.message.textContent = POINT_LIMIT_MESSAGE;
+    else this.change({ via: [...this.route.via, pose(spot)] });
   }
 
   private change(change: Partial<SavedRoute>) {
@@ -131,6 +136,23 @@ export class RoutePanel {
       h('p', {}, `Contains: ${names(check.covered) || 'nothing special'}.`),
       ...problems.map((p) => h('p', { class: 'problem' }, p)),
     );
+    const last = check.targets.at(-1);
+    if (!last || problems.length) return;
+    const steps = studyRoute(check.links, check.start.link.path.project(check.start).along, last.along);
+    const list = h('div', { class: 'studyList' });
+    steps.forEach((step, i) => {
+      const row = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => {
+        list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        row.setAttribute('aria-pressed', 'true');
+        this.map.lookAt(step.point);
+      } }, h('b', {}, (i + 1) + '. ' + step.street), h('span', {}, step.limits),
+      h('small', {}, [step.notes, step.action].filter(Boolean).join(' · ')));
+      list.append(row);
+    });
+    this.facts.append(h('details', { class: 'studyRoute' },
+      h('summary', {}, 'Study streets and junctions (' + steps.length + ')'),
+      h('p', {}, 'Select a step to centre the map. Rules reflect this simulation. “Sim. Spur” marks an inferred lane. Check current signs on the road.'),
+      list));
   }
 
   private generate() {
@@ -141,6 +163,7 @@ export class RoutePanel {
   }
 
   private save() {
+    if (tooManyPoints(this.route)) return void (this.message.textContent = POINT_LIMIT_MESSAGE);
     if (!this.name.value.trim()) {
       this.name.focus();
       return void (this.message.textContent = 'Please give the route a name first.');
@@ -169,21 +192,23 @@ export class RoutePanel {
     if (!file) return;
     let route: SavedRoute | null = null;
     try {
-      route = readRoute(JSON.parse(await file.text()));
+      const data: unknown = JSON.parse(await file.text());
+      if (tooManyPoints(data)) return void (this.message.textContent = POINT_LIMIT_MESSAGE);
+      route = readRoute(data);
     } catch {
       // Not JSON
     }
     if (!route) return void (this.message.textContent = 'This file does not contain a route.');
     if (route.map !== mapOf(this.town)) return void (this.message.textContent = `This route belongs to ${route.map === 'practice' ? 'the practice town' : 'Frankfurt'}. Please choose that place in the menu first.`);
-    store.saveRoute(route);
+    const saved = store.saveRoute(route);
     this.showList();
-    this.open(route, 'The route was opened and saved.');
+    this.open(route, saved ? 'The route was opened and saved.' : 'The route was opened but could not be saved in this browser.');
   }
 
   private findStreet(written: string) {
     const name = findStreet(this.town.network, written);
     const road = name && this.town.network.roads.find((r) => r.name === name && streetNames(this.town.network).includes(name));
-    if (!road) return void (this.message.textContent = 'This street is not in the game.');
+    if (!road) return void (this.message.textContent = 'This street is not on the simulator map.');
     this.map.lookAt(road.path.pose(road.path.length / 2));
   }
 

@@ -4,7 +4,10 @@ import { exitsOf, type Link } from '../town';
 const JUNCTION = 9;
 
 /** Seconds for a road at its usual speed */
-export const secondsOn = (link: Link) => link.path.length / ((link.road.limit / 3.6) * 0.75) + (link.arrival.control === 'bend' ? 0 : JUNCTION);
+export const secondsOn = (link: Link) => link.limits.reduce((seconds, [from, limit], i) => {
+  const end = link.limits[i + 1]?.[0] ?? link.path.length;
+  return seconds + (end - from) / ((limit / 3.6) * 0.75);
+}, link.arrival.control === 'bend' ? 0 : JUNCTION);
 
 interface Step {
   link: Link;

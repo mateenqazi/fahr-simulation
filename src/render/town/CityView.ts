@@ -1,9 +1,11 @@
+import { addMarkets } from './markets';
 import * as THREE from 'three/webgpu';
 import { facesOf, type Barrier, type Box, type Crossing, type Face, type Node, type Point, type Road, type Square, type Town } from '../../core/town';
 import { discard } from '../once';
 import { addBlocks } from './blocks';
 import { addNames } from './names';
 import { addSkyline } from './blocks/skyline';
+import { addCycleways } from './cycleways';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
 import { addStreets, freeze, type TownView } from './index';
@@ -79,7 +81,7 @@ export class CityView implements TownView {
       for (let k = 0; k <= count; k++) touched.add(this.squareOf(road, (road.path.length * k) / count));
       for (const key of touched) this.itemsOf(key).roads.push(road);
     }
-    for (const crossing of crossings) put('crossings', crossing.road.path.pose(crossing.road.path.length / 2), crossing as Crossing);
+    for (const crossing of crossings) put('crossings', crossing, crossing as Crossing);
     for (const barrier of barriers) put('barriers', barrier, barrier as Barrier);
     for (const face of facesOf(network)) {
       const box: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -216,8 +218,10 @@ export class CityView implements TownView {
       yield* shapes.addWide((w.land ??= wideLand(w.face, town)), box);
       yield;
     }
+    shapes.addIslands(items.nodes);
     yield* shapes.build(group);
     addStreets(small, part);
+    yield* addCycleways(small, part);
     yield;
     addGardens(small, part);
     piece.lights = addTrafficLights(small, part);
@@ -226,6 +230,7 @@ export class CityView implements TownView {
     addTrees(small, part, piece.distant);
     yield;
     addNames(small, part);
+    addMarkets(small, part);
     yield;
     piece.windows = yield* addBlocks(group, part);
   }

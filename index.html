@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Fahrsimulation</title>
+    <title>Fahrschule Simulation Frankfurt</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23144e8c'/><path d='M16 6v5m0 4v4m0 4v4' stroke='white' stroke-width='3'/></svg>" />
   </head>
   <body data-screen="loading">
@@ -15,7 +15,7 @@
       <div class="card">
         <div class="light" aria-hidden="true"><i></i><i></i><i></i></div>
         <div>
-          <h1 id="loadingPlace">Fahrsimulation</h1>
+          <h1 id="loadingPlace">Fahrschule Simulation Frankfurt</h1>
           <p id="loadingStep" role="status">Reading the map …</p>
           <div class="bar" id="loadingBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         </div>
@@ -41,6 +41,7 @@
       <div id="say">
         <span id="arrow" aria-hidden="true"></span>
         <p aria-live="polite"><b id="sayDe" lang="de"></b><span id="sayEn"></span></p>
+        <small id="roadStudy"></small>
         <small id="progress"></small>
         <small id="taskHelp"></small>
       </div>
@@ -63,7 +64,7 @@
 
     <main id="menu" class="panel glass">
       <header>
-        <h1>Fahrsimulation</h1>
+        <h1>Fahrschule Simulation Frankfurt</h1>
         <button id="fullScreen" class="quiet">Full screen</button>
       </header>
       <p>Practise for the German driving test.</p>
@@ -115,7 +116,7 @@
           <label class="row"><span>Cyclists, buses and hazards<small>Also trams, roadworks, people on the road and sirens</small></span><input type="checkbox" role="switch" id="hazards" /></label>
         </div>
         <div role="tabpanel" id="groupDriving" aria-labelledby="tabDriving" hidden>
-          <label class="row beforeDrive"><span>Pedals and steering<small>“Realistic” needs time, and the car creeps</small></span><select id="handling"><option value="easy">Easy</option><option value="realistic">Realistic</option></select></label>
+          <label class="row beforeDrive"><span>Pedals and steering<small>The six-speed automatic creeps when you release the brake</small></span><select id="handling"><option value="realistic">Realistic</option><option value="easy">Easy</option></select></label>
           <label class="row"><span>Driving hints<small>Tell you what to do next. The real test never has them</small></span><input type="checkbox" role="switch" id="hints" /></label>
           <label class="row"><span>English text<small>Shows the words of the examiner also in English</small></span><input type="checkbox" role="switch" id="english" /></label>
         </div>
@@ -132,7 +133,7 @@
             <div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div>
             <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Look over left, right shoulder (<kbd>Y</kbd> on a German keyboard)</dd></div>
             <div><dt><kbd>Space</kbd></dt><dd>Brake hard</dd></div>
-            <div><dt><kbd>H</kbd></dt><dd>Parking brake: release it before you start</dd></div>
+            <div><dt><kbd>H</kbd></dt><dd>Hold the foot brake while releasing the parking brake. The automatic creeps when you lift your foot.</dd></div>
             <div><dt><kbd>L</kbd> <kbd>P</kbd></dt><dd>Headlights, wipers: needed in the dark, rain or fog</dd></div>
             <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
             <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>

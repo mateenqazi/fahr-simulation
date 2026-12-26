@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { roadStudy } from '../../../core/roadStudy';
 import type { Landmark, Road } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { plate } from '../../geometry';
@@ -45,6 +46,37 @@ function drawTurn(c: Context, turn: 'straight' | 'left' | 'right') {
   if (turn === 'straight') for (const [x, y] of [[0, -54], [-28, -12], [28, -12]]) c.lineTo(x, y);
   else for (const [x, y] of [[s * 50, -18], [s * 8, -46], [s * 8, 10]]) c.lineTo(x, y);
   c.fill();
+}
+
+/** The way around an island to an exit, with its number, around the point 0, 0 */
+function drawRing(c: Context, { exit, turned }: { exit: number; turned: number }) {
+  const radius = 27;
+  // From the entry below, against the clock, to the exit
+  const end = turned - Math.PI / 2;
+  c.strokeStyle = 'rgba(255,255,255,.35)';
+  c.lineWidth = 11;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.arc(0, 0, radius, 0, Math.PI * 2);
+  c.stroke();
+  c.strokeStyle = c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.moveTo(0, 54);
+  c.lineTo(0, radius);
+  c.stroke();
+  c.beginPath();
+  c.arc(0, 0, radius, Math.PI / 2, end, true);
+  c.stroke();
+  c.save();
+  c.rotate(turned);
+  c.beginPath();
+  for (const [x, y] of [[0, -56], [-19, -30], [19, -30]]) c.lineTo(x, y);
+  c.fill();
+  c.restore();
+  c.font = `700 34px ${FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(String(exit), 0, 2);
 }
 
 /** A heading-up map that turns with the car, with street names and the way ahead. */
@@ -101,11 +133,24 @@ export class NavigationScreen {
     drawLine(c, d.route, 5.8, colors.route);
     c.restore();
 
-    const here = network.locate(d).road;
+    const { link, along, right } = network.linkOf(d, d.heading);
     this.drawNames(c, d, colors);
     this.drawLandmarks(c, d, colors);
     this.drawCar(c);
-    this.drawStreet(c, here);
+    this.drawStreet(c, link.road);
+    const guide = roadStudy(link, along, right, d.plan ?? null);
+    if (guide && network.onRoad(d)) {
+      const top = guide.detail ? 392 : 441;
+      drawPill(c, 12, top, WIDTH - 24, HEIGHT - top - 8, 16, 'rgba(5,24,34,.97)');
+      c.textBaseline = 'middle';
+      c.textAlign = 'center';
+      c.fillStyle = '#ffdb91';
+      c.font = '700 43px ' + FONT;
+      c.fillText(guide.title, WIDTH / 2, top + 29, WIDTH - 56);
+      c.fillStyle = '#ffffff';
+      c.font = '650 44px ' + FONT;
+      c.fillText(guide.detail, WIDTH / 2, top + 80, WIDTH - 56);
+    }
     drawPill(c, WIDTH - 155, 18, 137, 99, 18, 'rgba(6,23,29,.92)');
     c.fillStyle = '#ffffff';
     c.font = '650 39px ' + FONT;
@@ -200,7 +245,7 @@ export class NavigationScreen {
 
   private drawStreet(c: Context, { name }: Road) {
     if (!name) return;
-    c.font = `650 37px ${FONT}`;
+    c.font = `700 43px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const w = Math.min(549, c.measureText(name).width + 64);
@@ -209,7 +254,7 @@ export class NavigationScreen {
     c.fillText(name, WIDTH / 2, 50, w - 42);
   }
 
-  private drawNext(c: Context, { turn, metres, lanes }: NonNullable<DashInfo['next']>) {
+  private drawNext(c: Context, { turn, ring, metres, lanes }: NonNullable<DashInfo['next']>) {
     drawPill(c, 20, 18, 168, lanes.length > 1 ? 330 : 206, 24, 'rgba(0,97,88,.98)');
     // The lanes from left to right; those for this direction are white.
     if (lanes.length > 1)
@@ -222,7 +267,8 @@ export class NavigationScreen {
       });
     c.save();
     c.translate(104, 92);
-    drawTurn(c, turn);
+    if (ring) drawRing(c, ring);
+    else drawTurn(c, turn);
     c.restore();
     c.fillStyle = '#ffffff';
     c.font = `700 42px ${FONT}`;

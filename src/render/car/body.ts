@@ -1,3 +1,6 @@
+import { WHEEL_RADIUS } from '../../core/car/powertrain';
+import { CAR } from '../../core/car/geometry';
+import type { Suspension } from '../Suspension';
 import * as THREE from 'three/webgpu';
 import { color, float, positionLocal, smoothstep } from 'three/tsl';
 import { LIVE } from '../conditions';
@@ -18,7 +21,7 @@ export interface CarLights {
 
 /** From these distances in metres, a simpler shape is enough; for cars with two and with three shapes. */
 const DISTANCES: Record<number, number[]> = { 1: [0], 2: [0, 40], 3: [0, 20, 55] };
-const WHEEL_RADIUS = 0.32;
+
 
 /** The light of the headlights on the road. Without fog: its colour would be added to the road as a pale rectangle. */
 function beam(front: number) {
@@ -91,8 +94,14 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
       }
     },
     /** `rolled` is the way of the car in metres. */
-    update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights) {
-      steering.forEach((w) => (w.rotation.y = -steer));
+    update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights, suspension?: Suspension) {
+      // Only the sprung body pitches and rolls. The tyres stay on the ground.
+      if (suspension) this.lean(suspension.pitch, suspension.roll, suspension.bounce);
+      for (const w of steering) {
+        // Ackermann geometry puts both front wheels on concentric turning circles.
+        const curvature = Math.tan(steer) / CAR.wheelbase;
+        w.rotation.y = suspension ? -Math.atan2(CAR.wheelbase * curvature, 1 - w.position.x * curvature) : -steer;
+      }
       rolling.forEach((w) => (w.rotation.x = -rolled / WHEEL_RADIUS));
       head.level.value = on ? Math.max(1.5, LIVE.lamps.value * 5) : 0;
       tail.level.value = braking ? 2.2 : on ? 0.5 : 0;

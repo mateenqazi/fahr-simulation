@@ -1,4 +1,5 @@
 import { PRACTICE_TOWN, type Town } from '../town';
+import { atRest, integrate } from './dynamics';
 import { CAR, corners, forward, type CarState } from './geometry';
 
 export interface Pedals {
@@ -9,6 +10,7 @@ export interface Pedals {
   steer: number;
   /** The wheel is a real one: its position counts, not how long a key is held. */
   isWheel?: boolean;
+  simulation?: boolean;
 }
 
 /** What the brakes can do and what dry tyres can hold, in m/s² */
@@ -56,6 +58,19 @@ function speedOnHill(car: CarState, throttle: number, brake: number, grade: numb
 
 /** Moves the car. Returns true when it has hit a house. `grip` is 1 on a dry road; `grade` is the slope, 0.1 is 10 % uphill. */
 export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, town: Town = PRACTICE_TOWN, grade = 0) {
+  if (pedals.simulation) {
+    // Limit the integration interval even when a caller runs at display frequency.
+    const steps = Math.ceil(dt * 120);
+    for (let i = 0; i < steps; i++) {
+      const { x, z, heading } = car;
+      integrate(car, car.motion ?? atRest(), pedals, dt / steps, grip, town, grade);
+      if (corners(car).some(town.hitsBuilding)) {
+        Object.assign(car, { x, z, heading, speed: 0, motion: atRest(), abs: undefined });
+        return true;
+      }
+    }
+    return false;
+  }
   const target = pedals.steer * maxSteer(car.speed);
   car.steer = approach(car.steer, target, dt * (pedals.isWheel ? WHEEL_SPEED : pedals.steer ? 0.9 : 1.6));
 

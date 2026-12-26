@@ -49,7 +49,7 @@ describe('steering hands', () => {
 
   it('keeps at least one firm grip and both palms on the leather through both locks', () => {
     const previous = [new V(), new V()];
-    for (let step = -210; step <= 210; step++) {
+    for (let step = -390; step <= 390; step++) {
       const turn = wheel.rotation.z = step / 50;
       driver.drive(wheel, { pitch: -0.055, roll: 0.04, bounce: 0.004 });
       const holds = ([-1, 1] as const).map((side, i) => {
@@ -58,7 +58,7 @@ describe('steering hands', () => {
         const target = wheel.localToWorld(new V(point.x, point.y, 0));
         const palm = hand.localToWorld(new V(-side * 0.032, 0.087, 0.008).divideScalar(driver.root.scale.x));
         expect(palm.distanceTo(target)).toBeLessThan(0.005);
-        if (step > -210) expect(previous[i].distanceTo(palm)).toBeLessThan(0.013);
+        if (step > -390) expect(previous[i].distanceTo(palm)).toBeLessThan(0.013);
         previous[i].copy(palm);
         return release === 0;
       });

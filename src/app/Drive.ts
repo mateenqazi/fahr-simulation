@@ -1,3 +1,4 @@
+import { impact, type Impact } from '../core/car/impact';
 import { tick } from '../audio';
 import { Handling, stepCar, type CarState, type Pedals } from '../core/car';
 import { isLeaving, touching } from './contact';
@@ -6,6 +7,7 @@ import { seeded } from '../core/random';
 import { prepareSession, type Session } from '../core/session';
 import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
 import { Exam, startIn, type Driver, type ExamOptions, type Mode, type Side } from '../core/exam';
+import { lookingInMirror } from '../core/exam/types';
 import { Pedestrians } from '../core/pedestrians';
 import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
@@ -77,7 +79,7 @@ export class Drive {
 
   /** Everything that the driver does besides steering and pedals */
   driver({ look, mirror }: { look: Side; mirror: boolean }): Driver {
-    return { look, mirror, signal: this.indicator.side, lights: this.lights, wipers: this.wipers };
+    return { look, mirror: lookingInMirror(look, mirror), signal: this.indicator.side, lights: this.lights, wipers: this.wipers };
   }
 
   /** Moves on in small equal steps, so the drive is the same on slow and fast computers. */
@@ -89,7 +91,7 @@ export class Drive {
       this.move(this.handling.update(STEP, pedals, this.car));
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
       this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians });
-      this.indicator.update(STEP, this.car, this.exam.laneChange.changed);
+      this.indicator.update(STEP, this.car, this.exam.laneChange.changed || (this.exam.junction.leftRing ? 1 : 0));
       this.hazards?.update(STEP, this.car);
       this.showTask();
       if (this.exam.restart) this.putAt(this.exam.restart);
@@ -111,7 +113,8 @@ export class Drive {
 
   /** Puts the car back for another round. */
   private putAt({ x, z, heading }: StartSpot) {
-    Object.assign(this.car, { x, z, heading, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
+    this.handling.reset();
+    Object.assign(this.car, { x, z, heading, impact: undefined, glass: 0, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
     this.previous = { ...this.car };
     this.traffic.clearAround(this.car);
     this.exam.afterRestart();
@@ -125,13 +128,25 @@ export class Drive {
     pedestrians.update(dt, player ? [...traffic.cars, player.car] : traffic.cars);
   }
 
+  private hit(event: Impact, solid = true) {
+    if (event.strength < 0.025) return;
+    this.car.impact = event;
+    if (solid) this.car.glass = Math.max(this.car.glass ?? 0, event.glass);
+  }
+
   private move(pedals: Pedals) {
     const before = { ...this.car };
-    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) this.exam.crash();
+    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) {
+      this.hit(impact(before));
+      this.exam.crash();
+      return;
+    }
     const touched = touching(this.car, this.traffic, this.pedestrians);
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
+    const event = impact(this.car, touched.other);
     if (Math.abs(this.car.speed) > CRASH_FROM) this.exam.crash(touched.kind);
-    Object.assign(this.car, before, { speed: 0 });
+    Object.assign(this.car, before, { speed: 0, motion: undefined, abs: undefined });
+    if (Math.abs(before.speed) > CRASH_FROM || !before.impact) this.hit(event, touched.kind === 'car' || touched.kind === 'house');
   }
 }

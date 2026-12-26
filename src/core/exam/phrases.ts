@@ -2,6 +2,14 @@ import { exitsOf, type Turn } from '../town';
 import type { Plan } from './route';
 import type { Text } from './types';
 
+const ORDINALS = { de: ['erste', 'zweite', 'dritte', 'vierte', 'fünfte', 'sechste', 'siebte', 'achte'], en: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'] };
+
+/** Which exit of a roundabout to take, beginning with 1 */
+export const takeExit = (number: number): Text => ({
+  de: `Nehmen Sie im Kreisverkehr die ${ORDINALS.de[number - 1]} Ausfahrt.`,
+  en: `At the roundabout, take the ${ORDINALS.en[number - 1]} exit.`,
+});
+
 /** What the examiner says besides directions */
 export const PHRASES = {
   start: { de: 'Guten Tag. Bitte fahren Sie los, wenn Sie so weit sind.', en: 'Hello. Please move off when you are ready.' },

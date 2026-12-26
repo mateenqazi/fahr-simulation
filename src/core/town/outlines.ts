@@ -1,6 +1,7 @@
 import { isInside } from './buildings';
 import type { Point } from './geometry';
 import { cornerOf, type Link, type Network } from './network';
+import { arc, mouthOf } from './roundabout';
 
 const FULL = Math.PI * 2;
 
@@ -48,14 +49,22 @@ export function outline({ links }: Face, beyond: number, radius: number): Point[
   const corners = links.map((link, k) => {
     const exit = links[(k + 1) % links.length];
     // Around the end of a road, all lines keep their distance to each other.
-    if (link.road === exit.road) return { angle: FULL, before: -beyond, after: -beyond, round: 0 };
+    if (link.road === exit.road) return { angle: FULL, before: -beyond, after: -beyond, round: 0, ring: 0 };
     const back = link.path.pose(link.path.length).heading + Math.PI;
     const angle = (((back - exit.path.pose(0).heading) % FULL) + FULL) % FULL || FULL;
     const [a, b] = [link.road.half + beyond, exit.road.half + beyond];
+    const node = link.to;
+    if (node.round) {
+      const outer = node.round.outer + beyond;
+      const [first, second] = [mouthOf(outer, a, radius), mouthOf(outer, b, radius)];
+      const ring = angle - first.angle - second.angle;
+      // Along the outer circle; roads that meet before it have a normal corner.
+      if (ring >= 0) return { angle, before: first.along, after: second.along, round: radius, ring: outer, from: first.angle, over: ring };
+    }
     const { step } = cornerOf(angle, a, b, 0);
     const round = angle < Math.PI && !step ? radius : 0;
     const [before, after] = cornerOf(angle, a, b, round).trims;
-    return { angle, before, after, round };
+    return { angle, before, after, round, ring: 0 };
   });
   const points: Point[] = [];
   links.forEach((link, k) => {
@@ -71,6 +80,17 @@ export function outline({ links }: Face, beyond: number, radius: number): Point[
       if (at > start + 0.5 && at < end - 0.5) points.push(path.beside(at, offset));
     }
     points.push(path.beside(end, offset));
+    if (corner.ring) {
+      const arm = path.pose(path.length).heading + Math.PI;
+      const [first, last] = [arm - corner.from!, arm - corner.from! - corner.over!];
+      const next = arm - corner.angle;
+      const from = (heading: number, metres: number) => ({ x: link.to.x + Math.sin(heading) * metres, z: link.to.z - Math.cos(heading) * metres });
+      const step = 0.4;
+      if (corner.round) points.push(...arc(from(first, corner.ring + corner.round), corner.round, arm + Math.PI / 2, first + Math.PI, step).slice(1, -1));
+      points.push(...arc(link.to, corner.ring, first, last));
+      if (corner.round) points.push(...arc(from(last, corner.ring + corner.round), corner.round, last + Math.PI, next - Math.PI / 2 + 2 * Math.PI, step).slice(1, -1));
+      return;
+    }
     if (!corner.round) return;
     // From here around the middle of the corner to the start of the next road
     const middle = path.beside(end, offset + corner.round);

@@ -1,0 +1,1816 @@
+{
+  "tracks": [
+    {
+      "id": 460,
+      "name": "Rheinlandstraße"
+    },
+    {
+      "id": 461,
+      "name": "Rheinlandstraße"
+    },
+    {
+      "id": 1102,
+      "name": "Schwarzwaldstraße"
+    },
+    {
+      "id": 1137,
+      "name": "Bruchfeldstraße",
+      "stop": {
+        "name": "Schwarzwaldstraße",
+        "x": -1191,
+        "z": 3532
+      }
+    },
+    {
+      "id": 1138,
+      "name": "Bruchfeldstraße"
+    },
+    {
+      "id": 1139,
+      "name": "Bruchfeldstraße"
+    },
+    {
+      "id": 1143,
+      "name": "Bruchfeldstraße"
+    },
+    {
+      "id": 1144,
+      "name": "Bruchfeldstraße",
+      "stop": {
+        "name": "Odenwaldstraße",
+        "x": -1470,
+        "z": 3557
+      }
+    },
+    {
+      "id": 1145,
+      "name": "Bruchfeldstraße",
+      "stop": {
+        "name": "Odenwaldstraße",
+        "x": -1522,
+        "z": 3565
+      }
+    },
+    {
+      "id": 1146,
+      "name": "Bruchfeldstraße"
+    },
+    {
+      "id": 1193,
+      "name": "Deutschordenstraße"
+    },
+    {
+      "id": 1200,
+      "name": "Deutschordenstraße",
+      "stop": {
+        "name": "Heinrich-Hoffmann-Straße/Blutspendedienst",
+        "x": -714,
+        "z": 2933
+      }
+    },
+    {
+      "id": 1225,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 1226,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 1227,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 1236,
+      "name": "Vogelweidstraße"
+    },
+    {
+      "id": 1282,
+      "name": "Niddastraße"
+    },
+    {
+      "id": 1297,
+      "name": "Münchener Straße"
+    },
+    {
+      "id": 1298,
+      "name": "Münchener Straße",
+      "stop": {
+        "name": "Weserstraße/Münchener Straße",
+        "x": 503,
+        "z": 1182
+      }
+    },
+    {
+      "id": 1301,
+      "name": "Gartenstraße"
+    },
+    {
+      "id": 1302,
+      "name": "Gartenstraße"
+    },
+    {
+      "id": 1417,
+      "name": "Schweizer Straße",
+      "stop": {
+        "name": "Schwanthalerstraße",
+        "x": 1326,
+        "z": 1966
+      }
+    },
+    {
+      "id": 1423,
+      "name": "Schweizer Straße"
+    },
+    {
+      "id": 1439,
+      "name": "Textorstraße"
+    },
+    {
+      "id": 1440,
+      "name": "Textorstraße"
+    },
+    {
+      "id": 1442,
+      "name": "Textorstraße",
+      "stop": {
+        "name": "Brücken-/Textorstraße",
+        "x": 1717,
+        "z": 1864
+      }
+    },
+    {
+      "id": 1659,
+      "name": "Thüringer Straße"
+    },
+    {
+      "id": 1701,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 1735,
+      "name": "Offenbacher Landstraße",
+      "stop": {
+        "name": "Balduinstraße",
+        "x": 3709,
+        "z": 2124
+      }
+    },
+    {
+      "id": 1739,
+      "name": "Offenbacher Landstraße",
+      "stop": {
+        "name": "Bleiweißstraße",
+        "x": 3988,
+        "z": 2069
+      }
+    },
+    {
+      "id": 1816,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 1817,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 1818,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 1822,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 1828,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 1829,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 1833,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 2459,
+      "name": "Glauburgstraße"
+    },
+    {
+      "id": 2460,
+      "name": "Glauburgstraße"
+    },
+    {
+      "id": 2464,
+      "name": "Glauburgstraße"
+    },
+    {
+      "id": 2484,
+      "name": "Glauburgstraße"
+    },
+    {
+      "id": 2485,
+      "name": "Glauburgstraße"
+    },
+    {
+      "id": 2494,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 2496,
+      "name": "Glauburgstraße"
+    },
+    {
+      "id": 3918,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 3919,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 3925,
+      "name": "Schweizer Straße"
+    },
+    {
+      "id": 3985,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 4030,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 4048,
+      "name": "Offenbacher Landstraße",
+      "stop": {
+        "name": "Wiener Straße",
+        "x": 5226,
+        "z": 2020
+      }
+    },
+    {
+      "id": 4087,
+      "name": "Offenbacher Landstraße",
+      "stop": {
+        "name": "Flaschenburgstraße",
+        "x": 4831,
+        "z": 2007
+      }
+    },
+    {
+      "id": 4106,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 4185,
+      "name": "Kleyerstraße"
+    },
+    {
+      "id": 4417,
+      "name": "Mannheimer Straße",
+      "stop": {
+        "name": "Hafenstraße",
+        "x": -403,
+        "z": 1697
+      }
+    },
+    {
+      "id": 4467,
+      "name": "Franz-Rücker-Allee",
+      "stop": {
+        "name": "Frauenfriedenskirche",
+        "x": -1178,
+        "z": -1127
+      }
+    },
+    {
+      "id": 4469,
+      "name": "Kleyerstraße",
+      "stop": {
+        "name": "Galluspark",
+        "x": -1850,
+        "z": 2033
+      }
+    },
+    {
+      "id": 4583,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 4681,
+      "name": "Kantapfelstraße"
+    },
+    {
+      "id": 4682,
+      "name": "Goldpeppingstraße"
+    },
+    {
+      "id": 4689,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 4806,
+      "name": "Wittelsbacherallee",
+      "stop": {
+        "name": "Waldschmidtstraße",
+        "x": 2775,
+        "z": 10
+      }
+    },
+    {
+      "id": 4909,
+      "name": "Bruchfeldstraße"
+    },
+    {
+      "id": 4992,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 4994,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 4999,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 5000,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Schwalbacher Straße",
+        "x": -1891,
+        "z": 1799
+      }
+    },
+    {
+      "id": 5001,
+      "name": "Leonardo-da-Vinci-Allee"
+    },
+    {
+      "id": 5002,
+      "name": "Leonardo-da-Vinci-Allee"
+    },
+    {
+      "id": 5004,
+      "name": "Am Römerhof"
+    },
+    {
+      "id": 5005,
+      "name": "Voltastraße",
+      "stop": {
+        "name": "An der Dammheide",
+        "x": -2286,
+        "z": 139
+      }
+    },
+    {
+      "id": 5006,
+      "name": "Voltastraße"
+    },
+    {
+      "id": 5008,
+      "name": "Triftstraße"
+    },
+    {
+      "id": 5009,
+      "name": "Adolf-Miersch-Straße",
+      "stop": {
+        "name": "Melibocusstraße",
+        "x": -1674,
+        "z": 4092
+      }
+    },
+    {
+      "id": 5011,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 5012,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Speyerer Straße",
+        "x": -929,
+        "z": 1474
+      }
+    },
+    {
+      "id": 5019,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Speyerer Straße",
+        "x": -874,
+        "z": 1436
+      }
+    },
+    {
+      "id": 5020,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 5026,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Schwedlerstraße",
+        "x": 4018,
+        "z": 514
+      }
+    },
+    {
+      "id": 5027,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 5061,
+      "name": "Rennbahnstraße"
+    },
+    {
+      "id": 5070,
+      "name": "Saalburgstraße"
+    },
+    {
+      "id": 5076,
+      "name": "Voltastraße",
+      "stop": {
+        "name": "Kuhwaldstraße",
+        "x": -1590,
+        "z": 182
+      }
+    },
+    {
+      "id": 5083,
+      "name": "Voltastraße"
+    },
+    {
+      "id": 5086,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Speyerer Straße",
+        "x": -874,
+        "z": 1436
+      }
+    },
+    {
+      "id": 5087,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Ostbahnhof/Honsellstraße",
+        "x": 3309,
+        "z": 793
+      }
+    },
+    {
+      "id": 5089,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Güterplatz",
+        "x": -498,
+        "z": 1207
+      }
+    },
+    {
+      "id": 5092,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 5102,
+      "name": "Wittelsbacherallee",
+      "stop": {
+        "name": "Ernst-May-Platz",
+        "x": 3788,
+        "z": -833
+      }
+    },
+    {
+      "id": 5104,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 5119,
+      "name": "Leonardo-da-Vinci-Allee"
+    },
+    {
+      "id": 5120,
+      "name": "Offenbacher Landstraße",
+      "stop": {
+        "name": "Lettigkautweg",
+        "x": 2918,
+        "z": 2096
+      }
+    },
+    {
+      "id": 5122,
+      "name": "Adolf-Miersch-Straße"
+    },
+    {
+      "id": 5124,
+      "name": "Schloßstraße"
+    },
+    {
+      "id": 5127,
+      "name": "Adalbertstraße"
+    },
+    {
+      "id": 5128,
+      "name": "Leonardo-da-Vinci-Allee"
+    },
+    {
+      "id": 5132,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Hessendenkmal",
+        "x": 1886,
+        "z": -45
+      }
+    },
+    {
+      "id": 5144,
+      "name": "Adalbertstraße"
+    },
+    {
+      "id": 5154,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Cassellastraße",
+        "x": 6961,
+        "z": -1278
+      }
+    },
+    {
+      "id": 5155,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Rebstöcker Straße",
+        "x": -2482,
+        "z": 1889
+      }
+    },
+    {
+      "id": 5162,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Rebstöcker Straße",
+        "x": -2422,
+        "z": 1878
+      }
+    },
+    {
+      "id": 5163,
+      "name": "Am Römerhof"
+    },
+    {
+      "id": 5166,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Hessendenkmal",
+        "x": 1886,
+        "z": -45
+      }
+    },
+    {
+      "id": 5175,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 5176,
+      "name": "Am Römerhof"
+    },
+    {
+      "id": 5177,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 5178,
+      "name": "Rennbahnstraße",
+      "stop": {
+        "name": "Niederräder Landstraße",
+        "x": -834,
+        "z": 3361
+      }
+    },
+    {
+      "id": 5281,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Nied Kirche",
+        "x": -6826,
+        "z": 2232
+      }
+    },
+    {
+      "id": 5284,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Tillystraße",
+        "x": -7348,
+        "z": 1892
+      }
+    },
+    {
+      "id": 5336,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 5344,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Mönchhofstraße",
+        "x": -3204,
+        "z": 1997
+      }
+    },
+    {
+      "id": 5359,
+      "name": "Kleyerstraße",
+      "stop": {
+        "name": "Galluspark",
+        "x": -1907,
+        "z": 2074
+      }
+    },
+    {
+      "id": 5397,
+      "name": "Schwarzwaldstraße"
+    },
+    {
+      "id": 5419,
+      "name": "Kleyerstraße",
+      "stop": {
+        "name": "Kriegkstraße",
+        "x": -1655,
+        "z": 1920
+      }
+    },
+    {
+      "id": 5436,
+      "name": "Gräfstraße",
+      "stop": {
+        "name": "Bockenheimer Warte",
+        "x": -877,
+        "z": -262
+      }
+    },
+    {
+      "id": 5442,
+      "name": "Adalbertstraße"
+    },
+    {
+      "id": 5444,
+      "name": "Deutschordenstraße",
+      "stop": {
+        "name": "Niederräder Landstraße",
+        "x": -814,
+        "z": 3319
+      }
+    },
+    {
+      "id": 5457,
+      "name": "Vogelweidstraße"
+    },
+    {
+      "id": 5460,
+      "name": "Mannheimer Straße"
+    },
+    {
+      "id": 5465,
+      "name": "Mannheimer Straße"
+    },
+    {
+      "id": 5471,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Güterplatz",
+        "x": -610,
+        "z": 1278
+      }
+    },
+    {
+      "id": 5482,
+      "name": "Münchener Straße",
+      "stop": {
+        "name": "Weserstraße/Münchener Straße",
+        "x": 535,
+        "z": 1166
+      }
+    },
+    {
+      "id": 5485,
+      "name": "Gartenstraße"
+    },
+    {
+      "id": 5546,
+      "name": "Gartenstraße",
+      "stop": {
+        "name": "Schweizer-/Gartenstraße",
+        "x": 1166,
+        "z": 1698
+      }
+    },
+    {
+      "id": 5566,
+      "name": "Bethmannstraße",
+      "stop": {
+        "name": "Römer/Paulskirche",
+        "x": 1381,
+        "z": 836
+      }
+    },
+    {
+      "id": 5669,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 5686,
+      "name": "Wittelsbacherallee",
+      "stop": {
+        "name": "Waldschmidtstraße",
+        "x": 2752,
+        "z": 65
+      }
+    },
+    {
+      "id": 5693,
+      "name": "Wittelsbacherallee"
+    },
+    {
+      "id": 5700,
+      "name": "Offenbacher Landstraße"
+    },
+    {
+      "id": 5704,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 5706,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 5719,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Schwedlerstraße",
+        "x": 4054,
+        "z": 492
+      }
+    },
+    {
+      "id": 5841,
+      "name": "Ginnheimer Landstraße"
+    },
+    {
+      "id": 5842,
+      "name": "Ginnheimer Landstraße"
+    },
+    {
+      "id": 5846,
+      "name": "Sophienstraße"
+    },
+    {
+      "id": 5885,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 5887,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Friedberger Platz",
+        "x": 2043,
+        "z": -483
+      }
+    },
+    {
+      "id": 5889,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Friedberger Platz",
+        "x": 2054,
+        "z": -590
+      }
+    },
+    {
+      "id": 5890,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 5900,
+      "name": "Rohrbachstraße",
+      "stop": {
+        "name": "Rothschildallee",
+        "x": 2214,
+        "z": -1029
+      }
+    },
+    {
+      "id": 5903,
+      "name": "Hartmann-Ibach-Straße",
+      "stop": {
+        "name": "Hartmann-Ibach-Straße",
+        "x": 2858,
+        "z": -1000
+      }
+    },
+    {
+      "id": 5908,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Münzenberger Straße",
+        "x": 2302,
+        "z": -1574
+      }
+    },
+    {
+      "id": 5910,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 5911,
+      "name": "Saalburgallee"
+    },
+    {
+      "id": 5917,
+      "name": "Burgstraße"
+    },
+    {
+      "id": 5918,
+      "name": "Saalburgstraße",
+      "stop": {
+        "name": "Bornheim Mitte",
+        "x": 3245,
+        "z": -861
+      }
+    },
+    {
+      "id": 5945,
+      "name": "Ginnheimer Landstraße"
+    },
+    {
+      "id": 6372,
+      "name": "Kantapfelstraße"
+    },
+    {
+      "id": 6496,
+      "name": "Franz-Rücker-Allee"
+    },
+    {
+      "id": 6606,
+      "name": "Thüringer Straße"
+    },
+    {
+      "id": 6670,
+      "name": "Heilbronner Straße",
+      "stop": {
+        "name": "Heilbronner Straße",
+        "x": -603,
+        "z": 1831
+      }
+    },
+    {
+      "id": 6705,
+      "name": "Triftstraße"
+    },
+    {
+      "id": 7348,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Galluswarte",
+        "x": -1280,
+        "z": 1681
+      }
+    },
+    {
+      "id": 7350,
+      "name": "Bolongarostraße"
+    },
+    {
+      "id": 7355,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 7362,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Wasserpark",
+        "x": 2380,
+        "z": -1854
+      }
+    },
+    {
+      "id": 7363,
+      "name": "Saalburgstraße",
+      "stop": {
+        "name": "Burgstraße",
+        "x": 2997,
+        "z": -1010
+      }
+    },
+    {
+      "id": 7371,
+      "name": "Mörfelder Landstraße",
+      "stop": {
+        "name": "Breslauer Straße",
+        "x": 1055,
+        "z": 2810
+      }
+    },
+    {
+      "id": 7389,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 7391,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7403,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7412,
+      "name": "Hamburger Allee",
+      "stop": {
+        "name": "Varrentrappstraße",
+        "x": -1127,
+        "z": 347
+      }
+    },
+    {
+      "id": 7413,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 7421,
+      "name": "Brückenstraße"
+    },
+    {
+      "id": 7435,
+      "name": "Friedrich-Ebert-Anlage"
+    },
+    {
+      "id": 7442,
+      "name": "Baseler Straße"
+    },
+    {
+      "id": 7451,
+      "name": "Friedberger Tor"
+    },
+    {
+      "id": 7474,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 7479,
+      "name": "Rohrbachstraße",
+      "stop": {
+        "name": "Günthersburgpark (Jina-Mahsa-Amini-Platz)",
+        "x": 2624,
+        "z": -1142
+      }
+    },
+    {
+      "id": 7483,
+      "name": "Saalburgallee",
+      "stop": {
+        "name": "Saalburg-/Wittelsbacherallee",
+        "x": 3631,
+        "z": -664
+      }
+    },
+    {
+      "id": 7487,
+      "name": "Bolongarostraße"
+    },
+    {
+      "id": 7488,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Mönchhofstraße",
+        "x": -3226,
+        "z": 1999
+      }
+    },
+    {
+      "id": 7489,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Schwalbacher Straße",
+        "x": -1928,
+        "z": 1808
+      }
+    },
+    {
+      "id": 7490,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7492,
+      "name": "Leonardo-da-Vinci-Allee"
+    },
+    {
+      "id": 7494,
+      "name": "Mörfelder Landstraße",
+      "stop": {
+        "name": "Beuthener Straße",
+        "x": 847,
+        "z": 2987
+      }
+    },
+    {
+      "id": 7505,
+      "name": "Saalburgallee"
+    },
+    {
+      "id": 7515,
+      "name": "Am Römerhof"
+    },
+    {
+      "id": 7517,
+      "name": "Saalburgallee",
+      "stop": {
+        "name": "Saalburg-/Wittelsbacherallee",
+        "x": 3556,
+        "z": -695
+      }
+    },
+    {
+      "id": 7518,
+      "name": "Leonardo-da-Vinci-Allee",
+      "stop": {
+        "name": "Leonardo-da-Vinci-Allee",
+        "x": -2580,
+        "z": 561
+      }
+    },
+    {
+      "id": 7519,
+      "name": "Textorstraße"
+    },
+    {
+      "id": 7521,
+      "name": "Lyoner Straße",
+      "stop": {
+        "name": "Bürostadt Niederrad",
+        "x": -2508,
+        "z": 4499
+      }
+    },
+    {
+      "id": 7527,
+      "name": "Saalburgallee"
+    },
+    {
+      "id": 7530,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7534,
+      "name": "Saalburgallee"
+    },
+    {
+      "id": 7541,
+      "name": "Triftstraße"
+    },
+    {
+      "id": 7547,
+      "name": "Lyoner Straße"
+    },
+    {
+      "id": 7557,
+      "name": "Saalburgallee"
+    },
+    {
+      "id": 7573,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7574,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Jägerallee",
+        "x": -5202,
+        "z": 2040
+      }
+    },
+    {
+      "id": 7575,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Linnegraben",
+        "x": -4752,
+        "z": 2035
+      }
+    },
+    {
+      "id": 7579,
+      "name": "Lyoner Straße"
+    },
+    {
+      "id": 7580,
+      "name": "Lyoner Straße"
+    },
+    {
+      "id": 7583,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7589,
+      "name": "Lyoner Straße",
+      "stop": {
+        "name": "Niederrad Bahnhof",
+        "x": -1850,
+        "z": 4190
+      }
+    },
+    {
+      "id": 7592,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7600,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7606,
+      "name": "Offenbacher Landstraße",
+      "stop": {
+        "name": "Mühlberg",
+        "x": 2620,
+        "z": 1842
+      }
+    },
+    {
+      "id": 7610,
+      "name": "Allerheiligentor",
+      "stop": {
+        "name": "Allerheiligentor",
+        "x": 2217,
+        "z": 576
+      }
+    },
+    {
+      "id": 7611,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Zobelstraße",
+        "x": 2734,
+        "z": 622
+      }
+    },
+    {
+      "id": 7616,
+      "name": "Ratswegbrücke"
+    },
+    {
+      "id": 7617,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Daimlerstraße",
+        "x": 5458,
+        "z": -404
+      }
+    },
+    {
+      "id": 7631,
+      "name": "Ginnheimer Landstraße",
+      "stop": {
+        "name": "Markus-Krankenhaus",
+        "x": -1233,
+        "z": -2018
+      }
+    },
+    {
+      "id": 7644,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Wasserpark",
+        "x": 2419,
+        "z": -1967
+      }
+    },
+    {
+      "id": 7657,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Friedberger Warte",
+        "x": 2540,
+        "z": -2370
+      }
+    },
+    {
+      "id": 7662,
+      "name": "Ratsweg"
+    },
+    {
+      "id": 7663,
+      "name": "Ratsweg"
+    },
+    {
+      "id": 7664,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Daimlerstraße",
+        "x": 5556,
+        "z": -463
+      }
+    },
+    {
+      "id": 7668,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Dieselstraße",
+        "x": 5851,
+        "z": -655
+      }
+    },
+    {
+      "id": 7716,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7717,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 7736,
+      "name": "Paul-Ehrlich-Straße"
+    },
+    {
+      "id": 7746,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Waldschulstraße",
+        "x": -4222,
+        "z": 2028
+      }
+    },
+    {
+      "id": 7748,
+      "name": "Am Hauptbahnhof"
+    },
+    {
+      "id": 7751,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 7759,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 7765,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Birminghamstraße",
+        "x": -6065,
+        "z": 2059
+      }
+    },
+    {
+      "id": 7769,
+      "name": "Am Hauptbahnhof",
+      "stop": {
+        "name": "Hauptbahnhof",
+        "x": 100,
+        "z": 1174
+      }
+    },
+    {
+      "id": 7780,
+      "name": "Friedensbrücke"
+    },
+    {
+      "id": 7786,
+      "name": "Adalbertstraße",
+      "stop": {
+        "name": "Adalbert-/Schloßstraße",
+        "x": -1321,
+        "z": -89
+      }
+    },
+    {
+      "id": 7788,
+      "name": "Bruchfeldstraße",
+      "stop": {
+        "name": "Frauenhofstraße",
+        "x": -984,
+        "z": 3484
+      }
+    },
+    {
+      "id": 7793,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 7804,
+      "name": "Saalburgallee",
+      "stop": {
+        "name": "Eissporthalle/Festplatz",
+        "x": 3855,
+        "z": -561
+      }
+    },
+    {
+      "id": 7808,
+      "name": "Rennbahnstraße",
+      "stop": {
+        "name": "DFB-Campus",
+        "x": -847,
+        "z": 3892
+      }
+    },
+    {
+      "id": 7809,
+      "name": "Rennbahnstraße",
+      "stop": {
+        "name": "Triftstraße",
+        "x": -895,
+        "z": 3494
+      }
+    },
+    {
+      "id": 7824,
+      "name": "Saalburgallee",
+      "stop": {
+        "name": "Eissporthalle/Festplatz",
+        "x": 3855,
+        "z": -561
+      }
+    },
+    {
+      "id": 7841,
+      "name": "Mannheimer Straße"
+    },
+    {
+      "id": 7842,
+      "name": "Mannheimer Straße",
+      "stop": {
+        "name": "Hauptbahnhof Südseite",
+        "x": 105,
+        "z": 1407
+      }
+    },
+    {
+      "id": 7942,
+      "name": "Wittelsbacherallee",
+      "stop": {
+        "name": "Habsburger-/Wittelsbacherallee",
+        "x": 3080,
+        "z": -209
+      }
+    },
+    {
+      "id": 7946,
+      "name": "Wittelsbacherallee"
+    },
+    {
+      "id": 7998,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 8007,
+      "name": "Bruchfeldstraße",
+      "stop": {
+        "name": "Schwarzwaldstraße",
+        "x": -1153,
+        "z": 3521
+      }
+    },
+    {
+      "id": 8029,
+      "name": "Offenbacher Landstraße",
+      "stop": {
+        "name": "Bleiweißstraße",
+        "x": 3988,
+        "z": 2069
+      }
+    },
+    {
+      "id": 8059,
+      "name": "Saalburgstraße",
+      "stop": {
+        "name": "Bornheim Mitte",
+        "x": 3199,
+        "z": -889
+      }
+    },
+    {
+      "id": 8117,
+      "name": "Braubachstraße"
+    },
+    {
+      "id": 8144,
+      "name": "Franz-Rücker-Allee"
+    },
+    {
+      "id": 8160,
+      "name": "Schweizer Straße",
+      "stop": {
+        "name": "Schweizer-/Gartenstraße",
+        "x": 1200,
+        "z": 1713
+      }
+    },
+    {
+      "id": 8172,
+      "name": "Schloßstraße"
+    },
+    {
+      "id": 8179,
+      "name": "Konrad-Adenauer-Straße"
+    },
+    {
+      "id": 8180,
+      "name": "Konrad-Adenauer-Straße"
+    },
+    {
+      "id": 8192,
+      "name": "Friedberger Landstraße",
+      "stop": {
+        "name": "Matthias-Beltz-Platz",
+        "x": 2080,
+        "z": -951
+      }
+    },
+    {
+      "id": 8204,
+      "name": "Rebstöcker Straße",
+      "stop": {
+        "name": "Gustavsburgplatz",
+        "x": -2321,
+        "z": 1997
+      }
+    },
+    {
+      "id": 8224,
+      "name": "Mannheimer Straße"
+    },
+    {
+      "id": 8226,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Luthmerstraße",
+        "x": -6502,
+        "z": 2160
+      }
+    },
+    {
+      "id": 8228,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Wickerer Straße",
+        "x": -2914,
+        "z": 1956
+      }
+    },
+    {
+      "id": 8229,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 8232,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Galluswarte",
+        "x": -1280,
+        "z": 1681
+      }
+    },
+    {
+      "id": 8250,
+      "name": "Düsseldorfer Straße",
+      "stop": {
+        "name": "Platz der Republik",
+        "x": -143,
+        "z": 1026
+      }
+    },
+    {
+      "id": 8251,
+      "name": "Mainzer Landstraße"
+    },
+    {
+      "id": 8254,
+      "name": "Gräfstraße"
+    },
+    {
+      "id": 8258,
+      "name": "Hamburger Allee",
+      "stop": {
+        "name": "Ludwig-Erhard-Anlage",
+        "x": -918,
+        "z": 490
+      }
+    },
+    {
+      "id": 8262,
+      "name": "Friedberger Landstraße"
+    },
+    {
+      "id": 8265,
+      "name": "Rohrbachstraße",
+      "stop": {
+        "name": "Rothschildallee",
+        "x": 2351,
+        "z": -1070
+      }
+    },
+    {
+      "id": 8270,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 8275,
+      "name": "Schloßstraße",
+      "stop": {
+        "name": "Adalbert-/Schloßstraße",
+        "x": -1339,
+        "z": -13
+      }
+    },
+    {
+      "id": 8277,
+      "name": "Sophienstraße"
+    },
+    {
+      "id": 8278,
+      "name": "Franz-Rücker-Allee",
+      "stop": {
+        "name": "Juliusstraße",
+        "x": -1145,
+        "z": -794
+      }
+    },
+    {
+      "id": 8285,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Ostendstraße",
+        "x": 2440,
+        "z": 580
+      }
+    },
+    {
+      "id": 8289,
+      "name": "Mörfelder Landstraße",
+      "stop": {
+        "name": "Beuthener Straße",
+        "x": 806,
+        "z": 3026
+      }
+    },
+    {
+      "id": 8292,
+      "name": "Wittelsbacherallee"
+    },
+    {
+      "id": 8332,
+      "name": "Mainzer Landstraße",
+      "stop": {
+        "name": "Wickerer Straße",
+        "x": -2880,
+        "z": 1949
+      }
+    },
+    {
+      "id": 8350,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Cassellastraße",
+        "x": 6875,
+        "z": -1223
+      }
+    },
+    {
+      "id": 8351,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Hugo-Junkers-Straße",
+        "x": 6452,
+        "z": -1003
+      }
+    },
+    {
+      "id": 8404,
+      "name": "Stresemannallee",
+      "stop": {
+        "name": "Stresemannallee/Mörfelder Landstraße",
+        "x": 617,
+        "z": 3262
+      }
+    },
+    {
+      "id": 8448,
+      "name": "Stresemannallee"
+    },
+    {
+      "id": 8491,
+      "name": "Schweizer Straße",
+      "stop": {
+        "name": "Schwanthalerstraße",
+        "x": 1302,
+        "z": 1928
+      }
+    },
+    {
+      "id": 8504,
+      "name": "Bolongarostraße"
+    },
+    {
+      "id": 8518,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 8519,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Riederhöfe",
+        "x": 4703,
+        "z": 131
+      }
+    },
+    {
+      "id": 8525,
+      "name": "Stresemannallee",
+      "stop": {
+        "name": "Friedensbrücke",
+        "x": 449,
+        "z": 2189
+      }
+    },
+    {
+      "id": 8540,
+      "name": "Voltastraße"
+    },
+    {
+      "id": 8548,
+      "name": "Hanauer Landstraße"
+    },
+    {
+      "id": 8550,
+      "name": "Ernst-Achilles-Platz"
+    },
+    {
+      "id": 8563,
+      "name": "Weißfrauenstraße"
+    },
+    {
+      "id": 8582,
+      "name": "Kurt-Schumacher-Straße",
+      "stop": {
+        "name": "Konstablerwache",
+        "x": 1780,
+        "z": 446
+      }
+    },
+    {
+      "id": 8583,
+      "name": "Hanauer Landstraße",
+      "stop": {
+        "name": "Osthafenplatz",
+        "x": 3610,
+        "z": 732
+      }
+    }
+  ],
+  "markets": [
+    {
+      "name": "Bücher-Flohmarkt",
+      "x": -770,
+      "z": -144
+    },
+    {
+      "name": "Höchster Marktplatz",
+      "x": -8370,
+      "z": 2080
+    },
+    {
+      "name": "Friedberger Platz",
+      "x": 2114,
+      "z": -548
+    },
+    {
+      "name": "Niddaplatz",
+      "x": 5521,
+      "z": -6906
+    },
+    {
+      "name": "Wochenmarkt",
+      "x": 2240,
+      "z": 7264
+    },
+    {
+      "name": "Kaisermarkt",
+      "x": 318,
+      "z": 1153
+    },
+    {
+      "name": "Wochenmarkt Sachsenhausen",
+      "x": 1617,
+      "z": 2054
+    },
+    {
+      "name": "Das Märktchen",
+      "x": 6318,
+      "z": 1252
+    },
+    {
+      "name": "Wochenmarkt Niederrad",
+      "x": -1320,
+      "z": 3550
+    },
+    {
+      "name": "Wochenmarkt Bockenheim",
+      "x": -865,
+      "z": -164
+    },
+    {
+      "name": "Wochenmarkt Heddernheim",
+      "x": -1241,
+      "z": -4652
+    },
+    {
+      "name": "Bauernmarkt",
+      "x": 1382,
+      "z": 2619
+    },
+    {
+      "name": "Wochenmarkt Riedberg",
+      "x": -2418,
+      "z": -6473
+    },
+    {
+      "name": "Frankfurter Flohmarkt Schaumainkai",
+      "x": 541,
+      "z": 1852
+    },
+    {
+      "name": "Frankfurter Flohmarkt Lindleystraße",
+      "x": 3679,
+      "z": 819
+    },
+    {
+      "name": "Wochenmarkt Bonames",
+      "x": 196,
+      "z": -7290
+    },
+    {
+      "name": "Wochenmarkt Nieder-Eschbach",
+      "x": 82,
+      "z": -7907
+    },
+    {
+      "name": "Markt im Nordwestzentrum",
+      "x": -2161,
+      "z": -4416
+    },
+    {
+      "name": "Wochenmarkt Rödelheim",
+      "x": -4023,
+      "z": -634
+    },
+    {
+      "name": "Wochenmarkt Schillermarkt",
+      "x": 1107,
+      "z": 412
+    },
+    {
+      "name": "Wochenmarkt",
+      "x": -11593,
+      "z": -2826
+    },
+    {
+      "name": "Wochenmarkt",
+      "x": -11641,
+      "z": -2824
+    },
+    {
+      "name": "Wochenmarkt Bornheim",
+      "x": 3165,
+      "z": -817
+    },
+    {
+      "name": "Bogen-Markt (Wochenmarkt)",
+      "x": 2528,
+      "z": -4127
+    },
+    {
+      "name": "Erzeugermarkt Konstablerwache",
+      "x": 1705,
+      "z": 446
+    },
+    {
+      "name": "Kleinmarkthalle",
+      "x": 1437,
+      "z": 641
+    },
+    {
+      "name": "Schillermarkt",
+      "x": 1094,
+      "z": 338
+    },
+    {
+      "name": "Gallus Markt",
+      "x": -2043,
+      "z": 1610
+    }
+  ]
+}

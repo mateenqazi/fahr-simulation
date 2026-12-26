@@ -6,7 +6,7 @@ import { matt } from '../materials';
 import { once, onceShape } from '../once';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
-import { eachApproach, hasRoom, isTight } from './approaches';
+import { eachApproach, hasRoom, isBeforeRing, isTight } from './approaches';
 import { onWall } from './houses/shell';
 import { planHouse } from './houses/plan';
 import type { Part } from './part';
@@ -58,7 +58,7 @@ export function addGardens(scene: THREE.Object3D, part: Part) {
     if (!hasRoom(link, 25)) return;
     const put = (list: THREE.Matrix4[], along: number) => {
       const p = at(along, link.road.half + 3.35);
-      if (isTight(town, at(along, link.road.half + 4))) return;
+      if (isTight(town, at(along, link.road.half + 4)) || !isBeforeRing(link, -along - 1)) return;
       // They look to the road.
       list.push(new THREE.Matrix4().makeRotationY(-p.heading - Math.PI / 2).setPosition(p.x, 0.12, p.z));
     };

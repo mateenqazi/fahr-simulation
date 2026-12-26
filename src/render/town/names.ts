@@ -9,7 +9,7 @@ import { eachApproach, hasRoom } from './approaches';
 import type { Part } from './part';
 
 /** Metres. The signs are a little larger than real ones, because a screen shows less than the eye sees. */
-const PLATE = { h: 0.34, letter: 0.135, most: 2.5 };
+const PLATE = { h: 0.39, letter: 0.157, most: 2.95 };
 const BOARD = { h: 0.62, letter: 0.3, most: 9 };
 /** On a wide building, the board is so many times larger. */
 const LARGE = 1.5;
@@ -52,7 +52,7 @@ function streetPlates(part: Part) {
       const w = Math.min(PLATE.most, 0.3 + text.length * PLATE.letter);
       plates.push({ text, look: 'street', w, h: PLATE.h, both: true, place: new THREE.Matrix4().makeRotationY(-corner.heading + turn).setPosition(corner.x, y, corner.z) });
     };
-    add(cross, 3.05, 0);
+    add(cross, 3.12, 0);
     if (own) add(own, 2.68, Math.PI / 2);
   });
   return { plates, poles };
@@ -114,7 +114,7 @@ function picture(texts: [string, Look][], rows: number) {
       c.lineWidth = 3;
       c.strokeRect(x + 4, y + 4, CELL.w - 8, CELL.h - 8);
       c.fillStyle = look === 'street' ? '#ffffff' : '#25221d';
-      c.font = '600 31px system-ui, sans-serif';
+      c.font = '700 33px system-ui, sans-serif';
       // Every name fills its cell; the plate then has the right width for it.
       const wide = c.measureText(text).width;
       c.save();

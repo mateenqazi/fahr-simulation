@@ -21,6 +21,7 @@ export const AREA_OF: Record<FaultId, Competency> = {
   giveWay: 'communication', zebra: 'communication', cyclistCut: 'communication', oncoming: 'communication',
   pedestrianClose: 'communication', emergencyBlocked: 'communication', laneCut: 'communication',
   kerb: 'positioning', offRoad: 'positioning', wrongSide: 'positioning', betweenLanes: 'positioning', turnLane: 'positioning', cyclistGap: 'positioning',
+  cycleLane: 'positioning', pullOverCycle: 'positioning',
   lights: 'control', wipers: 'control', wipersDry: 'control', handbrake: 'control', belt: 'control', seat: 'control', mirrorsSet: 'control',
   vehicleCheck: 'control', taskFailed: 'control', rollBack: 'control',
   crash: 'control', crashCar: 'control', crashCyclist: 'communication', crashPerson: 'communication',

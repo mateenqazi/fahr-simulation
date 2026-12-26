@@ -87,3 +87,23 @@ describe('equipment', () => {
     expect(drive({ daytime: 'night', weather: 'rain' }, {}, 60, 0)).toEqual([]);
   });
 });
+
+it('judges a missed shoulder check against cyclists at entry, even after they ride away', async () => {
+  const { Exam } = await import('../src/core/exam');
+  const { TrafficCar } = await import('../src/core/traffic');
+  const { seeded } = await import('../src/core/random');
+  const link = linkTo(1, 2, 0);
+  const exit = exitOf(link, 'right');
+  const way = new Path([lanePoint(link, 10), ...curve(link, exit), lanePoint(exit, 45)]);
+  for (const alongside of [true, false]) {
+    const exam = new Exam('exam', seeded(2));
+    const rider = new TrafficCar('cyclist', PRACTICE_TOWN.network, link, 5, 0.95, seeded(3));
+    for (let s = 0; s < way.length && !exam.passed && !exam.finished; s += SPEED * DT) {
+      const car = { ...way.pose(s), speed: SPEED, steer: 0, reverse: false };
+      rider.x = 104;
+      rider.z = alongside ? 211 - 1.5 * (s - 79) : 222 - 1.4 * (s - 79);
+      exam.update(DT, car, { ...QUIET, signal: 1, mirror: true }, { cars: [rider] });
+    }
+    expect(exam.faults.find(f => f.id === 'shoulder')?.serious).toBe(alongside);
+  }
+});

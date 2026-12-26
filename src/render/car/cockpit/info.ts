@@ -9,6 +9,8 @@ export interface DashInfo {
   grade?: number;
   /** Without help, as in the real test, the car shows no map and does not warn of the speed. */
   help: boolean;
+  glass?: number;
+  plan?: import('../../../core/exam/route').Plan | null;
   /** For the map */
   town: Town;
   /** The way ahead, for the map */
@@ -19,14 +21,15 @@ export interface DashInfo {
   /** m/s */
   speed: number;
   throttle: number;
+  motion?: import('../../../core/car').CarState['motion'];
   limit: number;
   reverse: boolean;
   handbrake: boolean;
   /** -1 left, 0 none, 1 right */
   signal: number;
   blink: boolean;
-  /** The next direction of the examiner, and the lanes before the junction from left to right */
-  next: { turn: Turn; metres: number; lanes: { turns: Turn[]; fits: boolean }[] } | null;
+  /** The next direction of the examiner; at a roundabout, the number of the exit and its direction in radians, seen from the way in; and the lanes before the junction from left to right */
+  next: { turn: Turn; ring: { exit: number; turned: number } | null; metres: number; lanes: { turns: Turn[]; fits: boolean }[] } | null;
   /** The low beam of this car */
   lights: boolean;
   wipers: boolean;

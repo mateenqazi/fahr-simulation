@@ -6,8 +6,6 @@ export type HandlingChoice = 'easy' | 'realistic';
 
 /** Changes per second */
 const RATE = { throttle: 1.7, release: 5, brake: 2.6, hardBrake: 9, steer: 1.35, centre: 2.2 };
-/** An automatic car rolls by itself up to this speed in m/s. */
-const CREEP = { speed: 1.7, throttle: 0.17 };
 
 const towards = (value: number, target: number, step: number) => (value < target ? Math.min(target, value + step) : Math.max(target, value - step));
 
@@ -17,7 +15,11 @@ export class Handling {
   private brake = 0;
   private steer = 0;
 
-  constructor(readonly choice: HandlingChoice = 'easy') {}
+  constructor(readonly choice: HandlingChoice = 'realistic') {}
+
+  reset() {
+    this.steer = this.throttle = this.brake = 0;
+  }
 
   update(dt: number, wanted: Pedals, car: CarState): Pedals {
     if (this.choice === 'easy') return wanted;
@@ -30,7 +32,7 @@ export class Handling {
       const back = RATE.centre * Math.min(1, Math.abs(car.speed) / 2);
       this.steer = towards(this.steer, wanted.steer, dt * (wanted.steer ? RATE.steer : back));
     }
-    const creeps = !this.brake && !car.handbrake && Math.abs(car.speed) < CREEP.speed;
-    return { ...wanted, steer: this.steer, brake: this.brake, throttle: Math.max(this.throttle, creeps ? CREEP.throttle : 0) };
+    // Idle creep comes from the torque converter, even with no accelerator input.
+    return { ...wanted, simulation: true, steer: this.steer, brake: this.brake, throttle: this.throttle };
   }
 }

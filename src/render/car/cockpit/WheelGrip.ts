@@ -51,8 +51,11 @@ export function wheelGrip(turn: number, side: -1 | 1) {
   if (descending) {
     feed(0.36, 1.10, 1.85);
     feed(2.60, 4.10, 3.00);
+    feed(5.60, 7.10, 3.00);
   } else {
     feed(1.10, 2.60, 3.35);
+    feed(4.10, 5.60, 3.00);
+    feed(7.10, 8.60, 3.00);
   }
   const bearing = (side === 1 ? 0 : Math.PI) + side * 0.075 - Math.sign(turn) * shift;
   const { point, tangent } = rimAt(bearing);

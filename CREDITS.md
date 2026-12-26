@@ -60,3 +60,26 @@ speech synthesis API and an available system voice.
 
 These notices apply to their respective components. When updating dependencies or replacing models, check the
 upstream notices and the links on the [credits page](public/credits.html).
+
+## Frankfurt tram corridors and markets
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under ODbL 1.0. The source snapshot dates to 26 December 2026. The derived track, stop and marketplace data are in `src/core/town/transport.json`. The roundabouts use the street extract processed by `tools/importCity.mjs`.
+
+To reproduce the transport overlay, save these two Overpass queries as separate JSON results. They cover the Frankfurt area including parts of neighbouring municipalities.
+
+```overpass
+[out:json][timeout:25];
+way["railway"="tram"](50.04,8.5,50.2,8.8);
+out geom;
+```
+
+```overpass
+[out:json][timeout:25];
+(nwr["amenity"="marketplace"](50.04,8.5,50.2,8.8);
+ node["railway"="tram_stop"](50.04,8.5,50.2,8.8););
+out center;
+```
+
+Run `node tools/transport.mjs rails.json locations.json` after rebuilding the street network. Road identifiers depend on import order. The matcher samples every six metres and requires at least 78% of road samples to be within ten metres of similarly aligned track. A stop candidate must be within twelve metres of a sample. Updated extracts may change the counts.
+
+[CARLA ScenarioRunner](https://github.com/carla-simulator/scenario_runner) informed the structure of the project verification checklist. No CARLA assets or source code are bundled.

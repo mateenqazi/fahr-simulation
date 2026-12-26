@@ -56,7 +56,7 @@ describe('the main page', () => {
 
 describe('saved choices', () => {
   it('begin with the real test on a workday, with traffic that fits the time', () => {
-    expect(loadSettings()).toMatchObject({ drive: 'exam', daytime: 'day', week: 'workday', density: 'auto' });
+    expect(loadSettings()).toMatchObject({ drive: 'exam', daytime: 'day', week: 'workday', density: 'auto', hints: 'off', handling: 'realistic' });
   });
 
   it('come back on the next visit', () => {
@@ -76,7 +76,7 @@ describe('saved choices', () => {
   });
 
   it('show in the page and are saved at once', () => {
-    save({ place: 'practice', week: 'free', hazards: 'off' });
+    save({ place: 'practice', week: 'free', hazards: 'off', hints: 'on' });
     const seen: Settings[] = [];
     connectSettings(PRACTICE_TOWN, (s) => seen.push({ ...s }));
     expect(at('week').radios.find((r) => r.checked)?.value).toBe('free');

@@ -1,5 +1,5 @@
 import { FLEET, forward, overlap, sizeOfModel, type CarState, type SpecialModel, type Vehicle, type VehicleModel } from '../car';
-import { SPECIALS, tramLinks, type Hazards } from '../hazards';
+import { SPECIALS, tramExit, tramLinks, type Hazards } from '../hazards';
 import { exitsOf, laneAt, PRACTICE_TOWN, type Link, type Node, type Point, type Town } from '../town';
 import { CROWDS, drawOf, pick, roomOn, towards, type Crowd } from './crowd';
 import { mayClear, mayEnter } from './enter';
@@ -147,17 +147,17 @@ export class Traffic {
   private untilEmergency: number;
   private emergencyFor = 0;
 
-  private addSpecials(middle: Point) {
+  private addSpecials(middle: Point, entering = false) {
     // The practice town is small: more buses and cyclists than usual would fill it up.
     const { density } = this.hazards!.settings;
     const { cyclist, bus, tram } = SPECIALS[this.crowd.gathers && !this.town.squares ? 'normal' : density];
-    const wanted: SpecialModel[] = [...Array(bus).fill('bus'), ...Array(tram).fill('tram'), ...Array(cyclist).fill('cyclist')];
+    const wanted: SpecialModel[] = entering ? ['tram'] : [...Array(bus).fill('bus'), ...Array(tram).fill('tram'), ...Array(cyclist).fill('cyclist')];
     for (const model of wanted) {
       for (let attempt = 0; attempt < 12; attempt++) {
-        const links = this.linksFor(model, middle, 0);
+        const links = this.linksFor(model, middle, entering ? NEAR : 0);
         if (!links.length) break;
         const car = this.carOn(links[Math.floor(this.random() * links.length)], this.cars.length, model);
-        if (Math.hypot(car.x - middle.x, car.z - middle.z) < FREE_AT_START || !this.isAlone(car, null)) continue;
+        if (Math.hypot(car.x - middle.x, car.z - middle.z) < (entering ? NEAR : FREE_AT_START) || !this.clearOfCrossings(car) || !this.isAlone(car, null)) continue;
         this.cars.push(car);
         this.specials.push(model);
         break;
@@ -173,10 +173,18 @@ export class Traffic {
     const room = model === 'bus' || model === 'tram' ? 60 : ROOM;
     return roads.flatMap((r) => r.links).filter((l) => {
       if (l.closed || l.path.length - l.from.reach - l.to.reach < room || (squares && !this.isAround(l, p, near))) return false;
-      if (trams) return trams.has(l);
+      if (trams) return trams.has(l) && !!tramExit(l);
       if (model === 'cyclist') return l.road.limit <= 50;
       return model !== 'bus' || l.road.limit > 30;
     });
+  }
+
+  /** A replacement vehicle has no approach phase in which pedestrians can see it. */
+  private clearOfCrossings(car: TrafficCar) {
+    const radius = car.size.length / 2 + 5;
+    for (const crossing of this.town.crossingsNear(car, radius))
+      if (Math.hypot(car.x - crossing.x, car.z - crossing.z) < radius) return false;
+    return true;
   }
 
   private readonly isAlone = (car: TrafficCar, except: TrafficCar | null) =>
@@ -282,6 +290,10 @@ export class Traffic {
       return far < VIEW.metres && (x - p.x) * f.x + (z - p.z) * f.z > far * VIEW.cos;
     };
     const isUsual = crowd === CROWDS.normal;
+    // A drive can start outside the rail network and reach it later.
+    if (this.hazards?.settings.hazards && !this.emergency && cars.length === this.normal + this.specials.length &&
+        this.specials.filter(model => model === 'tram').length < SPECIALS[this.hazards.settings.density].tram)
+      this.addSpecials(p, true);
     cars.forEach((car, n) => {
       if (Math.hypot(car.x - p.x, car.z - p.z) < crowd.far || car.hasSiren || (!isUsual && isInView(car))) return;
       if (n >= this.normal) {
@@ -289,7 +301,7 @@ export class Traffic {
         const places = this.linksFor(model, p, NEAR);
         if (!places.length) return;
         const next = this.carOn(places[Math.floor(random() * places.length)], n, model);
-        if (this.isAlone(next, car)) cars[n] = next;
+        if (this.clearOfCrossings(next) && this.isAlone(next, car)) cars[n] = next;
         return;
       }
       const links = [...town.network.roadsNear(p, this.crowd.most)].flatMap((r) => r.links).filter((l) => !l.closed && this.isAround(l, p, NEAR));
@@ -299,11 +311,11 @@ export class Traffic {
         // New cars join the end of a queue, or are on their way to it.
         const fresh = (random() < crowd.queued && this.lastInQueue(link, Math.floor(random() * link.lanes.length), n)) || this.carOn(link, n);
         const isFar = Math.hypot(fresh.x - p.x, fresh.z - p.z) > NEAR && !isInView(fresh) && !this.beginsAtObstacle(fresh);
-        if (isFar && cars.every((o) => o === car || !this.disturbs(fresh, o)) && this.keepsApart(fresh, car)) cars[n] = fresh;
+        if (isFar && this.clearOfCrossings(fresh) && cars.every((o) => o === car || !this.disturbs(fresh, o)) && this.keepsApart(fresh, car)) cars[n] = fresh;
         return;
       }
       const fresh = this.carOn(links[Math.floor(random() * links.length)], n);
-      if (cars.every((o) => o === car || Math.hypot(o.x - fresh.x, o.z - fresh.z) > 18)) cars[n] = fresh;
+      if (this.clearOfCrossings(fresh) && cars.every((o) => o === car || Math.hypot(o.x - fresh.x, o.z - fresh.z) > 18)) cars[n] = fresh;
     });
   }
 
@@ -342,7 +354,7 @@ export class Traffic {
         // In a bend, only a bus needs the road for itself: its rear swings into the other lane.
         const { arrival, exit, length } = car.approach;
         if (isOnlyBend(car.here.link, exit) && length < LONG && !approaches.some((o) => o.arrival.node === arrival.node && o.length >= LONG)) return 'go';
-        if (!this.crowd.gathers) return mayEnter(car.approach, approaches, vehicles, time, car.waited);
+        if (!this.crowd.gathers || arrival.node.round) return mayEnter(car.approach, approaches, vehicles, time, car.waited, car.stood);
         const me = car.approach;
         const isPatient = car.stood > LET_GO.after;
         const meets = (a: Approach, b: Approach) => sameNode(a, b) && !sameSide(a, b) && waysMeet(a, b);
@@ -351,7 +363,7 @@ export class Traffic {
           // It helps only if nothing else is in the way.
           return approaches.every((a) => a === approachOfCar(o) || !a.entered || !meets(approachOfCar(o), a));
         });
-        return letsGo ? 'wait' : mayEnter(me, approaches, vehicles, time, isPatient ? Math.max(car.waited, (car.stood - LET_GO.after) * LET_GO.faster) : car.waited);
+        return letsGo ? 'wait' : mayEnter(me, approaches, vehicles, time, isPatient ? Math.max(car.waited, (car.stood - LET_GO.after) * LET_GO.faster) : car.waited, car.stood);
       };
       car.makesWay = !!emergency && car !== emergency && hears(car, emergency);
       car.update(dt, vehicles, ask, stopFor(car), !car.hasSiren && hasRed(approachOfCar(car), time));
@@ -368,7 +380,7 @@ export class Traffic {
       const links = model ? this.linksFor(model, p, 0) : [...network.roadsNear(p, this.crowd.most)].flatMap((r) => r.links).filter((l) => !l.closed && this.isAround(l, p, 0));
       for (let attempt = 0; attempt < 30 && links.length; attempt++) {
         const fresh = this.carOn(links[Math.floor(this.random() * links.length)], n, model);
-        if (Math.hypot(fresh.x - p.x, fresh.z - p.z) < 60 || !this.isAlone(fresh, car)) continue;
+        if (Math.hypot(fresh.x - p.x, fresh.z - p.z) < 60 || !this.clearOfCrossings(fresh) || !this.isAlone(fresh, car)) continue;
         this.cars[n] = fresh;
         return;
       }

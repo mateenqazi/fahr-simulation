@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Suspension } from '../Suspension';
 import type { CarState } from '../../core/car';
 import { LIVE } from '../conditions';
 import type { CarLevel } from '../models/carModel';
@@ -48,14 +49,14 @@ export function buildPlayerCar(levels: CarLevel[]) {
     mirrors,
     /** Belongs to the picture, not to the car */
     mirrorView,
-    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo | null, dt: number) {
+    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo | null, dt: number, suspension?: Suspension) {
       group.position.set(car.x, 0, car.z);
       group.rotation.y = -car.heading;
       rolled += car.speed * dt;
       cockpit.group.visible = inside;
       body.group.visible = below.visible = !inside;
       if (inside && info) cockpit.update(info, car.steer, dt);
-      body.update(car.steer, rolled, lights);
+      body.update(car.steer, rolled, lights, suspension);
       // The light is made for the eyes of the driver. A camera low in front of the car would see a white spot.
       headlight.intensity = lights.head ? (info ? 210 : 55) * Math.max(0.15, LIVE.lamps.value) : 0;
     },

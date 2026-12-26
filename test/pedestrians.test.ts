@@ -77,3 +77,16 @@ describe('pedestrians', () => {
     }
   });
 });
+
+it('populates distant Frankfurt crossings when the same car moves', async () => {
+  const { frankfurt } = await import('./helpers/city');
+  const town = frankfurt('Bornheim');
+  const driver = { ...town.start };
+  const people = new Pedestrians(seeded(5), town, 0, 2, driver);
+  const far = town.crossings.find(c => Math.hypot(c.x - driver.x, c.z - driver.z) > 1000)!;
+  const populated = () => people.people.some(p => p.crossing === far);
+  expect(populated()).toBe(false);
+  Object.assign(driver, { x: far.x, z: far.z });
+  people.follow(driver);
+  expect(populated()).toBe(true);
+});

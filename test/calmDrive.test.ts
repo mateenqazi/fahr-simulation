@@ -19,8 +19,10 @@ const make = (link: Link, s: number, model: 'hatchback' | 'cyclist' = 'hatchback
 describe('other drivers', () => {
   it('brake softly for somebody who is slow on a fast road', () => {
     const town = frankfurt('Gallus');
-    const link = longest(town.network.links.filter((l) => l.road.limit === 70 && l.lanes.length === 1));
+    // A single Frankfurt road can have several limits. The whole approach must allow 70 km/h.
+    const link = longest(town.network.links.filter((l) => l.lanes.length === 1 && l.limits[0][1] === 70 && (l.limits[1]?.[0] ?? l.path.length) > l.from.reach + 150));
     const car = make(link, 5, 'hatchback', town.network);
+    expect(town.network.limitAt(car)).toBe(70);
     car.speed = 18;
     const slow = { ...link.path.beside(link.from.reach + 110, link.lanes[0]), speed: 3 };
     let hardest = 0;

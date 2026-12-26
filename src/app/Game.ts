@@ -1,4 +1,4 @@
-import { engineSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
+import { engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
 import { densityAt } from '../core/hazards';
@@ -25,6 +25,10 @@ import { store } from './training/store';
 const lanesOf = ({ link, exit }: Plan) =>
   exitsByLane(link).map((exits, lane) => ({ turns: turnsOfLane(link, lane), fits: exits.includes(exit) })).reverse();
 
+/** The exit of a roundabout that the examiner wants */
+const ringOf = ({ link, exit, ringExit }: Plan) =>
+  ringExit ? { exit: ringExit, turned: exit.path.pose(0).heading - link.arrival.heading } : null;
+
 type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report';
 
 /** How often a new test is chosen when it has the same way as the last one */
@@ -40,6 +44,7 @@ export class Game {
   private readonly report = new Report();
   private readonly controls = new Controls(() => this.screen === 'drive', (action) => this.act(action));
   private entryTime = 0;
+  private impactTime = 0;
   private pausedFrom: 'entry' | 'drive' = 'drive';
   private last = performance.now() / 1000;
 
@@ -166,7 +171,7 @@ export class Game {
     const density = !settings.density || settings.density === 'auto' ? densityAt(daytime, week) : settings.density;
     const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
     return {
-      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week }, handling: settings.handling ?? 'easy',
+      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week }, handling: settings.handling ?? 'realistic',
       hazards: { density, hazards: settings.hazards !== 'off' },
       ...(wanted.route || wanted.task ? {} : { start: { x, z, heading } }),
       ...(isTest ? { minutes: Number(settings.minutes ?? 20), withTask: settings.exercise !== 'off', preparation: settings.preparation === 'on' } : {}),
@@ -208,6 +213,7 @@ export class Game {
 
   private enter(drive: Drive, session: Session) {
     this.drive = drive;
+    this.impactTime = 0;
     this.built = { x: drive.car.x, z: drive.car.z };
     this.assistance = assistanceFor(session.kind, this.settings.hints === 'on');
     this.isPrepared = !drive.exam.preparation;
@@ -305,14 +311,21 @@ export class Game {
     const { drive, controls } = this;
     controls.wheel.poll();
     const pedals = controls.pedals;
-    drive.update(dt, pedals, controls);
+    const previous = drive.car.impact, glass = drive.car.glass;
+    if (!drive.exam.finished) drive.update(dt, pedals, controls);
+    const hit = drive.car.impact;
+    if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass);
     this.hud.update(dt, drive, drive.driver(controls), this.assistance.coach);
     const { emergency } = drive.traffic;
     sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
     for (const text of drive.exam.speech.splice(0)) speak(text);
-    engineSound(drive.car.speed, pedals.throttle, true);
+    engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain');
     rainSound(this.weather === 'rain');
-    if (drive.exam.finished) this.finish();
+    if (drive.exam.finished) {
+      // Keep the last impact visible briefly while the assessed drive stays frozen.
+      if (drive.car.glass && (this.impactTime += dt) < 1.4) return;
+      this.finish();
+    }
   }
 
   /** The training page also has the town behind it. */
@@ -326,7 +339,7 @@ export class Game {
     if (this.inMenu) return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;
-    const lights = { braking: this.controls.pedals.brake > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
+    const lights = { braking: (car.motion?.brake ?? this.controls.pedals.brake) > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
     const info = this.dashInfo(lights);
     if (this.screen === 'entry' || (this.screen === 'pause' && this.pausedFrom === 'entry')) {
       info.entry = entryAt(this.entryTime);
@@ -341,6 +354,7 @@ export class Game {
     const { plan } = exam;
     const { daytime, weather } = this.drive.session?.conditions ?? this.settings;
     return {
+      plan: this.assistance.map && plan?.announced ? plan : null,
       town, help: this.assistance.map, grade: exam.gradeFor(car),
       route: this.assistance.map ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,
@@ -348,9 +362,10 @@ export class Game {
       lights: head,
       abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
+      motion: car.motion, glass: car.glass,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
-      next: this.assistance.map && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
+      next: this.assistance.map && plan?.announced ? { turn: plan.turn, ring: ringOf(plan), metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
       daytime, weather,
       time: exam.time,
     };

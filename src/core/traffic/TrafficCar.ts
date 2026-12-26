@@ -1,7 +1,7 @@
 import { sizeOfModel, type ModelSize, type Vehicle, type VehicleModel } from '../car';
 import { detourAt, RAMP, type Obstruction } from '../hazards/obstructions';
-import { tramExit } from '../hazards/tram';
-import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
+import { tramExit, tramStop } from '../hazards/tram';
+import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, ringWay, paintedBand, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
 import { CROWDS, pick, type Crowd } from './crowd';
 import type { Permission } from './enter';
 import { obstacleAhead, type Obstacle } from './gap';
@@ -14,6 +14,8 @@ const COMFORT = 2.5;
 /** For a light that changes, a car brakes harder than usual. */
 const FOR_YELLOW = 3.5;
 const HARDEST = 7;
+/** Outside the town, 100 may be allowed. The other cars look less far ahead than that needs, so they stay slower, in km/h. */
+const FASTEST = 70;
 const CURVE_SPEED = 4.5;
 /** How hard the passengers are pushed to the side in a bend, in m/s² */
 const SIDEWAYS = 2.2;
@@ -22,6 +24,8 @@ const LINE = 1.2;
 const STANDING_GAP = 2;
 /** In busy times, fewer people turn left: at each green, only one or two get through. */
 const LEFT = 0.4;
+/** Metres before the line of a roundabout at which a car looks for a gap */
+const RING_FROM = 5;
 const FOLLOW_SECONDS = 1.3;
 /** How fast a driver turns the front wheels, in radians per second */
 const STEER_SPEED = 0.7;
@@ -84,7 +88,7 @@ export class TrafficCar implements Vehicle {
   speed = 0;
   braking = false;
   waited = 0;
-  /** Seconds at the line, also those in which nobody could have gone */
+  /** Seconds at the line in front of the junction, whatever the reason was */
   stood = 0;
   /** Angle of the front wheels in radians, to the right */
   steer = 0;
@@ -92,6 +96,8 @@ export class TrafficCar implements Vehicle {
 
   private inCurve = false;
   private going = false;
+  /** It leaves the junction at yellow, after waiting for a gap to turn left. */
+  private clearing = false;
   private stopped = false;
   private turn: Turn = 'straight';
   private road: Path;
@@ -100,6 +106,8 @@ export class TrafficCar implements Vehicle {
   private next!: Path;
   private exit!: Link;
   private into: LaneNumber = 0;
+  /** In a roundabout: metres on `way` from which the car signals */
+  private signalAt = 0;
 
   /** Where the driver wants to go, if the car is not in the right lane for it, and the metres before the junction at which it changes */
   private wish: { exit: Link; from: number } | null = null;
@@ -151,6 +159,7 @@ export class TrafficCar implements Vehicle {
     this.manner = MANNERS[model] ?? {};
     this.offset = this.sideWay();
     this.road = lanePath(link, lane);
+    if (model === 'tram') this.busStop = this.chooseStop();
     this.way = this.chooseTurn();
     this.wish = this.chooseWish();
     this.place();
@@ -160,7 +169,7 @@ export class TrafficCar implements Vehicle {
     const rest = this.road.length - this.s - this.size.length / 2;
     return {
       arrival: this.link.arrival, exit: this.exit, turn: this.turn, lane: this.lane, into: this.into, way: wayThrough(this.link, this.exit, this.lane),
-      distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, length: this.size.length,
+      place: { x: this.x, z: this.z }, distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, length: this.size.length,
       entered: this.inCurve || this.going,
       ...(this.holdAt === null ? {} : { halt: Math.min(this.holdAt - 0.01, Math.max(0, this.intoJunction) + metresToStop(this.speed, this.grip)) }),
     };
@@ -183,7 +192,7 @@ export class TrafficCar implements Vehicle {
 
   /** Does it stand at a stop with its hazard lights on? */
   get hasHazardLights() {
-    return this.stopFor > 0 && this.speed < 0.1;
+    return this.model === 'bus' && this.stopFor > 0 && this.speed < 0.1;
   }
 
   get isOnRails() {
@@ -211,7 +220,9 @@ export class TrafficCar implements Vehicle {
 
   /** The usual distance to the middle of the lane */
   private sideWay() {
-    const { side = 0, betweenLanes } = this.manner;
+    const { side = 0, betweenLanes, onCycleLane } = this.manner;
+    const band = onCycleLane && paintedBand(this.link);
+    if (band) return (band.from + band.to) / 2 - this.link.lanes[this.lane];
     if (!betweenLanes) return this.link.road.oneway ? side * 0.7 : side;
     // An emergency vehicle drives where the others make room.
     if (this.link.road.oneway) return this.link.lanes.length > 1 ? -this.link.lanes[this.lane] : 0;
@@ -225,10 +236,13 @@ export class TrafficCar implements Vehicle {
   /** -1 left, 0 none, 1 right */
   get signal() {
     const { plan, shift } = this;
+    if (this.model === 'tram') return 0;
     if (this.busStop !== null && this.busStop - this.s < 30) return 1;
     if (this.leaving < 4) return -1;
     if (plan) return plan.side;
     if (shift && shift.share(this.s) < 0.85) return shift.side;
+    // In a roundabout, one signals only before leaving it.
+    if (this.link.to.round) return this.inCurve && this.s > this.signalAt ? 1 : 0;
     const show = this.inCurve || this.road.length - this.s < 35;
     if (!show || this.link.arrival.control === 'bend') return 0;
     return this.turn === 'right' ? 1 : this.turn === 'left' ? -1 : 0;
@@ -259,7 +273,7 @@ export class TrafficCar implements Vehicle {
 
   /** Metres to the left (negative) on the way around an obstacle */
   private detour(s: number) {
-    if (this.inCurve) return 0;
+    if (this.inCurve || this.model === 'tram') return 0;
     let side = 0;
     for (const o of this.obstructionsOf(this.link)) side = Math.min(side, detourAt(o, s + this.link.from.reach, this.size.width, this.offset));
     return side;
@@ -295,6 +309,10 @@ export class TrafficCar implements Vehicle {
     this.stood = this.isWaitingAtLine ? this.stood + dt : 0;
 
     this.s += this.speed * dt;
+    if (this.model === 'tram' && !this.inCurve && !tramExit(this.link) && this.s >= this.road.length - this.size.length / 2 - 1) {
+      this.s = this.road.length - this.size.length / 2 - 1;
+      this.speed = 0;
+    }
     this.changePath();
     this.place();
     this.turnWheels(dt);
@@ -401,7 +419,10 @@ export class TrafficCar implements Vehicle {
 
   /** A bus stops now and then beside the road. */
   private stopSpeed(dt: number) {
-    if (!this.manner.stops) return Infinity;
+    if (this.model === 'tram') {
+      if (this.inCurve) return Infinity;
+      if (this.busStop === null && !tramExit(this.link)) return before(this.road.length - this.s - this.size.length / 2 - 1);
+    } else if (!this.manner.stops) return Infinity;
     this.leaving += dt;
     if (this.busStop === null) return Infinity;
     if (this.stopFor > 0) {
@@ -419,6 +440,11 @@ export class TrafficCar implements Vehicle {
 
   /** The place where a bus stops on this road, or none */
   private chooseStop() {
+    if (this.model === 'tram') {
+      const stop = tramStop(this.link);
+      const at = stop ? stop.along - this.link.from.reach : -1;
+      return at > this.s + 1 ? at : null;
+    }
     if (!this.manner.stops || this.road.length < 70 || this.random() > 0.45 || this.obstructionsOf(this.link).length) return null;
     return 30 + this.random() * (this.road.length - 58);
   }
@@ -522,12 +548,12 @@ export class TrafficCar implements Vehicle {
   private freeSpeed() {
     // On a wet road, people drive a little slower.
     const { fastest = Infinity, haste = 1 } = this.manner;
-    return Math.min(fastest, (this.network.limitAt(this) / 3.6) * this.care * haste * this.crowd.haste * (0.75 + 0.25 * this.grip));
+    return Math.min(fastest, (Math.min(FASTEST, this.network.limitAt(this)) / 3.6) * this.care * haste * this.crowd.haste * (0.75 + 0.25 * this.grip));
   }
 
   private roadSpeed() {
     const cruise = Math.min(this.freeSpeed(), this.bendSpeed(), this.shift?.fastest ?? Infinity);
-    const slow = this.turn !== 'straight';
+    const slow = this.turn !== 'straight' && !this.link.to.round;
     if (this.inCurve) return slow ? CURVE_SPEED : cruise;
     return slow ? Math.min(cruise, before(this.road.length - this.s, CURVE_SPEED)) : cruise;
   }
@@ -541,7 +567,7 @@ export class TrafficCar implements Vehicle {
     };
     const toWay = this.inCurve ? -this.s : this.road.length - this.s;
     if (!this.inCurve) look(this.road, -this.s);
-    if (this.turn === 'straight') look(this.way, toWay);
+    if (this.turn === 'straight' || this.link.to.round) look(this.way, toWay);
     look(this.next, toWay + this.way.length);
     // A very short road behind the junction: the car has to be able to stop at its end.
     const end = toWay + this.way.length + this.next.length - this.size.length / 2 - LINE;
@@ -568,12 +594,14 @@ export class TrafficCar implements Vehicle {
     if (this.speed === 0 && toLine < 1) this.stopped = true;
     const mustStop = rule === 'stop' && !this.stopped;
     // The last moment for a comfortable stop is the moment to decide.
-    const decide = toLine < (this.speed * this.speed) / (2 * COMFORT) + 1.5;
+    const lastMoment = (this.speed * this.speed) / (2 * COMFORT) + 1.5;
+    // A roundabout is slow anyway. Who looks from far away does not know yet which cars will be in the ring.
+    const decide = toLine < (this.link.to.round ? Math.min(lastMoment, RING_FROM) : lastMoment);
     // A car that was held up decides again, and one that can still stop does so when the light changes.
     const canStop = distance > (this.speed * this.speed) / (2 * FOR_YELLOW) + 0.2;
     // In busy times, whoever is held up before the line does not keep the junction closed for the others.
     const isHeldUp = this.crowd.gathers && this.speed < 0.1 && distance > 0.3 && !!this.front && this.front.gap < STANDING_GAP + 1;
-    if (this.going && (!decide || (notGreen && canStop) || isHeldUp)) {
+    if (this.going && (!decide || (notGreen && canStop && !this.clearing) || isHeldUp)) {
       this.going = false;
       this.holdAt = null;
     }
@@ -581,7 +609,8 @@ export class TrafficCar implements Vehicle {
     if (decide && !mustStop) {
       const permission = ask();
       if (permission === 'closed') this.waited = 0;
-      if (permission === 'go' || permission === 'hold') {
+      if (permission === 'go' || permission === 'hold' || permission === 'clear') {
+        this.clearing = permission === 'clear';
         this.going = true;
         this.heldFor = 0;
         this.holdAt = permission === 'hold' ? holdingPoint(this.approach) : null;
@@ -670,6 +699,9 @@ export class TrafficCar implements Vehicle {
     this.turn = turnInto(link, this.exit);
     this.into = laneInto(link, this.lane, this.exit);
     this.next = lanePath(this.exit, this.into);
-    return new Path(curve(link, this.exit, this.lane));
+    if (!link.to.round) return new Path(curve(link, this.exit, this.lane));
+    const { way, signal } = ringWay(link, this.exit, this.lane);
+    this.signalAt = signal;
+    return way;
   }
 }

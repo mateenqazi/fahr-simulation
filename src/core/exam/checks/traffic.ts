@@ -1,6 +1,6 @@
 import { CAR, carPoint, type CarState } from '../../car';
 import {
-  alongWay, approachOn, arrivesWithin, hasRed, isRed, meetsAt, meetsRest, metresToStop, mustGiveWay, obstacleAhead, sameNode, sameSide, waysMeet,
+  alongWay, approachOn, arrivesWithin, hasRed, isCutOff, isRed, meetsAt, meetsRest, metresToStop, mustGiveWay, obstacleAhead, sameNode, sameSide, waysMeet,
   type Approach, type TrafficCar,
 } from '../../traffic';
 import type { Link } from '../../town';
@@ -39,6 +39,12 @@ export class TrafficCheck {
     else if (!this.wasInside) {
       const me = approachOn(arrived, car, driver.signal, 0);
       this.me = me && !isRed(me, time) ? me : null;
+      // Judge the gap once on entry. Circulating cars that arrive later have no bearing on it.
+      if (me?.arrival.node.round) {
+        const first = car.speed > 0.5 && others.find((other) => isCutOff(me, other.approach));
+        if (first) this.report('giveWay', 3, { car: first });
+        this.me = null;
+      }
     }
     if (!this.wasInside || car.speed < 0.5) this.since = time;
     if (this.me) this.checkPriority(time, car, others, this.me, !this.wasInside);

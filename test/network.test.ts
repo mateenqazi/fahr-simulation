@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../src/core/random';
-import { curve, exitsOf, facesOf, lanePath, lawnOf, Network, outline, PRACTICE_TOWN, type Point, type Town } from '../src/core/town';
+import { curve, exitsOf, facesOf, islandOf, lanePath, lawnOf, Network, outline, PRACTICE_TOWN, type Point, type Town } from '../src/core/town';
 import { frankfurt } from './helpers/city';
 import { AVENUE_TOWN } from './helpers/avenueTown';
 import { CROOKED_TOWN } from './helpers/crookedTown';
+import { ROUND_TOWN } from './helpers/roundTown';
 
-const TOWNS: [string, Town][] = [['practice town', PRACTICE_TOWN], ['crooked town', CROOKED_TOWN], ['avenue town', AVENUE_TOWN], ['whole city of Frankfurt', frankfurt()]];
+const TOWNS: [string, Town][] = [['practice town', PRACTICE_TOWN], ['crooked town', CROOKED_TOWN], ['avenue town', AVENUE_TOWN], ['round town', ROUND_TOWN], ['whole city of Frankfurt', frankfurt()]];
 
 const isIn = (p: Point, shape: Point[]) => {
   let inside = false;
@@ -35,7 +36,8 @@ describe.each(TOWNS)('the roads of the %s', (_name, town) => {
     // Every piece of land between roads: roads - junctions + 1
     expect(faces).toHaveLength(network.roads.length - network.nodes.length + 2);
     const shapes = faces.map((f) => ({ line: outline(f, 0, 5), isOutside: f.isOutside }));
-    const isDrawn = (p: Point) => !shapes.some(({ line, isOutside }) => isIn(p, line) !== isOutside);
+    const islands = network.nodes.flatMap((n) => (n.round ? [islandOf(n, n.round)] : []));
+    const isDrawn = (p: Point) => !shapes.some(({ line, isOutside }) => isIn(p, line) !== isOutside) && !islands.some((line) => isIn(p, line));
     const random = seeded(5);
     let wrong = 0;
     // Asking all lines of a whole city takes long.
