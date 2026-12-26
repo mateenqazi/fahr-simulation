@@ -20,11 +20,12 @@ export const onceShape = <T extends THREE.BufferGeometry>(name: string, make: ()
 /** Gives the memory of a group back, besides what others still use. */
 export function discard(group: THREE.Object3D) {
   group.traverse((o) => {
-    const { geometry, isInstancedMesh, userData } = o as THREE.InstancedMesh;
+    const { geometry, userData } = o as THREE.Mesh;
+    // The renderer releases its per-object record separately from the geometry.
+    o.dispose();
     // Pictures and materials that only this group has
     for (const own of (userData.own ?? []) as { dispose(): void }[]) own.dispose();
     if (geometry && !shared.has(geometry)) geometry.dispose();
-    if (isInstancedMesh) (o as THREE.InstancedMesh).dispose();
   });
   group.removeFromParent();
 }
