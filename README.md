@@ -1,4 +1,4 @@
-# Fahrsimulation
+# Fahrschule Simulation Frankfurt
 
 A small driving test simulator for the browser. You drive on the real streets of Frankfurt or through a small
 practice town; an examiner gives directions in
