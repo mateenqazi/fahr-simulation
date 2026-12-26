@@ -1,4 +1,5 @@
 import { covers, sizeOf, type Vehicle } from '../car';
+import { WALKERS, type Density } from '../hazards/settings';
 import { seeded } from '../random';
 import { crossingAhead, crossingOn, HALF_ROAD, metresOnRoad, PRACTICE_TOWN, ZEBRA, type Crossing, type CrossingAhead, type Point, type Road, type Town } from '../town';
 import { Pedestrian } from './Pedestrian';
@@ -64,7 +65,7 @@ export class Pedestrians {
 
   constructor(private readonly random: () => number = Math.random, private readonly town: Town = PRACTICE_TOWN,
     /** The part of the roads on which somebody crosses without a zebra */
-    private readonly strayShare = 0, private readonly seed = 0, middle: Point = town.start,
+    private readonly strayShare = 0, private readonly seed = 0, middle: Point = town.start, private readonly density: Density = 'normal',
   ) {
     this.middle = { x: middle.x, z: middle.z };
     this.people = this.peopleAround();
@@ -103,8 +104,12 @@ export class Pedestrians {
 
   private peopleAt(crossing: Crossing) {
     const { random } = this;
-    const first = new Pedestrian(crossing, random() < 0.5 ? 1 : -1, -0.9, random);
-    return random() < 0.6 ? [first, new Pedestrian(crossing, random() < 0.5 ? 1 : -1, 0.9, random)] : [first];
+    const { second, third, rest } = WALKERS[this.density];
+    const walker = (lane: number) => new Pedestrian(crossing, random() < 0.5 ? 1 : -1, lane, random, false, rest);
+    const people = [walker(-0.9)];
+    if (random() < second) people.push(walker(0.9));
+    if (third && random() < third) people.push(walker(0));
+    return people;
   }
 
   /** Follows the driver through a large town. */

@@ -28,6 +28,14 @@ export const SHARE: Record<Density, { obstacle: number; stray: number; door: num
   dense: { obstacle: 0.26, stray: 0.45, door: 0.08 },
   rush: { obstacle: 0.26, stray: 0.55, door: 0.1 },
 };
+/** People at each zebra crossing: how often a second and a third one walk there, and the most seconds until somebody comes back */
+export const WALKERS: Record<Density, { second: number; third: number; rest: number }> = {
+  quiet: { second: 0.1, third: 0, rest: 30 },
+  light: { second: 0.35, third: 0, rest: 18 },
+  normal: { second: 0.6, third: 0, rest: 10 },
+  dense: { second: 0.85, third: 0.2, rest: 9 },
+  rush: { second: 0.95, third: 0.4, rest: 8 },
+};
 /** Special vehicles around the driver */
 export const SPECIALS: Record<Density, { cyclist: number; bus: number; tram: number }> = {
   quiet: { cyclist: 1, bus: 1, tram: 0 },

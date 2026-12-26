@@ -90,6 +90,8 @@ export class TrafficCar implements Vehicle {
   waited = 0;
   /** Seconds at the line in front of the junction, whatever the reason was */
   stood = 0;
+  /** Seconds in which it has let somebody go first at this junction, without having to */
+  polite = 0;
   /** Angle of the front wheels in radians, to the right */
   steer = 0;
   readonly size: ModelSize;
@@ -183,6 +185,11 @@ export class TrafficCar implements Vehicle {
   /** Has it driven into the junction to turn left, and waits there for the oncoming cars? */
   get isHolding() {
     return this.holdAt !== null;
+  }
+
+  /** So many metres into the junction, or null */
+  get holdsAt() {
+    return this.holdAt;
   }
 
   /** Seconds that it stands there */
@@ -401,6 +408,9 @@ export class TrafficCar implements Vehicle {
       const [start, end] = [zone.from - RAMP - 3, zone.to + RAMP + 3];
       const rest = start - front;
       if (rest < -0.5 || rest > (this.speed * this.speed) / (2 * COMFORT) + 12) continue;
+      // In a queue, nobody stands beside the obstacle: those on the other side could never go on.
+      const free = this.front && front + this.front.gap;
+      if (this.crowd.gathers && free && this.front!.speed < 2 && free > start && free < zone.to + RAMP / 2 + this.size.length + STANDING_GAP) speed = Math.min(speed, before(rest - 0.5));
       const seconds = (end - front) / Math.max(5, this.speed) + 1;
       const inWay = others.filter((v) => {
         if (Math.hypot(v.x - this.x, v.z - this.z) > 120) return false;
@@ -600,7 +610,7 @@ export class TrafficCar implements Vehicle {
     // A car that was held up decides again, and one that can still stop does so when the light changes.
     const canStop = distance > (this.speed * this.speed) / (2 * FOR_YELLOW) + 0.2;
     // In busy times, whoever is held up before the line does not keep the junction closed for the others.
-    const isHeldUp = this.crowd.gathers && this.speed < 0.1 && distance > 0.3 && !!this.front && this.front.gap < STANDING_GAP + 1;
+    const isHeldUp = this.crowd.gathers && this.speed < 0.1 && distance > 0.3;
     if (this.going && (!decide || (notGreen && canStop && !this.clearing) || isHeldUp)) {
       this.going = false;
       this.holdAt = null;
@@ -668,6 +678,7 @@ export class TrafficCar implements Vehicle {
       this.s -= this.way.length;
       this.link = this.exit;
       this.inCurve = this.going = this.stopped = false;
+      this.polite = 0;
       this.lane = this.into;
       this.road = lanePath(this.link, this.lane);
       this.shift = this.plan = this.passing = this.holdAt = null;

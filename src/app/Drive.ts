@@ -48,7 +48,7 @@ export class Drive {
     this.grip = gripOf(conditions);
     this.exam = new Exam(mode, random(1), conditions, town, options);
     this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards);
-    this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car);
+    this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car, settings?.density);
   }
 
   /** The picture shows the moment this many seconds before the last step. Then everything moves evenly, however many steps fit into one picture. */

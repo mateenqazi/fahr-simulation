@@ -8,13 +8,27 @@ import { TrafficCar } from './TrafficCar';
 
 const FREE_AT_START = 45;
 
+/** Metres up to which a road is short */
+const SHORT = 45;
 /** Vehicles from this length on are long */
 const LONG = 8;
 /** In a bend nobody crosses, but two lanes may end in one. */
 const isOnlyBend = (link: Link, exit: Link) => link.arrival.control === 'bend' && link.lanes.length <= exit.lanes.length;
 
-/** In busy times, the others let somebody go who has stood at the line for so many seconds; whoever may go then thinks less. */
-const LET_GO = { after: 30, faster: 3 };
+/** In busy times, the others let somebody go who has stood at the line for so many seconds; Nobody is polite for longer than this. */
+const LET_GO = { after: 30, longest: 5 };
+
+/** Metres between the lines of two cars, one of which drives past the other one in a junction */
+const BESIDE = 2.3;
+/** Would this car touch somebody from the same lane who waits in the junction to turn left, `at` metres into it? */
+function passesClose(me: Approach, o: Approach, at: number) {
+  if (o.arrival !== me.arrival || o.lane !== me.lane || o.exit === me.exit) return false;
+  let metres = 0;
+  return o.way.some((p, k) => {
+    if (k) metres += Math.hypot(p.x - o.way[k - 1].x, p.z - o.way[k - 1].z);
+    return metres > at - o.length && metres < at + 0.5 && me.way.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < BESIDE);
+  });
+}
 
 export interface Player {
   car: CarState;
@@ -82,7 +96,11 @@ export class Traffic {
     const open = new Set(links);
     const nodes = new Set(links.map((l) => l.to).filter(({ arms }) => arms.length > 2));
     // Those close to the driver and on main streets come first.
-    const drawOfNode = (node: Node) => Math.max(...node.arms.map((arm) => drawOf(arm.in))) / (60 + Math.hypot(node.x - middle.x, node.z - middle.z));
+    const drawOfNode = (node: Node) => {
+      // Larger circles contain more junctions. In Frankfurt, offset that growth so queues cluster near the start.
+      const distance = 60 + Math.hypot(node.x - middle.x, node.z - middle.z);
+      return Math.max(...node.arms.map((arm) => drawOf(arm.in))) / (this.town.squares ? distance ** 3 : distance);
+    };
     while (cars.length < wanted && nodes.size) {
       const node = pick([...nodes], drawOfNode, random);
       nodes.delete(node);
@@ -130,6 +148,35 @@ export class Traffic {
     return car;
   }
   private readonly attraction = (link: Link) => drawOf(link) * roomOn(link, this.onRoads.get(link) ?? 0) * towards(link, this.middle);
+
+  /** Is there still room behind the junction when all who stand or drive there have moved up? In a jam, nobody may block the junction. */
+  private fitsBehind(me: Approach, others: readonly TrafficCar[], approachOfCar: (car: TrafficCar) => Approach) {
+    const { exit, into } = me;
+    const long = exit.path.length - exit.from.reach - exit.to.reach;
+    // On a short road, the next junction may be closed, too.
+    let room = long < SHORT ? long : Infinity;
+    let taken = me.length + QUEUE.gap;
+    const there: { rear: number; car: TrafficCar }[] = [];
+    for (const car of others) {
+      const { link, inJunction } = car.here;
+      if (link === exit && !inJunction) {
+        const { along, right } = exit.path.project(car);
+        if (laneAt(exit, right) === into) there.push({ rear: along - exit.from.reach - car.size.length / 2, car });
+      } else if (link.to === exit.from) {
+        const a = approachOfCar(car);
+        if (a.entered && a.exit === exit && a.into === into) taken += car.size.length + QUEUE.gap;
+      }
+    }
+    for (const { rear, car } of there.sort((a, b) => a.rear - b.rear)) {
+      if (car.speed < 1.5) {
+        room = Math.min(room, rear);
+        break;
+      }
+      taken += car.size.length + QUEUE.gap;
+    }
+    // A bus may be longer than a short road; it still has to get through.
+    return taken <= room || taken === me.length + QUEUE.gap && !there.length;
+  }
 
   private countRoads() {
     this.onRoads.clear();
@@ -340,6 +387,26 @@ export class Traffic {
       if (!approach) known.set(car, (approach = car.approach));
       return approach;
     };
+    /** In busy times, people leave junctions free when it goes on slowly behind them, and let those go who wait for too long. */
+    const inCrowd = (car: TrafficCar, others: readonly TrafficCar[], approaches: Approach[], vehicles: Vehicle[]) => {
+      const me = car.approach;
+      const meets = (a: Approach, b: Approach) => sameNode(a, b) && !sameSide(a, b) && waysMeet(a, b);
+      const isLongTurn = me.length >= LONG && me.turn !== 'straight';
+      if (others.some((o) => o.holdsAt !== null && sameNode(me, approachOfCar(o)) && (isLongTurn || passesClose(me, approachOfCar(o), o.holdsAt)))) return 'closed';
+      if (!this.fitsBehind(me, others, approachOfCar)) return 'closed';
+      const letsGo = car.polite < LET_GO.longest && others.some((o) => {
+        if (o.stood < LET_GO.after || o.stood < car.stood || !meets(me, approachOfCar(o)) || hasRed(approachOfCar(o), time)) return false;
+        // It helps only if nobody stands in the way.
+        return approaches.every((a) => a === approachOfCar(o) || !a.entered || a.speed > 0.3 || !meets(approachOfCar(o), a));
+      });
+      if (letsGo) {
+        car.polite += dt;
+        return 'wait';
+      }
+      // As soon as this car drives, those who can still stop will do so. Only a person at the wheel does not know that.
+      const nearby = car.stood > LET_GO.after && !hasRed(me, time) ? approaches.filter((a) => a.entered || a === playerApproach) : approaches;
+      return mayEnter(me, nearby, vehicles, time, car.waited, car.stood);
+    };
     for (const car of this.cars) {
       const others = this.cars.filter((c) => c !== car);
       const vehicles: Vehicle[] = person ? [...others, person] : others;
@@ -354,16 +421,8 @@ export class Traffic {
         // In a bend, only a bus needs the road for itself: its rear swings into the other lane.
         const { arrival, exit, length } = car.approach;
         if (isOnlyBend(car.here.link, exit) && length < LONG && !approaches.some((o) => o.arrival.node === arrival.node && o.length >= LONG)) return 'go';
-        if (!this.crowd.gathers || arrival.node.round) return mayEnter(car.approach, approaches, vehicles, time, car.waited, car.stood);
-        const me = car.approach;
-        const isPatient = car.stood > LET_GO.after;
-        const meets = (a: Approach, b: Approach) => sameNode(a, b) && !sameSide(a, b) && waysMeet(a, b);
-        const letsGo = others.some((o) => {
-          if (o.stood < LET_GO.after || o.stood < car.stood || !meets(me, approachOfCar(o)) || hasRed(approachOfCar(o), time)) return false;
-          // It helps only if nothing else is in the way.
-          return approaches.every((a) => a === approachOfCar(o) || !a.entered || !meets(approachOfCar(o), a));
-        });
-        return letsGo ? 'wait' : mayEnter(me, approaches, vehicles, time, isPatient ? Math.max(car.waited, (car.stood - LET_GO.after) * LET_GO.faster) : car.waited, car.stood);
+        if (this.crowd.gathers && !arrival.node.round) return inCrowd(car, others, approaches, vehicles);
+        return mayEnter(car.approach, approaches, vehicles, time, car.waited, car.stood);
       };
       car.makesWay = !!emergency && car !== emergency && hears(car, emergency);
       car.update(dt, vehicles, ask, stopFor(car), !car.hasSiren && hasRed(approachOfCar(car), time));
