@@ -9,6 +9,8 @@ import { LIMITS, signFaces, type SignKind } from './signFaces';
 
 /** Metres from the kerb */
 const BESIDE = 0.7;
+/** Metres between the middles of two signs on one pole */
+const BELOW = 0.76;
 
 const face = (kind: SignKind) =>
   once(`sign ${kind}`, () => {
@@ -19,6 +21,7 @@ const face = (kind: SignKind) =>
 
 export function addSigns(scene: THREE.Object3D, part: Part) {
   const places: THREE.Matrix4[] = [];
+  const rings: THREE.Matrix4[] = [];
   const byKind = new Map<SignKind, THREE.Matrix4[]>();
   const put = (kind: SignKind, { x, z, heading }: Pose) => {
     const place = new THREE.Matrix4().makeRotationY(-heading).setPosition(x, 0, z);
@@ -46,6 +49,11 @@ export function addSigns(scene: THREE.Object3D, part: Part) {
     if (road.oneway && from.arms.length > 1) put('oneWay', start(1.2));
     if (control === 'stop') put('stop', at(-reach - 0.6, beside));
     if (control === 'yield') put('yield', at(-reach - 0.6, beside));
+    // On the same pole, below the other sign
+    if (link.to.round) {
+      const { x, z, heading } = at(-reach - 0.6, beside);
+      rings.push(new THREE.Matrix4().makeRotationY(-heading).setPosition(x, -BELOW, z));
+    }
     if (control === 'priority' && hasRoom(link, reach + 8)) put('priority', at(-reach - 8, beside));
     for (const { kind, limit, along } of limitSigns(link, !!part.town.squares)) {
       const place = link.path.beside(along, beside);
@@ -57,5 +65,6 @@ export function addSigns(scene: THREE.Object3D, part: Part) {
   const front = onceShape('sign front', () => new THREE.PlaneGeometry(0.75, 0.75).translate(0, 2.35, 0.05));
   const rear = onceShape('sign rear', () => new THREE.CircleGeometry(0.33, 8).rotateY(Math.PI).translate(0, 2.35, 0.03));
   scene.add(instanced(pole, metal, places), instanced(rear, metal, places, false));
+  if (rings.length) scene.add(instanced(rear, metal, rings, false), instanced(front, face('roundabout'), rings, false));
   for (const [kind, list] of byKind) scene.add(instanced(front, face(kind), list, false));
 }
