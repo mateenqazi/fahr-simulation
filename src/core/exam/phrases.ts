@@ -9,6 +9,7 @@ export const PHRASES = {
   free: { de: 'Freie Fahrt. Fahren Sie, wohin Sie möchten.', en: 'Free drive. Go where you like.' },
   stop: { de: 'Bitte halten Sie bei nächster Gelegenheit am rechten Fahrbahnrand an.', en: 'Please pull over on the right at the next opportunity and stop.' },
   outside: { de: 'Wir fahren jetzt auf eine schnellere Straße. Achten Sie bitte auf die Geschwindigkeit.', en: 'We are now going to a faster road. Please watch your speed.' },
+  goesOn: { de: 'Bitte fahren Sie auf dieser Straße weiter, bis ich Ihnen etwas anderes sage.', en: 'Please stay on this road until I tell you something else.' },
   recalculated: { de: 'Das macht nichts. Ich berechne den Weg neu.', en: 'Never mind. I am working out a new way.' },
   repeat: { de: 'Wir fahren diese Stelle noch einmal.', en: 'We will drive this place again.' },
   again: { de: 'Das hat noch nicht geklappt. Bitte versuchen Sie es noch einmal.', en: 'That did not work yet. Please try once more.' },

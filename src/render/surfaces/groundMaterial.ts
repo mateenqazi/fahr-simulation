@@ -45,7 +45,8 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   const woods = land ? smoothstep(0.3, 0.7, land.r) : float(0);
   const damp = LIVE.wet.mul(puddles ? 1 : 0.5);
   const ground = mix(base, base.mul(vec3(0.74, 0.62, 0.52)), woods);
-  const dry = ground.mul(mix(float(1), float(0.48), damp)).mul(mix(float(1), float(0.7), water));
+  // Wet asphalt becomes nearly black; concrete stays much brighter, so that one can always see the edge of the road.
+  const dry = ground.mul(mix(float(1), float(puddles === 1 ? 0.48 : 0.74), damp)).mul(mix(float(1), float(0.7), water));
   material.colorNode = vec4(mix(dry, color('#27464a'), river), 1);
   material.roughnessNode = mix(mix(mix(shape.a, shape.a.mul(0.62), damp), float(0.2), water), float(0.22), river);
   // The sky near the horizon would make the river white.

@@ -73,7 +73,7 @@ function barriersOf(network: Network): Barrier[] {
 }
 
 /** Metres without parked cars before junctions and zebra crossings, as the law wants it, and the place for one car */
-const FREE = { junction: 6, zebra: 8, start: 11 };
+const FREE = { junction: 6, zebra: 8, start: 11, narrower: 18 };
 const PLACE = 6.3;
 /** Metres that buildings reach from their first corner; in Frankfurt, 80 of 122,713 are longer. */
 const LONG = 200;
@@ -99,6 +99,8 @@ export class Town {
   readonly loaded = new Map<string, Square>();
   private readonly walls = new Map<string, (p: Point) => boolean>();
   private readonly waiting = new Map<string, Promise<void>>();
+  /** Squares whose houses could not be loaded, for example without connection */
+  private readonly missing = new Set<string>();
   private readonly solid: (p: Point) => boolean;
   private readonly crossingGrid = new Grid<Crossing>(60);
   private readonly landGrid = new Grid<Land>(500);
@@ -175,7 +177,9 @@ export class Town {
     const random = seeded(60325 + id * 31);
     const zebras = [...this.crossingGrid.near(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
     const cars: ParkedCar[] = [];
-    const [start, end] = [links[0].from.reach + FREE.junction, path.length - links[0].to.reach - FREE.junction];
+    // Where a two-way street goes on as this one, everybody moves from the right lane to the middle. That needs room.
+    const isNarrower = links[0].from.arms.length === 2 && links[0].from.arms.some((arm) => !arm.out.road.oneway);
+    const [start, end] = [links[0].from.reach + (isNarrower ? FREE.narrower : FREE.junction), path.length - links[0].to.reach - FREE.junction];
     for (const side of [-1, 1])
       for (let s = start + PLACE / 2; s < end - PLACE / 2; s += PLACE) {
         const [there, which, shift] = [random(), random(), random()];
@@ -207,8 +211,14 @@ export class Town {
       if (Math.abs(x + size / 2 - p.x) > radius + size * 1.5 || Math.abs(z + size / 2 - p.z) > radius + size * 1.5) {
         this.loaded.delete(key);
         this.walls.delete(key);
+        this.missing.delete(key);
       }
     await Promise.all(wanted);
+  }
+
+  /** Are there streets without their houses? `loadAround` asks for them again. */
+  get hasMissing() {
+    return this.missing.size > 0;
   }
 
   /** The houses around any place. What is loaded around the driver stays as it is. */
@@ -231,17 +241,23 @@ export class Town {
 
   private loadSquare(i: number, j: number): Promise<void> {
     const key = `${i}_${j}`;
-    if (this.loaded.has(key)) return Promise.resolve();
+    if (this.loaded.has(key) && !this.missing.has(key)) return Promise.resolve();
     const { size, has, load } = this.squares!;
     const put = ({ blocks, trees }: Pick<Square, 'blocks' | 'trees'>) => {
       this.walls.set(key, wallsOf([], blocks));
       this.loaded.set(key, { key, x: i * size, z: j * size, blocks, trees });
       this.waiting.delete(key);
+      this.missing.delete(key);
+    };
+    // Without connection, the square stays empty until the next try; the streets are known anyway.
+    const fail = () => {
+      if (!this.loaded.has(key)) put({ blocks: [], trees: [] });
+      this.waiting.delete(key);
+      this.missing.add(key);
     };
     let job = this.waiting.get(key);
     if (!job) {
-      // Without connection, the square stays empty; the streets are known anyway.
-      job = has(key) ? load(key).then(put, () => put({ blocks: [], trees: [] })) : Promise.resolve(put({ blocks: [], trees: [] }));
+      job = has(key) ? load(key).then(put, fail) : Promise.resolve(put({ blocks: [], trees: [] }));
       if (has(key)) this.waiting.set(key, job);
     }
     return job;

@@ -44,7 +44,8 @@ export interface DriveRecord {
   faults: SavedFault[];
 }
 
-const round = (v: number, digits = 1) => Math.round(v * 10 ** digits) / 10 ** digits;
+// Adding 0 turns -0 into 0, which a file cannot tell apart.
+const round = (v: number, digits = 1) => Math.round(v * 10 ** digits) / 10 ** digits + 0;
 const flat = ({ x, z, heading }: Pose): Pose => ({ x: round(x, 2), z: round(z, 2), heading: round(heading, 4) });
 
 /** Writes down what happened in a drive. */

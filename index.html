@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Fahrsimulation</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23144e8c'/><path d='M16 6v5m0 4v4m0 4v4' stroke='white' stroke-width='3'/></svg>" />
   </head>
@@ -85,6 +85,7 @@
         <button id="startPractice" class="second">Practice test with help</button>
         <button id="startFree" class="second">Free drive</button>
         <button id="openTraining" class="second">Training and progress</button>
+        <button id="fullScreen" class="second">Full screen</button>
       </div>
       <p id="rule"></p>
       <div class="choices">
@@ -116,7 +117,7 @@
         <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
         <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>
         <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>
-        <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Pause; hold it to leave the full screen</dd></div>
       </dl>
       <footer>
         <span class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · ODbL 1.0</span>
@@ -133,6 +134,7 @@
       <div class="buttons">
         <button id="resume">Continue</button>
         <button id="end" class="second">End the drive</button>
+        <button id="pauseFullScreen" class="second">Full screen</button>
       </div>
     </section>
 

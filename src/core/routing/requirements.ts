@@ -53,6 +53,8 @@ export function coverageOf(town: Town, links: readonly Link[]): Set<Requirement>
   return new Set(ALL_REQUIREMENTS.filter((what) => links.some((link, k) => fulfils(town, what, link, links[k - 1]))));
 }
 
+/** Seconds that a road may seem longer than it is, by chance: so another drive takes another way. */
+const CHANCE = 25;
 /** Seconds of driving after which the search for something gives up */
 const SEARCH = 1500;
 
@@ -72,6 +74,11 @@ export function generateRoute(town: Town, from: Link, wanted: readonly Requireme
   const used = new Map<Link, number>();
   const missing: Requirement[] = [];
   const left = new Set(wanted);
+  const extra = new Map<Link, number>();
+  const chance = (l: Link) => {
+    if (!extra.has(l)) extra.set(l, random() * CHANCE);
+    return extra.get(l)!;
+  };
   const add = (way: Link[]) => {
     for (const link of way.slice(1)) {
       links.push(link);
@@ -83,14 +90,19 @@ export function generateRoute(town: Town, from: Link, wanted: readonly Requireme
   const last = () => links[links.length - 1];
   while (left.size) {
     // The search sees roads, but some things need the road before: these are found with the exits of each road.
-    const goals = [...left];
-    const isGoal = (link: Link) => goals.some((what) => fulfils(town, what, link) || exitsOf(link).some((exit) => fulfils(town, what, exit, link)));
-    const way = findRoute(last(), isGoal, { most, avoid: (l) => (used.get(l) ?? 0) * 40 });
+    // Only some of them count for the next piece: otherwise the nearest one decides, and every drive is the same.
+    const some = [...left].filter(() => random() < 0.5);
+    const search = (goals: readonly Requirement[]) => {
+      const isGoal = (link: Link) => goals.some((what) => fulfils(town, what, link) || exitsOf(link).some((exit) => fulfils(town, what, exit, link)));
+      return findRoute(last(), isGoal, { most, avoid: (l) => (used.get(l) ?? 0) * 40 + chance(l) });
+    };
+    const goals = some.length ? some : [...left];
     const here = exitsOf(last()).filter((exit) => goals.some((what) => fulfils(town, what, exit, last())));
     if (here.length) {
       add([last(), here[Math.floor(random() * here.length)]]);
       continue;
     }
+    const way = search(goals) ?? (some.length ? search([...left]) : null);
     if (!way) {
       missing.push(...left);
       break;

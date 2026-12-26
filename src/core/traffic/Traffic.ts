@@ -1,7 +1,7 @@
 import { FLEET, forward, overlap, type CarState, type SpecialModel, type Vehicle, type VehicleModel } from '../car';
 import { SPECIALS, tramLinks, type Hazards } from '../hazards';
 import { exitsOf, PRACTICE_TOWN, type Link, type Point, type Town } from '../town';
-import { mayEnter } from './enter';
+import { mayClear, mayEnter } from './enter';
 import { approachOf, hasRed, sameNode, sameSide, waysMeet, type Approach } from './priority';
 import { TrafficCar } from './TrafficCar';
 
@@ -212,6 +212,7 @@ export class Traffic {
         }
         const approaches: Approach[] = others.map((c) => c.approach);
         if (playerApproach) approaches.push(playerApproach);
+        if (car.isHolding && car.isInJunction) return mayClear(car.approach, approaches, time, car.held);
         return mayEnter(car.approach, approaches, vehicles, time, car.waited);
       };
       car.makesWay = !!emergency && car !== emergency && hears(car, emergency);

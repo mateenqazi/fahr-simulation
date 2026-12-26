@@ -46,8 +46,8 @@ export class ViewCamera {
   resize(width: number, height: number) {
     this.camera.aspect = width / height;
     // In a narrow window, look wider so that the mirror stays in view.
-    const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(44)) / this.camera.aspect);
-    this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 61, 93);
+    const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(45.5)) / this.camera.aspect);
+    this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 63, 95);
     // Keep the passenger mirror in view even at the end of a full shoulder check.
     const side = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(51)) / this.camera.aspect);
     this.shoulder = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(side), this.wide, 97);

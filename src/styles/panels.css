@@ -15,7 +15,7 @@
 
 .panel {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto;
+  width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain;
   gap: 1rem; padding: 1.75rem; border-radius: 12px; background: var(--paper);
   box-shadow: 0 16px 50px rgb(16 32 46 / 35%); line-height: 1.45;
 }

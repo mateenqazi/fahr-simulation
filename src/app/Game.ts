@@ -10,6 +10,7 @@ import type { OnStep, View } from '../render/View';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
+import { FullScreen } from './fullscreen';
 import { Hud } from './Hud';
 import { PreparationPanel } from './PreparationPanel';
 import { Report } from './report';
@@ -24,6 +25,8 @@ const lanesOf = ({ link, exit }: Plan) =>
 
 type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report';
 
+/** How often a new test is chosen when it has the same way as the last one */
+const OTHER_WAYS = 8;
 /** Metres from the streets that are already built; farther away, a drive has to load first. */
 const BUILT = 150;
 
@@ -48,13 +51,17 @@ export class Game {
   /** Around which place the streets are built */
   private built: { x: number; z: number };
   private isLoading = false;
+  private readonly fullScreen: FullScreen;
 
   constructor(private readonly view: View, private readonly town: Town) {
     this.drive = new Drive('free', undefined, town);
     this.built = town.start;
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
-    $('rule').textContent = `The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least ${OFFICIAL_MINUTES} minutes. One serious fault, or minor faults that weigh more than ${MAX_MINOR} together, end the test. In the real test, there are no hints and no map, and you see your faults only at the end.`;
+    $('rule').textContent = `The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least ${OFFICIAL_MINUTES} minutes. One serious fault, or minor faults that weigh more than ${MAX_MINOR} together, end the test. No test has a map in the car: listen to the examiner. In the real test, there are also no hints, and you see your faults only at the end.`;
     this.connectButtons();
+    this.fullScreen = new FullScreen([$('fullScreen'), $('pauseFullScreen')], () => {
+      if (this.screen === 'drive' || this.screen === 'entry') this.togglePause();
+    });
     let start: string | undefined;
     this.settings = connectSettings(town, (s) => {
       start ??= s.place + s.street;
@@ -118,6 +125,7 @@ export class Game {
   }
 
   private openTraining(tab?: string) {
+    if (this.isLoading) return;
     this.training ??= new Training($('training'), this.town, this.controls.wheel, (session) => this.start(session), () => this.show('menu'));
     this.show('training');
     this.training.choose(tab);
@@ -158,13 +166,23 @@ export class Game {
   private start(wanted: Partial<Session> & Pick<Session, 'kind'>) {
     if (this.isLoading) return;
     startSound();
-    const session = this.complete(wanted);
+    let session = this.complete(wanted);
     let drive: Drive;
     try {
       drive = new Drive(modeOf(session.kind), session.conditions, this.town, session);
+      // A new test never has the way of the last one. "Same drive again" brings its own seed and stays as it was.
+      if (modeOf(session.kind) === 'exam') {
+        const last = store.lastTest();
+        for (let n = 0; n < OTHER_WAYS && wanted.seed === undefined && drive.exam.route === last; n++) {
+          session = { ...session, seed: newSeed() };
+          drive = new Drive(modeOf(session.kind), session.conditions, this.town, session);
+        }
+        store.setLastTest(drive.exam.route);
+      }
     } catch (error) {
       return alert((error as Error).message);
     }
+    this.fullScreen.begin();
     const { car } = drive;
     if (Math.hypot(car.x - this.built.x, car.z - this.built.z) <= BUILT) return this.enter(drive, session);
     this.isLoading = true;
@@ -311,8 +329,8 @@ export class Game {
     const { plan } = exam;
     const { daytime, weather } = this.drive.session?.conditions ?? this.settings;
     return {
-      town, help: this.assistance.navigation, grade: exam.gradeFor(car),
-      route: this.assistance.navigation ? routeAhead(town.network, car, plan) : [],
+      town, help: this.assistance.map, grade: exam.gradeFor(car),
+      route: this.assistance.map ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,
       handbrake: !!car.handbrake,
       lights: head,
@@ -320,7 +338,7 @@ export class Game {
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
-      next: this.assistance.navigation && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
+      next: this.assistance.map && plan?.announced ? { turn: plan.turn, metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
       daytime, weather,
       time: exam.time,
     };

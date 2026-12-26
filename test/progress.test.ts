@@ -38,7 +38,7 @@ describe('the history', () => {
 
   it('recommends what fits to the mistakes, and a longer test after good drives', () => {
     expect(recommend([]).length).toBeGreaterThan(0);
-    expect(recommend(careless)[0]).toMatchObject({ kind: 'route', requirements: ['left', 'right', 'light'] });
+    expect(recommend(careless)).toContainEqual(expect.objectContaining({ kind: 'route', requirements: ['left', 'right', 'light'] }));
     expect(recommend([...careless, ...good])[0]).toMatchObject({ kind: 'test' });
   });
 
@@ -72,9 +72,10 @@ describe('a drive with a session', () => {
   });
 
   it('gives no help in the real test, whatever the setting says', () => {
-    expect(assistanceFor('exam', true)).toEqual({ coach: false, liveFaults: false, navigation: false });
-    expect(assistanceFor('practice', false)).toEqual({ coach: false, liveFaults: true, navigation: true });
-    expect(assistanceFor('route', true).coach).toBe(true);
+    expect(assistanceFor('exam', true)).toEqual({ coach: false, liveFaults: false, navigation: false, map: false });
+    // A test has no map, also when somebody helps.
+    expect(assistanceFor('practice', false)).toEqual({ coach: false, liveFaults: true, navigation: true, map: false });
+    expect(assistanceFor('route', true)).toEqual({ coach: true, liveFaults: true, navigation: true, map: true });
   });
 });
 

@@ -21,6 +21,8 @@ export interface Approach {
   length: number;
   /** Inside the junction, or so close that it will not stop any more. */
   entered: boolean;
+  /** Metres along `way` at which the front of a car inside the junction can still come to a stop */
+  halt?: number;
 }
 
 /** Two lines through a junction with less space than this cannot be used together. */
@@ -53,16 +55,78 @@ const nameOf = (node: Node) => {
 export const wayThrough = (link: Link, exit: Link, lane: LaneNumber = 0) =>
   remembered(`${nameOf(link.to)}:${link.id}.${lane}>${exit.id}`, () => throughJunction(lanePoint(link, link.path.length - link.to.reach, lane), exit, laneInto(link, lane, exit)));
 
-const near = (a: readonly Point[], b: readonly Point[]) => a.some((p) => b.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < NARROW));
+/** When a bus turns, its rear swings out: then the space between the two lines has to be larger. */
+const LONG = { from: 8, narrow: 5.5 };
+const swings = ({ length, turn }: Approach) => length > LONG.from && turn !== 'straight';
 
-const known = new WeakMap<readonly Point[], WeakMap<readonly Point[], boolean>>();
+const near = (a: readonly Point[], b: readonly Point[], metres = NARROW) => a.some((p) => b.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < metres));
+
+type Answers = WeakMap<readonly Point[], WeakMap<readonly Point[], boolean>>;
+const answersFor: { short: Answers; long: Answers } = { short: new WeakMap(), long: new WeakMap() };
 /** Do the ways of two cars through the same junction cross or join? */
 export function waysMeet(a: Approach, b: Approach) {
+  const isLong = swings(a) || swings(b);
+  const known = isLong ? answersFor.long : answersFor.short;
   let answers = known.get(a.way);
   if (!answers) known.set(a.way, (answers = new WeakMap()));
   let result = answers.get(b.way);
-  if (result === undefined) answers.set(b.way, (result = near(a.way, b.way)));
+  if (result === undefined) answers.set(b.way, (result = near(a.way, b.way, isLong ? LONG.narrow : NARROW)));
   return result;
+}
+
+const starts = new WeakMap<readonly Point[], WeakMap<readonly Point[], number>>();
+/** Metres along `way` at which it comes too close to another way; Infinity if they never meet */
+export function meetsAt(way: readonly Point[], other: readonly Point[]) {
+  let answers = starts.get(way);
+  if (!answers) starts.set(way, (answers = new WeakMap()));
+  let result = answers.get(other);
+  if (result !== undefined) return result;
+  result = Infinity;
+  for (let k = 0, metres = 0; k < way.length; k++) {
+    if (k) metres += Math.hypot(way[k].x - way[k - 1].x, way[k].z - way[k - 1].z);
+    if (!other.some((q) => Math.hypot(way[k].x - q.x, way[k].z - q.z) < NARROW)) continue;
+    result = metres;
+    break;
+  }
+  answers.set(other, result);
+  return result;
+}
+
+/** How far along a way the nearest place to this point is, in metres */
+export function alongWay(way: readonly Point[], p: Point) {
+  let [best, at, metres] = [Infinity, 0, 0];
+  for (let k = 1; k < way.length; k++) {
+    const [a, b] = [way[k - 1], way[k]];
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const long = Math.hypot(dx, dz);
+    if (!long) continue;
+    const s = Math.min(long, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / long));
+    const far = Math.hypot(a.x + (dx * s) / long - p.x, a.z + (dz * s) / long - p.z);
+    if (far < best) [best, at] = [far, metres + s];
+    metres += long;
+  }
+  return at;
+}
+
+/** Slower than this in m/s, a person inside a junction seems to wait. Whoever is faster drives on, and the others let them. */
+const CREEPING = 1.5;
+/** m/s² with which a driver who has seen the other car brakes */
+const TO_STOP = 5;
+export const metresToStop = (speed: number, grip = 1) => (speed * speed) / (2 * TO_STOP * grip);
+
+/** Is this car inside the junction, but still able to stop before the way of `me`, for whom it has to wait? Then `me` may drive on. */
+export const stillWaits = (inside: Approach, me: Approach) => inside.halt !== undefined && mustGiveWay(inside, me) && inside.halt < meetsAt(inside.way, me.way);
+
+/** Metres into the junction up to which a car that turns left may drive, to wait there for all who come from ahead */
+export function holdingPoint(me: Approach) {
+  let least = Infinity;
+  for (const { in: link } of me.arrival.node.arms) {
+    if (link.closed || turnBetween(me.arrival.heading, link.arrival.heading) !== 'back') continue;
+    exitsByLane(link).forEach((exits, lane) => {
+      for (const exit of exits) if (turnInto(link, exit) !== 'left') least = Math.min(least, meetsAt(me.way, wayThrough(link, exit, lane)));
+    });
+  }
+  return least;
 }
 
 /** Does the way of `me` meet a part of a way that another car still has to drive? */
@@ -114,9 +178,10 @@ function exitFor(arrival: Arrival, signal: number) {
 export function approachOn(link: Link, car: CarState, signal: number, distance: number): Approach | null {
   const lane = laneAt(link, link.path.project(car).right);
   let way = exitFor(link.arrival, signal);
-  if (link.arrival.turnLanes) {
+  // Who signals to a side to which this lane does not lead wants to change the lane, not to turn.
+  if (link.arrival.turnLanes || link.lanes.length > 1) {
     const choices = exitsByLane(link)[lane];
-    const exit = choices.find(e => turnInto(link, e) === way?.turn) ?? choices[0];
+    const exit = choices.find((e) => turnInto(link, e) === way?.turn) ?? choices.find((e) => turnInto(link, e) === 'straight') ?? choices[0];
     if (exit) way = { exit, turn: turnInto(link, exit) };
   }
   if (!way) return null;
@@ -149,9 +214,10 @@ function approachInside(node: Node, car: CarState, signal: number): Approach | n
   const way = exitFor(arrival, signal);
   if (!way) return null;
   const into = way.turn === 'right' ? 0 : way.turn === 'left' ? way.exit.lanes.length - 1 : Math.min(lane, way.exit.lanes.length - 1);
+  const line = remembered(`${nameOf(node)}:${key}>${way.exit.id}`, () => throughJunction(start, way.exit, into));
   return {
-    arrival, ...way, lane, into, way: remembered(`${nameOf(node)}:${key}>${way.exit.id}`, () => throughJunction(start, way.exit, into)), distance: 0,
-    speed: Math.max(0, car.speed), length: CAR.length, entered: true,
+    arrival, ...way, lane, into, way: line, distance: 0, speed: Math.max(0, car.speed), length: CAR.length, entered: true,
+    ...(Math.abs(car.speed) < CREEPING ? { halt: alongWay(line, carPoint(car, CAR.length / 2)) + metresToStop(car.speed) } : {}),
   };
 }
 

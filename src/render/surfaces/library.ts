@@ -35,7 +35,7 @@ function paving() {
     const tint = noise(column * 3.7 + 0.5, row * 5.3 + 0.5, 64);
     const wide = layers(noise, u, v, 6, 4);
     const fine = noise(u * 400, v * 400, 400);
-    const c = 148 + (tint - 0.5) * 23 + (wide - 0.5) * 24 + (fine - 0.5) * 22 - joint * 51;
+    const c = 170 + (tint - 0.5) * 23 + (wide - 0.5) * 24 + (fine - 0.5) * 22 - joint * 51;
     return { height: -joint * 5 + fine * 0.5 + tint * 0.8, color: grey(c, 3, 0, -7), rough: 0.9 };
   });
 }

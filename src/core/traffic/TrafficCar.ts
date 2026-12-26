@@ -5,7 +5,7 @@ import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor
 import type { Permission } from './enter';
 import { obstacleAhead, type Obstacle } from './gap';
 import { laneIsFree, neighboursIn } from './laneGap';
-import { wayThrough, type Approach } from './priority';
+import { holdingPoint, metresToStop, wayThrough, type Approach } from './priority';
 import { MANNERS, type Manner } from './manners';
 import { Shift } from './Shift';
 
@@ -52,6 +52,20 @@ const LET_IN = {
   near: 55,
   /** So much slower than the other car in m/s, and how softly the car brakes for it in m/s² */
   slower: 3, brake: 2,
+};
+/** Driving around a cyclist on a road with one lane for each direction */
+const PASS = {
+  /** Metres to the left of the usual line: the law wants 1.5 m between the car and the cyclist */
+  aside: 1.7,
+  /** The gap in metres in which a driver thinks about it, and the free metres before and behind the cyclist */
+  near: 16, before: 5, behind: 7,
+  /** Nobody drives faster than this in m/s beside a cyclist. */
+  speed: 11,
+  /** The metres that stay free to the next junction, and to somebody who comes from ahead */
+  spare: 18, coming: 20,
+  /** Two cyclists closer together than this are passed at once. */
+  together: 14,
+  radius: 80,
 };
 /** Metres for a change at this speed */
 const wayAside = (speed: number) => Math.min(56, 18 + speed * 2.7);
@@ -112,6 +126,11 @@ export class TrafficCar implements Vehicle {
   /** Roads that an emergency vehicle prefers */
   goal: ReadonlySet<Link> | null = null;
   private waitedAtNarrow = 0;
+  /** The cyclist beside whom this car drives */
+  private passing: Vehicle | null = null;
+  /** The car waits inside the junction to turn left; so many metres into it. */
+  private holdAt: number | null = null;
+  private heldFor = 0;
 
   /** The car starts `s` metres after the last junction before the end of `link`. */
   constructor(
@@ -134,7 +153,23 @@ export class TrafficCar implements Vehicle {
       arrival: this.link.arrival, exit: this.exit, turn: this.turn, lane: this.lane, into: this.into, way: wayThrough(this.link, this.exit, this.lane),
       distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, length: this.size.length,
       entered: this.inCurve || this.going,
+      ...(this.holdAt === null ? {} : { halt: Math.min(this.holdAt - 0.01, Math.max(0, this.intoJunction) + metresToStop(this.speed, this.grip)) }),
     };
+  }
+
+  /** Metres from the edge of the junction to the front bumper; negative before it */
+  private get intoJunction() {
+    return this.s + this.size.length / 2 - (this.inCurve ? 0 : this.road.length);
+  }
+
+  /** Has it driven into the junction to turn left, and waits there for the oncoming cars? */
+  get isHolding() {
+    return this.holdAt !== null;
+  }
+
+  /** Seconds that it stands there */
+  get held() {
+    return this.heldFor;
   }
 
   /** Does it stand at a stop with its hazard lights on? */
@@ -235,10 +270,11 @@ export class TrafficCar implements Vehicle {
 
   /** `mustStop` means that the light at the next junction is not green. */
   update(dt: number, others: Vehicle[], ask: () => Permission, toZebra: number, mustStop: boolean) {
-    this.front = obstacleAhead(this.ahead, others, this.size, this.manner.slim ? 0.03 : undefined);
+    this.front = obstacleAhead(this.ahead, others, this.size, this.manner.slim ? 0.03 : undefined, this.look);
     if (!this.manner.staysInLane) this.changeLane(dt, others, toZebra);
+    this.passCyclist(others, toZebra);
     this.moveAside(dt);
-    const wanted = Math.min(this.narrowSpeed(dt, others), this.stopSpeed(dt), this.makesWay ? this.speedAside() : Infinity, this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.trafficSpeed(), this.zebraSpeed(toZebra), this.letIn(dt, others));
+    const wanted = Math.min(this.passing ? PASS.speed : Infinity, this.narrowSpeed(dt, others), this.stopSpeed(dt), this.makesWay ? this.speedAside() : Infinity, this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.holdSpeed(dt, ask), this.trafficSpeed(), this.zebraSpeed(toZebra), this.letIn(dt, others));
     const change = Math.max(-HARDEST * this.grip * dt, Math.min(2.2 * dt, wanted - this.speed));
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);
@@ -248,6 +284,53 @@ export class TrafficCar implements Vehicle {
     this.changePath();
     this.place();
     this.turnWheels(dt);
+  }
+
+  /** Metres in which this car could stop softly, with some room. Behind the end of the next road, the way is not known. */
+  private get look() {
+    const end = this.way.length + this.next.length - this.s + (this.inCurve ? 0 : this.road.length);
+    return Math.max(40, Math.min(end, 130, (this.speed * this.speed) / (2 * COMFORT) + 15));
+  }
+
+  /** Leaves its line to pass a cyclist, if nobody comes and the road is long enough, and comes back behind them. */
+  private passCyclist(others: readonly Vehicle[], toZebra: number) {
+    const { link, road, manner, front } = this;
+    const onLine = (v: Vehicle) => {
+      const { along, far, right } = road.project(v);
+      return { v, along, isHere: far < link.road.half * 2, right, comes: Math.cos(angleBetween(road.pose(along).heading, v.heading)) < 0 };
+    };
+    if (this.passing) {
+      const rest = onLine(this.passing).along + 2;
+      if (!others.includes(this.passing) || this.inCurve || rest < this.s - this.size.length / 2 - 1) this.passing = null;
+      return;
+    }
+    if (this.inCurve || this.going || this.makesWay || manner.slim || manner.siren || this.model === 'tram' || link.road.oneway || link.lanes.length > 1) return;
+    const isSlim = (v: Vehicle) => v instanceof TrafficCar && !!v.manner.slim;
+    if (!front || !isSlim(front.vehicle) || front.gap > PASS.near || toZebra < Infinity) return;
+    const fast = Math.min(this.freeSpeed(), PASS.speed);
+    if (fast < front.speed + 2.5) return;
+    if (this.obstructionsOf(link).length || this.obstructionsOf(link.road.links[link === link.road.links[0] ? 1 : 0]).length) return;
+    const all = others.filter((v) => Math.hypot(v.x - this.x, v.z - this.z) < 260).map(onLine).filter((o) => o.isHere);
+    // Cyclists who ride one behind the other are passed together: between them, there is no room.
+    let last = onLine(front.vehicle);
+    for (const o of all.filter((o) => !o.comes && isSlim(o.v)).sort((a, b) => a.along - b.along))
+      if (o.along > last.along && o.along < last.along + PASS.together) last = o;
+    const metres = last.along - this.s + PASS.behind + this.size.length;
+    const seconds = metres / (fast - front.speed) + 1.5;
+    const end = this.s + fast * seconds;
+    if (end > road.length - PASS.spare || this.s < this.size.length) return;
+    if (road.bends.some(({ at, radius }) => at > this.s - 5 && at < end + 10 && radius < PASS.radius)) return;
+    const isFree = all.every((o) => {
+      if (o.comes) return o.along < this.s - 8 || o.along > end + o.v.speed * seconds + PASS.coming;
+      // Behind the cyclist, there has to be room to come back.
+      return isSlim(o.v) || o.along < this.s || o.along > end + this.size.length + 4 - o.v.speed * seconds;
+    });
+    if (isFree && this.hasClearSide()) this.passing = last.v;
+  }
+
+  /** Does the car still drive on its usual line? */
+  private hasClearSide() {
+    return Math.abs(this.offset - this.sideWay()) < 0.3;
   }
 
   /** The front wheels follow the bend that lies between the two axles. A standing car does not steer. */
@@ -261,7 +344,7 @@ export class TrafficCar implements Vehicle {
   /** Makes room for an emergency vehicle, and comes back afterwards */
   private moveAside(dt: number) {
     const aside = this.makesWay && !this.link.road.oneway && !this.manner.siren && this.model !== 'tram';
-    const to = aside ? (this.link.lanes.length > 1 && this.lane > 0 ? -0.85 : 0.85) : this.sideWay();
+    const to = aside ? (this.link.lanes.length > 1 && this.lane > 0 ? -0.85 : 0.85) : this.sideWay() - (this.passing ? PASS.aside : 0);
     const step = dt * Math.max(0.35, Math.min(1.1, this.speed * 0.3));
     this.offset += Math.max(-step, Math.min(step, to - this.offset));
   }
@@ -446,7 +529,21 @@ export class TrafficCar implements Vehicle {
     if (!this.inCurve) look(this.road, -this.s);
     if (this.turn === 'straight') look(this.way, toWay);
     look(this.next, toWay + this.way.length);
+    // A very short road behind the junction: the car has to be able to stop at its end.
+    const end = toWay + this.way.length + this.next.length - this.size.length / 2 - LINE;
+    if (this.exit.arrival.control !== 'bend') speed = Math.min(speed, Math.sqrt(2 * FOR_YELLOW * this.grip * Math.max(1, end)));
     return speed;
+  }
+
+  /** Waits inside the junction until nobody comes from ahead any more. */
+  private holdSpeed(dt: number, ask: () => Permission) {
+    if (this.holdAt === null) return Infinity;
+    this.heldFor = this.speed < 0.2 && this.inCurve ? this.heldFor + dt : 0;
+    if (this.inCurve && ask() === 'go') {
+      this.holdAt = null;
+      return Infinity;
+    }
+    return before(this.holdAt - 0.6 - this.intoJunction);
   }
 
   private junctionSpeed(ask: () => Permission, notGreen: boolean) {
@@ -460,14 +557,19 @@ export class TrafficCar implements Vehicle {
     const decide = toLine < (this.speed * this.speed) / (2 * COMFORT) + 1.5;
     // A car that was held up decides again, and one that can still stop does so when the light changes.
     const canStop = distance > (this.speed * this.speed) / (2 * FOR_YELLOW) + 0.2;
-    if (this.going && (!decide || (notGreen && canStop))) this.going = false;
+    if (this.going && (!decide || (notGreen && canStop))) {
+      this.going = false;
+      this.holdAt = null;
+    }
     if (this.going) return Infinity;
     if (decide && !mustStop) {
       // In a bend nobody crosses, but two lanes may end in one.
       const permission = rule === 'bend' && this.link.lanes.length <= this.exit.lanes.length ? 'go' : ask();
       if (permission === 'closed') this.waited = 0;
-      if (permission === 'go') {
+      if (permission === 'go' || permission === 'hold') {
         this.going = true;
+        this.heldFor = 0;
+        this.holdAt = permission === 'hold' ? holdingPoint(this.approach) : null;
         return Infinity;
       }
     }
@@ -524,7 +626,7 @@ export class TrafficCar implements Vehicle {
       this.inCurve = this.going = this.stopped = false;
       this.lane = this.into;
       this.road = lanePath(this.link, this.lane);
-      this.shift = this.plan = null;
+      this.shift = this.plan = this.passing = this.holdAt = null;
       this.untilThink = CHANGE.think;
       this.busStop = this.chooseStop();
       this.way = this.chooseTurn();

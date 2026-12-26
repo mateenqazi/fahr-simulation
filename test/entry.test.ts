@@ -20,11 +20,11 @@ async function setup(reducedMotion = false) {
   const events = new EventTarget();
   const elements = new Map<string, { onclick?: () => void; style: { removeProperty(): void } }>();
   const element = (id: string) => {
-    if (!elements.has(id)) elements.set(id, { style: { removeProperty() {} } });
+    if (!elements.has(id)) elements.set(id, { style: { removeProperty() {} }, toggleAttribute() {} } as never);
     return elements.get(id)!;
   };
   vi.stubGlobal('document', {
-    querySelectorAll: () => [], getElementById: element, body: { dataset: {}, toggleAttribute() {} },
+    querySelectorAll: () => [], getElementById: element, body: { dataset: {}, toggleAttribute() {} }, fullscreenEnabled: false, addEventListener() {},
   });
   vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
   vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
@@ -149,21 +149,21 @@ describe('help in the car', () => {
     expect(dash()).toMatchObject({ help: false, route: [], next: null });
   });
 
-  it('is there in the practice test and in free drive', async () => {
+  it('shows arrows and the view from outside in the practice test, but the map only without a test', async () => {
     const { game, camera, key, dash, run } = await inDrive('startPractice');
     expect(game.drive.mode).toBe('exam');
     game.drive.exam.plan!.announced = true;
     run(0.1);
-    expect(dash().help).toBe(true);
-    expect(dash().route.length).toBeGreaterThan(1);
-    expect(dash().next).not.toBeNull();
+    expect(dash()).toMatchObject({ help: false, route: [], next: null });
     key('KeyC');
     expect(camera.inside).toBe(false);
-    expect((await inDrive('startFree')).dash().help).toBe(true);
+    const free = await inDrive('startFree');
+    expect(free.dash().help).toBe(true);
+    expect(free.dash().route.length).toBeGreaterThan(1);
   });
 
   it('stays the same when one drives again', async () => {
-    for (const [button, help] of [['startExam', false], ['startPractice', true]] as const) {
+    for (const [button, help] of [['startExam', false], ['startFree', true]] as const) {
       const { click, dash, run } = await inDrive(button);
       click('again');
       run(0.5);

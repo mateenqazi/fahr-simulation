@@ -19,11 +19,14 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
     places.push(new THREE.Matrix4().makeRotationY(-heading).scale(new THREE.Vector3(wide, 1, long)).setPosition(x, 0.012, z));
 
   /** Large streets: a double line in the middle, and short lines between the lanes, closer together before a junction */
-  const paintLanes = ({ path, links, oneway }: Road) => {
+  const isHere = (road: Road, metres: number) => !part.owns || part.owns(road, metres);
+  const paintLanes = (road: Road) => {
+    const { path, links, oneway } = road;
     const [start, end] = [links[0].from.reach + 1, path.length - links[0].to.reach - 1];
     if (!oneway)
       for (let s = start, step = path.bends.length ? 1.5 : LONG; s < end; s += step) {
         const long = Math.min(step, end - s);
+        if (!isHere(road, s + long / 2)) continue;
         for (const right of [-0.13, 0.13]) {
           const p = path.beside(s + long / 2, right);
           paint(p, p.heading, 0.12, long + 0.05);
@@ -32,8 +35,10 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
     // Between the two lanes of each direction; in a one-way street, that is the middle.
     for (const right of oneway ? [0] : [-WIDE_LANE, WIDE_LANE]) {
       for (let s = start + 1; s < end - DASH; ) {
-        const p = path.beside(s + DASH / 2, right);
-        paint(p, p.heading, 0.12, DASH);
+        if (isHere(road, s + DASH / 2)) {
+          const p = path.beside(s + DASH / 2, right);
+          paint(p, p.heading, 0.12, DASH);
+        }
         const toJunction = right < 0 ? s - start : end - s;
         s += DASH + (toJunction < 40 ? DASH / 2 : 2 * DASH);
       }
@@ -48,10 +53,11 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
       continue;
     }
     if (road.oneway || road.plain) continue;
-    const zebras = part.crossings.filter((c) => c.road === road);
+    const zebras = [...part.town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
     const end = path.length - links[0].to.reach - 1;
     for (let s = links[0].from.reach + 2; s < end; s += 2 * DASH) {
       const middle = s + DASH / 2;
+      if (!isHere(road, middle)) continue;
       // The centre line stops at a zebra crossing.
       if (zebras.some((c) => Math.abs(c.metres - middle) < (ZEBRA + DASH) / 2)) continue;
       const p = path.pose(middle);

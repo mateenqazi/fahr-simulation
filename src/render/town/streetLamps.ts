@@ -5,7 +5,7 @@ import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
-import { eachApproach, hasRoom } from './approaches';
+import { hasRoom } from './approaches';
 import type { Part } from './part';
 
 const HEIGHT = 5.6;
@@ -28,13 +28,20 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
   const poles: THREE.Matrix4[] = [];
   const pools: THREE.Matrix4[] = [];
   const heads: THREE.Vector3[] = [];
-  eachApproach(part, (link, at) => {
+  // A long road has lamps in several squares: each square puts up its own.
+  for (const link of part.roads.flatMap((road) => road.links)) {
+    const at = (along: number, right: number) => link.path.beside(link.path.length + along, right);
+    const isHere = (before: number) => {
+      const along = link.path.length - before;
+      return !part.owns || part.owns(link.road, link === link.road.links[0] ? along : before);
+    };
     const metres: number[] = [];
     // One lamp for each 40 metres
     for (let m = 35; m === 35 ? hasRoom(link, m) : hasRoom(link, m + 25); m += 40) metres.push(m);
     // At junctions, one lamp on every second corner is enough.
     if (Math.abs(Math.cos(link.arrival.heading)) > 0.7) metres.push(link.to.reach - 0.4);
     for (const before of metres) {
+      if (!isHere(before)) continue;
       const p = at(-before, link.road.half + 0.65);
       const turned = () => new THREE.Matrix4().makeRotationY(-p.heading);
       poles.push(turned().setPosition(p.x, 0.1, p.z));
@@ -42,7 +49,7 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
       heads.push(new THREE.Vector3(head.x, HEIGHT + 0.15, head.z));
       pools.push(turned().setPosition(head.x, 0.03, head.z));
     }
-  });
+  }
   scene.add(instanced(onceShape('lamp pole', pole), once('lamp pole material', () => matt('#ffffff', { vertexColors: true, roughness: 0.5, metalness: 0.5 })), poles));
 
   const glow = once('lamp glow', () => {

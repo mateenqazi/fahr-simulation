@@ -6,6 +6,7 @@ import { once } from '../once';
 import { groundMaterial } from '../surfaces/groundMaterial';
 import { surface } from '../surfaces/library';
 import type { LandMap } from './LandMap';
+import type { Part } from './part';
 
 /** The land around the town goes on for so many metres. */
 const FAR = 500;
@@ -25,13 +26,16 @@ function slab(face: Face, { middle, size }: Town, line: Point[], next: Point[] |
 }
 
 /** A band on a whole road. `side` tells the material how far a point is from the centre line. */
-function band({ path, links, half }: Road) {
+function band(road: Road, owns?: Part['owns']) {
+  const { path, links, half } = road;
   // The middle of the lanes; both sides of the road are the same.
   const [first, second = first] = links[0].lanes.map(Math.abs);
   // Where no road goes on behind the junction, the tracks go on to the kerb.
   const beyond = links.map(({ arrival, to }) => (to.arms.some((arm) => turnBetween(arrival.heading, arm.heading) === 'straight') ? 0 : half));
-  const pieces = path.points.length === 2 ? 1 : Math.ceil(path.length / 3);
   const [start, end] = [-beyond[1], path.length + beyond[0]];
+  // The pieces of a straight road only matter where it goes through several squares.
+  const isWhole = !owns || [0, 0.25, 0.5, 0.75, 1].every((share) => owns(road, path.length * share)) && path.length < 80;
+  const pieces = path.points.length === 2 ? (isWhole ? 1 : Math.ceil(path.length / 20)) : Math.ceil(path.length / 3);
   const position: number[] = [];
   const side: number[] = [];
   const lanes: number[] = [];
@@ -45,14 +49,16 @@ function band({ path, links, half }: Road) {
       lanes.push(first, second);
       edge.push(half);
     }
-    if (k) index.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k - 1, 2 * k, 2 * k + 1);
+    if (k && (isWhole || owns(road, start + ((end - start) * (k - 0.5)) / pieces))) index.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k - 1, 2 * k, 2 * k + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('side', new THREE.Float32BufferAttribute(side, 1));
   g.setAttribute('lanes', new THREE.Float32BufferAttribute(lanes, 2));
   g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1));
-  return g.setIndex(index);
+  g.setIndex(index);
+  // The points of pieces in other squares are not needed.
+  return isWhole ? g : g.toNonIndexed();
 }
 
 /** Darker tracks where the wheels of the cars roll */
@@ -80,9 +86,10 @@ export function addAsphalt(scene: THREE.Object3D, { middle, size }: Town) {
   scene.add(road);
 }
 
-export function addTracks(scene: THREE.Object3D, roads: readonly Road[]) {
-  if (!roads.length) return;
-  const tracks = merged(roads.map(band), once('tracks', trackMaterial), false);
+export function addTracks(scene: THREE.Object3D, { roads, owns }: Pick<Part, 'roads' | 'owns'>) {
+  const bands = roads.map((road) => band(road, owns)).filter((shape) => shape.getAttribute('position').count);
+  if (!bands.length) return;
+  const tracks = merged(bands, once('tracks', trackMaterial), false);
   tracks.receiveShadow = false;
   // Below all other things that lie on the road
   tracks.renderOrder = -1;

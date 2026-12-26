@@ -11,7 +11,7 @@ import { MirrorView } from './MirrorView';
 export type { CarLights, DashInfo, MirrorChoice };
 
 /** The eyes of the driver. In the car model, forward is -z and right is +x. */
-export const EYE = new THREE.Vector3(-0.37, 1.24, 0.345);
+export const EYE = new THREE.Vector3(-0.37, 1.24, 0.415);
 
 export const PAINT = '#2d5f8b';
 /** From the seat, the body is only drawn up to the lower edge of the windows. */

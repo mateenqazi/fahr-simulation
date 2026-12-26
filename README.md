@@ -51,7 +51,10 @@ beside people, on a wet road, or from the third time on. A forgotten shoulder ch
 than 5 together, end the test. All faults belong to five areas (observation, position, speed, communication, control). Each gets a grade, and an area that is not sufficient fails the test.
 The areas are those of German examiners; the weights and limits are our own.
 
-**Help.** The real test has none: no hints, no map, no faults on the screen. The practice test, routes and exercises have a coach. The setting for hints can switch the coach off, but never on in the real test.
+The examiner speaks about ten seconds before a turn, earlier on streets with several lanes, and says on a long road that the drive goes on. Two tests one after the other never have the same way.
+Giving way is judged in the moment from which you cannot stop any more: rolling to the edge of a junction is not a fault.
+
+**Help.** The real test has none: no hints, no map, no faults on the screen. The practice test, routes and exercises have a coach; no test has a map in the car. The setting for hints can switch the coach off, but never on in the real test.
 
 ## Training
 
@@ -71,6 +74,8 @@ The areas are those of German examiners; the weights and limits are our own.
 The menu sets how dense the traffic is and whether there are hazards: cyclists, buses with stops, trams, roadworks, delivery vans, rows of parked cars that leave room for one car, people who
 cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. The places are chosen by the game, not taken from the map:
 in particular, the tram lines and bus stops are not the real ones of Frankfurt.
+
+The other drivers look as far ahead as they need to stop, pass cyclists when nobody comes, slow down before a very short street, and wait inside the junction to turn left at a light.
 
 ## The map of Frankfurt
 
@@ -138,7 +143,7 @@ Normal builds and drives need no external map service, API key or survey downloa
 
 - **Real test:** as with a real examiner. No hints, no map, no arrows, no counter, no view from outside, and no note when
   you make a mistake. You hear the examiner; the words stay on the screen for some seconds. The result comes at the end.
-- **Practice test with help:** the same test, with all of this help.
+- **Practice test with help:** the same test, with all of this help except the map in the car.
 - **Free drive:** no examiner, with help.
 
 With help, a hint above the steering wheel says what to do next, for example *Look into the mirror* or *Slow to 15*. It can be
@@ -153,6 +158,11 @@ A map shows your route with a number for each fault. Choose one to see the secon
 signals and looks, the other cars, people, traffic lights and barriers. A car that had priority is named. Beside it stands
 what happened and what was right. Before a turn, green marks show where to look into the mirror, to signal and to look over
 the shoulder. The moving replay is not saved; the list of faults is, see *Progress*.
+
+## Full screen
+
+A drive begins in full screen. `Esc` pauses; in Chrome, hold it to leave the full screen, in other browsers it does both at once. Whoever leaves it gets a window from then on, until *Full screen* is
+pressed again in the menu or in the pause.
 
 ## Finding a place you know
 
