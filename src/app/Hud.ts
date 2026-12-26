@@ -1,3 +1,4 @@
+import { roadStudy } from '../core/roadStudy';
 import { adviceFor, isSpeeding, STAGES, TASKS, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
 import type { Turn } from '../core/town';
 import { $, element } from './dom';
@@ -50,6 +51,11 @@ export class Hud {
     $('hint').classList.toggle('glancing', driver.mirror || !!driver.look);
     this.showDashboard(drive);
     this.showExaminer(dt, drive.exam, drive.mode === 'free' && !withHints);
+    if (this.help && withHints && drive.town.network.onRoad(drive.car)) {
+      const { link, along, right } = drive.town.network.linkOf(drive.car, drive.car.heading);
+      const guide = roadStudy(link, along, right, drive.exam.plan);
+      $('roadStudy').textContent = [link.road.name, guide?.title, guide?.detail].filter(Boolean).join(' · ');
+    } else $('roadStudy').textContent = '';
     if (this.help) this.showFaults(dt, drive.exam.faults);
     this.hintFor += dt;
     if (this.hintFor < HINT_SECONDS) return;

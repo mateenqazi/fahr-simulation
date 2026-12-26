@@ -61,10 +61,30 @@ export function engineSound(speed: number, throttle: number, on: boolean, motion
   const rough = motion?.roughness ?? 0;
   const scrub = motion?.slip ?? 0;
   engine.filter.frequency.setTargetAtTime(190 + 320 * load + hz, ctx.currentTime, 0.06);
-  engine.road.setTargetAtTime(Math.sqrt(travel) * (0.12 + rough * 0.23), ctx.currentTime, 0.08);
+  engine.road.setTargetAtTime(Math.sqrt(travel) * (0.12 + rough * 0.23 + Math.min(0.55, (motion?.jolt ?? 0) * 11)), ctx.currentTime, 0.08);
   engine.wind.setTargetAtTime(0.09 * travel ** 2 + (wet ? 0.08 * travel : 0), ctx.currentTime, 0.14);
   engine.scrub.setTargetAtTime(Math.min(1, travel * 4) * scrub * 0.18, ctx.currentTime, 0.045);
   engine.a.frequency.setTargetAtTime(hz, ctx.currentTime, 0.08);
   engine.b.frequency.setTargetAtTime(hz * 2.01, ctx.currentTime, 0.08);
   engine.gain.gain.setTargetAtTime(on ? 0.028 + load * 0.04 : 0, ctx.currentTime, 0.1);
+}
+
+/** A short cabin thump with a higher, faster transient for broken glass. */
+export function impactSound(strength: number, glass: boolean) {
+  const ctx = audioContext();
+  if (!ctx) return;
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.48), ctx.sampleRate);
+  const samples = buffer.getChannelData(0);
+  let low = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / ctx.sampleRate;
+    const noise = Math.random() * 2 - 1;
+    low += 0.05 * (noise - low);
+    samples[i] = strength * (low * Math.exp(-10 * t) + 0.26 * Math.sin(2 * Math.PI * (85 - 52 * t) * t) * Math.exp(-17 * t)
+      + (glass ? 0.22 * noise * Math.exp(-14 * t) : 0));
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start();
 }

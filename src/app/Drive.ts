@@ -1,3 +1,4 @@
+import { impact, type Impact } from '../core/car/impact';
 import { tick } from '../audio';
 import { Handling, stepCar, type CarState, type Pedals } from '../core/car';
 import { isLeaving, touching } from './contact';
@@ -113,7 +114,7 @@ export class Drive {
   /** Puts the car back for another round. */
   private putAt({ x, z, heading }: StartSpot) {
     this.handling.reset();
-    Object.assign(this.car, { x, z, heading, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
+    Object.assign(this.car, { x, z, heading, impact: undefined, glass: 0, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
     this.previous = { ...this.car };
     this.traffic.clearAround(this.car);
     this.exam.afterRestart();
@@ -127,13 +128,25 @@ export class Drive {
     pedestrians.update(dt, player ? [...traffic.cars, player.car] : traffic.cars);
   }
 
+  private hit(event: Impact, solid = true) {
+    if (event.strength < 0.025) return;
+    this.car.impact = event;
+    if (solid) this.car.glass = Math.max(this.car.glass ?? 0, event.glass);
+  }
+
   private move(pedals: Pedals) {
     const before = { ...this.car };
-    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) this.exam.crash();
+    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) {
+      this.hit(impact(before));
+      this.exam.crash();
+      return;
+    }
     const touched = touching(this.car, this.traffic, this.pedestrians);
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
+    const event = impact(this.car, touched.other);
     if (Math.abs(this.car.speed) > CRASH_FROM) this.exam.crash(touched.kind);
     Object.assign(this.car, before, { speed: 0, motion: undefined, abs: undefined });
+    if (Math.abs(before.speed) > CRASH_FROM || !before.impact) this.hit(event, touched.kind === 'car' || touched.kind === 'house');
   }
 }

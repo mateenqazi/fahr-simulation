@@ -7,6 +7,8 @@ class Spring {
   private speed = 0;
   constructor(private stiff: number, private damping: number) {}
 
+  kick(speed: number) { this.speed += speed; }
+
   pull(target: number, dt: number) {
     this.speed += ((target - this.value) * this.stiff - this.speed * this.damping) * dt;
     this.value += this.speed * dt;
@@ -18,6 +20,7 @@ export class Suspension {
   private nose = new Spring(95, 11);
   private side = new Spring(80, 10);
   private lift = new Spring(160, 9);
+  private lastHit?: CarState['impact'];
   private way = 0;
   private lastSpeed = 0;
 
@@ -39,6 +42,7 @@ export class Suspension {
     this.nose = new Spring(95, 11);
     this.side = new Spring(80, 10);
     this.lift = new Spring(160, 9);
+    this.lastHit = undefined;
     this.lastSpeed = this.way = 0;
   }
 
@@ -46,6 +50,13 @@ export class Suspension {
     if (dt <= 0) return;
     const speed = Math.abs(car.speed);
     const m = car.motion;
+    const hit = car.impact;
+    if (hit && hit !== this.lastHit) {
+      this.nose.kick(-hit.forward * hit.strength * 1.4);
+      this.side.kick(hit.side * hit.strength);
+      this.lift.kick(hit.strength * 0.62);
+    }
+    this.lastHit = hit;
     const push = Math.max(-9, Math.min(5, m?.longitudinal ?? (car.speed - this.lastSpeed) / dt));
     this.lastSpeed = car.speed;
     this.way += speed * dt;
@@ -56,7 +67,7 @@ export class Suspension {
     for (let k = 0; k < steps; k++) {
       this.nose.pull(push * 0.005 + (m?.roadPitch ?? 0), dt / steps);
       this.side.pull(sideways * 0.006 + (m?.roadRoll ?? 0), dt / steps);
-      this.lift.pull(bumps * (0.003 + 0.018 * (m?.roughness ?? 0)) * Math.min(1, speed / 10), dt / steps);
+      this.lift.pull(Math.min(0.06, m?.jolt ?? 0) + bumps * (0.003 + 0.018 * (m?.roughness ?? 0)) * Math.min(1, speed / 10), dt / steps);
     }
   }
 }

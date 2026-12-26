@@ -70,6 +70,7 @@ export class RouteMap {
   }
 
   lookAt(p: Point) {
+    this.canvas.scrollIntoView({ block: "nearest" });
     this.middle = { x: p.x, z: p.z };
     this.scale = Math.max(this.scale, ZOOM.start);
     this.redraw();
