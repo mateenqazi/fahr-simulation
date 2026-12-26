@@ -34,7 +34,7 @@ function enter(player: CarState, arrived: Link, other: TrafficCar, time: number,
 
 describe('giving way', () => {
   // The player drives east from the stop sign at (1, 2); the other car goes straight on to the north.
-  const player = car({ x: 88.5, z: 202, heading: Math.PI / 2, speed: 3 });
+  const player = car({ x: 88.5, z: 202, heading: Math.PI / 2, speed: 10 });
   const arrived = linkTo(1, 2, 1);
   const straightNorth = (c: TrafficCar) => {
     const a = c.approach;
@@ -58,6 +58,24 @@ describe('giving way', () => {
     expect([...late]).toEqual([]);
   });
 
+  it('rolling to the edge is no fault as long as one can still stop, but driving on is', () => {
+    let seen = 0;
+    for (const { c, t } of passing((c) => straightNorth(c) && c.approach.distance > 5 && c.approach.distance < 9)) {
+      const reports: string[] = [];
+      const check = new TrafficCheck((id) => reports.push(id));
+      const at = (x: number, speed: number) => check.update(DT, t, { ...player, x, speed }, QUIET, [c], arrived);
+      at(88.5, 3);
+      at(90, 2);
+      at(91, 0);
+      expect(reports).toEqual([]);
+      at(97, 4);
+      at(98, 4);
+      expect(reports).toEqual(['giveWay']);
+      if (++seen > 20) break;
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+
   it('turning left on yellow in front of an oncoming car is a fault', () => {
     const oncoming = (c: TrafficCar) => {
       const a = c.approach;
@@ -69,7 +87,7 @@ describe('giving way', () => {
       if (lightState(arrival, t) !== 'yellow') continue;
       seen++;
       const opposite = arrival.node.arms.find((arm) => Math.cos(arm.in.arrival.heading - arrival.heading) < -0.9)!.in;
-      const me = car({ ...lanePoint(opposite, opposite.path.length - 11), speed: 4 });
+      const me = car({ ...lanePoint(opposite, opposite.path.length - 11), speed: 9 });
       expect(enter(me, opposite, c, t, -1)).toEqual(['giveWay']);
     }
     expect(seen).toBeGreaterThan(0);

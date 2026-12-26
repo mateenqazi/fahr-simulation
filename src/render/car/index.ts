@@ -5,6 +5,7 @@ import { LIVE } from '../conditions';
 import type { CarLevel } from '../models/carModel';
 import { buildBody, type CarLights } from './body';
 import { buildCockpit, type DashInfo } from './cockpit';
+import { contactShadows } from './cockpit/InteriorMaterials';
 import { carPaint } from './materials';
 import { buildMirrors, type MirrorChoice } from './mirrors';
 import { MirrorView } from './MirrorView';
@@ -12,7 +13,7 @@ import { MirrorView } from './MirrorView';
 export type { CarLights, DashInfo, MirrorChoice };
 
 /** The eyes of the driver. In the car model, forward is -z and right is +x. */
-export const EYE = new THREE.Vector3(-0.37, 1.24, 0.345);
+export const EYE = new THREE.Vector3(-0.37, 1.24, 0.415);
 
 export const PAINT = '#2d5f8b';
 /** From the seat, the body is only drawn up to the lower edge of the windows. */
@@ -29,6 +30,12 @@ export function buildPlayerCar(levels: CarLevel[]) {
   cockpit.group.add(mirrors.inside, bonnet);
   group.add(cockpit.group, body.group, mirrors.cameras);
 
+  // Under the car it is dark, also where the whole street lies in the shade. Without this, the car seems to float.
+  const below = contactShadows([new THREE.PlaneGeometry(2.42, 4.82).rotateX(-Math.PI / 2)], 0.67);
+  // Above the lines on the road
+  below.position.y = 0.045;
+  group.add(below);
+
   const headlight = new THREE.SpotLight('#fff0d4', 0, 60, 0.62, 0.75, 1.25);
   headlight.position.set(0, 0.8, -1.9);
   headlight.target.position.set(0, -0.6, -16);
@@ -42,19 +49,22 @@ export function buildPlayerCar(levels: CarLevel[]) {
     mirrors,
     /** Belongs to the picture, not to the car */
     mirrorView,
-    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo, dt: number, suspension: Suspension) {
+    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo | null, dt: number, suspension?: Suspension) {
       group.position.set(car.x, 0, car.z);
       group.rotation.y = -car.heading;
       rolled += car.speed * dt;
       cockpit.group.visible = inside;
-      body.group.visible = !inside;
-      if (inside) cockpit.update(info, car.steer, dt);
+      body.group.visible = below.visible = !inside;
+      if (inside && info) cockpit.update(info, car.steer, dt);
       body.update(car.steer, rolled, lights, suspension);
-      headlight.intensity = lights.head ? 210 * Math.max(0.15, LIVE.lamps.value) : 0;
+      // The light is made for the eyes of the driver. A camera low in front of the car would see a white spot.
+      headlight.intensity = lights.head ? (info ? 210 : 55) * Math.max(0.15, LIVE.lamps.value) : 0;
     },
+    /** Swings the body on its springs, for a camera outside */
+    lean: body.lean,
     /** Cockpit and body at the same time, only for preparing the materials. */
     showAll() {
-      cockpit.group.visible = body.group.visible = mirrorView.group.visible = true;
+      cockpit.group.visible = body.group.visible = below.visible = mirrorView.group.visible = true;
     },
     /** Keep a sliver of our own body in the side mirrors as a distance reference. */
     renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all = false) {

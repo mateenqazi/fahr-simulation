@@ -1,7 +1,7 @@
 import { isRecord, type DriveRecord } from '../../core/progress';
 import { readRoute, tooManyPoints, type SavedRoute } from '../../core/routing';
 
-const KEYS = { drives: 'fahrsimulation-drives', routes: 'fahrsimulation-routes' };
+const KEYS = { drives: 'fahrsimulation-drives', routes: 'fahrsimulation-routes', lastTest: 'fahrsimulation-last-test' };
 /** Older drives are forgotten: the browser has little space. */
 const MOST_DRIVES = 150;
 
@@ -41,6 +41,9 @@ export const store = {
     else list[at] = route;
     return write(KEYS.routes, list);
   },
+  /** The way of the last test, so that the next one is another one */
+  lastTest: () => String(read(KEYS.lastTest)[0] ?? ''),
+  setLastTest: (way: string) => write(KEYS.lastTest, [way]),
   removeRoute: (id: string) => write(KEYS.routes, store.routes().filter((r) => r.id !== id)),
 };
 

@@ -1,7 +1,7 @@
 import { covers, type Vehicle } from '../car';
 import { lanePoint, lightState } from '../town';
 import { aheadInRing, hasRoomInRing } from './ring';
-import { arrivesWithin, hasRed, mustGiveWay, sameNode, sameSide, waysMeet, type Approach } from './priority';
+import { arrivesWithin, hasRed, holdingPoint, mustGiveWay, sameNode, sameSide, stillWaits, waysMeet, type Approach } from './priority';
 
 /** A car needs about this many seconds of free road to cross or turn, counted from the edge of the junction. */
 const FREE_SECONDS = 4.5;
@@ -23,27 +23,32 @@ function exitIsFree(me: Approach, vehicles: Vehicle[]) {
   return true;
 }
 
+/** Driving into the junction only makes sense if a car gets this many metres into it. */
+const WORTH = 2;
+
 /**
  * `closed` means red light, cars inside or a full exit: this car could not go, so this waiting time does not count for patience.
+ * `hold` means: at a green light, a car that turns left may drive into the junction and wait there for the oncoming cars.
  * `clear` means that it has waited for a gap in the oncoming traffic all the time, and turns left now that the others stop.
  */
-export type Permission = 'go' | 'wait' | 'closed' | 'clear';
+export type Permission = 'go' | 'wait' | 'hold' | 'clear' | 'closed';
+
+const cannotStop = (o: Approach) => o.speed > 0.3 && o.distance < o.speed ** 2 / (2 * FOR_YELLOW) + 1;
 
 /** At yellow, the oncoming cars stop. That is the moment for those who have waited to turn left. */
-function mayClear(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, stood: number) {
+function mayStartOnYellow(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, stood: number) {
   if (me.turn !== 'left' || stood < NO_GAP || !me.arrival.light || lightState(me.arrival, time) !== 'yellow') return false;
   const here = others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
-  const drivesOn = (o: Approach) => o.entered || (o.speed > 0.3 && o.distance < o.speed ** 2 / (2 * FOR_YELLOW) + 1);
-  return !here.some(drivesOn) && exitIsFree(me, vehicles);
+  return !here.some((o) => o.entered || cannotStop(o)) && exitIsFree(me, vehicles);
 }
 
 /** May this car drive into the junction now? `waited` is how long it has been standing at the open junction, `stood` how long at the line. */
 export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, waited: number, stood = waited): Permission {
-  if (hasRed(me, time)) return mayClear(me, others, vehicles, time, stood) ? 'clear' : 'closed';
+  if (hasRed(me, time)) return mayStartOnYellow(me, others, vehicles, time, stood) ? 'clear' : 'closed';
   const { round } = me.arrival.node;
   if (round && !hasRoomInRing(me, vehicles)) return 'closed';
   const here = round ? [] : others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
-  if (here.some((o) => o.entered)) return 'closed';
+  if (here.some((o) => o.entered && !stillWaits(o, me))) return 'closed';
   if (!exitIsFree(me, vehicles)) return 'closed';
   // Two lanes that end in one: the car in front goes first.
   const beside = others.filter((o) => o.arrival === me.arrival && o.lane !== me.lane && o.exit === me.exit && o.into === me.into);
@@ -55,6 +60,18 @@ export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], 
   const seconds = FREE_SECONDS + me.distance / Math.max(me.speed, 3);
   const priority = here.filter((o) => mustGiveWay(me, o) && !hasRed(o, time) && (o.distance < 8 || arrivesWithin(o, seconds, EXPECTED_SPEED)));
   const allStand = priority.every((o) => o.speed < 0.3);
-  if (priority.length && !(allStand && waited > PATIENCE)) return 'wait';
+  if (priority.length && !(allStand && waited > PATIENCE)) {
+    const mayHold = me.arrival.control === 'light' && me.turn === 'left' && !beside.length && holdingPoint(me) > WORTH;
+    return mayHold ? 'hold' : 'wait';
+  }
   return 'go';
+}
+
+/** May a car that waits inside the junction to turn left go on? At yellow, the oncoming cars stop, and it clears the junction. */
+export function mayClear(me: Approach, others: Approach[], time: number, waited: number): Permission {
+  const here = others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
+  if (here.some((o) => o.entered && !stillWaits(o, me))) return 'wait';
+  if (lightState(me.arrival, time) === 'yellow' && here.some((o) => mustGiveWay(me, o) && cannotStop(o))) return 'wait';
+  const coming = here.filter((o) => mustGiveWay(me, o) && !hasRed(o, time) && (o.distance < 8 || arrivesWithin(o, FREE_SECONDS, EXPECTED_SPEED)));
+  return coming.length && !(coming.every((o) => o.speed < 0.3) && waited > PATIENCE) ? 'wait' : 'go';
 }

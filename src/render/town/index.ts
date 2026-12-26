@@ -32,7 +32,7 @@ export function freeze(root: THREE.Object3D) {
 
 /** Everything of a part that is ready in one step */
 export function addStreets(group: THREE.Object3D, part: Part) {
-  addTracks(group, part.roads, part.nodes);
+  addTracks(group, part);
   addRoadDetails(group, part);
   addMarkings(group, part);
   addLaneArrows(group, part);

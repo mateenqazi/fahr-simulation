@@ -1,0 +1,100 @@
+/* The menu, the settings and the pause: dark glass in front of the moving picture. It is dark enough to be read on a white sky, too. */
+.glass {
+  --line: rgb(255 255 255 / 20%);
+  --soft: #c3ced6;
+  color: #f4f7f8; background: rgb(12 20 29 / 84%); border: 1px solid rgb(255 255 255 / 12%); border-radius: 18px; padding: 1.5rem;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+}
+@media (min-width: 760px) { .glass { backdrop-filter: blur(16px) saturate(1.2); } }
+.glass header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.glass h1 { font-size: 1.75rem; }
+.glass p, .glass small, .glass legend, .glass .field { color: var(--soft); }
+.glass button { border-radius: 10px; }
+.glass button:not(.second, .quiet, [role='tab']) { background: #f7b500; border-color: #f7b500; color: #10202e; }
+.glass .second { background: rgb(255 255 255 / 8%); border: 1px solid var(--line); color: inherit; }
+.glass .quiet { padding: 0.35rem 0.5rem; background: none; border-color: transparent; color: var(--soft); font-size: 0.82rem; font-weight: 500; }
+.glass :is(.second, .quiet):hover { background: rgb(255 255 255 / 16%); }
+.glass :is(button, a, select, input):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.glass :is(select, #street) { min-width: 0; color: #f4f7f8; background: #1d2935; border-color: #71808c; color-scheme: dark; }
+.glass #street::placeholder { color: var(--soft); opacity: 1; }
+
+/* The picture stays free on the right. */
+#menu, #settings { width: min(28rem, calc(100vw - 2rem)); }
+#menu { gap: 0.8rem; }
+@media (min-width: 760px) {
+  #menu, #settings { left: clamp(1rem, 4vw, 4rem); transform: translateY(-50%); }
+}
+#menu > p { font-size: 0.93rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.pair:has([hidden]) { grid-template-columns: 1fr; }
+.pair button { padding: 0.55rem 0.5rem; font-size: 0.93rem; }
+.field { display: grid; gap: 0.25rem; font-size: 0.8rem; min-width: 0; }
+.field select, .field input { font-size: 1rem; padding: 0.45rem 0.6rem; }
+.glass #streetHelp { color: #ffb3ad; }
+#streetHelp:empty, #streetField[hidden] { display: none; }
+
+/* Radio buttons that look like one bar. The real ones lie invisibly on top, so touch, keyboard and screen readers work as usual. */
+.segments { border: 0; margin: 0; padding: 0; min-width: 0; }
+.segments legend { padding: 0; margin-bottom: 0.25rem; font-size: 0.8rem; }
+.segments > div { display: grid; grid-auto-flow: column; grid-auto-columns: auto; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / 10%); }
+.segments label { position: relative; display: grid; }
+.segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segments span { display: grid; place-content: center; min-height: 2.1rem; padding: 0.2rem 0.3rem; border-radius: 8px; font-size: 0.86rem; font-weight: 600; text-align: center; }
+.segments label:hover span { background: rgb(255 255 255 / 10%); }
+.segments input:checked + span { background: #f4f7f8; color: #10202e; }
+.segments input:checked + span small { color: #44525c; }
+.segments input:focus-visible + span { outline: 3px solid #fff; outline-offset: 3px; }
+.kinds > div { grid-auto-columns: 1fr; }
+.kinds span { padding: 0.5rem 0.3rem; align-content: start; font-size: 0.93rem; line-height: 1.25; }
+.kinds small { font-size: 0.75rem; font-weight: 400; }
+
+#menu #trafficLine { color: #ffd56a; font-weight: 600; font-size: 0.9rem; }
+#start { padding: 0.8rem; font-size: 1.1rem; }
+#menu footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; font-size: 0.72rem; color: var(--soft); }
+#menu footer * { font-size: inherit; }
+#menu footer a { color: inherit; }
+
+#settings { height: min(40rem, calc(100vh - 2rem)); height: min(40rem, calc(100dvh - 2rem)); grid-template-rows: auto auto minmax(0, 1fr); }
+[data-settings] #settings { display: grid; }
+[data-settings] #menu, [data-settings] #pause { display: none; }
+#settings header button { padding: 0.4rem 1rem; }
+#settings [role='tablist'] { display: flex; gap: 0.2rem; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / 10%); }
+#settings [role='tab'] { flex: 1; padding: 0.4rem 0.2rem; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 0.88rem; }
+#settings [role='tab'][aria-selected='true'] { background: #f4f7f8; color: #10202e; }
+/* Room for the focus ring, which the scrolling part would cut off */
+.groups { overflow: auto; overscroll-behavior: contain; margin: 0 -0.4rem; padding: 0 0.4rem; }
+.groups > div { display: grid; }
+.groups > [hidden], #settings[data-driving] .beforeDrive { display: none; }
+.glass .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; min-height: 3.6rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); font-weight: 600; }
+.row:has(button[hidden]) { display: none; }
+.row small { display: block; font-weight: 400; font-size: 0.8rem; line-height: 1.35; }
+.row select { width: auto; max-width: 11.5rem; }
+.row button { padding: 0.4rem 0.8rem; font-size: 0.9rem; }
+.glass h3 { margin: 1rem 0 0.3rem; }
+#rule { font-size: 0.88rem; }
+.groups dl { border: 0; padding: 0; gap: 0; }
+.groups dl div { padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+.groups dl kbd { color: #10202e; }
+
+[role='switch'] { appearance: none; position: relative; width: 2.9rem; height: 1.7rem; margin: 0; border-radius: 1rem; border: 1px solid #8b99a4; background: #2a3742; cursor: pointer; transition: background 0.15s; }
+[role='switch']::before { content: ''; position: absolute; top: 3px; left: 3px; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #dfe6ea; transition: transform 0.15s; }
+[role='switch']:checked { background: #f7b500; border-color: #f7b500; }
+[role='switch']:checked::before { transform: translateX(1.15rem); background: #10202e; }
+
+/* On a phone, a sheet at the lower edge: the picture stays visible above it. */
+@media (max-width: 759px) {
+  #menu, #settings {
+    inset: auto 0 0; transform: none; width: 100%; border-width: 1px 0 0; border-radius: 18px 18px 0 0;
+    padding: 1rem 1rem calc(0.8rem + env(safe-area-inset-bottom)); max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem);
+  }
+  #menu { gap: 0.65rem; }
+  .segments span { font-size: 0.8rem; }
+  .pair button { font-size: 0.84rem; }
+  .kinds small { font-size: 0.7rem; }
+}
+/* A low window: less air, so that the start button is visible without scrolling */
+@media (max-height: 700px) {
+  #menu { gap: 0.55rem; padding-block: 0.9rem; }
+  .kinds span { padding-block: 0.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { [role='switch'], [role='switch']::before { transition: none; } }

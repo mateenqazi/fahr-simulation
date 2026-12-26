@@ -85,10 +85,14 @@ export function* addCycleways(scene: THREE.Object3D, part: Part): Generator<void
     lines.push(new THREE.Matrix4().makeRotationY(-heading).scale(new THREE.Vector3(wide, 1, long)).setPosition(x, y, z));
   const onRoad = (p: Point) => town.network.onRoad(p);
 
+  // Cycle bands use the direction of their link, while squares use the direction of the road.
+  const owns = ({ link }: CycleBand, s: number) =>
+    !part.owns || part.owns(link.road, link === link.road.links[0] ? s : link.path.length - s);
+
   /** The parts of a band between the zebra crossings */
   const freeParts = ({ link, start, end }: CycleBand) => {
     const { road, path } = link;
-    const zebras = part.crossings.filter((c) => c.road === road).map((c) => (road.links[0] === link ? c.metres : path.length - c.metres)).sort((a, b) => a - b);
+    const zebras = [...town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road).map((c) => (road.links[0] === link ? c.metres : path.length - c.metres)).sort((a, b) => a - b);
     const parts: [number, number][] = [];
     let from = start;
     for (const s of [...zebras, Infinity]) {
@@ -109,12 +113,19 @@ export function* addCycleways(scene: THREE.Object3D, part: Part): Generator<void
         const wide = isSolid ? BROAD : NARROW;
         for (let s = start; s < end - 0.2; s += long + gap) {
           const piece = Math.min(long, end - s);
+          if (!owns(band, s + piece / 2)) continue;
           paint(path.beside(s + piece / 2, from + wide / 2), wide, piece + (isSolid ? 0.05 : 0));
         }
-        if (isRed) red.push(ribbon(path, start, end, from, to, HEIGHT.red));
+        if (isRed) {
+          for (let s = start; s < end; s += LONG) {
+            const until = Math.min(end, s + LONG);
+            if (owns(band, (s + until) / 2)) red.push(ribbon(path, s, until, from, to, HEIGHT.red));
+          }
+        }
       }
       // One bicycle behind each junction or crossing, then again and again
       for (let s = start + 4; s < end - 2; s += SYMBOLS) {
+        if (!owns(band, s)) continue;
         const { x, z, heading } = path.beside(s, middle);
         symbols.push(new THREE.Matrix4().makeRotationY(-heading + (isReversed ? Math.PI : 0)).setPosition(x, HEIGHT.paint, z));
       }
@@ -165,7 +176,9 @@ export function* addCycleways(scene: THREE.Object3D, part: Part): Generator<void
       else {
         const pieces = Math.ceil((band.end - band.start) / PIECE);
         const long = (band.end - band.start) / pieces;
-        for (let k = 0; k < pieces; k++) addTrack(band.link.path, band.start + k * long, band.start + (k + 1) * long, band.from, band.to);
+        for (let k = 0; k < pieces; k++) {
+          if (owns(band, band.start + (k + 0.5) * long)) addTrack(band.link.path, band.start + k * long, band.start + (k + 1) * long, band.from, band.to);
+        }
       }
     }
   for (const node of part.nodes)

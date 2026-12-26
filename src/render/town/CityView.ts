@@ -17,6 +17,10 @@ import { addTrees } from './trees';
 
 /** Houses are loaded and drawn up to this distance in metres. Behind it, haze hides everything. */
 const VISIBLE = 720;
+/** Metres between two looks at the squares through which a road goes */
+const LOOK = 20;
+/** Milliseconds after which missing houses are asked for again */
+const AGAIN = 5000;
 /** The squares are chosen anew when the driver has moved this far. */
 const STEP = 40;
 /** Milliseconds in each picture for building new squares */
@@ -30,6 +34,9 @@ type Items = Pick<Part, 'nodes' | 'roads' | 'crossings' | 'barriers'> & { faces:
 
 /** What is drawn of one square */
 interface Piece {
+  square: Square;
+  /** The same square without its houses. It stays until this one is ready. */
+  before?: Piece;
   middle: Point;
   group: THREE.Group;
   /** Signs, markings, lamps and other things that nobody sees from far away */
@@ -58,6 +65,8 @@ export class CityView implements TownView {
   private readonly lightLamps: ReturnType<typeof addLampLight>;
   private last: Point = { x: Infinity, z: Infinity };
   private queue: Piece[] = [];
+  /** When the houses were asked for the last time */
+  private asked = 0;
 
   constructor(private readonly scene: THREE.Scene, private readonly town: Town) {
     const { network, crossings, barriers } = town;
@@ -65,8 +74,14 @@ export class CityView implements TownView {
     addSkyline(scene, town.squares?.skyline ?? []);
     const put = <K extends keyof Items>(kind: K, p: Point, item: Items[K][number]) => (this.itemsOf(town.squareAt(p).join('_'))[kind] as unknown[]).push(item);
     for (const node of network.nodes) put('nodes', node, node as Node);
-    for (const road of network.roads) put('roads', road.path.pose(road.path.length / 2), road as Road);
-    for (const crossing of crossings) put('crossings', crossing.road.path.pose(crossing.road.path.length / 2), crossing as Crossing);
+    for (const road of network.roads) {
+      // On a long road, the lines and lamps belong to the square in which they are. Otherwise they would go with its middle.
+      const touched = new Set<string>();
+      const count = Math.max(1, Math.ceil(road.path.length / LOOK));
+      for (let k = 0; k <= count; k++) touched.add(this.squareOf(road, (road.path.length * k) / count));
+      for (const key of touched) this.itemsOf(key).roads.push(road);
+    }
+    for (const crossing of crossings) put('crossings', crossing, crossing as Crossing);
     for (const barrier of barriers) put('barriers', barrier, barrier as Barrier);
     for (const face of facesOf(network)) {
       const box: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -87,6 +102,12 @@ export class CityView implements TownView {
     this.lightLamps = addLampLight(scene);
   }
 
+  /** The square of a place on a road. All parts of the picture ask here, so that nothing is drawn twice or left out. */
+  private squareOf({ path }: Road, metres: number) {
+    const s = Math.min(path.length, Math.max(0, Math.round(metres / LOOK) * LOOK));
+    return this.town.squareAt(path.pose(s)).join('_');
+  }
+
   private itemsOf(key: string) {
     let items = this.items.get(key);
     if (!items) this.items.set(key, (items = { nodes: [], roads: [], crossings: [], barriers: [], faces: [] }));
@@ -94,7 +115,10 @@ export class CityView implements TownView {
   }
 
   update(time: number, x: number, z: number, isLate = false) {
-    if (Math.hypot(x - this.last.x, z - this.last.z) > STEP) {
+    const now = performance.now();
+    const isMissing = this.town.hasMissing && now - this.asked > AGAIN;
+    if (isMissing || Math.hypot(x - this.last.x, z - this.last.z) > STEP) {
+      this.asked = now;
       this.last = { x, z };
       void this.town.loadAround(this.last, VISIBLE);
     }
@@ -123,7 +147,11 @@ export class CityView implements TownView {
   private choose() {
     const { loaded } = this.town;
     const before = this.queue.length;
-    for (const [key, square] of loaded) if (!this.pieces.has(key)) this.pieces.set(key, this.begin(square));
+    for (const [key, square] of loaded) {
+      const piece = this.pieces.get(key);
+      // The houses of this square came later than the streets.
+      if (piece?.square !== square) this.pieces.set(key, this.begin(square, piece));
+    }
     // The nearest square first; one that has begun is finished before.
     const far = ({ middle }: Piece) => Math.hypot(middle.x - this.last.x, middle.z - this.last.z);
     if (this.queue.length > before) this.queue = [...this.queue.slice(0, 1), ...this.queue.slice(1).sort((a, b) => far(a) - far(b))];
@@ -133,9 +161,10 @@ export class CityView implements TownView {
     }
   }
 
-  private begin(square: Square): Piece {
+  private begin(square: Square, before?: Piece): Piece {
     const half = this.town.squares!.size / 2;
     const piece: Piece = {
+      square, before,
       middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), distant: new THREE.Group(), work: null, lights: () => {}, heads: [], windows: () => {},
     };
     piece.distant.visible = false;
@@ -146,6 +175,8 @@ export class CityView implements TownView {
   }
 
   private end(piece: Piece) {
+    if (piece.before) this.end(piece.before);
+    piece.before = undefined;
     piece.work = null;
     this.queue = this.queue.filter((p) => p !== piece);
     discard(piece.group);
@@ -161,6 +192,8 @@ export class CityView implements TownView {
       freeze(piece.group);
       this.scene.add(piece.group);
       this.queue.shift();
+      if (piece.before) this.end(piece.before);
+      piece.before = undefined;
     }
   }
 
@@ -172,6 +205,7 @@ export class CityView implements TownView {
     const part: Part = {
       town, ...items, seed: Math.abs(square.x * 31 + square.z * 17) % 100000, buildings: [], blocks: square.blocks, trees: square.trees,
       land: [...town.landNear(middle, size / 2)], square,
+      owns: (road, metres) => this.squareOf(road, metres) === square.key,
     };
     const shapes = new LandShapes(town, map);
     for (const face of faces) {

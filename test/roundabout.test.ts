@@ -151,12 +151,12 @@ describe('the exam at a roundabout', () => {
     }
   });
   it('finds the faults of a careless driver', () => {
-    const faults = (habits: Partial<Habits>) => new Set(Array.from({ length: 6 }, (_, seed) => exams(seed, habits).faults.filter((f) => f.place.link.to.round).map((f) => f.id)).flat());
+    const faults = (habits: Partial<Habits>, length = 6) => new Set(Array.from({ length }, (_, seed) => exams(seed, habits).faults.filter((f) => f.place.link.to.round).map((f) => f.id)).flat());
     expect(faults({ signal: false })).toContain('signal');
     expect(faults({ look: false })).toContain('shoulder');
     expect(faults({ mirror: false })).toContain('mirror');
-    const inTheWay = faults({ giveWay: false });
-    expect(inTheWay.has('giveWay') || inTheWay.has('crashCar')).toBe(true);
+    // On route 6 a circulating car reaches the entrance on Südstraße as the driver pulls in.
+    expect(faults({ giveWay: false }, 7)).toContain('giveWay');
   });
   it('leads a driver through the test who only does what the hints say', () => {
     for (let seed = 0; seed < 15; seed++) {

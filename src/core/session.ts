@@ -42,13 +42,15 @@ export interface Assistance {
   coach: boolean;
   /** Faults at the moment when they happen */
   liveFaults: boolean;
-  /** The way on the map, arrows and the view from outside */
+  /** Arrows for the next direction and the view from outside */
   navigation: boolean;
+  /** The map in the car. A test has none, also when somebody helps: the driver has to listen to the examiner. */
+  map: boolean;
 }
-const NONE: Assistance = { coach: false, liveFaults: false, navigation: false };
-const ALL: Assistance = { coach: true, liveFaults: true, navigation: true };
+const NONE: Assistance = { coach: false, liveFaults: false, navigation: false, map: false };
+const ALL: Assistance = { coach: true, liveFaults: true, navigation: true, map: true };
 /** The setting for hints can switch the coach off, but never on in a test. */
-export const assistanceFor = (kind: SessionKind, hints = true): Assistance => (kind === 'exam' ? NONE : { ...ALL, coach: hints });
+export const assistanceFor = (kind: SessionKind, hints = true): Assistance => (kind === 'exam' ? NONE : { ...ALL, coach: hints, map: kind !== 'practice' });
 
 export const modeOf = (kind: SessionKind): Mode => (kind === 'exam' || kind === 'practice' ? 'exam' : kind === 'free' ? 'free' : 'training');
 

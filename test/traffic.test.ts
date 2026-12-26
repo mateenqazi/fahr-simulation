@@ -4,6 +4,7 @@ import { Pedestrians } from '../src/core/pedestrians';
 import { seeded } from '../src/core/random';
 import { lightState, PRACTICE_TOWN, type Turn } from '../src/core/town';
 import { approachOf, mayEnter, mustGiveWay, Traffic, waysMeet, wayThrough, type Approach } from '../src/core/traffic';
+import { mayClear } from '../src/core/traffic/enter';
 import { exitOf, linkTo, nodeAt, type Quarter } from './helpers/places';
 
 const DT = 1 / 60;
@@ -42,7 +43,12 @@ describe('priority', () => {
     const ask = (state: string, other: Partial<Approach>, stood = 5, turn: Turn = 'left') => mayEnter(come(light, turn, {}), [come(across, 'straight', other)], [], when(state), 0, stood);
     const stops = { distance: 20, speed: 6 };
     expect(ask('yellow', stops)).toBe('clear');
-    expect(ask('green', stops)).toBe('wait');
+    expect(ask('green', stops)).toBe('hold');
+    const inside = come(light, 'left', { entered: true });
+    const resume = (state: string, other: Partial<Approach>) => mayClear(inside, [come(across, 'straight', other)], when(state), 0);
+    expect(resume('green', stops)).toBe('wait');
+    expect(resume('yellow', stops)).toBe('go');
+    expect(resume('yellow', { distance: 5, speed: 10 })).toBe('wait');
     expect(ask('red', stops)).toBe('closed');
     // Too fast to stop, already inside, only just arrived, or not turning left
     expect(ask('yellow', { distance: 5, speed: 10 })).toBe('closed');

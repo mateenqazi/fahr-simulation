@@ -29,8 +29,10 @@ import { lookingInMirror, type Driver, type Mode, type Text } from './types';
 
 /** So much weight of minor faults is allowed; a usual one counts 1. */
 export const MAX_MINOR = 5;
-/** Metres before a junction at which the examiner speaks. */
-const ANNOUNCE_AT = 70;
+/** The examiner speaks so many seconds before a junction, but between these distances in metres. */
+const ANNOUNCE = { seconds: 10, least: 70, most: 150 };
+/** With more metres than this before the next direction, the examiner says that the drive goes on. */
+const LONG_ROAD = 400;
 /** On large streets there has to be time to change the lane. */
 const ANNOUNCE_WIDE = 230;
 const FIRST_DIRECTION_AFTER = 3;
@@ -53,6 +55,8 @@ const ATTEMPTS = 2;
 const IN_TOWN: readonly Requirement[] = ['light', 'rightFirst', 'left', 'right', 'zebra', 'zone30', 'lanes', 'yield', 'stop', 'oneway'];
 /** Seconds of driving in which such a place has to be */
 const NEARBY = 150;
+/** The way of a test is planned for at least so many metres. In a district that has little of this, it goes on by chance. */
+const PLANNED = 4000;
 /** Metres on a fast road that are enough, and the part of the time in which it has to be reached */
 const OUTSIDE = { metres: 1200, share: 0.35 };
 /** Metres behind a junction at which a repetition begins again */
@@ -165,6 +169,8 @@ export class Exam {
   /** The last road of the fast part */
   private outsideEnd: Link | null = null;
   private hasMoved = false;
+  /** The long road on which the examiner has already said that it goes on */
+  private goesOn: Link | null = null;
   /** The route or the time is over; only a place to stop is still missing. */
   private isEnding = false;
   readonly preparation: Preparation | null;
@@ -198,8 +204,13 @@ export class Exam {
     const free = new RandomGuide(this.random);
     if (this.options.guide) return this.options.guide();
     if (this.mode !== 'exam') return free;
-    const { links } = generateRoute(this.town, this.startSpot.link, IN_TOWN, this.random, 0, NEARBY);
+    const { links } = generateRoute(this.town, this.startSpot.link, IN_TOWN, this.random, PLANNED, NEARBY);
     return new RouteGuide(links, undefined, free);
+  }
+
+  /** The roads that this drive wants to use; two tests with the same ones are the same test. */
+  get route() {
+    return this.guide instanceof RouteGuide ? this.guide.rest.map((l) => l.id).join('>') : '';
   }
 
   /** The weights of the minor faults together */
@@ -472,7 +483,14 @@ export class Exam {
     const plan = this.plan;
     if (!plan || plan.announced || this.time < FIRST_DIRECTION_AFTER) return;
     const metres = this.metresToPlan(car);
-    if (metres === null || metres > (plan.link.lanes.length > 1 ? ANNOUNCE_WIDE : ANNOUNCE_AT)) return;
+    if (metres === null) return;
+    const early = Math.min(ANNOUNCE.most, Math.max(ANNOUNCE.least, car.speed * ANNOUNCE.seconds));
+    if (metres > (plan.link.lanes.length > 1 ? ANNOUNCE_WIDE : early)) {
+      // Without a word for a long time, one would think that something was missed.
+      if (metres < LONG_ROAD || this.goesOn === plan.link || car.speed < 3) return;
+      this.goesOn = plan.link;
+      return this.say(PHRASES.goesOn);
+    }
     plan.announced = true;
     this.say(plan.ringExit ? takeExit(plan.ringExit) : directionText(plan));
   }

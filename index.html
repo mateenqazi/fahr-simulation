@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Fahrschule Simulation Frankfurt</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23144e8c'/><path d='M16 6v5m0 4v4m0 4v4' stroke='white' stroke-width='3'/></svg>" />
   </head>
@@ -10,25 +10,8 @@
     <canvas id="view"></canvas>
 
     <section id="loading" aria-label="Loading">
-      <!-- Only whole elements move, and only by transform and opacity: the browser then goes on while the page is busy. -->
-      <div class="scene" aria-hidden="true">
-        <i class="sun"></i>
-        <i class="strip skyline"></i>
-        <i class="strip houses"></i>
-        <i class="strip trees"></i>
-        <div class="street"><i class="strip lines"></i></div>
-        <div class="car">
-          <svg class="body" viewBox="0 0 240 84">
-            <path d="M10 66q-6-26 14-31l34-6q24-25 50-25h36q26 0 48 27l28 6q14 4 13 29z" fill="#c1121c"/>
-            <path d="M70 29q18-17 38-17h8v18zM123 12h20q19 1 34 18h-54z" fill="#bfe0ee"/>
-            <path d="M10 55h222v11H10z" fill="#8f0d15"/><path d="M219 40q11 2 12 11h-13z" fill="#fff3c4"/><path d="M12 41h11v9H10z" fill="#ff8a7a"/>
-            <path d="M128 38h13" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-            <path d="M95 1q0-3 3-3h34q3 0 3 3v11H95z" fill="#144e8c"/><path d="M100 5h7m4.5 0h7m4.5 0h7" stroke="#fff" stroke-width="3"/>
-          </svg>
-          <svg class="wheel" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#1a2026"/><circle cx="20" cy="20" r="12" fill="#cfd6da"/><path d="M20 9v22M9 20h22M12 12l16 16M28 12 12 28" stroke="#6c777e" stroke-width="2.6"/><circle cx="20" cy="20" r="3.4" fill="#1a2026"/></svg>
-          <svg class="wheel" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#1a2026"/><circle cx="20" cy="20" r="12" fill="#cfd6da"/><path d="M20 9v22M9 20h22M12 12l16 16M28 12 12 28" stroke="#6c777e" stroke-width="2.6"/><circle cx="20" cy="20" r="3.4" fill="#1a2026"/></svg>
-        </div>
-      </div>
+      <!-- Real pictures from the 3D town. A film and moves of whole elements go on while the page is busy; nothing else does. -->
+      <video id="loadingFilm" muted loop playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
       <div class="card">
         <div class="light" aria-hidden="true"><i></i><i></i><i></i></div>
         <div>
@@ -46,6 +29,7 @@
         </ul>
         <p class="patience">The first visit takes a little longer. Next time it is faster.</p>
       </div>
+      <small class="source">Map © OpenStreetMap contributors</small>
     </section>
 
     <div id="entry">
@@ -78,62 +62,99 @@
       </div>
     </div>
 
-    <main id="menu" class="panel">
-      <h1>Fahrschule Simulation Frankfurt</h1>
-      <p>Practise for the German driving test in any of Frankfurt’s 46 districts or in a small practice town. The examiner speaks German; you can switch the English text on or off.</p>
-      <div class="buttons">
-        <button id="startExam">Real test</button>
-        <button id="startPractice" class="second">Practice test with help</button>
-        <button id="startFree" class="second">Free drive</button>
-        <button id="openTraining" class="second">Training and progress</button>
-      </div>
-      <p id="rule"></p>
-      <div class="choices">
-        <label>Place <select id="place"></select></label>
-        <label id="streetField">Street you know <input id="street" list="streetNames" placeholder="Any street" autocomplete="off" aria-describedby="streetHelp" /><datalist id="streetNames"></datalist></label>
-        <label>Time <select id="daytime"><option value="day">Day</option><option value="evening">Evening</option><option value="night">Night</option></select></label>
-        <label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label>
-        <label>Length of the test <select id="minutes"><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes (official)</option><option value="45">45 minutes</option></select></label>
-        <label>Traffic <select id="density"><option value="light">Light</option><option value="normal">Normal</option><option value="dense">Dense</option></select></label>
-        <label>Cyclists, buses, hazards <select id="hazards"><option value="on">On</option><option value="off">Off</option></select></label>
-        <label>Exercise in the test <select id="exercise"><option value="on">On</option><option value="off">Off</option></select></label>
-        <label>Prepare the car first <select id="preparation"><option value="on">On</option><option value="off">Off</option></select></label>
-        <label>Driving model <select id="handling"><option value="realistic">Simulation · 6-speed automatic</option><option value="easy">Easy</option></select></label>
-        <label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-        <label>Driving hints <select id="hints"><option value="on">On</option><option value="off">Off</option></select></label>
-        <label>English text <select id="english"><option value="on">On</option><option value="off">Off</option></select></label>
-        <label>Extra right mirror <select id="mirrorView"><option value="auto">Automatic</option><option value="always">Always</option><option value="off">Off</option></select></label>
+    <main id="menu" class="panel glass">
+      <header>
+        <h1>Fahrschule Simulation Frankfurt</h1>
+        <button id="fullScreen" class="quiet">Full screen</button>
+      </header>
+      <p>Practise for the German driving test.</p>
+      <fieldset id="drive" class="segments kinds"><legend>What do you want to drive?</legend><div><label><input type="radio" name="drive" value="exam" /><span><b>Real test</b><small>No help at all</small></span></label><label><input type="radio" name="drive" value="practice" /><span><b>Practice test</b><small>With help</small></span></label><label><input type="radio" name="drive" value="free" /><span><b>Free drive</b><small>No test, just drive</small></span></label></div></fieldset>
+      <div class="pair">
+        <label class="field">Place <select id="place"></select></label>
+        <label class="field" id="streetField">Street <input id="street" list="streetNames" placeholder="Any street" autocomplete="off" aria-describedby="streetHelp" /><datalist id="streetNames"></datalist></label>
       </div>
       <p id="streetHelp" role="status"></p>
-      <dl>
-        <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
-        <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
-        <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div>
-        <div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div>
-        <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Look over left, right shoulder (<kbd>Y</kbd> on a German keyboard)</dd></div>
-        <div><dt><kbd>Space</kbd></dt><dd>Brake hard</dd></div>
-        <div><dt><kbd>H</kbd></dt><dd>Hold the foot brake while releasing the parking brake. The automatic creeps when you lift your foot.</dd></div>
-        <div><dt><kbd>L</kbd> <kbd>P</kbd></dt><dd>Headlights, wipers: needed in the dark, rain or fog</dd></div>
-        <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
-        <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>
-        <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>
-        <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
-      </dl>
+      <fieldset id="daytime" class="segments"><legend>Time of day</legend><div><label><input type="radio" name="daytime" value="morning" /><span>Morning</span></label><label><input type="radio" name="daytime" value="noon" /><span>Noon</span></label><label><input type="radio" name="daytime" value="day" /><span>Afternoon</span></label><label><input type="radio" name="daytime" value="evening" /><span>Evening</span></label><label><input type="radio" name="daytime" value="night" /><span>Night</span></label></div></fieldset>
+      <div class="pair">
+        <fieldset id="week" class="segments"><legend>Day</legend><div><label><input type="radio" name="week" value="workday" /><span>Workday</span></label><label><input type="radio" name="week" value="free" /><span>Free day</span></label></div></fieldset>
+        <fieldset id="weather" class="segments"><legend>Weather</legend><div><label><input type="radio" name="weather" value="clear" /><span>Clear</span></label><label><input type="radio" name="weather" value="rain" /><span>Rain</span></label><label><input type="radio" name="weather" value="fog" /><span>Fog</span></label></div></fieldset>
+      </div>
+      <p id="trafficLine" role="status"></p>
+      <button id="start">Start the drive</button>
+      <div class="pair">
+        <button id="openTraining" class="second">Training and progress</button>
+        <button id="openSettings" class="second">Settings</button>
+      </div>
       <footer>
         <span class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · ODbL 1.0</span>
         <a href="%BASE_URL%credits.html" target="_blank" rel="noopener">Credits and licenses</a>
       </footer>
     </main>
 
+    <section id="settings" class="panel glass" role="dialog" aria-labelledby="settingsTitle">
+      <header>
+        <h2 id="settingsTitle">Settings</h2>
+        <button id="closeSettings" class="second">Done</button>
+      </header>
+      <div role="tablist" aria-label="Groups of settings">
+        <button role="tab" id="tabTest" aria-controls="groupTest" aria-selected="true">Test</button>
+        <button role="tab" id="tabTraffic" aria-controls="groupTraffic" aria-selected="false">Traffic</button>
+        <button role="tab" id="tabDriving" aria-controls="groupDriving" aria-selected="false" data-while-driving>Driving</button>
+        <button role="tab" id="tabPicture" aria-controls="groupPicture" aria-selected="false" data-while-driving>Picture</button>
+        <button role="tab" id="tabKeys" aria-controls="groupKeys" aria-selected="false" data-while-driving>Keys</button>
+      </div>
+      <div class="groups">
+        <div role="tabpanel" id="groupTest" aria-labelledby="tabTest">
+          <label class="row"><span>Length of the test</span><select id="minutes"><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes (official)</option><option value="45">45 minutes</option></select></label>
+          <label class="row"><span>Exercise in the test<small>Parking, turning around or emergency braking</small></span><input type="checkbox" role="switch" id="exercise" /></label>
+          <label class="row"><span>Prepare the car first<small>Seat, mirrors, belt and a safety question</small></span><input type="checkbox" role="switch" id="preparation" /></label>
+          <h3>How the test works</h3>
+          <p id="rule"></p>
+        </div>
+        <div role="tabpanel" id="groupTraffic" aria-labelledby="tabTraffic" hidden>
+          <label class="row"><span>Amount of traffic<small>“Fits the time of day” follows the time and the day on the main page</small></span><select id="density"><option value="auto">Fits the time of day</option><option value="quiet">Almost empty</option><option value="light">Light</option><option value="normal">Normal</option><option value="dense">Heavy</option><option value="rush">Rush hour</option></select></label>
+          <label class="row"><span>Cyclists, buses and hazards<small>Also trams, roadworks, people on the road and sirens</small></span><input type="checkbox" role="switch" id="hazards" /></label>
+        </div>
+        <div role="tabpanel" id="groupDriving" aria-labelledby="tabDriving" hidden>
+          <label class="row beforeDrive"><span>Pedals and steering<small>The six-speed automatic creeps when you release the brake</small></span><select id="handling"><option value="realistic">Realistic</option><option value="easy">Easy</option></select></label>
+          <label class="row"><span>Driving hints<small>Tell you what to do next. The real test never has them</small></span><input type="checkbox" role="switch" id="hints" /></label>
+          <label class="row"><span>English text<small>Shows the words of the examiner also in English</small></span><input type="checkbox" role="switch" id="english" /></label>
+        </div>
+        <div role="tabpanel" id="groupPicture" aria-labelledby="tabPicture" hidden>
+          <label class="row"><span>Graphics<small>“Automatic” fits your computer</small></span><select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+          <label class="row"><span>Extra right mirror<small>A small picture at the edge of the screen</small></span><select id="mirrorView"><option value="auto">Automatic</option><option value="always">Always</option><option value="off">Off</option></select></label>
+          <div class="row"><span>Full screen<small>Every drive uses it until you leave it</small></span><button id="settingsFullScreen" class="second">Full screen</button></div>
+        </div>
+        <div role="tabpanel" id="groupKeys" aria-labelledby="tabKeys" hidden>
+          <dl>
+            <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
+            <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
+            <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div>
+            <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Look over left, right shoulder (<kbd>Y</kbd> on a German keyboard)</dd></div>
+            <div><dt><kbd>Space</kbd></dt><dd>Brake hard</dd></div>
+            <div><dt><kbd>H</kbd></dt><dd>Hold the foot brake while releasing the parking brake. The automatic creeps when you lift your foot.</dd></div>
+            <div><dt><kbd>L</kbd> <kbd>P</kbd></dt><dd>Headlights, wipers: needed in the dark, rain or fog</dd></div>
+            <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
+            <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>
+            <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Pause; hold it to leave the full screen</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
     <section id="training" class="panel" aria-label="Training"></section>
     <section id="prepare" class="panel" aria-label="Prepare the car"></section>
     <p id="placeLoading" role="status">Loading the streets around the start …</p>
 
-    <section id="pause" class="panel">
+    <section id="pause" class="panel glass">
       <h2>Paused</h2>
       <div class="buttons">
         <button id="resume">Continue</button>
         <button id="end" class="second">End the drive</button>
+        <button id="pauseSettings" class="second">Settings</button>
+        <button id="pauseFullScreen" class="second">Full screen</button>
       </div>
     </section>
 

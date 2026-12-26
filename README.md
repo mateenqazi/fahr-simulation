@@ -53,7 +53,10 @@ beside people, on a wet road, or from the third time on. A forgotten shoulder ch
 than 5 together, end the test. All faults belong to five areas (observation, position, speed, communication, control). Each gets a grade, and an area that is not sufficient fails the test.
 The areas are those of German examiners; the weights and limits are our own.
 
-**Help.** The real test has none: no hints, no map, no faults on the screen. The practice test, routes and exercises have a coach. The setting for hints can switch the coach off, but never on in the real test.
+The examiner speaks about ten seconds before a turn, earlier on streets with several lanes, and says on a long road that the drive goes on. Two tests one after the other never have the same way.
+Giving way is judged in the moment from which you cannot stop any more: rolling to the edge of a junction is not a fault.
+
+**Help.** The real test has none: no hints, no map, no faults on the screen. The practice test, routes and exercises have a coach; no test has a map in the car. The setting for hints can switch the coach off, but never on in the real test.
 
 ## Training
 
@@ -68,7 +71,7 @@ The areas are those of German examiners; the weights and limits are our own.
 
 ## Driving model
 
-New profiles start with **Simulation · 6-speed automatic** and driving hints off. If the browser remembers **Easy**, select **Simulation** under *Driving model* to use the new handling.
+New profiles start with the **Realistic** six-speed automatic and driving hints off. If the browser remembers **Easy**, choose **Realistic** under *Settings → Driving → Pedals and steering*.
 
 Hold the foot brake (↓) before releasing the parking brake (H). Release the foot brake gradually to creep forward. Stop before choosing reverse (R). On a steep uphill section, idle torque alone may let the car roll back. Use Space for a full emergency stop.
 
@@ -82,6 +85,8 @@ The parameters are estimates for practice. The map has no measured surface heigh
 
 The menu sets how dense the traffic is and whether there are hazards: cyclists, buses with stops, trams, roadworks, delivery vans, rows of parked cars that leave room for one car, people who
 cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. Tram corridors and stop candidates come from OpenStreetMap. Bus stops and temporary hazards are generated. Named markets can have stalls where space permits. Shop signs and advertising are fictional.
+
+The other drivers look as far ahead as they need to stop, pass cyclists when nobody comes, slow down before a very short street, and wait inside the junction to turn left at a light.
 
 ## The map of Frankfurt
 
@@ -170,11 +175,17 @@ The survey script reads the existing district list, queries the state service an
 `data/city/layers/frankfurt-heights.json`. Without that file the importer falls back to OpenStreetMap alone.
 Normal builds and drives need no external map service, API key or survey download. See [data credits](CREDITS.md).
 
+## The front page
+
+The front page has only the important choices: what to drive, place and street, time of day, workday or free day, and weather.
+One line says what traffic to expect. Everything else is under *Settings*; hints, English text and picture can also be
+changed in a pause.
+
 ## Three ways to drive
 
 - **Real test:** as with a real examiner. No hints, no map, no arrows, no counter, no view from outside, and no note when
   you make a mistake. You hear the examiner; the words stay on the screen for some seconds. The result comes at the end.
-- **Practice test with help:** the same test, with all of this help.
+- **Practice test with help:** the same test, with all of this help except the map in the car.
 - **Free drive:** no examiner, with help.
 
 With help, a hint above the steering wheel says what to do next, for example *Look into the mirror* or *Slow to 15*. It can be
@@ -190,21 +201,28 @@ signals and looks, the other cars, people, traffic lights and barriers. A car th
 what happened and what was right. Before a turn, green marks show where to look into the mirror, to signal and to look over
 the shoulder. The moving replay is not saved; the list of faults is, see *Progress*.
 
+## Full screen
+
+A drive begins in full screen. `Esc` pauses; in Chrome, hold it to leave the full screen, in other browsers it does both at once. Whoever leaves it gets a window from then on, until *Full screen* is
+pressed again in the menu or in the pause.
+
 ## Finding a place you know
 
-Choose a district, or write a street in *Street you know*; the drive then begins there. At the junctions, signs show the real
+Choose a district, or write a street in *Street*; the drive then begins there. At the junctions, signs show the real
 street names. Churches, schools, museums, public buildings, towers and parks have their real names on the map in the car, and
 the buildings also a board. The names come from OpenStreetMap (`tools/places.mjs`); shops, hotels and companies are left out.
 
 ## Picture
 
 Drawn with WebGPU, or with WebGL 2 in browsers without it (`?webgl` in the address tests this). In the menu you choose
-the time (day, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
+the time (morning, noon, afternoon, evening, night), the weather (clear, rain, fog) and the graphics. *Automatic* measures the speed and
 lowers or raises the quality by itself; it raises it only while the car stands. In rain, the tyres hold less:
 braking takes about 60% longer, and ABS works earlier.
 
-While the town is built, a small red car drives through Frankfurt, a traffic light and a bar show the progress,
-and tips explain German traffic rules (`src/app/loading.ts`, `src/styles/loading`).
+While the town is built, a short film of a drive through Frankfurt plays, for day, evening or night. It was recorded in the
+game itself (`public/start`). A small card shows the progress and tips about German traffic rules (`src/app/loading.ts`,
+`src/styles/loading`). Behind the menu, a live film follows a car through the traffic near the start (`src/render/menu`).
+It stands still for people who prefer reduced motion.
 
 ## Not in it yet
 

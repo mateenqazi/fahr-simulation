@@ -11,12 +11,14 @@ import { buildPlayerCar, type CarLights, type DashInfo, type MirrorChoice } from
 import type { Conditions } from '../core/conditions';
 import { LIVE } from './conditions';
 import { loadCars, type CarLevels } from './models/carModel';
+import { Film, type FilmFrame } from './menu/Film';
 import { modelLoader } from './models/load';
 import { loadPeople, type PersonModel } from './models/personModel';
 import { buildPedestrians } from './people';
 import { MirrorSchedule, QualityControl, type QualityChoice } from './quality';
 import { HazardView, type Scenery } from './hazards';
 import { addRain } from './rain';
+import { Suspension } from './Suspension';
 import { Sky } from './sky';
 import { addTown, type TownView } from './town';
 import { addParkedCars } from './town/parkedCars';
@@ -27,6 +29,9 @@ import { ViewCamera, type Eyes } from './ViewCamera';
 const EXPOSURE = 1 / 55;
 /** Seconds after which a picture comes late */
 const LATE = 1 / 45;
+
+/** Metres around the middle of a shot from above in which there are shadows */
+const FILM_SHADOWS = 105;
 
 /** Everybody besides the player. */
 export interface Others {
@@ -70,6 +75,10 @@ export class View {
   private refreshMirrors = true;
   private readonly mirrorSchedule = new MirrorSchedule();
   private last = 0;
+  private readonly film: Film;
+  private readonly springs = new Suspension();
+  /** Is the last picture from the film? Then a drive first has to put its things away. */
+  private isFilming = false;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
     if (town.squares?.skyline?.length) this.camera.camera.far = 3200;
@@ -91,6 +100,7 @@ export class View {
     // The soft edges of leaves and signs must not make the picture transparent.
     this.glowing = new THREE.RenderPipeline(renderer, vec4(color.add(bloom(color, 0.32, 0.5, 1.05)).rgb, 1));
     this.plain = new THREE.RenderPipeline(renderer, vec4(color.rgb, 1));
+    this.film = new Film(town, matchMedia('(prefers-reduced-motion: reduce)').matches);
     addEventListener('resize', () => this.resize());
     this.applyQuality();
   }
@@ -207,17 +217,44 @@ export class View {
     });
   }
 
-  /** The town from above, without the car of the player. */
+  /** The film behind the menu: a car of the traffic is drawn as the car of the player, and the camera follows it. */
   drawMenu(dt: number, seconds: number, others: Others) {
-    this.entry.group.visible = false;
+    const frame = this.film.update(dt, seconds, others.cars);
+    const { x, z } = this.camera.camera.position;
+    this.isFilming = true;
+    this.entry.group.visible = this.player.mirrorView.group.visible = false;
     this.isMoving = false;
-    LIVE.motion.value.set(0, 0);
-    this.camera.circleTown(seconds, this.town.squares ? this.town.start : this.town.middle, this.town.squares ? 900 : this.town.size, !!this.town.squares?.skyline?.length);
-    this.player.group.visible = this.player.mirrorView.group.visible = false;
-    this.draw(dt, seconds, others, false, !!this.town.squares);
+    this.camera.film(frame, frame.star);
+    // The road gets soft as in a real film, but not from one shot to the next one.
+    const share = frame.isCut || dt <= 0 ? 0 : EXPOSURE / dt;
+    LIVE.motion.value.set((frame.eye.x - x) * share, (frame.eye.z - z) * share).clampLength(0, 1);
+    this.renderer.toneMappingExposure = this.sky.look.exposure * frame.light;
+    this.showStar(dt, seconds, frame);
+    this.draw(dt, seconds, others, false, frame);
+  }
+
+  private showStar(dt: number, seconds: number, { star, isCut }: FilmFrame) {
+    this.player.group.visible = !!star;
+    if (!star) return;
+    const { x, z, heading, speed, steer, signal } = star;
+    const lights = { braking: star.braking, signal, blink: seconds % 0.7 < 0.35, head: LIVE.lamps.value > 0 };
+    if (isCut) this.springs.reset(speed);
+    const car = { x, z, heading, speed, steer, reverse: false };
+    this.springs.update(dt, car);
+    this.player.update(car, false, lights, null, dt);
+    this.player.lean(this.springs.pitch, this.springs.roll, this.springs.bounce);
+  }
+
+  /** The lens, the light and the springs of the film must not stay for the drive. */
+  private endFilm() {
+    this.isFilming = false;
+    this.camera.camera.clearViewOffset();
+    this.renderer.toneMappingExposure = this.sky.look.exposure;
+    this.player.lean(0, 0, 0);
   }
 
   drawDrive(dt: number, car: CarState, eyes: Eyes, lights: CarLights, info: DashInfo, others: Others) {
+    if (this.isFilming) this.endFilm();
     const entry = info.entry;
     this.entry.group.visible = !!entry && !entry.cabin;
     if (entry && !entry.cabin) {
@@ -237,16 +274,16 @@ export class View {
     this.draw(dt, info.time, others, this.camera.inside);
   }
 
-  private draw(dt: number, time: number, others: Others, inside: boolean, overview = false) {
+  private draw(dt: number, time: number, others: Others, inside: boolean, film: FilmFrame | null = null) {
     const { camera } = this.camera;
     const { level } = this.quality;
-    this.showTraffic(others.cars, time, dt, others.behind);
+    this.showTraffic(others.cars, time, dt, others.behind, film?.star);
     this.hazards.update(others.scenery ?? null, camera.position, time);
     this.people.update(others.people, dt, camera.position, others.behind);
     this.streets.update(time, camera.position.x, camera.position.z, this.isLate);
     this.showParked(camera.position.x, camera.position.z);
     this.frame++;
-    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, overview ? this.town.start : null);
+    if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, film?.wide, FILM_SHADOWS);
     // A resized render target is blank. Fill all three before showing the cockpit.
     const refresh = inside && this.refreshMirrors;
     const mirrorDue = inside && this.mirrorSchedule.due(this.last, level.quality, this.isLate, refresh);

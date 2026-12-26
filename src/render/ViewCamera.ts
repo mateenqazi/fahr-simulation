@@ -4,6 +4,7 @@ import { lookingInMirror } from '../core/exam/types';
 import type { Point } from '../core/town';
 import { EYE } from './car';
 import { REAR_CENTRE } from './car/mirrors';
+import type { Sight } from './menu/shots';
 import { Suspension } from './Suspension';
 
 const SHOULDER_ANGLE = 1.75;
@@ -24,7 +25,12 @@ export interface Eyes {
   mirror: boolean;
 }
 
-/** The three views: over the town (menu), from the seat, and from behind the car. */
+/** In the film, a narrow window still shows at least so many degrees from left to right. */
+const FILM_WIDTH = 30;
+/** From this width in pixels on, the menu stands on the left; its right edge is `edge` pixels from the left. In a narrower window, it covers all below the top quarter. */
+const MENU = { beside: 760, edge: (width: number) => Math.min(64, Math.max(16, width * 0.04)) + 448 };
+
+/** The three views: the film behind the menu, from the seat, and from behind the car. */
 export class ViewCamera {
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.05, 900);
   readonly suspension = new Suspension();
@@ -39,6 +45,8 @@ export class ViewCamera {
   private wide = 62;
   private shoulder = 62;
   private chase: THREE.Vector3 | null = null;
+  /** The middle of what the menu leaves free, from the middle of the window, as a part of half its size */
+  private free = { right: 0, up: 0 };
 
   constructor() {
     this.camera.rotation.order = 'YXZ';
@@ -46,9 +54,10 @@ export class ViewCamera {
 
   resize(width: number, height: number) {
     this.camera.aspect = width / height;
+    this.free = width < MENU.beside ? { right: 0, up: 0.75 } : { right: Math.min(0.46, MENU.edge(width) / width), up: 0 };
     // In a narrow window, look wider so that the mirror stays in view.
-    const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(44)) / this.camera.aspect);
-    this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 61, 93);
+    const wide = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(45.5)) / this.camera.aspect);
+    this.wide = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(wide), 63, 95);
     // Keep the passenger mirror in view even at the end of a full shoulder check.
     const side = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(51)) / this.camera.aspect);
     this.shoulder = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(side), this.wide, 97);
@@ -65,17 +74,23 @@ export class ViewCamera {
     this.yaw = 0;
     this.glance = 0;
     this.chase = null;
+    this.camera.clearViewOffset();
     this.suspension.reset();
   }
 
-  circleTown(seconds: number, { x, z }: Point, size: number, skyline = false) {
-    this.setAngle(1);
-    // Over a large town, the way is longer and higher.
-    const wide = Math.max(1, Math.min(2.2, size / 500));
-    // In Frankfurt start north of the district, facing the bank towers over the roofs.
-    const angle = seconds / 14 / wide + (skyline ? Math.PI : 0);
-    this.camera.position.set(x + Math.sin(angle) * 95 * wide, 30 * wide, z + Math.cos(angle) * 95 * wide);
-    this.camera.lookAt(x, skyline ? 22 : 4, z);
+  /** A picture of the film behind the menu. The lens moves its middle, or the `star`, to where the menu leaves it free, without turning the camera. */
+  film({ eye, aim, fov, aside = 1 }: Sight, star: Point | null = null) {
+    const { camera } = this;
+    const { aspect } = camera;
+    const half = (degrees: number) => Math.tan(THREE.MathUtils.degToRad(degrees / 2));
+    // The numbers are made for 16:9. In a narrow window, the lens gets wider so that the car still fits.
+    const across = Math.max(half(fov) * Math.min(aspect, 1.78), half(FILM_WIDTH) * Math.min(1.9, half(fov) / half(30)));
+    camera.fov = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(across / aspect)), 10, 82);
+    camera.setViewOffset(aspect, 1, (-aside * this.free.right * aspect) / 2, this.free.up / 2, aspect, 1);
+    camera.position.set(eye.x, eye.y, eye.z);
+    // Above the menu there is only a strip: the car has to be in its middle, not below it.
+    if (this.free.up && star) camera.lookAt(star.x, 0.8, star.z);
+    else camera.lookAt(aim.x, aim.y, aim.z);
   }
 
   follow(dt: number, car: CarState, { look, mirror }: Eyes, grade = 0) {

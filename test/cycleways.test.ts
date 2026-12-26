@@ -102,10 +102,11 @@ describe('a cycle lane at a junction', () => {
   });
 
   /** Middle, width and length of everything painted */
-  const marksOf = (t: Town) => {
+  const marksOf = (t: Town, owns?: Part['owns']) => {
     const scene = new THREE.Group();
     const { network, crossings } = t;
     const part: Part = { town: t, seed: 0, nodes: network.nodes, roads: network.roads, crossings, buildings: [], blocks: [], trees: [], barriers: [], land: [] };
+    if (owns) Object.assign(part, { owns, nodes: [], crossings: [], roads: [network.roads[0]] });
     for (const _ of addCycleways(scene, part));
     const [lines] = scene.children as THREE.InstancedMesh[];
     const m = new THREE.Matrix4();
@@ -133,6 +134,20 @@ describe('a cycle lane at a junction', () => {
       }
       for (const m of marks.filter((m) => m.y > 0.1)) expect(t.network.onRoad(m)).toBe(false);
     }
+  });
+
+  it('draws each side only once when two squares share a road with a crossing', () => {
+    const t = town({ right: 'lane', left: 'track', red: ['right'] });
+    const first = marksOf(t, (_, s) => s < 80).marks;
+    const second = marksOf(t, (_, s) => s >= 80).marks;
+    const whole = marksOf(t, () => true).marks;
+    expect(first.length).toBeGreaterThan(0);
+    expect(second.length).toBeGreaterThan(0);
+    expect(first.every(m => m.x < -120)).toBe(true);
+    expect(second.every(m => m.x >= -120)).toBe(true);
+    expect(whole.filter(m => m.y < 0.1).every(m => Math.abs(m.x + 100) > 2 + m.long / 2)).toBe(true);
+    const order = (a: typeof whole[number], b: typeof whole[number]) => a.x - b.x || a.z - b.z;
+    expect([...first, ...second].sort(order)).toEqual(whole.sort(order));
   });
 
   it('is red only where the map says so', () => {

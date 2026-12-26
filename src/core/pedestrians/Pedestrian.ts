@@ -32,9 +32,9 @@ export class Pedestrian {
   private timer: number;
 
   /** With `isStray`, there is no zebra: cars have priority until the person is on the road. */
-  constructor(readonly crossing: Crossing, private side: 1 | -1, private lane: number, private random: () => number, readonly isStray = false) {
+  constructor(readonly crossing: Crossing, private side: 1 | -1, private lane: number, private random: () => number, readonly isStray = false, private readonly rest = 10) {
     this.at = { across: side * PAVEMENT, along: this.farAway() };
-    this.timer = random() * 6;
+    this.timer = random() * (0.6 * rest);
     this.place();
   }
 
@@ -139,7 +139,7 @@ export class Pedestrian {
       ];
     } else {
       this.phase = 'rest';
-      this.timer = 2 + this.random() * 10;
+      this.timer = 2 + this.random() * this.rest;
     }
   }
 

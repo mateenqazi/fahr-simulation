@@ -72,6 +72,7 @@ export function addRoadDetails(scene: THREE.Object3D, part: Part) {
   const random = seeded(77 + part.seed);
   const lists = { crack: [], patch: [], manhole: [], drain: [] } as Record<string, THREE.Matrix4[]>;
   const put = (kind: string, road: Road, metres: number, side: number, w: number, d: number, turn: number) => {
+    if (part.owns && !part.owns(road, metres)) return;
     const { x, z, across } = placeOn(road, metres);
     lists[kind].push(
       new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(w, 1, d)).setPosition(x + across.x * side, 0.006, z + across.z * side),

@@ -45,9 +45,10 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   const head = lampMaterial('#c9d0d4', '#fff2d8');
   const tail = lampMaterial('#5c0f0c', '#ff0a04');
   const amber = [0, 1].map(() => lampMaterial('#7a4a30', '#ff8a12'));
-  const shells: THREE.Group[] = [];
   const steering: THREE.Object3D[] = [];
   const rolling: THREE.Object3D[] = [];
+  /** Everything above the wheels, for each shape */
+  const shells: THREE.Object3D[] = [];
 
   levels.forEach((level, n) => {
     const last = n === levels.length - 1;
@@ -85,13 +86,17 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
 
   return {
     group,
+    /** Swings on the springs, in radians and metres; the wheels stay on the road. */
+    lean(pitch: number, roll: number, bounce: number) {
+      for (const shell of shells) {
+        shell.rotation.set(pitch, 0, roll);
+        shell.position.y = bounce;
+      }
+    },
     /** `rolled` is the way of the car in metres. */
     update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights, suspension?: Suspension) {
       // Only the sprung body pitches and rolls. The tyres stay on the ground.
-      if (suspension) for (const shell of shells) {
-        shell.rotation.set(suspension.pitch, 0, suspension.roll);
-        shell.position.y = suspension.bounce;
-      }
+      if (suspension) this.lean(suspension.pitch, suspension.roll, suspension.bounce);
       for (const w of steering) {
         // Ackermann geometry puts both front wheels on concentric turning circles.
         const curvature = Math.tan(steer) / CAR.wheelbase;
