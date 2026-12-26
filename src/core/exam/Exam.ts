@@ -6,7 +6,7 @@ import { FAST, findRoute, generateRoute, RandomGuide, RouteGuide, type Guide, ty
 import type { TrafficCar } from '../traffic';
 import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
-import { assess } from './assess';
+import { assess, type Situation } from './assess';
 import { CycleLaneCheck } from './checks/cycleLane';
 import { EquipmentCheck } from './checks/equipment';
 import { HazardCheck } from './checks/hazards';
@@ -120,14 +120,17 @@ export class Exam {
   readonly recorder = new Recorder();
   /** The car at the last moment */
   private car: CarState;
+  private atEntry: Pick<Situation, 'car' | 'cars' | 'people'> | null = null;
   private readonly report: ReportFault = (id, pause, { car, looked } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
     // Around an obstacle, one has to use the other side.
     if ((id === 'wrongSide' || id === 'betweenLanes') && this.hazard?.isPassing(this.car, this.others.cars ?? [])) return;
     const { cars = [], pedestrians } = this.others;
     const place = this.placeOf(id);
+    const scene = BEFORE_TURN.has(id) && this.junction.entry && this.atEntry
+      ? this.atEntry : { car: this.car, cars, people: pedestrians?.people ?? [] };
     const judged = (serious: boolean, before: number) =>
-      assess(id, serious, { car: this.car, cars, people: pedestrians?.people ?? [], conditions: this.conditions, limit: place.limit, before });
+      assess(id, serious, { ...scene, conditions: this.conditions, limit: place.limit, before });
     const fault = this.faultList.add(id, this.time, place, pause, { other: car && this.recorder.numberOf(car), looked }, judged);
     if (!fault) return;
     this.recorder.mark(fault);
@@ -260,6 +263,15 @@ export class Exam {
     this.equipment.update(dt, car, driver);
     this.laneChange.update(dt, this.time, car, driver, cars);
     const exit = this.junction.update(this.time, car, driver);
+    // Turn faults are reported on exit. Keep the traffic as it was at the recorded entry.
+    if (!this.junction.entry) this.atEntry = null;
+    else if (!this.atEntry) {
+      this.atEntry = {
+        car: this.junction.entry.car,
+        cars: cars.map(({ x, z, speed, heading, model }) => ({ x, z, speed, heading, model })),
+        people: pedestrians?.people.map(({ x, z }) => ({ x, z })) ?? [],
+      };
+    }
     this.traffic.update(dt, this.time, car, driver, cars, this.junction.arrived);
     this.zebra.update(car, pedestrians);
     this.hazard?.update(dt, car, cars, pedestrians, this.junction.arrived);
@@ -335,6 +347,7 @@ export class Exam {
   afterRestart() {
     this.restart = null;
     this.junction.reset();
+    this.atEntry = null;
   }
 
   /** Ends a round of a repeated junction, a little behind the last junction. */
