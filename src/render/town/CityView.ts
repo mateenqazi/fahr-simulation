@@ -1,3 +1,4 @@
+import { addMappedWays } from './mappedWays';
 import { Roadside, type RoadObject } from '../../core/car/roadside';
 import { addMarkets } from './markets';
 import * as THREE from 'three/webgpu';
@@ -227,6 +228,8 @@ export class CityView implements TownView {
     yield* shapes.build(group);
     addStreets(small, part);
     yield* addCycleways(small, part);
+    yield;
+    addMappedWays(small, part);
     yield;
     addGardens(small, part);
     piece.lights = addTrafficLights(small, part);
