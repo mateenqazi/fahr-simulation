@@ -24,3 +24,19 @@ it('places a crossing impact on the side and accumulates damage only for this dr
   expect(damage.get(player)).toBeUndefined();
   expect(new Damage().get(other)).toBeUndefined();
 });
+
+it('damages both cars in free drive and makes the struck driver brake', async () => {
+  const { Drive } = await import('../src/app/Drive');
+  const { carPoint } = await import('../src/core/car');
+  const drive = new Drive('free');
+  const target = drive.traffic.cars.find(c => c.model === 'hatchback')!;
+  Object.assign(drive.car, { speed: 10, handbrake: false });
+  Object.assign(target, carPoint(drive.car, 4.18), { heading: drive.car.heading, speed: 0 });
+  drive.traffic.cars.splice(0, drive.traffic.cars.length, target);
+  drive.update(1 / 120, { throttle: 0, brake: 0, steer: 0 }, { look: 0, mirror: false });
+  expect(drive.damage.get(drive.car)?.[0].z).toBeLessThan(-2);
+  expect(drive.damage.get(target)?.[0].z).toBeGreaterThan(2);
+  expect(target.braking).toBe(true);
+  expect(target.hasHazardLights).toBe(true);
+  expect(target.speed).toBeGreaterThan(0);
+});
