@@ -10,6 +10,7 @@ import { once, onceShape } from '../once';
 import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
 import { eachApproach, hasRoom, isBeforeRing, isTight } from './approaches';
+import { roadsideInstances } from './roadside';
 import type { Part } from './part';
 
 interface Species {
@@ -243,7 +244,10 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
     for (let shape = 0; shape < SHAPES_EACH; shape++) {
       const tree = once(`tree ${n} ${shape}`, () => growTree(s, n * 10 + shape + 1));
       const list = places[n * SHAPES_EACH + shape];
-      scene.add(instanced(onceShape(`wood ${n} ${shape}`, () => tree.wood), wood, list), instanced(onceShape(`leaves ${n} ${shape}`, () => tree.leaves), leaf, list));
+      const trunk = instanced(onceShape(`wood ${n} ${shape}`, () => tree.wood), wood, list);
+      const foliage = instanced(onceShape(`leaves ${n} ${shape}`, () => tree.leaves), leaf, list);
+      scene.add(trunk, foliage);
+      if (part.objects) roadsideInstances(part.objects, 'tree', list, [[trunk, list], [foliage, list]]);
     }
   });
 }

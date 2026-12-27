@@ -1,11 +1,10 @@
 import type { Vehicle } from '../core/car';
-import type { Pedestrians } from '../core/pedestrians';
+import type { Pedestrian, Pedestrians } from '../core/pedestrians';
 import { TrafficCar, type Traffic } from '../core/traffic';
 
-export interface Contact {
-  kind: 'car' | 'cyclist' | 'person' | 'house';
-  other: { readonly x: number; readonly z: number };
-}
+export type Contact =
+  | { kind: 'person'; other: Pedestrian }
+  | { kind: 'car' | 'cyclist' | 'house'; other: Vehicle };
 
 const isBarrier = (v: Vehicle) => v.speed === 0 && (v.size?.length ?? 0) > 9 && !(v instanceof TrafficCar);
 

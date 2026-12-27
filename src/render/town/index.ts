@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { Roadside } from '../../core/car/roadside';
 import { facesOf, type Town } from '../../core/town';
 import { addBarriers } from './barriers';
 import { CityView } from './CityView';
@@ -16,6 +17,7 @@ import { addTrafficLights } from './trafficLights';
 import { addTrees } from './trees';
 
 export interface TownView {
+  readonly roadside: Roadside;
   /** Moves everything on that changes; x and z are the place of the camera. When the picture `isLate`, building new streets waits. */
   update(time: number, x: number, z: number, isLate?: boolean): void;
   /** Builds everything around the start at once, before the first picture. */
@@ -45,7 +47,9 @@ export function addTown(scene: THREE.Scene, town: Town): TownView {
   if (town.squares) return new CityView(scene, town);
   const group = new THREE.Group();
   const { network, crossings, buildings, barriers, land } = town;
-  const part: Part = { town, seed: 0, nodes: network.nodes, roads: network.roads, crossings, buildings, blocks: [], trees: [], barriers, land };
+  const roadside = new Roadside();
+  const objects: NonNullable<Part['objects']> = [];
+  const part: Part = { town, objects, seed: 0, nodes: network.nodes, roads: network.roads, crossings, buildings, blocks: [], trees: [], barriers, land };
   addAsphalt(group, town);
   const shapes = new LandShapes(town);
   // The small town is built at once.
@@ -59,10 +63,12 @@ export function addTown(scene: THREE.Scene, town: Town): TownView {
   addTrees(group, part);
   const switchLights = addTrafficLights(group, part);
   const heads = addStreetLamps(group, part);
+  roadside.add(objects);
   freeze(group);
   scene.add(group);
   const lightLamps = addLampLight(scene);
   return {
+    roadside,
     update(time, x, z) {
       switchLights(time);
       lightLamps(heads, x, z);

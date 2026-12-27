@@ -1,3 +1,4 @@
+export { streetSound } from './street';
 export { startSound } from './context';
 export { engineSound, impactSound } from './engine';
 export { tick, warn } from './signals';

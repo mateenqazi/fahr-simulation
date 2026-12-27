@@ -1,3 +1,5 @@
+import type { Vehicle } from '../car/geometry';
+import { Fall } from './Fall';
 import { HALF_ROAD, placeOn, type Crossing, type Point } from '../town';
 
 /** Metres per second */
@@ -24,6 +26,13 @@ export class Pedestrian {
   /** Metres walked, for the movement of the legs. */
   walked = 0;
   walking = false;
+  fall?: Fall;
+
+  struckBy(car: Vehicle) {
+    if (this.fall || Math.abs(car.speed) <= 0.3) return;
+    this.walking = false;
+    this.fall = new Fall(car, this);
+  }
   /** Does a standing car block the zebra, so that crossing is impossible? */
   zebraIsBlocked = false;
   private at: Spot;
@@ -69,6 +78,7 @@ export class Pedestrian {
 
   /** Does a car in direction `heading` have to let this person cross first? */
   isInWayOf(heading: number) {
+    if (this.fall) return this.isOnRoad;
     if (this.phase !== 'cross') return this.phase === 'wait' && !this.zebraIsBlocked && !this.isStray;
     // Seen by the driver: positive is to the right of the centre line, where the car drives.
     const { across } = this.crossing;
@@ -79,6 +89,7 @@ export class Pedestrian {
 
   /** `mayCross` is asked at the kerb; `isBlocked` for the next step on the road. */
   update(dt: number, mayCross: () => boolean, isBlocked: (next: Point) => boolean) {
+    if (this.fall) return this.fall.update(dt, this);
     this.walking = false;
     if (this.phase === 'rest' || this.phase === 'wait') {
       this.timer -= dt;

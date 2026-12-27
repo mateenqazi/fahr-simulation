@@ -54,6 +54,7 @@ export class View {
   private readonly scene = new THREE.Scene();
   private readonly sky = new Sky(this.scene);
   private readonly streets: TownView;
+  get roadside() { return this.streets.roadside; }
   private readonly showParked: ReturnType<typeof addParkedCars>;
   private readonly hazards: HazardView;
   private readonly rain: ReturnType<typeof addRain>;

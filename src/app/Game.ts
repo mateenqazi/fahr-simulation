@@ -1,4 +1,4 @@
-import { engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
+import { streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
 import { densityAt } from '../core/hazards';
@@ -133,6 +133,7 @@ export class Game {
 
   /** Away from a finished drive: behind the menu, the town goes on by itself. */
   private leave() {
+    this.view.roadside?.update(2);
     this.drive = new Drive('free', undefined, this.town);
     this.built = this.town.start;
     // A repeated drive can have had another weather than the menu says.
@@ -158,6 +159,7 @@ export class Game {
     if (screen !== 'report') this.report.close();
     if (screen === 'drive') return;
     engineSound(0, 0, false);
+    streetSound();
     rainSound(false);
     sirenSound(0);
     quiet();
@@ -212,6 +214,8 @@ export class Game {
   }
 
   private enter(drive: Drive, session: Session) {
+    drive.roadside = this.view.roadside;
+    drive.roadside?.update(2);
     this.drive = drive;
     this.impactTime = 0;
     this.built = { x: drive.car.x, z: drive.car.z };
@@ -313,17 +317,20 @@ export class Game {
     const pedals = controls.pedals;
     const previous = drive.car.impact, glass = drive.car.glass;
     if (!drive.exam.finished) drive.update(dt, pedals, controls);
+    else for (const p of drive.pedestrians.people) p.fall?.update(dt, p);
+    drive.roadside?.update(dt);
     const hit = drive.car.impact;
-    if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass);
+    if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass, hit.surface);
     this.hud.update(dt, drive, drive.driver(controls), this.assistance.coach);
     const { emergency } = drive.traffic;
     sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
     for (const text of drive.exam.speech.splice(0)) speak(text);
+    streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, this.view.camera.inside);
     engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain');
     rainSound(this.weather === 'rain');
     if (drive.exam.finished) {
       // Keep the last impact visible briefly while the assessed drive stays frozen.
-      if (drive.car.glass && (this.impactTime += dt) < 1.4) return;
+      if ((drive.car.glass || hit?.surface) && (this.impactTime += dt) < 1.4) return;
       this.finish();
     }
   }

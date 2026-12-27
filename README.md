@@ -79,6 +79,10 @@ The simulation runs at 120 Hz. It approximates a 1,390 kg front-wheel-drive hatc
 
 *Training → Steering wheel* calibrates a wheel or gamepad. A physical wheel keeps a fixed steering ratio. Keyboard controls ease into pedal and steering inputs and limit steering at speed. The browser does not provide force feedback here.
 
+Tree trunks and traffic light poles stop the car. A strike shakes the cabin, moves the tree or pole and produces a sound that depends on the material. The impact speed and angle affect the response. A pedestrian who is struck falls in the direction of contact and slides to a stop. The exam clock stops immediately on a failed test while the impact animation finishes.
+
+Street ambience is quieter inside the car and at night. Passing traffic moves across the stereo field and wet roads change the tyre sound. Pausing the drive fades the street sound out.
+
 The parameters are estimates for practice. The map has no measured surface heights, collisions stop the car without modelling deformation, and the vehicle has not been calibrated against an instrumented road test.
 
 ## Traffic and hazards
@@ -276,6 +280,6 @@ test/            tests; helpers/robot.ts is a robot driver, helpers/crookedTown.
 
 To add a fault: put its text in `core/exam/faults.ts` and report it from a file in `core/exam/checks/`.
 
-The town, the cockpit and the sounds are made in code. The cars and people are free models, see [CREDITS.md](CREDITS.md).
+The town, cockpit and vehicle sounds are made in code. The street ambience uses a stereo loop. The cars and people are free models, see [CREDITS.md](CREDITS.md).
 The voice is the German system voice of the computer, if there is one. three.js (MIT) and its texture reader Basis
 Universal (Apache 2.0) ship with the simulator.
