@@ -285,3 +285,13 @@ To add a fault: put its text in `core/exam/faults.ts` and report it from a file 
 The town, cockpit and vehicle sounds are made in code. The street ambience uses a stereo loop. The cars and people are free models, see [CREDITS.md](CREDITS.md).
 The voice is the German system voice of the computer, if there is one. three.js (MIT) and its texture reader Basis
 Universal (Apache 2.0) ship with the simulator.
+
+## Frankfurt street detail
+
+The 27 December 2026 OpenStreetMap snapshot adds 19,744 tree points, 2,467 signal points, 288 named tram stop points, 36 shopping and university sites, 1,002 cycleway ways and 3,981 railway, light rail and tram ways. Ways are sections of geometry. Several stops can serve one station.
+
+On close maps, green lines show cycle routes, grey lines show railways and purple lines show tram and light rail corridors. Dashed sections have bridge or layer tags. Small green circles mark stops. The magenta vehicles on the cockpit map follow simulated trams. The signal symbols mark locations only. Look at the 3D lights for the actual simulated phase.
+
+Street geometry is simplified. Mapped trees that conflict with buildings, roads or junctions are omitted from the 3D view. Woodland still uses procedural fill. Poles stay at the kerb, and road markings and moving trams follow the driving network. Surface tracks and separate paths omit grade-separated sections in 3D. Campus and mall markers use feature centres. Building facades, traffic volumes and timetables are approximations.
+
+To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Run `node tools/streetDetails.mjs details.json points.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.
