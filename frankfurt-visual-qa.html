@@ -5,6 +5,8 @@
 import * as T from 'three/webgpu'
 import {loadTown} from './src/app/towns'
 import {addTown} from './src/render/town'
+import {HazardView} from './src/render/hazards'
+import {platformSite} from './src/render/town/platforms'
 import {Sky} from './src/render/sky'
 const town=await loadTown('Westend-Süd'), scene=new T.Scene(), sky=new Sky(scene);
 const renderer=new T.WebGPURenderer({canvas:document.querySelector('canvas'),antialias:true,reversedDepthBuffer:true,forceWebGL:location.search.includes('webgl')})
@@ -15,13 +17,15 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const view=addTown(scene,town), cam=new T.PerspectiveCamera(54,innerWidth/innerHeight,.05,3200)
 const {x,z,heading:h}=town.start;
+const tracks=new HazardView(scene,town,{})
 async function draw(name,eye,target,daytime='day',weather='clear') {
   document.querySelector('span').textContent='Loading '+name;
   cam.position.set(...eye);cam.lookAt(...target);
   await town.loadAround(cam.position,720)
   view.update(0,eye[0],eye[2]);view.finish();view.update(0,eye[0],eye[2])
   sky.show({daytime,weather});sky.follow(cam,eye[1]>40 ? town.start : null);renderer.toneMappingExposure=sky.look.exposure;
-  await renderer.compileAsync(scene,cam);renderer.render(scene,cam)
+  tracks.update(null,cam.position,0)
+  renderer.render(scene,cam)
   document.querySelector('span').textContent=name+' '+renderer.info.render.drawCalls+' draws';
 }
 const poses=[
@@ -29,6 +33,14 @@ const poses=[
 ['Houses',[x,8,z],[x+Math.sin(h+0.9)*30,7,z-Math.cos(h+0.9)*30]],['Dusk',[-176,76,-88],[15,66,780],'evening'],
 ['Fog',[x,1.7,z],[x+Math.sin(h)*60,2.4,z-Math.cos(h)*60],'day','fog'],['Roofs',[x+108,68,z+97],[x,15,z]],
 ['Night',[x,4,z],[x+Math.sin(h+0.75)*42,6,z-Math.cos(h+0.75)*42],'night']]
-await draw(...poses[0])
+const station = { x: 213, z: 1287 }
+await town.loadAround(station,720)
+const platform = [...town.details.platforms.near(station,60)].find(p => p.name === 'Hauptbahnhof/Münchener Straße' && p.shelter)
+const site = platform && platformSite(town,platform)
+if (site) {
+  const eye = site.at(-5,9)
+  poses.push(['Tram',[eye.x,1.7,eye.z],[site.x,1.65,site.z]])
+}
+await draw(...(poses.find(p => p[0] === location.hash.slice(1)) ?? poses[0]))
 for (const args of poses){const b=document.createElement('button');b.textContent=args[0];b.onclick=()=>draw(...args);document.querySelector('footer').append(b)}
 </script>

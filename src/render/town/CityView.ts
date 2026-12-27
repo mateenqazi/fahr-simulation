@@ -1,3 +1,4 @@
+import { addPlatforms } from './platforms';
 import { addMappedWays } from './mappedWays';
 import { Roadside, type RoadObject } from '../../core/car/roadside';
 import { addMarkets } from './markets';
@@ -230,6 +231,7 @@ export class CityView implements TownView {
     yield* addCycleways(small, part);
     yield;
     addMappedWays(small, part);
+    addPlatforms(small, part);
     yield;
     addGardens(small, part);
     piece.lights = addTrafficLights(small, part);

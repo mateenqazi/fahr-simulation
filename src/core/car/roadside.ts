@@ -4,7 +4,7 @@ import { CAR, forward, type CarState } from './geometry';
 import { impact } from './impact';
 
 export interface RoadObject extends Point {
-  kind: 'tree' | 'signal';
+  kind: 'tree' | 'signal' | 'platform';
   radius: number;
   /** Tilt about the foot of the object in world space. */
   tilt: (direction: Point, angle: number) => void;
@@ -44,7 +44,7 @@ export class Roadside {
       const event = impact(car, body);
       const closing = (previous - gap) / dt;
       const strength = Math.min(1, closing / 13);
-      if (strength > 0.025) {
+      if (body.kind !== 'platform' && strength > 0.025) {
         const d = Math.hypot(body.x - car.x, body.z - car.z) || 1;
         const direction = { x: (body.x - car.x) / d, z: (body.z - car.z) / d };
         this.moving.set(body, { direction, strength, time: 0 });

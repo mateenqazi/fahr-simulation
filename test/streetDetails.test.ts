@@ -70,3 +70,31 @@ it('matches real establishments to street-facing windows inside their own footpr
   }
   expect(names.size).toBeGreaterThan(10);
 });
+
+it('places tram shelters off the driving lanes near Hauptbahnhof', async () => {
+  const { platformSite } = await import('../src/render/town/platforms');
+  await city.loadAround(station, 650);
+  const platforms = [...city.details!.platforms.near(station, 500)];
+  const sites = platforms.flatMap(p => {
+    const site = platformSite(city, p);
+    if (!site) return [];
+    expect(city.network.onRoad(site) || city.hitsBuilding(site)).toBe(false);
+    expect(Math.hypot(site.x-p.x, site.z-p.z)).toBeLessThan(3.01);
+    return [{ ...site, name: p.name }];
+  });
+  expect(sites.some(s => s.shelter && s.name.startsWith('Hauptbahnhof'))).toBe(true);
+});
+
+it('runs a tram within sight of the Hauptbahnhof district', async () => {
+  const { Traffic } = await import('../src/core/traffic');
+  const { Hazards } = await import('../src/core/hazards');
+  const { seeded } = await import('../src/core/random');
+  const player = { ...station, heading: 0, speed: 0, steer: 0, reverse: false };
+  const traffic = new Traffic(seeded(42), player, 1, 0, city, new Hazards(city, 42, { hazards: true, density: 'normal' }));
+  const tram = traffic.cars.find(c => c.model === 'tram');
+  expect(tram).toBeDefined();
+  const { x, z } = tram!;
+  expect(Math.hypot(x - station.x, z - station.z)).toBeLessThan(250);
+  for (let i=0; i<300; i++) traffic.update(1/30, i/30, { car: player, signal: 0 });
+  expect(Math.hypot(tram!.x-x, tram!.z-z)).toBeGreaterThan(1);
+});

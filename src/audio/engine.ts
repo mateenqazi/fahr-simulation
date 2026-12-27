@@ -81,7 +81,7 @@ export function impactSound(strength: number, glass: boolean, surface?: Impact['
     const t = i / ctx.sampleRate;
     const noise = Math.random() * 2 - 1;
     low += 0.05 * (noise - low);
-    const material = surface === 'signal'
+    const material = surface === 'signal' || surface === 'platform'
       ? (0.13 * Math.sin(2 * Math.PI * 413 * t) + 0.06 * Math.sin(2 * Math.PI * 963 * t)) * Math.exp(-10 * t)
       : surface === 'tree' ? (0.3 * noise + 0.2 * Math.sin(2 * Math.PI * 145 * t)) * Math.exp(-28 * t) : 0;
     samples[i] = strength * (surface === 'person' ? 0.45 : 1) * (material + low * Math.exp(-10 * t) + 0.26 * Math.sin(2 * Math.PI * (85 - 52 * t) * t) * Math.exp(-17 * t)

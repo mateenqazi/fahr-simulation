@@ -71,7 +71,7 @@ export class Storefronts {
         group.add(instanced(panel, poster, places, false));
       }
       const pane = onceShape('shop glass', () => new THREE.PlaneGeometry(5, 1.94).translate(0, 1.55, 0.045));
-      const fascia = onceShape('shop fascia', () => new THREE.PlaneGeometry(5, 0.55).translate(0, 3.28, 0.13));
+      const fascia = onceShape('shop fascia', () => new THREE.PlaneGeometry(5, 0.55).translate(0, 3.48, 0.13));
       group.add(instanced(frame, wood, places, false), instanced(canopy, wood, places),
         instanced(pane, room, places, false));
       const generic = places.filter(place => !this.names.has(place));

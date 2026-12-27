@@ -94,6 +94,10 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
       disc(c, signal.x, signal.z - 0.93, 0.65, '#ff926b');
       disc(c, signal.x, signal.z + 0.93, 0.65, '#89e6ae');
     }
+    if (reach < 600) for (const platform of town.details.platforms.near(at, reach)) {
+      if (platform.shape.length > 1) drawLine(c, platform.shape, 1.15, '#418578');
+      else disc(c, platform.x, platform.z, 1.65, '#418578');
+    }
     for (const stop of town.details.stops.near(at, reach)) {
       disc(c, stop.x, stop.z, 3.1, '#157658');
       disc(c, stop.x, stop.z, 1.7, '#fff');

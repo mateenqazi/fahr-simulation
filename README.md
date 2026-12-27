@@ -294,4 +294,8 @@ On close maps, green lines show cycle routes, grey lines show railways and purpl
 
 Street geometry is simplified. Mapped trees that conflict with buildings, roads or junctions are omitted from the 3D view. Woodland still uses procedural fill. Poles stay at the kerb, and road markings and moving trams follow the driving network. Surface tracks and separate paths omit grade-separated sections in 3D. Campus and mall markers use feature centres. Building facades, traffic volumes and timetables are approximations.
 
+The street layer includes 7,119 named businesses and 275 tram platform records from OpenStreetMap. Navigation gives landmarks priority over shops. A shop gets a named 3D sign only when its mapped point lies inside a building near suitable street-facing windows. Platform signs face the nearest surface tram or light rail track. Shelters use the mapped shelter tag and a standard design. Where geometry overlaps a road, a shelter can shift up to three metres or be omitted.
+
+To inspect the station scene locally, run `npm run dev` and open `/frankfurt-visual-qa.html?webgl#Tram`. For a drive nearby, select Frankfurt, enter Münchener Straße and use normal traffic with hazards on. Active trams need a connected track and space to start safely. They do not follow a live timetable.
+
 To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Save the output of `tools/frontages.overpassql` as `frontages.json`. Run `node tools/streetDetails.mjs details.json points.json frontages.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.

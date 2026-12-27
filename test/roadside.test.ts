@@ -41,6 +41,21 @@ describe('solid roadside objects', () => {
     expect(clearance(drive.car, body)).toBeGreaterThan(gap);
   });
 
+  it('dents the front corner against a rigid tram shelter without shaking the shelter', () => {
+    const drive = start(15);
+    const post: RoadObject = { ...carPoint(drive.car, 2.6, 0.7), kind: 'platform', radius: 0.08, tilt: vi.fn() };
+    drive.roadside!.add([post]);
+    drive.update(0.1, pedals, eyes);
+    expect(drive.car.impact?.surface).toBe('platform');
+    expect(clearance(drive.car, post)).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(drive.car.speed)).toBeLessThan(0.1); // Automatic idle creep after the impact.
+    const dent = drive.damage.get(drive.car)![0];
+    expect(dent.x).toBeCloseTo(0.7, 1);
+    expect(dent.nz).toBeCloseTo(-1);
+    drive.roadside!.update(0.1);
+    expect(post.tilt).not.toHaveBeenCalled();
+  });
+
   it('clears a round corner and drops the collider when its square unloads', () => {
     const drive = start();
     const pole: RoadObject = { ...carPoint(drive.car, 2.15, 0.95), kind: 'signal', radius: 0.06, tilt: vi.fn() };
