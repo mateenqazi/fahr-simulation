@@ -17,6 +17,7 @@ function mapDownload() {
 }
 
 export default defineConfig({
+  base: process.env.PAGES_BUILD === '1' ? '/fahr-simulation/' : '/',
   plugins: [{
     name: 'simulator-license',
     generateBundle() {

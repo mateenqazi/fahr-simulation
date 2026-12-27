@@ -64,12 +64,14 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const throttle = car.handbrake ? 0 : pedals.throttle * clamp(1 - brake * 5);
   const motor = transmission(last, v, car.reverse, throttle, dt);
   const wanted = MASS * 10.6 * brake * (0.36 + 0.64 * brake);
-  const braking = wanted > frontGrip + rearGrip && speed > 1.4;
+  const frontDemand = wanted * frontLoad + motor.engineBrake;
+  const rearDemand = wanted * (1 - frontLoad);
+  const braking = brake > 0 && speed > 1.4 && (frontDemand > frontGrip || rearDemand > rearGrip);
   car.abs = braking ? ((car.abs ?? 0) + dt * 11) % 1 : undefined;
   const modulation = car.abs === undefined ? 1 : 0.91 + 0.05 * Math.sin(car.abs * Math.PI * 2);
   // Electronic brake distribution follows dynamic axle load. The parking brake acts on the rear only.
-  const frontBrake = Math.min(frontGrip * modulation, wanted * frontLoad + motor.engineBrake);
-  const rearBrake = Math.min(rearGrip, Math.max(car.handbrake ? 5600 : 0, Math.min(rearGrip * modulation, wanted * (1 - frontLoad))));
+  const frontBrake = Math.min(frontGrip * modulation, frontDemand);
+  const rearBrake = Math.min(rearGrip, Math.max(car.handbrake ? 5600 : 0, Math.min(rearGrip * modulation, rearDemand)));
   const pull = car.handbrake ? 0 : clamp(motor.force, -frontGrip, frontGrip) * clamp(1 - brake * 8);
   const steering = car.steer;
   const dynamic = clamp((v - 3) / 3);

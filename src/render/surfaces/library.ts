@@ -19,7 +19,14 @@ function asphalt() {
     // Bright stones would flicker under a moving car.
     const grain = layers(noise, u, v, 14, 3);
     const c = 84 + (wide - 0.5) * 36 + (grain - 0.5) * 21 + stone * 18 + (fine - 0.5) * 17;
-    return { height: stone * 2.2 + fine * 1.1, color: grey(c, 1, 0, -1), rough: 0.83 + grain * 0.15 - stone * 0.18 };
+    // Procedural wear only. Periodic fields keep opposite tile edges continuous.
+    const patch = step(0.69, 0.73, wide);
+    const seam = (1 - step(0.002, 0.009, Math.abs(wide - 0.69))) * step(0.35, 0.6, grain);
+    return {
+      height: stone * 2.2 + fine * 1.1 - seam * 2.6 + patch * 0.7,
+      color: grey(c - seam * 26 - patch * 12, 1, 0, -1),
+      rough: 0.83 + grain * 0.15 - stone * 0.18 - patch * 0.09,
+    };
   });
 }
 

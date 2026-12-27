@@ -1,3 +1,4 @@
+import { solar } from '../core/solar';
 import { Color, Vector2 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
@@ -58,7 +59,7 @@ const GREY: Record<Daytime, [string, string, string]> = {
   night: ['#05070b', '#0b0f16', '#161c26'],
 };
 
-export function lookOf({ daytime, weather }: Conditions): Look {
+function preset({ daytime, weather }: Conditions): Look {
   const base = DAYTIMES[daytime];
   if (weather === 'clear') return base;
   const [zenith, middle, horizon] = GREY[daytime];
@@ -79,11 +80,32 @@ export function lookOf({ daytime, weather }: Conditions): Look {
   };
 }
 
+export function lookOf(conditions: Conditions): Look {
+  const base = { ...preset(conditions) };
+  const sample = conditions.snapshot;
+  if (sample) {
+    base.clouds = sample.cloud_cover / 100;
+    base.fog = Math.max(0.001, Math.min(0.04, 1.73 / Math.max(1, sample.visibility)));
+    base.sun = { ...base.sun, strength: base.sun.strength * (1 - 0.75 * base.clouds) };
+  }
+  if (!conditions.solarTime) return base;
+  const { from, elevation } = solar(conditions.solarTime);
+  const daylight = Math.max(0, Math.min(1, (elevation + 6) / 10));
+  return {
+    ...base, lamps: Math.max(1 - daylight, conditions.weather === 'clear' ? 0 : 0.65),
+    ambient: base.ambient * (0.55 + 0.45 * daylight), fill: base.fill * (0.3 + 0.7 * daylight),
+    sun: { ...base.sun, from, strength: base.sun.strength * Math.min(1, Math.max(0, from[1] * 4)) },
+  };
+}
+
 /** Values that materials read in each picture. */
 export const LIVE = {
   horizon: uniform(new Color(DAYTIMES.day.horizon)),
   haze: uniform(DAYTIMES.day.fog),
   wet: uniform(0),
+  foliage: uniform(new Color('#ffffff')),
+  leafCover: uniform(1),
+  wind: uniform(1),
   lamps: uniform(0),
   /** Seconds, for wind and rain */
   time: uniform(0),

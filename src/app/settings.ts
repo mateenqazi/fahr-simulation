@@ -9,7 +9,7 @@ import { $ } from './dom';
 import { PRACTICE } from './towns';
 import { trafficLine } from './trafficLine';
 
-export interface Settings extends Conditions {
+export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week'> {
   /** What the button on the main page starts */
   drive: 'exam' | 'practice' | 'free';
   /** Where one drives: a district of Frankfurt, or `practice`. Another place needs a new start of the page. */

@@ -1,3 +1,4 @@
+import { terrainGrade } from '../core/town/grade';
 import { collision, Damage } from '../core/car/damage';
 import { TrafficCar } from '../core/traffic';
 import type { Roadside } from '../core/car/roadside';
@@ -143,7 +144,8 @@ export class Drive {
 
   private move(pedals: Pedals) {
     const before = { ...this.car };
-    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) {
+    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.mode === 'free' && this.town.profiles
+      ? terrainGrade(this.town, this.car) : this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) {
       this.hit(impact(before));
       this.exam.crash();
       return;
