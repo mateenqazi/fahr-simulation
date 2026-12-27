@@ -43,3 +43,13 @@ it('builds visible paired rails at the station and draws the local map with fini
   expect(colors.has('#985082')).toBe(true);
   expect(colors.has('#737888')).toBe(true);
 });
+
+it('keeps named bakeries and distinct tram boarding locations around Hauptbahnhof', () => {
+  const d = city.details!;
+  const nearby = [...d.businesses.near(station, 180)];
+  expect(nearby.some(b => b.category === 'bakery' && b.name === 'Der Bäcker Eifler')).toBe(true);
+  const stops = [...d.platforms.near(station, 250)].filter(p => p.name === 'Hauptbahnhof/Münchener Straße');
+  expect(stops).toHaveLength(2);
+  expect(stops.filter(p => p.shelter)).toHaveLength(1);
+  expect([...d.platforms.near(station, 300)].some(p => p.shape.length > 3)).toBe(true);
+});
