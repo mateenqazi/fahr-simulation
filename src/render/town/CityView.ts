@@ -74,6 +74,7 @@ export class CityView implements TownView {
   private queue: Piece[] = [];
   /** When the houses were asked for the last time */
   private asked = 0;
+  private lateFrames = 0;
 
   constructor(private readonly scene: THREE.Scene, private readonly town: Town) {
     const { network, crossings, barriers } = town;
@@ -127,16 +128,20 @@ export class CityView implements TownView {
     if (isMissing || Math.hypot(x - this.last.x, z - this.last.z) > STEP) {
       this.asked = now;
       this.last = { x, z };
-      void this.town.loadAround(this.last, VISIBLE);
+      void this.town.loadAround(this.last, VISIBLE + STEP);
     }
     this.map.update({ x, z });
     this.choose();
-    if (!isLate) this.work(BUDGET);
+    // Even on a slow device, periodically advance a pending tile.
+    if (!isLate || ++this.lateFrames >= 6) {
+      this.work(isLate ? 0.5 : BUDGET);
+      this.lateFrames = 0;
+    }
     const heads: THREE.Vector3[] = [];
     for (const piece of this.pieces.values()) {
       piece.windows(x, z);
       const far = Math.hypot(piece.middle.x - x, piece.middle.z - z);
-      piece.small.visible = far < SMALL + (piece.small.visible ? 20 : 0);
+      piece.small.visible = far < SMALL + (piece.small.visible ? STEP : 0);
       piece.distant.visible = !piece.small.visible;
       if (!piece.small.visible) continue;
       piece.lights(time);
