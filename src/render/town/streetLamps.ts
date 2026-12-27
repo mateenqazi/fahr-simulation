@@ -1,3 +1,4 @@
+import type { Site } from './amenities';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { color, float, positionLocal } from 'three/tsl';
@@ -69,7 +70,7 @@ export const isLit = (lamps: readonly MappedLamp[], road: Road, p: Point) =>
   lamps.some((l) => l.isAtRoad && Math.hypot(l.x - p.x, l.z - p.z) < LIT && (l.road === road || (!!road.name && l.road.name === road.name)));
 
 /** Street lamps. Returns the places of their light. */
-export function addStreetLamps(scene: THREE.Object3D, part: Part) {
+export function addStreetLamps(scene: THREE.Object3D, part: Part, sites?: Site[]) {
   const poles: THREE.Matrix4[] = [];
   const pools: THREE.Matrix4[] = [];
   const heads: THREE.Vector3[] = [];
@@ -84,6 +85,13 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
     const size = lamp.isAtRoad ? 1 : 0.6;
     // Behind the kerb, the ground is higher.
     pools.push(new THREE.Matrix4().makeRotationY(lamp.yaw).scale(new THREE.Vector3(size, 1, size)).setPosition(head.x, lamp.isAtRoad ? 0.03 : 0.17, head.z));
+  }
+  for (const { x, z, yaw } of sites?.filter(p => p.kind === 'lamp') ?? []) {
+    const rotation = yaw + Math.PI/2;
+    poles.push(new THREE.Matrix4().makeRotationY(rotation).setPosition(x, .1, z));
+    const head = new THREE.Vector3(x + Math.sin(yaw)*(ARM+.2), HEIGHT+.15, z + Math.cos(yaw)*(ARM+.2));
+    heads.push(head);
+    pools.push(new THREE.Matrix4().setPosition(head.x, .03, head.z));
   }
   // A long road has lamps in several squares: each square puts up its own.
   for (const link of part.roads.flatMap((road) => road.links)) {
@@ -102,6 +110,9 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
       const p = at(-before, link.road.half + 0.65);
       if (isLit(mapped, link.road, p)) continue;
       if (town.life) roomOf(part).take(p, 0.15);
+      // Keep fallback lighting where the source has gaps, including across tile boundaries.
+      if (sites && !town.life && part.town.details && [...part.town.details.amenities.near(p, 22)].some(q =>
+        q.kind === 'lamp' && Math.hypot(q.x-p.x, q.z-p.z) < 22)) continue;
       const turned = () => new THREE.Matrix4().makeRotationY(-p.heading);
       poles.push(turned().setPosition(p.x, 0.1, p.z));
       const head = at(-before, link.road.half + 0.65 - ARM - 0.2);

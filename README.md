@@ -8,14 +8,20 @@ German and notes your mistakes.
 
 ## Start
 
-You need Node.js 20 or newer.
+Use Node.js 22.12 or later with npm.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 Open the address that appears in the terminal. `npm test` runs the tests, `npm run build` makes the files for a website in `dist`.
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for setup, testing and pull requests.
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through
+[private security reporting](SECURITY.md).
 
 ## Pipeline
 
@@ -23,7 +29,14 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 at the same time. The check `CI passed` is green only when all of them are. On `main`, it also keeps the finished website for
 14 days. It publishes nothing. To run one part here: `npm test -- --shard=1/4`.
 
-## Credits and distribution
+## License and distribution
+
+The original simulator code and its documentation use the [MIT License](LICENSE).
+Keep the copyright and license notice with copies or substantial portions of the software.
+The production build includes it as `LICENSE.txt`.
+
+The Frankfurt database, third-party models, libraries and other separately licensed material
+retain their own terms. See [the credits](CREDITS.md) before redistributing assets.
 
 Publish the complete `dist/` directory. The menu links to **Credits and licenses** in both driving locations.
 The build includes the third-party notices and a separate download of the Frankfurt map under
@@ -316,4 +329,31 @@ On close maps, green lines show cycle routes, grey lines show railways and purpl
 
 Street geometry is simplified. Mapped trees that conflict with buildings, roads or junctions are omitted from the 3D view. Woodland still uses procedural fill. Poles stay at the kerb, and road markings and moving trams follow the driving network. Surface tracks and separate paths omit grade-separated sections in 3D. Campus and mall markers use feature centres. Building facades, traffic volumes and timetables are approximations.
 
-To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Run `node tools/streetDetails.mjs details.json points.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.
+The base detail layer includes 7,119 named businesses and 275 tram platform records from OpenStreetMap. The simulator uses the richer shop and street furniture layer described above when available. Navigation gives landmarks priority over shops. Platform signs face the nearest surface tram or light rail track. Shelters use the mapped shelter tag and a standard design. Where geometry overlaps a road, a shelter can shift up to three metres or be omitted.
+
+To inspect the station scene locally, run `npm run dev` and open `/frankfurt-visual-qa.html?webgl#Tram`. For a drive nearby, select Frankfurt, enter Münchener Straße and use normal traffic with hazards on. Active trams need a connected track and space to start safely. They do not follow a live timetable.
+
+To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Save the output of `tools/frontages.overpassql` as `frontages.json`. Save `tools/streetscape.overpassql` results as `streetscape.json`. Run `node tools/streetDetails.mjs details.json points.json frontages.json streetscape.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.
+
+### Citywide coverage checks
+
+Choose any of the 46 Frankfurt districts in **Place**. Leave **Street** blank to use that district’s starting position. A specific street overrides the district start. Mapped features load as the car moves.
+
+The December 2026 base layer in `details.json` contains 27,474 street fixtures and transport access points. This table measures the fallback layout. When `life.json` is loaded, the detailed furniture planner replaces those fixtures to avoid duplicates. The all-tile check found space for 21,822 of them across 1,323 cells, including 106 without a building file. These counts describe the simulation’s placement checks, not a survey of every street.
+
+| Feature | Imported | Fits the 3D scene |
+| --- | ---: | ---: |
+| Street lamps | 9,296 | 6,445 |
+| Benches | 5,798 | 5,481 |
+| Bicycle parking locations | 5,782 | 4,386 |
+| Bins | 4,360 | 3,469 |
+| Bus stops | 1,542 | 1,436 |
+| Post boxes | 464 | 393 |
+| Station entrances | 232 | 212 |
+
+The 3D scene uses standard models and signs. It retains generated lighting in gaps. A stop may shift up to three metres from its mapped point or platform edge to avoid obstructions. Of 275 tram platform records, 263 have a usable site, including 202 with shelters. Tracks and transit markers can appear on the map even where the driving network cannot support a moving tram.
+
+Run `npm test -- test/frankfurtCoverage.test.ts` to check the district starts, tram platforms and tiles. For visual checks, start the development server and open one of these paths.
+
+- `/frankfurt-visual-qa.html?webgl&district=Bornheim` opens the selected district with a district picker.
+- `/frankfurt-visual-qa.html?webgl&survey` draws a labelled grid of all 46 starts. This takes several minutes on some systems. It uses the static street scene and omits moving traffic and shadows.

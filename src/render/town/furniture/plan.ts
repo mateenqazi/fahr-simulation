@@ -1,3 +1,4 @@
+import { platformSite } from '../platforms';
 import { tramLinks, tramStop } from '../../../core/hazards/tram';
 import type { Directed, Furniture, Point } from '../../../core/town';
 import type { Part } from '../part';
@@ -51,6 +52,13 @@ function* planStops(part: Part, room: Room, plan: FurniturePlan): Generator<void
   const life = town.life!;
   const middle = middleOf(part);
   const half = town.squares!.size / 2;
+  // The track-facing platform renderer already supplies these signs and shelters.
+  const platforms = [...town.details?.platforms.near(middle, half + 80) ?? []].flatMap(p => {
+    const site = platformSite(town, p);
+    return site ? [{ ...site, name: p.name }] : [];
+  });
+  const hasPlatform = (p: Point, name?: string) => platforms.some(q =>
+    Math.hypot(q.x-p.x, q.z-p.z) < (name && name === q.name ? 35 : 8) && (!!name || q.shelter));
   const isNamed = (p: Point, name: string, far: number) => plan.stops.some((s) => s.name === name && Math.hypot(s.x - p.x, s.z - p.z) < far);
   const [wide, deep] = SIZE.shelter;
   const addShelter = (p: Point, yaw: number) => {
@@ -69,12 +77,13 @@ function* planStops(part: Part, room: Room, plan: FurniturePlan): Generator<void
     return pole;
   };
   for (const p of inSquare(part, life.near('shelters', middle, half))) {
+    if (hasPlatform(p)) continue;
     const at = yield* room.search(p, 1, (q) => room.fits(q, roadBeside(town, q).yaw, wide, deep));
     if (at) addShelter(at, roadBeside(town, at).yaw);
     yield;
   }
   for (const stop of inSquare(part, life.stops.near(middle, half))) {
-    if (isNamed(stop, stop.name, 8)) continue;
+    if ((stop.isTram && hasPlatform(stop, stop.name)) || isNamed(stop, stop.name, 8)) continue;
     const pole = addPole(stop, stop.name);
     yield;
     if (!pole || !stop.hasShelter) continue;
@@ -98,6 +107,7 @@ function* planStops(part: Part, room: Room, plan: FurniturePlan): Generator<void
     }
   };
   for (const stop of tram()) {
+    if (hasPlatform(stop, stop.name)) continue;
     const { side, road } = roadBeside(town, stop);
     const isSame = (o: Point & { name?: string }) => {
       const far = Math.hypot(o.x - stop.x, o.z - stop.z);

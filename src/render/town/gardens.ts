@@ -1,3 +1,4 @@
+import type { Site } from './amenities';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../core/random';
@@ -32,7 +33,7 @@ function bin() {
 }
 
 /** Hedges in front of the houses, benches and bins. */
-export function addGardens(scene: THREE.Object3D, part: Part) {
+export function addGardens(scene: THREE.Object3D, part: Part, sites: Site[] = []) {
   const { town } = part;
   const hedges: THREE.BufferGeometry[] = [];
   for (const b of part.buildings) {
@@ -62,7 +63,17 @@ export function addGardens(scene: THREE.Object3D, part: Part) {
   const random = seeded(99 + part.seed);
   const benches: THREE.Matrix4[] = [];
   const bins: THREE.Matrix4[] = [];
-  eachApproach(part, (link, at) => {
+  const posts: THREE.Matrix4[] = [], racks: THREE.Matrix4[] = [];
+  for (const { kind, x, z, yaw } of sites) {
+    const list = kind === 'bench' ? benches : kind === 'bin' ? bins : kind === 'rack' ? racks : kind === 'post' ? posts : null;
+    if (!list) continue;
+    list.push(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0.14, z));
+    const wide = kind === 'bench' || kind === 'rack';
+    for (const u of wide ? [-.64, 0, .64] : [0]) part.objects?.push({
+      kind: 'fixture', x: x + u*Math.cos(yaw), z: z - u*Math.sin(yaw), radius: wide ? .22 : .17, tilt() {},
+    });
+  }
+  if (!town.details) eachApproach(part, (link, at) => {
     if (!hasRoom(link, 25)) return;
     const put = (list: THREE.Matrix4[], along: number) => {
       const p = at(along, link.road.half + 3.35);
@@ -74,5 +85,14 @@ export function addGardens(scene: THREE.Object3D, part: Part) {
     if (random() < 0.55 && !hasBins) put(bins, -17.5);
   });
   const material = once('furniture', () => matt('#ffffff', { vertexColors: true, roughness: 0.6 }));
+  if (posts.length) scene.add(instanced(onceShape('post box', () => mergeGeometries([
+    box(.08,.98,.08,0,.49,0,'#444948'), box(.54,.55,.35,0,1.19,0,'#ffcb13'),
+    box(.58,.05,.38,0,1.48,0,'#edb312'), box(.39,.045,.02,0,1.33,.18,'#25272a'),
+    box(.22,.15,.02,0,1.1,.18,'#f1efe3'),
+  ])!), material, posts));
+  if (racks.length) scene.add(instanced(onceShape('cycle stands', () => mergeGeometries(
+    [-.72, 0, .72].flatMap(x => [box(.045,.83,.045,x,.415,-.29,'#818b91'),
+      box(.045,.83,.045,x,.415,.29,'#818b91'), box(.045,.045,.625,x,.83,0,'#818b91')])
+  )!), material, racks));
   scene.add(instanced(onceShape('bench', bench), material, benches), instanced(onceShape('bin', bin), material, bins));
 }

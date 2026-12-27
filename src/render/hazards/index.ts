@@ -1,3 +1,4 @@
+import { platformSite, stopSign } from '../town/platforms';
 import type { Damage } from '../../core/car/damage';
 import { tramStop } from '../../core/hazards/tram';
 import * as THREE from 'three/webgpu';
@@ -242,30 +243,10 @@ export class HazardView {
       const stop = this.town.life ? undefined : tramStop(link);
       if (stop) {
         const p = link.path.beside(stop.along, road.half + 1.6);
-        if (!this.town.hitsBuilding(p) && !this.town.network.onRoad(p)) {
-          const pole = new THREE.Mesh(onceShape('tram pole', () => new THREE.CylinderGeometry(.035,.035,3,8).translate(0,1.5,0)),
-            once('tram pole finish', () => matt('#5b6760')));
-          const plate = new THREE.Mesh(onceShape('tram plate', () => new THREE.PlaneGeometry(1.6, .8)),
-            once('tram station '+stop.name, () => matt('#fff', { map: canvasTexture(512,256,c => {
-              c.fillStyle = '#faf9ef';
-              c.fillRect(0,0,512,256);
-              c.beginPath();
-              c.arc(256,86,74,0,Math.PI*2);
-              c.lineWidth = 10;
-              c.strokeStyle = '#087743';
-              c.fillStyle = '#ffe13d';
-              c.fill();
-              c.stroke();
-              c.fillStyle = '#087743';
-              c.textAlign = 'center';
-              c.font = 'bold 136px sans-serif';
-              c.fillText('H',256,134);
-              c.fillStyle = '#192623';
-              c.font = 'bold 48px sans-serif';
-              c.fillText(stop.name,256,225,484);
-            }) })));
-          plate.position.set(0,2.85,.05);
-          pole.add(plate);
+        const mapped = [...this.town.details?.platforms.near(p, 45) ?? []].some(q =>
+          q.name === stop.name && Math.hypot(q.x-p.x, q.z-p.z) < 45 && platformSite(this.town, q));
+        if (!mapped && !this.town.hitsBuilding(p) && !this.town.network.onRoad(p)) {
+          const pole = stopSign(stop.name);
           pole.position.set(p.x,0,p.z);
           pole.rotation.y = -p.heading;
           signs.add(pole);

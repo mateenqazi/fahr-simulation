@@ -27,3 +27,8 @@ it with gzip to obtain a JSON object with this notice and a files object
 keyed by file name. The download contains the full database used by that
 release. The license applies to the map database. Software and 3D assets
 have their own terms.
+
+In details.json, amenities are [kind, east, south, optional name] in
+decimetres from the same origin as the street layer. They include bus
+stops, subway entrances, street lights, bicycle parking, benches, bins
+and post boxes. The dates array records source snapshot timestamps.

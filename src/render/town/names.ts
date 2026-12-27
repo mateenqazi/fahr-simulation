@@ -1,3 +1,4 @@
+import type { Site } from './amenities';
 import * as THREE from 'three/webgpu';
 import { isInside, type Block, type Landmark, type Point } from '../../core/town';
 import { sidesOf, type Side } from './blocks/plan';
@@ -18,7 +19,7 @@ const FROM_ROAD = 90;
 /** Pixels of one name in the picture */
 const CELL = { w: 384, h: 48, columns: 2 };
 
-type Look = 'street' | 'board';
+type Look = 'street' | 'board' | 'bus' | 'entrance';
 interface Plate {
   text: string;
   look: Look;
@@ -108,12 +109,13 @@ function picture(texts: [string, Look][], rows: number) {
     c.textBaseline = 'middle';
     texts.forEach(([text, look], n) => {
       const [x, y] = [(n % CELL.columns) * CELL.w, Math.floor(n / CELL.columns) * CELL.h];
-      c.fillStyle = look === 'street' ? '#17479e' : '#f3f1ea';
+      const transit = look === 'bus' || look === 'entrance';
+      c.fillStyle = look === 'bus' ? '#006d50' : look === 'entrance' ? '#194477' : look === 'street' ? '#17479e' : '#f3f1ea';
       c.fillRect(x, y, CELL.w, CELL.h);
-      c.strokeStyle = look === 'street' ? '#ffffff' : '#5b564d';
+      c.strokeStyle = look === 'street' || transit ? '#ffffff' : '#5b564d';
       c.lineWidth = 3;
       c.strokeRect(x + 4, y + 4, CELL.w - 8, CELL.h - 8);
-      c.fillStyle = look === 'street' ? '#ffffff' : '#25221d';
+      c.fillStyle = look === 'street' || transit ? '#ffffff' : '#25221d';
       c.font = '700 33px system-ui, sans-serif';
       // Every name fills its cell; the plate then has the right width for it.
       const wide = c.measureText(text).width;
@@ -138,8 +140,35 @@ function shapeOf({ w, h, place, both }: Plate, n: number, rows: number) {
 }
 
 /** Real street names at the junctions, and the names of public buildings */
-export function addNames(group: THREE.Object3D, part: Part) {
+export function addNames(group: THREE.Object3D, part: Part, sites: Site[] = []) {
   const { plates, poles } = streetPlates(part);
+  const stops: THREE.Matrix4[] = [];
+  for (const { kind, name, x, z, yaw } of sites) {
+    if (kind !== 'bus' && kind !== 'entrance') continue;
+    const turn = yaw + Math.PI/2;
+    const text = kind === 'bus' ? name || 'Bus' : name ? 'Bahn · ' + name : 'Bahn';
+    poles.push(new THREE.Matrix4().makeTranslation(x, 0, z));
+    plates.push({ text, look: kind, both: true, w: Math.min(2.6, .75 + text.length*.09), h: .36,
+      place: new THREE.Matrix4().makeRotationY(turn).setPosition(x, kind === 'bus' ? 2.45 : 3.08, z) });
+    if (kind === 'bus') stops.push(new THREE.Matrix4().makeRotationY(turn).setPosition(x, 3.02, z));
+    part.objects?.push({ kind: 'fixture', x, z, radius: .06, tilt() {} });
+  }
+  if (stops.length) {
+    const disk = onceShape('bus stop disk', () => new THREE.CircleGeometry(.33, 24));
+    const symbol = once('bus stop symbol', () => matt('#fff', { side: THREE.DoubleSide, map: canvasTexture(128,128,c => {
+      c.fillStyle = '#006c41';
+      c.fillRect(0,0,128,128);
+      c.fillStyle = '#ffe246';
+      c.beginPath();
+      c.arc(64,64,55,0,Math.PI*2);
+      c.fill();
+      c.fillStyle = '#006c41';
+      c.textAlign = 'center';
+      c.font = 'bold 88px sans-serif';
+      c.fillText('H',64,95);
+    }) }));
+    group.add(instanced(disk, symbol, stops, false));
+  }
   const all = [...plates, ...boards(part)];
   if (!all.length) return;
   const cells = new Map<string, number>();

@@ -214,7 +214,12 @@ export class NavigationScreen {
     // The street above, the time on the right, and the next direction on the left stay free.
     const taken = [[WIDTH / 2 - 290, 0, 580, 90], [WIDTH - 170, 0, 170, 125], [CAR.x - 40, CAR.y - 40, 80, 80], ...(d.next ? [[0, 0, 200, 360]] : [])];
     const near = d.town.landmarksNear(d, 170).sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z));
-    for (const { kind, name, x: px, z: pz } of near) {
+    // Give stations and landmarks priority, then fill free space with the closest businesses.
+    const shops = [...d.town.life?.shops.near(d, 120) ?? d.town.details?.businesses.near(d, 120) ?? []]
+      .filter(p => p.name && Math.hypot(p.x - d.x, p.z - d.z) <= 120)
+      .sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z))
+      .slice(0, 6).map(p => ({ ...p, kind: 'business' as const }));
+    for (const { kind, name, x: px, z: pz } of [...near, ...shops]) {
       const [dx, dz] = [px - d.x, pz - d.z];
       const [x, y] = [CAR.x + (dx * cos - dz * sin) * ZOOM, CAR.y + (dx * sin + dz * cos) * ZOOM];
       const text = name.length > 26 ? `${name.slice(0, 25).trimEnd()}…` : name;
@@ -222,7 +227,7 @@ export class NavigationScreen {
       if (box[0] < 6 || box[1] < 6 || box[0] + box[2] > WIDTH - 6 || y > HEIGHT - 20) continue;
       if (taken.some((t) => t[0] < box[0] + box[2] && box[0] < t[0] + t[2] && t[1] < box[1] + box[3] && box[1] < t[1] + t[3])) continue;
       taken.push(box);
-      c.fillStyle = LANDMARKS[kind];
+      c.fillStyle = kind === 'business' ? '#b9672d' : LANDMARKS[kind];
       c.strokeStyle = colors.land;
       c.lineWidth = 6;
       c.beginPath();

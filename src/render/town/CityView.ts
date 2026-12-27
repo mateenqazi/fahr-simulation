@@ -1,3 +1,5 @@
+import { streetSites } from './amenities';
+import { addPlatforms } from './platforms';
 import { addMappedWays } from './mappedWays';
 import { Roadside, type RoadObject } from '../../core/car/roadside';
 import { addMarkets } from './markets';
@@ -231,14 +233,17 @@ export class CityView implements TownView {
     yield* addCycleways(small, part);
     yield;
     addMappedWays(small, part);
+    addPlatforms(small, part);
     yield;
-    addGardens(small, part);
+    // The detailed street-life renderer owns these objects when both layers are available.
+    const sites = town.life ? [] : streetSites(town, square);
+    addGardens(small, part, sites);
     piece.lights = addTrafficLights(small, part);
-    piece.heads = addStreetLamps(small, part);
+    piece.heads = addStreetLamps(small, part, sites);
     yield;
     addTrees(small, part, piece.distant);
     yield;
-    addNames(small, part);
+    addNames(small, part, sites);
     addMarkets(small, part);
     yield;
     const showTiny = yield* addFurniture(small, part);

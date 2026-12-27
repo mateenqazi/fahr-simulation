@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { color, float, fwidth, hash, instanceIndex, mix, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
+import { businessAt } from './business';
 import type { Block, Shop, ShopKind, Town } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { boxInMetres, instanced, merged, painted } from '../../geometry';
@@ -255,8 +256,17 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
     const { square } = squares.get(key)!;
     const sides = sidesOf(block, town);
     const fronts = inside.has(block) ? shopfrontsOf(inside.get(block)!, sides, town) : [];
+    // Older maps only carry the business points in details.json.
+    if (!town.life && town.details && !block.tower && !block.grand) {
+      for (const side of sides) {
+        const business = businessAt(town, block, side);
+        if (!business) continue;
+        const shop: Shop = { ...business, kind: 'shop' };
+        fronts.push(...shopfrontsOf([shop], sides, town));
+      }
+    }
     if (block.tower) {
-      addOpenings(square, block, sides, fronts, isMapped);
+      addOpenings(square, block, sides, fronts, isMapped || !!town.details);
       continue;
     }
     const plan = roofPlan(block);
@@ -266,7 +276,7 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
     const tint = pigment(block.wallColor, base);
     addWalls(square, building, sides, tint);
     if (drawRoof(tiles, square.shell, block, plan, tint)) dormers(square, building, sides);
-    addOpenings(square, building, sides, fronts, isMapped);
+    addOpenings(square, building, sides, fronts, isMapped || !!town.details);
   }
 
   for (const shop of alone) {
