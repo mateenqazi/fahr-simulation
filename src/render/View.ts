@@ -282,10 +282,10 @@ export class View {
     const { camera } = this.camera;
     const { level } = this.quality;
     this.showTraffic(others.cars, time, dt, others.behind, film?.star, others.damage);
-    this.hazards.update(others.scenery ?? null, camera.position, time);
+    this.hazards.update(others.scenery ?? null, camera.position, time, others.damage);
     this.people.update(others.people, dt, camera.position, others.behind);
     this.streets.update(time, camera.position.x, camera.position.z, this.isLate);
-    this.showParked(camera.position.x, camera.position.z);
+    this.showParked(camera.position.x, camera.position.z, others.damage);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, film?.wide, FILM_SHADOWS);
     // A resized render target is blank. Fill all three before showing the cockpit.

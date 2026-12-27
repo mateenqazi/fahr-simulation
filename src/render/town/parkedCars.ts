@@ -1,3 +1,5 @@
+import type { Damage } from '../../core/car/damage';
+import { buildBody } from '../car/body';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CarModel } from '../../core/car';
@@ -47,18 +49,46 @@ export function addParkedCars(scene: THREE.Scene, town: Town, models: CarLevels)
   const place = new THREE.Matrix4();
   const paint = new THREE.Color();
   let last = { x: Infinity, z: Infinity };
-  return (x: number, z: number) => {
-    if (Math.hypot(x - last.x, z - last.z) < STEP) return;
+  // Keep the large undamaged fleet instanced. Only damaged cars need individual geometry.
+  const individual = new Map<string, ReturnType<typeof buildBody>>();
+  let previous: Damage | undefined, revision = -1;
+  return (x: number, z: number, damage?: Damage) => {
+    if (previous === damage && revision === (damage?.revision ?? -1) && Math.hypot(x - last.x, z - last.z) < STEP) return;
+    previous = damage;
+    revision = damage?.revision ?? -1;
+    const visible = new Set<string>();
     last = { x, z };
     all.forEach((pool) => (pool.used = 0));
     for (const car of town.parkedNear({ x, z }, VISIBLE)) {
       const far = Math.hypot(car.x - x, car.z - z);
       if (far > VISIBLE) continue;
+      const color = COLORS[Math.abs(Math.floor(car.x * 7 + car.z * 13)) % COLORS.length];
+      const dents = damage?.get(car);
+      if (dents) {
+        const key = car.x + '/' + car.z;
+        visible.add(key);
+        let body = individual.get(key);
+        if (!body) {
+          body = buildBody(models[car.model], color, false);
+          body.group.position.set(car.x, 0, car.z);
+          body.group.rotation.y = -car.heading;
+          individual.set(key, body);
+          scene.add(body.group);
+        }
+        body.damage(dents);
+        continue;
+      }
       const pool = pools[car.model][far < FINE ? 'fine' : 'far'];
       if (pool.used >= pool.paint.instanceMatrix.count) continue;
       place.makeRotationY(-car.heading).setPosition(car.x, 0, car.z);
       for (const mesh of pool.meshes) mesh.setMatrixAt(pool.used, place);
-      pool.paint.setColorAt(pool.used++, paint.set(COLORS[Math.abs(Math.floor(car.x * 7 + car.z * 13)) % COLORS.length]));
+      pool.paint.setColorAt(pool.used++, paint.set(color));
+    }
+    for (const [key, body] of individual) {
+      if (visible.has(key)) continue;
+      body.damage();
+      scene.remove(body.group);
+      individual.delete(key);
     }
     for (const pool of all) {
       for (const mesh of pool.meshes) {

@@ -65,3 +65,26 @@ it('deforms only the impacted end and restores shared meshes on reuse', async ()
   show();
   expect(a.geometry).toBe(original);
 });
+
+it('replaces only the damaged parked instance and clears it on a fresh drive', async () => {
+  const THREE = await import('three/webgpu');
+  const { addParkedCars } = await import('../src/render/town/parkedCars');
+  const scene = new THREE.Scene();
+  const parked = { ...ahead, speed: 0, model: 'hatchback' };
+  const town = { squares: {}, parkedNear: () => [parked, { ...parked, x: 8 }] };
+  const shape = new THREE.BoxGeometry(1.8, 1.2, 4.2, 8, 8, 8).translate(0, 0.6, 0);
+  const level = { parts: { paint: shape, glass: shape, details: shape }, wheels: [], shade: null };
+  const show = addParkedCars(scene, town as unknown as import('../src/core/town').Town,
+    { hatchback: [level] } as unknown as import('../src/render/models/carModel').CarLevels);
+  const damage = new Damage();
+  show(0, 0, damage);
+  const pool = scene.children[0] as import('three/webgpu').InstancedMesh;
+  expect(pool.count).toBe(2);
+  damage.add(parked, collision(player, parked)!.second);
+  show(0, 0, damage);
+  expect(pool.count).toBe(1);
+  expect(scene.children.filter(o => o instanceof THREE.Group)).toHaveLength(1);
+  show(0, 0, new Damage());
+  expect(pool.count).toBe(2);
+  expect(scene.children.filter(o => o instanceof THREE.Group)).toHaveLength(0);
+});

@@ -81,9 +81,11 @@ The simulation runs at 120 Hz. It approximates a 1,390 kg front-wheel-drive hatc
 
 Tree trunks and traffic light poles stop the car. A strike shakes the cabin, moves the tree or pole and produces a sound that depends on the material. The impact speed and angle affect the response. A pedestrian who is struck falls in the direction of contact and slides to a stop. The exam clock stops immediately on a failed test while the impact animation finishes.
 
+A collision dents the panels of both cars at the contact point. Dents persist for the drive, including on parked cars. The bonnet shows front damage from the driver’s seat. Struck drivers brake and flash their hazard lights.
+
 Street ambience is quieter inside the car and at night. Passing traffic moves across the stereo field and wet roads change the tyre sound. Pausing the drive fades the street sound out.
 
-The parameters are estimates for practice. The map has no measured surface heights, collisions stop the car without modelling deformation, and the vehicle has not been calibrated against an instrumented road test.
+The parameters are estimates for practice. The map has no measured surface heights, vehicle dents are visual approximations, and the vehicle has not been calibrated against an instrumented road test.
 
 ## Traffic and hazards
 
