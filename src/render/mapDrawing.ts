@@ -74,6 +74,8 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
   c.lineCap = 'round';
   if (town.details && reach < 2500) {
     c.save();
+    if (reach < 400) for (const tree of town.details.trees.near(at, reach))
+      disc(c, tree.x, tree.z, 1.15, '#609654');
     for (const { a, b, kind, separated } of town.details.lines.near(at, reach)) {
       if (kind === 'cycle' && reach > 850) continue;
       c.setLineDash(separated ? [4, 3] : []);

@@ -213,7 +213,7 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
   const { town } = part;
   const random = seeded(21 + part.seed);
   const places: THREE.Matrix4[][] = SPECIES.flatMap(() => Array.from({ length: SHAPES_EACH }, () => []));
-  eachApproach(part, (link, at) => {
+  if (!town.details) eachApproach(part, (link, at) => {
     // One street has one kind of tree.
     const quarter = Math.round(link.arrival.heading / (Math.PI / 2)) + 4;
     const species = (link.to.style + (quarter % 4)) % SPECIES.length;
@@ -229,7 +229,23 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
   });
   const { squares } = town;
   const corner = part.square;
-  for (const { x, z } of [...part.trees, ...(squares && corner ? woods(part, corner.x, corner.z, squares.size) : []), ...courtyardTrees(part)]) {
+  let trees = [...part.trees, ...courtyardTrees(part)];
+  if (squares && corner) {
+    const size = squares.size;
+    const forest = woods(part, corner.x, corner.z, size);
+    if (town.details) {
+      const centre = { x: corner.x + size / 2, z: corner.z + size / 2 };
+      const mapped = [...town.details.trees.near(centre, size / 2)].filter(p => {
+        if (p.x < corner.x || p.x >= corner.x + size || p.z < corner.z || p.z >= corner.z + size) return false;
+        const { road, far, right } = town.network.locate(p);
+        const track = hasCycleTrack(road.links[right >= 0 ? 0 : 1]);
+        return far > road.half + (track ? 2.5 : 0.55) && !town.network.junctionAt(p) && !town.hitsBuilding(p);
+      });
+      // Keep procedural woodland only away from individual mapped trees.
+      trees = [...mapped, ...forest.filter(p => ![...town.details!.trees.near(p, 5)].some(t => Math.hypot(p.x - t.x, p.z - t.z) < 5))];
+    } else trees.push(...forest);
+  }
+  for (const { x, z } of trees) {
     const size = 0.85 + random() * 0.55;
     places[Math.floor(random() * places.length)].push(new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(x, 0.1, z));
   }
