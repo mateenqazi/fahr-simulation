@@ -87,6 +87,11 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
         band.link.path.beside(band.start + (band.end - band.start) * i / count, (band.from + band.to) / 2));
       drawLine(c, points, 1.15, '#279c84');
     }
+    if (reach < 500) for (const signal of town.details.signals.near(at, reach)) {
+      drawPill(c, signal.x - 1.15, signal.z - 2.2, 2.3, 4.4, 0.7, '#263646');
+      disc(c, signal.x, signal.z - 0.93, 0.65, '#ff926b');
+      disc(c, signal.x, signal.z + 0.93, 0.65, '#89e6ae');
+    }
     for (const stop of town.details.stops.near(at, reach)) {
       disc(c, stop.x, stop.z, 3.1, '#157658');
       disc(c, stop.x, stop.z, 1.7, '#fff');
