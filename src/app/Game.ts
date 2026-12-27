@@ -363,6 +363,7 @@ export class Game {
     const { daytime, weather } = this.drive.session?.conditions ?? this.settings;
     return {
       plan: this.assistance.map && plan?.announced ? plan : null,
+      trams: this.assistance.map ? this.drive.traffic.cars.filter(c => c.model === 'tram') : [],
       town, help: this.assistance.map, grade: exam.gradeFor(car),
       route: this.assistance.map ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,

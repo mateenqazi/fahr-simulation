@@ -131,6 +131,18 @@ export class NavigationScreen {
     drawTown(c, d.town, d, reach, colors, [...loaded.values()].flatMap((square) => square.blocks));
     drawLine(c, d.route, 8, colors.routeEdge);
     drawLine(c, d.route, 5.8, colors.route);
+    // World coordinates keep the icon on the simulated vehicle as the map turns.
+    for (const tram of d.trams ?? []) {
+      c.save();
+      c.translate(tram.x, tram.z);
+      c.rotate(tram.heading);
+      drawPill(c, -3.2, -8, 6.4, 16, 1.8, '#ffffff');
+      drawPill(c, -2.6, -7.4, 5.2, 14.8, 1.4, '#a02c68');
+      drawPill(c, -1.9, -6.5, 3.8, 2.4, 0.5, '#fff0b0');
+      drawPill(c, -1.9, -2.5, 3.8, 1.3, 0.4, '#fff');
+      drawPill(c, -1.9, 1, 3.8, 1.3, 0.4, '#fff');
+      c.restore();
+    }
     c.restore();
 
     const { link, along, right } = network.linkOf(d, d.heading);
