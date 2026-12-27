@@ -1,6 +1,6 @@
 import { sizeOfModel, type ModelSize, type Vehicle, type VehicleModel } from '../car';
 import { detourAt, RAMP, type Obstruction } from '../hazards/obstructions';
-import { tramExit, tramStop } from '../hazards/tram';
+import { FREE_AT_STOP, tramExit, tramStop } from '../hazards/tram';
 import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, ringWay, paintedBand, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
 import { CROWDS, pick, type Crowd } from './crowd';
 import type { Permission } from './enter';
@@ -148,6 +148,8 @@ export class TrafficCar implements Vehicle {
   private leaving = Infinity;
   /** What blocks a part of this road; the traffic sets it. */
   obstructionsOf: (link: Link) => readonly Obstruction[] = () => [];
+  /** Where a bus stops on a road, as metres behind the junction before; null where no real stops are known */
+  private busPlacesOf: (link: Link) => readonly number[] | null = () => null;
   /** Roads that an emergency vehicle prefers */
   goal: ReadonlySet<Link> | null = null;
   /** How much the driver would like to drive into a road; without it, all are the same. The traffic sets it in busy times. */
@@ -228,6 +230,13 @@ export class TrafficCar implements Vehicle {
   /** Prefers these roads from the next junction on. */
   follow(goal: ReadonlySet<Link>) {
     this.goal = goal;
+    this.way = this.chooseTurn();
+  }
+
+  /** From now on, a bus stops at these places, and prefers the streets that have some, as a real line does. */
+  serve(placesOf: (link: Link) => readonly number[] | null) {
+    this.busPlacesOf = placesOf;
+    this.busStop = this.chooseStop();
     this.way = this.chooseTurn();
   }
 
@@ -466,8 +475,11 @@ export class TrafficCar implements Vehicle {
       const at = stop ? stop.along - this.link.from.reach : -1;
       return at > this.s + 1 ? at : null;
     }
-    if (!this.manner.stops || this.road.length < 70 || this.random() > 0.45 || this.obstructionsOf(this.link).length) return null;
-    return 30 + this.random() * (this.road.length - 58);
+    if (!this.manner.stops || this.road.length < FREE_AT_STOP.road) return null;
+    const places = this.busPlacesOf(this.link);
+    if (places) return this.obstructionsOf(this.link).length ? null : places.find((s) => s > this.s + 8) ?? null;
+    if (this.random() > 0.45 || this.obstructionsOf(this.link).length) return null;
+    return FREE_AT_STOP.start + this.random() * (this.road.length - FREE_AT_STOP.start - FREE_AT_STOP.end);
   }
 
   /** First the signal, then the change, as soon as there is room */
@@ -646,7 +658,13 @@ export class TrafficCar implements Vehicle {
     if (!obstacle) return Infinity;
     // Whoever wants to drive around a standing car keeps more room.
     const free = obstacle.gap - (this.isBlocked ? CHANGE.around : STANDING_GAP);
-    return Math.min(before(free, obstacle.speed), (Math.max(0, free) / this.crowd.gap) * this.grip);
+    // The dry-road headway already includes response time. Reserve extra distance
+    // for reduced grip behind moving traffic, leaving room for the lane-change planner.
+    const closing = Math.max(0, this.speed - obstacle.speed);
+    const reaction = Math.max(0.55, Math.min(1.25, 0.85 / this.care));
+    const reserve = obstacle.speed > 0.5 ? Math.min(5, closing * reaction * Math.max(0, 1 - this.grip)) : 0;
+    const usable = Math.max(0, free - reserve);
+    return Math.min(before(usable, obstacle.speed), (usable / this.crowd.gap) * this.grip);
   }
 
   /** The speed at which a gap opens for a person in the other lane who signals and is a little ahead */
@@ -715,7 +733,9 @@ export class TrafficCar implements Vehicle {
 
   private chooseTurn(wanted?: Link) {
     const { link } = this;
-    const open = exitsByLane(link)[this.lane];
+    const all = exitsByLane(link)[this.lane];
+    const line = this.manner.stops ? all.filter((e) => this.busPlacesOf(e)?.length) : [];
+    const open = line.length ? line : all;
     const preferred = this.model === 'tram' ? tramExit(link) : this.goal && open.find((e) => this.goal!.has(e));
     this.exit = wanted ?? (preferred && open.includes(preferred) ? preferred : null) ?? (this.attraction ? pick(open, (e) => this.attraction!(e) * (link.arrival.control !== 'bend' && turnInto(link, e) === 'left' ? LEFT : 1), this.random) : open[Math.floor(this.random() * open.length)]);
     this.turn = turnInto(link, this.exit);

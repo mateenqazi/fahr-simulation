@@ -1,4 +1,5 @@
 import { StreetDetails, type DetailFile } from './details';
+import { StreetLife, type LifeFile } from './life';
 import { districtName, FIRST_PLACE } from './districtNames';
 import { isInside, type Architecture, type Block, type Tower } from './buildings';
 import type { Point } from './geometry';
@@ -9,6 +10,7 @@ import { Town, type Land, type Landmark, type Square } from './Town';
 /** The files that tools/importCity.mjs writes */
 export interface CityFiles {
   details?: DetailFile;
+  life?: LifeFile;
   streets: {
     square: number;
     architecture?: Record<string, Record<number, Architecture>>;
@@ -33,7 +35,7 @@ const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
 /** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, or in a `street`. */
-export function createCity({ streets, land, places = [], square, details }: CityFiles, district: string, street = '') {
+export function createCity({ streets, land, places = [], square, details, life }: CityFiles, district: string, street = '') {
   const network = new Network(streets.junctions, streets.roads, streets.restrictions);
   const known = new Set(streets.squares);
   const name = districtName(district);
@@ -74,5 +76,6 @@ export function createCity({ streets, land, places = [], square, details }: City
     cars: 26,
   });
   if (details) town.details = new StreetDetails(details);
+  if (life) town.life = new StreetLife(life);
   return town;
 }

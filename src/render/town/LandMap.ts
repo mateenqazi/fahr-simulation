@@ -11,13 +11,16 @@ const STEP = 450;
 
 const COLORS: Record<Land['kind'], string> = { water: '#0000ff', forest: '#ff0000', park: '#00ff00' };
 
+/** In front of shops and stations, nobody has a lawn: it is paved up to the walls. So many metres around each of them. */
+const PAVED = { color: '#ff00ff', shop: 17, metro: 22 };
+
 /** A picture of rivers, forests and parks around the driver. The lawn reads from it what grows there. */
 export class LandMap {
   private readonly context: CanvasRenderingContext2D;
   private readonly picture: THREE.CanvasTexture;
   private readonly corner = uniform(new THREE.Vector2());
   private middle: Point = { x: Infinity, z: Infinity };
-  /** Blue: water, red: forest, green: park */
+  /** Blue: water, red: forest, green: park, red with blue: paved */
   readonly node;
 
   constructor(private readonly town: Town) {
@@ -41,6 +44,18 @@ export class LandMap {
     c.fillRect(0, 0, PIXELS, PIXELS);
     const scale = PIXELS / METRES;
     c.setTransform(scale, 0, 0, scale, -this.corner.value.x * scale, -this.corner.value.y * scale);
+    const { life } = this.town;
+    if (life) {
+      c.fillStyle = PAVED.color;
+      c.beginPath();
+      const around = (at: Point, radius: number) => {
+        c.moveTo(at.x + radius, at.z);
+        c.arc(at.x, at.z, radius, 0, 2 * Math.PI);
+      };
+      for (const shop of life.shops.near(p, METRES / 2)) around(shop, PAVED.shop);
+      for (const entrance of life.metro.near(p, METRES / 2)) around(entrance, PAVED.metro);
+      c.fill();
+    }
     const list = [...this.town.landNear(p, METRES / 2)];
     // Water lies on top.
     for (const kind of ['forest', 'park', 'water'] as const)

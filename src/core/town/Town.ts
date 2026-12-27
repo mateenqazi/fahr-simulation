@@ -81,7 +81,10 @@ const LONG = 200;
 
 /** A place to drive in. Everything else in the program asks it and knows nothing about its shape. */
 export class Town {
+  profiles?: Record<number, [number, number][]>;
   details?: import('./details').StreetDetails;
+  /** Real shops, stops and street furniture; only Frankfurt has them. */
+  life?: import('./life').StreetLife;
   readonly network: Network;
   readonly name: string;
   readonly credit: string;

@@ -1,6 +1,6 @@
 import { forward, type CarState, type Vehicle } from './geometry';
 
-export interface Impact { surface?: 'tree' | 'signal' | 'fixture' | 'platform' | 'person'; strength: number; side: number; forward: number; glass: number }
+export interface Impact { surface?: 'tree' | 'signal' | 'post' | 'fixture' | 'platform' | 'person'; strength: number; side: number; forward: number; glass: number }
 
 /** Approximate the closing speed along the contact normal. Glancing contact transfers less energy. */
 export function impact(car: CarState, other?: Pick<Vehicle, 'x' | 'z'> & Partial<Vehicle>): Impact {

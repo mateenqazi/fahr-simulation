@@ -239,7 +239,8 @@ export class HazardView {
       const [first, last] = [link.from.reach, link.path.length - link.to.reach];
       const count = Math.max(1, Math.ceil((last - first) / (link.path.points.length === 2 ? 40 : RAIL.piece)));
       follow(Array.from({ length: count + 1 }, (_, k) => lanePoint(link, first + ((last - first) * k) / count, lane)));
-      const stop = tramStop(link);
+      // Where the real stops are known, the street furniture has them.
+      const stop = this.town.life ? undefined : tramStop(link);
       if (stop) {
         const p = link.path.beside(stop.along, road.half + 1.6);
         const mapped = [...this.town.details?.platforms.near(p, 45) ?? []].some(q =>

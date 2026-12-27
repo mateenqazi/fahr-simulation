@@ -1,0 +1,75 @@
+{
+  "status": "approximate matches only",
+  "centreXZ": [
+    0.0,
+    0.0
+  ],
+  "radiusM": 180.0,
+  "surveyRecords": 196,
+  "candidates": 80,
+  "unresolved": 116,
+  "medianBoxCentreOffsetM": 0.62,
+  "medianAbsoluteHeightDeltaM": 0.0,
+  "inspectFirst": [
+    {
+      "block": "0_-1/27",
+      "survey": "Building_DEHE06200001cRMv",
+      "offsetM": 0.07,
+      "heightDeltaM": -15.5
+    },
+    {
+      "block": "0_0/15",
+      "survey": "Building_DEHE06200002pX6G",
+      "offsetM": 2.36,
+      "heightDeltaM": 14.0
+    },
+    {
+      "block": "0_-1/81",
+      "survey": "Building_DEHE06200001cROc",
+      "offsetM": 1.05,
+      "heightDeltaM": -11.4
+    },
+    {
+      "block": "-1_-1/107",
+      "survey": "Building_DEHE06200001BOBY",
+      "offsetM": 0.16,
+      "heightDeltaM": -11.3
+    },
+    {
+      "block": "0_-1/97",
+      "survey": "Building_DEHE06200001cRSE",
+      "offsetM": 1.25,
+      "heightDeltaM": -10.8
+    },
+    {
+      "block": "-1_-1/91",
+      "survey": "Building_DEHE06200001cRxn",
+      "offsetM": 1.15,
+      "heightDeltaM": -10.3
+    },
+    {
+      "block": "-1_-1/40",
+      "survey": "Building_DEHE06200001cRxh",
+      "offsetM": 0.71,
+      "heightDeltaM": -10.3
+    },
+    {
+      "block": "0_-1/103",
+      "survey": "Building_DEHE06200001cRQY",
+      "offsetM": 1.89,
+      "heightDeltaM": -10.3
+    },
+    {
+      "block": "0_-1/90",
+      "survey": "Building_DEHE06200001cRRF",
+      "offsetM": 0.07,
+      "heightDeltaM": -10.2
+    },
+    {
+      "block": "0_-1/28",
+      "survey": "Building_DEHE06200001cRMj",
+      "offsetM": 1.1,
+      "heightDeltaM": -9.6
+    }
+  ]
+}

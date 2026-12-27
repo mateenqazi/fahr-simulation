@@ -97,7 +97,7 @@ export class View {
     this.people = buildPedestrians(this.scene, people);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = THREE.NeutralToneMapping;
     this.scene.add(this.player.group, this.player.mirrorView.group);
     this.picture = pass(this.scene, this.camera.camera);
     const color = this.picture.getTextureNode('output');
@@ -272,6 +272,9 @@ export class View {
     LIVE.motion.value.set(Math.sin(car.heading), -Math.cos(car.heading)).multiplyScalar(Math.min(1, Math.abs(car.speed) * EXPOSURE));
     if (entry) this.camera.settle(entry.settle);
     this.player.group.visible = true;
+    // Adapt gradually when switching between exterior and tinted cabin views.
+    const targetExposure = this.sky.look.exposure * (this.camera.inside ? 1.08 : 1);
+    this.renderer.toneMappingExposure += (targetExposure - this.renderer.toneMappingExposure) * (1 - Math.exp(-dt * 3));
     this.player.update(car, this.camera.inside, lights, info, dt, this.camera.suspension, others.playerDents);
     if (this.camera.inside) this.entry.drive(this.player.cockpit, this.camera.suspension, entry);
     this.player.mirrorView.update(this.camera.camera, this.camera.inside && !entry);

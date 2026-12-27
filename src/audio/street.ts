@@ -9,7 +9,7 @@ function createStreet(ctx: AudioContext) {
   filter.type = 'lowpass';
   filter.connect(bed).connect(ctx.destination);
   // Don't hold up the first frame or the other audio if the ambient track is unavailable.
-  void fetch('/audio/street.wav').then(async (response) => {
+  void fetch(import.meta.env.BASE_URL + 'audio/street.wav').then(async (response) => {
     if (!response.ok) return;
     const source = ctx.createBufferSource();
     source.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
@@ -36,7 +36,8 @@ function createStreet(ctx: AudioContext) {
 
 let street: ReturnType<typeof createStreet> | undefined;
 
-export function streetSound(listener?: Vehicle, cars: readonly Vehicle[] = [], conditions?: Conditions, inside = true) {
+export function streetSound(listener?: Vehicle, cars: readonly Vehicle[] = [], conditions?: Conditions, inside = true,
+  blocked?: (point: { x: number; z: number }) => boolean) {
   const ctx = audioContext();
   if (!ctx || (!listener && !street)) return;
   const mix = street ??= createStreet(ctx);
@@ -52,7 +53,18 @@ export function streetSound(listener?: Vehicle, cars: readonly Vehicle[] = [], c
     const dx = car.x - listener.x, dz = car.z - listener.z;
     const distance = Math.hypot(dx, dz);
     if (distance > 35 || car.speed < 0.5) continue;
-    const weight = Math.min(1, car.speed / 15) * (1 - distance / 35) ** 2 / (1 + distance * 0.12);
+    // Test the sound path at most every four metres between source and listener.
+    let transmission = 1;
+    if (blocked) {
+      const steps = Math.ceil(distance / 4);
+      for (let i = 1; i < steps; i++) {
+        if (blocked({ x: listener.x + dx * i / steps, z: listener.z + dz * i / steps })) {
+          transmission = 0.22;
+          break;
+        }
+      }
+    }
+    const weight = transmission * Math.min(1, car.speed / 15) * (1 - distance / 35) ** 2 / (1 + distance * 0.12);
     energy += weight;
     right += weight * (dz * f.x - dx * f.z) / Math.max(1, distance);
   }

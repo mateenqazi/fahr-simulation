@@ -14,3 +14,4 @@ export * from './city';
 export { findStreet, streetNames } from './streetStart';
 export * from './practiceTown';
 export { spotAt, type StartSpot } from './spot';
+export { SHOP_KINDS, StreetLife, type BusStop, type Directed, type Furniture, type LifeFile, type Shop, type ShopKind } from './life';

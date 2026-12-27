@@ -36,6 +36,7 @@ const FAULTS = {
   noEntry: { serious: true, de: 'Verbotene Einfahrt: falsche Richtung in der Einbahnstraße', en: 'Ignored a no-entry sign: wrong way in a one-way street' },
   crash: { serious: true, de: 'Zusammenstoß mit einem Haus oder einer Absperrung', en: 'Hit a building or a barrier' },
   crashTree: { serious: true, de: 'Zusammenstoß mit einem Baum', en: 'Hit a tree' },
+  crashPost: { serious: true, de: 'Zusammenstoß mit einem Gegenstand am Straßenrand', en: 'Hit something beside the road' },
   crashSignal: { serious: true, de: 'Zusammenstoß mit einem Ampelmast', en: 'Hit a traffic light pole' },
   crashCar: { serious: true, de: 'Zusammenstoß mit einem Auto', en: 'Hit another car' },
   giveWay: { serious: true, de: 'Vorfahrt missachtet', en: 'Did not give way' },

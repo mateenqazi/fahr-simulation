@@ -38,11 +38,22 @@ export class Sky {
   show(conditions: Conditions) {
     const look = (this.look = lookOf(conditions));
     const key = `${conditions.daytime} ${conditions.weather}`;
-    let picture = this.pictures.get(key);
-    if (!picture) this.pictures.set(key, (picture = skyPicture(look, key === 'night clear')));
+    const dynamic = !!conditions.solarTime || !!conditions.snapshot;
+    const cacheKey = dynamic ? 'solar' : key;
+    if (dynamic) {
+      this.pictures.get(cacheKey)?.dispose();
+      this.pictures.delete(cacheKey);
+    }
+    let picture = this.pictures.get(cacheKey);
+    if (!picture) this.pictures.set(cacheKey, (picture = skyPicture(look, key === 'night clear')));
     this.scene.background = this.scene.environment = picture;
     this.scene.environmentIntensity = look.ambient * 0.55;
-    this.fill.intensity = look.fill;
+    // Approximate diffuse ground bounce. Wet paving absorbs more incident light.
+    const altitude = Math.max(0, new THREE.Vector3(...look.sun.from).normalize().y);
+    const bounce = look.sun.strength * altitude * 0.14 * (1 - 0.38 * look.wet);
+    this.fill.color.set(look.horizon).lerp(new THREE.Color('#faf9f6'), 0.65);
+    this.fill.groundColor.set('#aca69c').multiplyScalar(0.55 + bounce);
+    this.fill.intensity = look.fill * (0.78 + 0.22 * look.clouds);
     this.sun.color.set(look.sun.color);
     this.sun.intensity = look.sun.strength;
     const fog = this.scene.fog as THREE.FogExp2;
@@ -51,6 +62,13 @@ export class Sky {
     LIVE.horizon.value.copy(fog.color);
     LIVE.haze.value = look.fog;
     LIVE.wet.value = look.wet;
+    const month = conditions.solarTime ? Number(new Intl.DateTimeFormat('en', {
+      timeZone: 'Europe/Berlin', month: 'numeric',
+    }).format(conditions.solarTime)) : 6;
+    const winter = month <= 3 || month === 12;
+    LIVE.foliage.value.set(winter ? '#b89674' : month >= 10 ? '#ff9644' : month === 4 ? '#dbffb5' : '#ffffff');
+    LIVE.leafCover.value = winter ? 0 : month === 11 ? 0.6 : 1;
+    LIVE.wind.value = conditions.snapshot ? Math.min(2.5, conditions.snapshot.wind_speed_10m / 14) : 1;
     LIVE.lamps.value = look.lamps;
   }
 
@@ -78,6 +96,9 @@ export class Sky {
     // Seen from the sun, the area moves by whole pixels of the shadow picture. Otherwise all edges would shimmer.
     const right = new THREE.Vector3(0, 1, 0).cross(from).normalize();
     const pixel = (2 * area) / shadow.mapSize.width;
+    // Approximate solar penumbra at a typical street-level receiver.
+    shadow.radius = THREE.MathUtils.clamp(0.085 / pixel, 1, 3.5);
+    shadow.normalBias = THREE.MathUtils.clamp(pixel * 0.65, 0.018, 0.09);
     for (const axis of [right, from.clone().cross(right)]) {
       const along = middle.dot(axis);
       middle.addScaledVector(axis, Math.round(along / pixel) * pixel - along);

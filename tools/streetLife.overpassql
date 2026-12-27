@@ -1,0 +1,16 @@
+[out:json][timeout:180];
+area["de:amtlicher_gemeindeschluessel"="06412000"]["admin_level"="6"]->.a;
+(nwr["shop"](area.a);
+nwr["amenity"~"^(restaurant|cafe|fast_food|bar|pub|biergarten|ice_cream|pharmacy|bank|fuel|post_office|cinema|doctors|dentist|bench|waste_basket|bicycle_parking|post_box|recycling|telephone|fountain|charging_station|taxi|clock|vending_machine|shelter)$"](area.a);
+nwr["craft"]["name"](area.a);
+nwr["tourism"~"^(hotel|hostel|artwork)$"](area.a);
+nwr["historic"~"^(memorial|monument)$"](area.a);
+node["highway"~"^(bus_stop|street_lamp)$"](area.a);
+node["railway"~"^(tram_stop|subway_entrance)$"](area.a);
+node["entrance"]["railway"](area.a);
+nwr["public_transport"="platform"](area.a);
+nwr["railway"="platform"](area.a);
+node["advertising"~"^(column|billboard|poster_box)$"](area.a);
+node["barrier"="bollard"](area.a);
+node["man_made"="street_cabinet"](area.a););
+out tags center;
