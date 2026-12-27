@@ -150,6 +150,23 @@ export class RouteMap {
     c.globalAlpha = 1;
     c.restore();
     if (scale > 0.7) this.drawNames(c);
+    if (scale > 0.18) {
+      c.font = 'bold 12px system-ui';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      const labels: { x: number; y: number }[] = [];
+      for (const mark of town.landmarksNear(middle, reach)) {
+        if (mark.kind !== 'mall' && mark.kind !== 'university') continue;
+        const at = this.toScreen(mark);
+        if (labels.some(p => Math.abs(p.x - at.x) < 190 && Math.abs(p.y - at.y) < 20)) continue;
+        labels.push(at);
+        c.strokeStyle = '#fff';
+        c.lineWidth = 4;
+        c.fillStyle = mark.kind === 'mall' ? '#923466' : '#234c98';
+        c.strokeText(mark.name, at.x, at.y, 182);
+        c.fillText(mark.name, at.x, at.y, 182);
+      }
+    }
     shown.via.forEach((p, n) => this.pin(c, p, String(n + 1), BLUE));
     if (shown.start) this.pin(c, shown.start, 'S', GREEN);
   }

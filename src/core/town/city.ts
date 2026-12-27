@@ -65,7 +65,11 @@ export function createCity({ streets, land, places = [], square, details }: City
       },
     },
     land: land.map(([kind, ...rings]) => ({ kind: LANDS[kind], rings: rings.map((r) => pairs(r, 1)) })),
-    landmarks: places.map(([kind, name, x, z]) => ({ kind: kind as Landmark['kind'], name, x, z })),
+    landmarks: [
+      ...places.map(([kind, name, x, z]) => ({ kind: kind as Landmark['kind'], name, x, z })),
+      ...details?.destinations.map(([kind, name, x, z]) => ({ kind, name: name.replace('Johann-Wolfgang-Goethe-Universität Campus Westend', 'Goethe-Uni Campus Westend'), x: x / 10, z: z / 10 })) ?? [],
+      ...details?.stops.map(([name, x, z]) => ({ kind: 'tramStop' as const, name, x: x / 10, z: z / 10 })) ?? [],
+    ],
     hasParkedCars: true,
     cars: 26,
   });

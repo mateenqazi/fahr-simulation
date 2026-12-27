@@ -95,7 +95,7 @@ function boards(part: Part) {
   const { size } = part.town.squares!;
   const middle = { x: part.square.x + size / 2, z: part.square.z + size / 2 };
   return part.town.landmarksNear(middle, size).flatMap((mark) => {
-    if (mark.kind === 'park') return [];
+    if (mark.kind === 'park' || mark.kind === 'tramStop') return [];
     const block = part.blocks.find((b) => b.kind !== 'shed' && isInside(mark, b.outline));
     return (block && boardOn(block, mark, part)) ?? [];
   });

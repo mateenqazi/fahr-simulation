@@ -19,7 +19,7 @@ export interface Land {
 
 /** Something with a real name by which people know the area */
 export interface Landmark extends Point {
-  kind: 'church' | 'school' | 'hospital' | 'culture' | 'public' | 'tower' | 'park';
+  kind: 'church' | 'school' | 'hospital' | 'culture' | 'public' | 'tower' | 'park' | 'mall' | 'university' | 'tramStop';
   name: string;
 }
 
