@@ -38,8 +38,14 @@ export class Sky {
   show(conditions: Conditions) {
     const look = (this.look = lookOf(conditions));
     const key = `${conditions.daytime} ${conditions.weather}`;
-    let picture = this.pictures.get(key);
-    if (!picture) this.pictures.set(key, (picture = skyPicture(look, key === 'night clear')));
+    const dynamic = !!conditions.solarTime;
+    const cacheKey = dynamic ? 'solar' : key;
+    if (dynamic) {
+      this.pictures.get(cacheKey)?.dispose();
+      this.pictures.delete(cacheKey);
+    }
+    let picture = this.pictures.get(cacheKey);
+    if (!picture) this.pictures.set(cacheKey, (picture = skyPicture(look, key === 'night clear')));
     this.scene.background = this.scene.environment = picture;
     this.scene.environmentIntensity = look.ambient * 0.55;
     // Approximate diffuse ground bounce. Wet paving absorbs more incident light.

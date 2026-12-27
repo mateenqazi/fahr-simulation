@@ -16,6 +16,7 @@ import { FullScreen } from './fullscreen';
 import { Hud } from './Hud';
 import { PreparationPanel } from './PreparationPanel';
 import { Report } from './report';
+import { solar } from '../core/solar';
 import { connectSettings, type Settings } from './settings';
 import { SettingsPanel } from './SettingsPanel';
 import { Training } from './training';
@@ -171,11 +172,13 @@ export class Game {
   private complete(wanted: Partial<Session> & Pick<Session, 'kind'>): Session {
     const { settings, town } = this;
     const { x, z, heading } = town.start;
-    const { daytime, weather, week } = settings;
+    const solarTime = wanted.kind === 'free' && !wanted.seed && $<HTMLInputElement>('solarTime').checked ? Date.now() : undefined;
+    const daytime = solarTime ? solar(solarTime).daytime : settings.daytime;
+    const { weather, week } = settings;
     const density = !settings.density || settings.density === 'auto' ? densityAt(daytime, week) : settings.density;
     const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
     return {
-      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week }, handling: settings.handling ?? 'realistic',
+      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week, solarTime }, handling: settings.handling ?? 'realistic',
       hazards: { density, hazards: settings.hazards !== 'off' },
       ...(wanted.route || wanted.task ? {} : { start: { x, z, heading } }),
       ...(isTest ? { minutes: Number(settings.minutes ?? 20), withTask: settings.exercise !== 'off', preparation: settings.preparation === 'on' } : {}),

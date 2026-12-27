@@ -1,3 +1,4 @@
+import { solar } from '../core/solar';
 import { Color, Vector2 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
@@ -58,7 +59,7 @@ const GREY: Record<Daytime, [string, string, string]> = {
   night: ['#05070b', '#0b0f16', '#161c26'],
 };
 
-export function lookOf({ daytime, weather }: Conditions): Look {
+function preset({ daytime, weather }: Conditions): Look {
   const base = DAYTIMES[daytime];
   if (weather === 'clear') return base;
   const [zenith, middle, horizon] = GREY[daytime];
@@ -76,6 +77,18 @@ export function lookOf({ daytime, weather }: Conditions): Look {
     fog: weather === 'rain' ? 0.0075 : night ? 0.022 : 0.028,
     wet: weather === 'rain' ? 1 : 0.15,
     lamps: night ? 1 : 0.8,
+  };
+}
+
+export function lookOf(conditions: Conditions): Look {
+  const base = preset(conditions);
+  if (!conditions.solarTime) return base;
+  const { from, elevation } = solar(conditions.solarTime);
+  const daylight = Math.max(0, Math.min(1, (elevation + 6) / 10));
+  return {
+    ...base, lamps: Math.max(1 - daylight, conditions.weather === 'clear' ? 0 : 0.65),
+    ambient: base.ambient * (0.55 + 0.45 * daylight), fill: base.fill * (0.3 + 0.7 * daylight),
+    sun: { ...base.sun, from, strength: base.sun.strength * Math.min(1, Math.max(0, from[1] * 4)) },
   };
 }
 

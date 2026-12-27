@@ -5,6 +5,7 @@ export type Week = 'workday' | 'free';
 export type Weather = 'clear' | 'rain' | 'fog';
 
 export interface Conditions {
+  solarTime?: number;
   daytime: Daytime;
   weather: Weather;
   /** Without it, it is a workday. */
