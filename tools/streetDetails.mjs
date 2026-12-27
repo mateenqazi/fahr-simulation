@@ -1,12 +1,12 @@
-// node tools/streetDetails.mjs details.json points.json frontages.json
+// node tools/streetDetails.mjs details.json points.json frontages.json streetscape.json
 // Overpass area query and feature selection are in tools/streetDetails.overpassql.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { place } from './coordinates.mjs';
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
-const [details, points, frontages] = process.argv.slice(2).map(read);
-const result = { dates: [details, points, frontages].map(d => d.osm3s.timestamp_osm_base),
-  rail: [], tram: [], light_rail: [], cycle: [], stops: [], destinations: [], trees: [], signals: [], businesses: [], platforms: [] };
+const [details, points, frontages, streetscape] = process.argv.slice(2).map(read);
+const result = { dates: [details, points, frontages, streetscape].map(d => d.osm3s.timestamp_osm_base),
+  rail: [], tram: [], light_rail: [], cycle: [], stops: [], destinations: [], trees: [], signals: [], businesses: [], platforms: [], amenities: [] };
 const xy = p => Object.values(place(p)).map(n => Math.round(n * 10));
 for (const e of details.elements) {
   const t = e.tags;
@@ -37,6 +37,16 @@ for (const e of frontages.elements) {
   } else if (t.name && t.shop !== 'mall' && !['vacant', 'no', 'closed'].includes(t.shop)) {
     result.businesses.push([t.shop || t.amenity, t.name, ...xy(centre)]);
   }
+}
+for (const e of streetscape.elements) {
+  const t = e.tags;
+  if (t.indoor === 'yes' || t.location === 'underground' || t.access === 'private' || t.tunnel === 'yes') continue;
+  const kind = t.railway === 'subway_entrance' ? 'entrance' : t.highway === 'bus_stop' ? 'bus' :
+    t.highway === 'street_lamp' ? 'lamp' : { bench: 'bench', waste_basket: 'bin', bicycle_parking: 'rack', post_box: 'post' }[t.amenity];
+  if (!kind || (kind === 'bus' && t.tram === 'yes')) continue;
+  const row = [kind, ...xy(e)];
+  if (kind === 'bus' || kind === 'entrance') row.push(t.name || t.ref || '');
+  result.amenities.push(row);
 }
 for (const [k,v] of Object.entries(result)) {
   if (!v.length) throw Error('Empty layer ' + k);
