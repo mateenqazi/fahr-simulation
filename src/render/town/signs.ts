@@ -1,3 +1,4 @@
+import { texture } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { limitSigns, ZEBRA, type Pose } from '../../core/town';
 import { instanced } from '../geometry';
@@ -63,8 +64,19 @@ export function addSigns(scene: THREE.Object3D, part: Part) {
   const metal = once('sign metal', () => matt('#8d9296', { metalness: 0.7, roughness: 0.45 }));
   const pole = onceShape('sign pole', () => new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8).translate(0, 1.3, 0));
   const front = onceShape('sign front', () => new THREE.PlaneGeometry(0.75, 0.75).translate(0, 2.35, 0.05));
-  const rear = onceShape('sign rear', () => new THREE.CircleGeometry(0.33, 8).rotateY(Math.PI).translate(0, 2.35, 0.03));
-  scene.add(instanced(pole, metal, places), instanced(rear, metal, places, false));
-  if (rings.length) scene.add(instanced(rear, metal, rings, false), instanced(front, face('roundabout'), rings, false));
-  for (const [kind, list] of byKind) scene.add(instanced(front, face(kind), list, false));
+  scene.add(instanced(pole, metal, places));
+  if (rings.length) byKind.set('roundabout', rings);
+  for (const [kind, list] of byKind) {
+    // Reuse the artwork alpha so triangles, rectangles and discs have matching backs.
+    const back = once('sign back ' + kind, () => {
+      const material = new THREE.MeshStandardNodeMaterial({
+        alphaTest: 0.5, side: THREE.BackSide, color: '#83888c', metalness: 0.45, roughness: 0.65,
+      });
+      material.opacityNode = texture(face(kind).map!).a;
+      return material;
+    });
+    const rear = instanced(front, back, list, false);
+    rear.userData.placement = 'approximate';
+    scene.add(rear, instanced(front, face(kind), list, true));
+  }
 }
