@@ -355,7 +355,7 @@ export class Game {
     const { emergency } = drive.traffic;
     sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
     for (const text of drive.exam.speech.splice(0)) speak(text);
-    streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, this.view.camera.inside);
+    streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, this.view.camera.inside, drive.town.hitsBuilding);
     engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain');
     rainSound(this.weather === 'rain');
     if (drive.exam.finished) {
