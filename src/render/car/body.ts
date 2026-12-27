@@ -1,3 +1,4 @@
+import { panelDamage } from './dents';
 import { WHEEL_RADIUS } from '../../core/car/powertrain';
 import { CAR } from '../../core/car/geometry';
 import type { Suspension } from '../Suspension';
@@ -48,6 +49,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   const steering: THREE.Object3D[] = [];
   const rolling: THREE.Object3D[] = [];
   /** Everything above the wheels, for each shape */
+  const panels: THREE.Mesh[] = [];
   const shells: THREE.Object3D[] = [];
 
   levels.forEach((level, n) => {
@@ -65,6 +67,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
       mesh.castShadow = part === 'paint' || part === 'glass';
       mesh.receiveShadow = part !== 'glass';
       fitPart?.(part, mesh);
+      panels.push(mesh);
       shell.add(mesh);
     }
     for (const { geometry, position, steers } of level.wheels) {
@@ -86,6 +89,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
 
   return {
     group,
+    damage: panelDamage(panels),
     /** Swings on the springs, in radians and metres; the wheels stay on the road. */
     lean(pitch: number, roll: number, bounce: number) {
       for (const shell of shells) {

@@ -40,3 +40,28 @@ it('damages both cars in free drive and makes the struck driver brake', async ()
   expect(target.hasHazardLights).toBe(true);
   expect(target.speed).toBeGreaterThan(0);
 });
+
+it('deforms only the impacted end and restores shared meshes on reuse', async () => {
+  const THREE = await import('three/webgpu');
+  const { panelDamage } = await import('../src/render/car/dents');
+  const original = new THREE.BoxGeometry(1.8, 1.2, 4.2, 10, 10, 10).translate(0, 0.6, 0);
+  const a = new THREE.Mesh(original), b = new THREE.Mesh(original);
+  const show = panelDamage([a]);
+  const dents = [collision(player, ahead)!.first];
+  show(dents);
+  const bent = a.geometry;
+  expect(b.geometry).toBe(original);
+  expect(bent).not.toBe(original);
+  const z = original.attributes.position;
+  let deepest = 0;
+  for (let i = 0; i < z.count; i++) {
+    const shift = bent.attributes.position.getZ(i) - z.getZ(i);
+    if (z.getZ(i) > 0) expect(shift).toBe(0);
+    deepest = Math.max(deepest, shift);
+  }
+  expect(deepest).toBeGreaterThan(0.1);
+  show(dents);
+  expect(a.geometry).toBe(bent);
+  show();
+  expect(a.geometry).toBe(original);
+});

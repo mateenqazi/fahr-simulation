@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { pass, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { buildEntryScene } from './EntryScene';
+import type { Damage, Dent } from '../core/car/damage';
 import type { CarState } from '../core/car';
 import type { Pedestrian } from '../core/pedestrians';
 import { PRACTICE_TOWN, type Town } from '../core/town';
@@ -35,6 +36,8 @@ const FILM_SHADOWS = 105;
 
 /** Everybody besides the player. */
 export interface Others {
+  damage?: Damage;
+  playerDents?: readonly Dent[];
   cars: readonly TrafficCar[];
   people: readonly Pedestrian[];
   /** Obstacles and the place of an exercise */
@@ -269,7 +272,7 @@ export class View {
     LIVE.motion.value.set(Math.sin(car.heading), -Math.cos(car.heading)).multiplyScalar(Math.min(1, Math.abs(car.speed) * EXPOSURE));
     if (entry) this.camera.settle(entry.settle);
     this.player.group.visible = true;
-    this.player.update(car, this.camera.inside, lights, info, dt, this.camera.suspension);
+    this.player.update(car, this.camera.inside, lights, info, dt, this.camera.suspension, others.playerDents);
     if (this.camera.inside) this.entry.drive(this.player.cockpit, this.camera.suspension, entry);
     this.player.mirrorView.update(this.camera.camera, this.camera.inside && !entry);
     this.draw(dt, info.time, others, this.camera.inside);
@@ -278,7 +281,7 @@ export class View {
   private draw(dt: number, time: number, others: Others, inside: boolean, film: FilmFrame | null = null) {
     const { camera } = this.camera;
     const { level } = this.quality;
-    this.showTraffic(others.cars, time, dt, others.behind, film?.star);
+    this.showTraffic(others.cars, time, dt, others.behind, film?.star, others.damage);
     this.hazards.update(others.scenery ?? null, camera.position, time);
     this.people.update(others.people, dt, camera.position, others.behind);
     this.streets.update(time, camera.position.x, camera.position.z, this.isLate);

@@ -1,4 +1,5 @@
 import type * as THREE from 'three/webgpu';
+import type { Damage } from '../core/car/damage';
 import type { TrafficCar } from '../core/traffic';
 import { isSpecial, SPECIAL_MODELS, type SpecialModel } from '../core/car';
 import { buildBody } from './car/body';
@@ -11,7 +12,7 @@ const BLINK_PERIOD = 0.7;
 
 /** Draws the other cars. The models stay and are used again for the next drive. */
 export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
-  const bodies = new Map<string, { body: Pick<ReturnType<typeof buildBody>, 'group' | 'update'>; rolled: number }>();
+  const bodies = new Map<string, { body: Pick<ReturnType<typeof buildBody>, 'group' | 'update'> & { damage?: ReturnType<typeof buildBody>['damage'] }; rolled: number }>();
   const bodyFor = (car: TrafficCar, n: number) => {
     // With special vehicles, the n-th car may be something else in the next drive.
     const key = `${n} ${car.model}`;
@@ -30,11 +31,12 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
     return () => scene.remove(...all);
   };
   /** Shows the cars where they were `behind` seconds ago, at the same moment as the car of the player. Somebody else draws the `star`. */
-  const show = (cars: readonly TrafficCar[], time: number, dt: number, behind = 0, star: TrafficCar | null = null) => {
+  const show = (cars: readonly TrafficCar[], time: number, dt: number, behind = 0, star: TrafficCar | null = null, damage?: Damage) => {
     for (const { body } of bodies.values()) body.group.visible = false;
     cars.forEach((car, n) => {
       // The n-th car of each drive is the same model, see FLEET.
       const shown = bodyFor(car, n);
+      shown.body.damage?.(damage?.get(car));
       const { group, update } = shown.body;
       const { x, z, heading } = car.ahead(-car.speed * behind);
       group.visible = car !== star;
