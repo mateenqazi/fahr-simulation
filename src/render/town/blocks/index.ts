@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { color, float, fwidth, hash, instanceIndex, mix, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
-import type { Block } from '../../../core/town';
+import { businessAt } from './business';
+import type { Block, Town } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { boxInMetres, instanced, merged, painted } from '../../geometry';
 import { canvasTexture, matt } from '../../materials';
@@ -92,7 +93,8 @@ function dormers(square: Square, { style, height }: Block, sides: Side[]) {
   }
 }
 
-function addOpenings(square: Square, { height, kind, style, shop, tower, grand }: Block, sides: Side[]) {
+function addOpenings(square: Square, block: Block, sides: Side[], town: Town) {
+  const { height, kind, style, shop, tower, grand } = block;
   const floors = Math.max(1, Math.round((height - 0.35) / (grand ? GRAND.floor : FLOORS[kind])));
   const storey = (height - 0.25) / floors;
   for (const side of sides) {
@@ -100,10 +102,11 @@ function addOpenings(square: Square, { height, kind, style, shop, tower, grand }
     const bays = side.bays;
     // Keep an entrance beside the shop and never span a gap against a neighbouring building.
     const spacing = bays[1] - bays[0];
+    const business = businessAt(town, block, side);
     const retail = !tower && !grand && side.isFront && height >= 4 && storey >= 2.95 && bays.length >= 3 &&
-      spacing >= 2.4 && spacing <= 3.7 && (shop || (style % 7 === 0 && floors >= 3));
+      spacing >= 2.4 && spacing <= 3.7 && (business || shop || (!town.details && style % 7 === 0 && floors >= 3));
     const doorAt = side.isFront ? bays[retail ? 2 : style % bays.length] : -1;
-    if (retail) square.shops.add(style, onSide(side, (bays[0] + bays[1]) / 2, 0.11, 0.04, (2 * spacing - 0.5) / 5, Math.min(1, storey / 3.7)));
+    if (retail) square.shops.add(style, onSide(side, (bays[0] + bays[1]) / 2, 0.11, 0.04, (2 * spacing - 0.5) / 5, Math.min(1, storey / 3.7)), business);
     for (const s of bays) {
       for (let floor = 0; !tower && floor < floors; floor++) {
         if (floor === 0 && (s === doorAt || (retail && s <= bays[1]))) continue;
@@ -217,7 +220,7 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
     const { square } = squares.get(key)!;
     const sides = sidesOf(block, town);
     if (block.tower) {
-      addOpenings(square, block, sides);
+      addOpenings(square, block, sides, town);
       continue;
     }
     const plan = roofPlan(block);
@@ -227,7 +230,7 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
     const tint = pigment(block.wallColor, base);
     addWalls(square, building, sides, tint);
     if (drawRoof(tiles, square.shell, block, plan, tint)) dormers(square, building, sides);
-    addOpenings(square, building, sides);
+    addOpenings(square, building, sides, town);
   }
 
   const plaster = once('city plaster', () => wallMaterial(surface('plaster'), { bumps: 0.8, facade: true }));

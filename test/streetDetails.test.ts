@@ -53,3 +53,20 @@ it('keeps named bakeries and distinct tram boarding locations around Hauptbahnho
   expect(stops.filter(p => p.shelter)).toHaveLength(1);
   expect([...d.platforms.near(station, 300)].some(p => p.shape.length > 3)).toBe(true);
 });
+
+it('matches real establishments to street-facing windows inside their own footprint', async () => {
+  const { businessAt } = await import('../src/render/town/blocks/business');
+  const { sidesOf } = await import('../src/render/town/blocks/plan');
+  const { isInside } = await import('../src/core/town');
+  await city.loadAround(station, 500);
+  const names = new Set<string>();
+  for (const square of city.loaded.values()) for (const block of square.blocks) {
+    for (const side of sidesOf(block, city)) {
+      const shop = businessAt(city, block, side);
+      if (!shop) continue;
+      expect(side.isFront && isInside(shop, block.outline)).toBe(true);
+      names.add(shop.name);
+    }
+  }
+  expect(names.size).toBeGreaterThan(10);
+});
