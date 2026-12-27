@@ -4,6 +4,7 @@ import './styles/menu.css';
 import './styles/hud.css';
 import './styles/training.css';
 import './styles/loading/loading.css';
+import { openingMusic } from './audio/opening';
 import { Game } from './app/Game';
 import { $ } from './app/dom';
 import { openLoading, showFailure, showStep } from './app/loading';
@@ -13,6 +14,7 @@ import { loadDistricts, loadTown } from './app/towns';
 async function start() {
   const settings = loadSettings();
   openLoading(settings);
+  openingMusic();
   // The picture part is large; the page shows its first text without waiting for it.
   const [{ View }, town, districts] = await Promise.all([import('./render/View'), loadTown(settings.place, settings.street), loadDistricts()]);
   fillPlaces(districts);

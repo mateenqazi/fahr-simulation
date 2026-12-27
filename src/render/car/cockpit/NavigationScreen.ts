@@ -21,7 +21,7 @@ const CAR = { x: WIDTH / 2, y: 342 };
 const COLORS = { land: '#ccd4ce', block: '#b3bfb9', edge: '#a5b4b1', road: '#f5f4e9', route: '#00a991', routeEdge: '#116959', name: '#344344', water: '#78b6c8', forest: '#87aa90', park: '#9ac09b', zebra: '#8fa29e' };
 const NIGHT = { ...COLORS, land: '#152932', block: '#243c42', edge: '#0d1920', road: '#51666a', route: '#5be3c2', name: '#d3e2e1', water: '#245570', forest: '#12312b', park: '#183a34' };
 
-const LANDMARKS: Record<Landmark['kind'], string> = { church: '#8a5a9e', school: '#c98a1b', hospital: '#c8323a', culture: '#a5563a', public: '#33689c', tower: '#4a5a66', park: '#3f8a48' };
+const LANDMARKS: Record<Landmark['kind'], string> = { mall: '#b04a87', university: '#345bb2', tramStop: '#157658', church: '#8a5a9e', school: '#c98a1b', hospital: '#c8323a', culture: '#a5563a', public: '#33689c', tower: '#4a5a66', park: '#3f8a48' };
 
 type Context = CanvasRenderingContext2D;
 
@@ -131,6 +131,18 @@ export class NavigationScreen {
     drawTown(c, d.town, d, reach, colors, [...loaded.values()].flatMap((square) => square.blocks));
     drawLine(c, d.route, 8, colors.routeEdge);
     drawLine(c, d.route, 5.8, colors.route);
+    // World coordinates keep the icon on the simulated vehicle as the map turns.
+    for (const tram of d.trams ?? []) {
+      c.save();
+      c.translate(tram.x, tram.z);
+      c.rotate(tram.heading);
+      drawPill(c, -3.2, -8, 6.4, 16, 1.8, '#ffffff');
+      drawPill(c, -2.6, -7.4, 5.2, 14.8, 1.4, '#a02c68');
+      drawPill(c, -1.9, -6.5, 3.8, 2.4, 0.5, '#fff0b0');
+      drawPill(c, -1.9, -2.5, 3.8, 1.3, 0.4, '#fff');
+      drawPill(c, -1.9, 1, 3.8, 1.3, 0.4, '#fff');
+      c.restore();
+    }
     c.restore();
 
     const { link, along, right } = network.linkOf(d, d.heading);

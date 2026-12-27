@@ -19,7 +19,7 @@ export interface Land {
 
 /** Something with a real name by which people know the area */
 export interface Landmark extends Point {
-  kind: 'church' | 'school' | 'hospital' | 'culture' | 'public' | 'tower' | 'park';
+  kind: 'church' | 'school' | 'hospital' | 'culture' | 'public' | 'tower' | 'park' | 'mall' | 'university' | 'tramStop';
   name: string;
 }
 
@@ -81,6 +81,7 @@ const LONG = 200;
 
 /** A place to drive in. Everything else in the program asks it and knows nothing about its shape. */
 export class Town {
+  details?: import('./details').StreetDetails;
   readonly network: Network;
   readonly name: string;
   readonly credit: string;

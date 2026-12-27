@@ -1,4 +1,4 @@
-import { isNear, type Block, type Land, type Point, type Town } from '../core/town';
+import { cycleBands, isNear, type Block, type Land, type Point, type Town } from '../core/town';
 
 type Context = CanvasRenderingContext2D;
 
@@ -72,4 +72,32 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
   for (const { x, z, across } of town.crossingsNear(at, reach))
     drawLine(c, [-4, 4].map((s) => ({ x: x + across.x * s, z: z + across.z * s })), 2.4, colors.zebra);
   c.lineCap = 'round';
+  if (town.details && reach < 2500) {
+    c.save();
+    if (reach < 400) for (const tree of town.details.trees.near(at, reach))
+      disc(c, tree.x, tree.z, 1.15, '#609654');
+    for (const { a, b, kind, separated } of town.details.lines.near(at, reach)) {
+      if (kind === 'cycle' && reach > 850) continue;
+      c.setLineDash(separated ? [4, 3] : []);
+      drawLine(c, [a, b], Math.max(1.1, thin), kind === 'cycle' ? '#279c84' : kind === 'rail' ? '#737888' : '#985082');
+    }
+    c.setLineDash([]);
+    if (reach < 850) for (const road of roads) for (const band of cycleBands(road)) {
+      if (band.kind === 'shared' || band.isEstimated) continue;
+      const count = Math.ceil((band.end - band.start) / 5);
+      const points = Array.from({ length: count + 1 }, (_, i) =>
+        band.link.path.beside(band.start + (band.end - band.start) * i / count, (band.from + band.to) / 2));
+      drawLine(c, points, 1.15, '#279c84');
+    }
+    if (reach < 500) for (const signal of town.details.signals.near(at, reach)) {
+      drawPill(c, signal.x - 1.15, signal.z - 2.2, 2.3, 4.4, 0.7, '#263646');
+      disc(c, signal.x, signal.z - 0.93, 0.65, '#ff926b');
+      disc(c, signal.x, signal.z + 0.93, 0.65, '#89e6ae');
+    }
+    for (const stop of town.details.stops.near(at, reach)) {
+      disc(c, stop.x, stop.z, 3.1, '#157658');
+      disc(c, stop.x, stop.z, 1.7, '#fff');
+    }
+    c.restore();
+  }
 }

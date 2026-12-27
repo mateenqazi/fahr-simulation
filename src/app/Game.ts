@@ -1,4 +1,5 @@
 import { streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
+import { entrySound, prepareEntrySound, stopEntrySound } from '../audio/entry';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
 import { densityAt } from '../core/hazards';
@@ -149,6 +150,7 @@ export class Game {
 
   private show(screen: Screen) {
     if (this.screen === 'training' && screen !== 'training') this.training?.close();
+    if (this.screen === 'entry') stopEntrySound();
     this.screen = screen;
     document.body.dataset.screen = screen;
     const entering = screen === 'entry' || (screen === 'pause' && this.pausedFrom === 'entry');
@@ -184,6 +186,7 @@ export class Game {
   private start(wanted: Partial<Session> & Pick<Session, 'kind'>) {
     if (this.isLoading) return;
     startSound();
+    prepareEntrySound();
     let session = this.complete(wanted);
     let drive: Drive;
     try {
@@ -302,6 +305,7 @@ export class Game {
     if (this.screen === 'entry') {
       this.entryTime += dt;
       const shot = entryAt(this.entryTime);
+      entrySound(this.entryTime);
       $('view').style.opacity = String(1 - shot.fade);
       engineSound(0, shot.sweep, shot.running);
       rainSound(this.weather === 'rain');
@@ -363,6 +367,7 @@ export class Game {
     const { daytime, weather } = this.drive.session?.conditions ?? this.settings;
     return {
       plan: this.assistance.map && plan?.announced ? plan : null,
+      trams: this.assistance.map ? this.drive.traffic.cars.filter(c => c.model === 'tram') : [],
       town, help: this.assistance.map, grade: exam.gradeFor(car),
       route: this.assistance.map ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,

@@ -13,6 +13,7 @@ export interface DashInfo {
   plan?: import('../../../core/exam/route').Plan | null;
   /** For the map */
   town: Town;
+  trams?: readonly (Point & { heading: number })[];
   /** The way ahead, for the map */
   route: readonly Point[];
   x: number;

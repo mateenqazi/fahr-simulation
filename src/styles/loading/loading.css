@@ -58,3 +58,20 @@ body:not([data-screen='loading']) :is(#loading, #loading .card) { animation-play
 
 @media (max-height: 420px) { .patience { display: none; } }
 @media (prefers-reduced-motion: reduce) { #loadingFilm { animation: none; } }
+
+.openingTitle {
+  position: absolute; z-index: 1; left: clamp(1rem, 3.5vw, 3.5rem); top: 16%;
+  font-size: clamp(2.6rem, 8vw, 7rem); line-height: 1; text-shadow: 0 2px 18px #07111ecc;
+}
+.openingTitle span { display: block; font-size: 0.8rem; letter-spacing: 0.25em; text-transform: uppercase; }
+.openingTitle strong { letter-spacing: -0.055em; }
+.openingTitle svg { display: block; width: 100%; color: #ffc43a; filter: drop-shadow(0 1px 3px #162334); }
+@media (max-height: 540px) { .openingTitle { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .openingTitle { animation: arrive 850ms ease-out both; }
+  .openingTitle svg { overflow: hidden; animation: traceRoute 1.15s ease-out both; transform-origin: left; }
+  .bar i::after { content: ''; display: block; height: 100%; background: linear-gradient(90deg, transparent, white, transparent); animation: glint 2s infinite; }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+@keyframes traceRoute { from { transform: scaleX(0); opacity: 0; } }
+@keyframes glint { from { transform: translateX(-100%); } to { transform: translateX(100%); } }

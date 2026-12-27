@@ -31,7 +31,19 @@ export function addTrafficLights(scene: THREE.Object3D, part: Part) {
   eachApproach(part, (link, at) => {
     const { arrival, to, road } = link;
     if (arrival.control !== 'light' || !isAllowed(link)) return;
-    const { x, z, heading } = at(-to.reach + 0.3, road.half + 0.75);
+    // Signal nodes often mark a stop line in the lane. Keep the pole at the kerb
+    // and use only the longitudinal correction on the same approach.
+    const nominal = at(-to.reach + 0.3, road.half + 0.75);
+    let shift = 0, nearest = 5;
+    for (const point of part.town.details?.signals.near(nominal, 5) ?? []) {
+      const dx = point.x - nominal.x, dz = point.z - nominal.z;
+      const along = dx * Math.sin(nominal.heading) - dz * Math.cos(nominal.heading);
+      const distance = Math.hypot(dx, dz);
+      if (distance >= nearest || along > 0.4 || along < -2.5) continue;
+      nearest = distance;
+      shift = along;
+    }
+    const { x, z, heading } = at(-to.reach + 0.3 + shift, road.half + 0.75);
     const place = new THREE.Matrix4().makeRotationY(-heading).setPosition(x, 0, z);
     places.push(place);
     for (let n = 0; n < 3; n++) lampPlaces.push(place.clone().multiply(new THREE.Matrix4().makeTranslation(0, 3.07 - n * 0.32, 0.235)));
