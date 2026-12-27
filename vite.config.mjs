@@ -18,6 +18,12 @@ function mapDownload() {
 
 export default defineConfig({
   plugins: [{
+    name: 'simulator-license',
+    generateBundle() {
+      const source = readFileSync(new URL('./LICENSE', import.meta.url), 'utf8');
+      this.emitFile({ type: 'asset', fileName: 'LICENSE.txt', source });
+    },
+  }, {
     name: 'frankfurt-map-download',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: download, source: mapDownload() });
