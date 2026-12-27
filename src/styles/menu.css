@@ -110,3 +110,21 @@
 }
 @keyframes menuArrival { from { opacity: 0; transform: translateY(10px); } }
 @keyframes driveArrow { 0%, 30%, 100% { transform: translateX(5px); } 15% { transform: translateX(11px); } }
+
+.musicSwitch { display: inline-flex; align-items: center; gap: 0.6rem; }
+#loading .musicSwitch {
+  position: absolute; z-index: 2; top: 1rem; left: clamp(1rem, 3.5vw, 3.5rem);
+  background: #0c141dd9; border: 1px solid #ffffff47; border-radius: 2rem; font-size: 0.86rem;
+}
+#menu footer { align-items: center; }
+#menu .musicSwitch { padding: 0.3rem; color: white; }
+.musicSwitch i, .musicSwitch i::before, .musicSwitch i::after {
+  width: 3px; height: 14px; background: #ffc43a; border-radius: 2px; position: relative; margin: 0 5px;
+}
+.musicSwitch i::before, .musicSwitch i::after { content: ''; position: absolute; left: -10px; transform: scaleY(0.5); }
+.musicSwitch i::after { left: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .musicSwitch[aria-pressed=true] i::before { animation: beat 480ms ease-in-out infinite alternate; }
+  .musicSwitch[aria-pressed=true] i::after { animation: beat 350ms -200ms ease-in-out infinite alternate; }
+}
+@keyframes beat { from { transform: scaleY(0.2); } to { transform: scaleY(1.25); } }
