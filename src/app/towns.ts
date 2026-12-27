@@ -16,8 +16,8 @@ export const PRACTICE = 'practice';
 /** Loads a town only when it is needed. `place` is a district of Frankfurt, or the practice town. In Frankfurt, one can begin in any `street`. */
 export async function loadTown(place: string, street = ''): Promise<Town> {
   if (place === PRACTICE) return PRACTICE_TOWN;
-  const [streets, land, places] = await Promise.all([read<CityFiles['streets']>('streets'), read<CityFiles['land']>('land'), read<CityFiles['places']>('places')]);
-  const town = createCity({ streets, land, places, square: read }, place, street);
+  const [streets, land, places, details] = await Promise.all([read<CityFiles['streets']>('streets'), read<CityFiles['land']>('land'), read<CityFiles['places']>('places'), read<CityFiles['details']>('details')]);
+  const town = createCity({ streets, land, places, details, square: read }, place, street);
   await town.loadAround(town.start, 720);
   return town;
 }

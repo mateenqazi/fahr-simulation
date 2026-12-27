@@ -1,3 +1,4 @@
+import { StreetDetails, type DetailFile } from './details';
 import { districtName, FIRST_PLACE } from './districtNames';
 import { isInside, type Architecture, type Block, type Tower } from './buildings';
 import type { Point } from './geometry';
@@ -7,6 +8,7 @@ import { Town, type Land, type Landmark, type Square } from './Town';
 
 /** The files that tools/importCity.mjs writes */
 export interface CityFiles {
+  details?: DetailFile;
   streets: {
     square: number;
     architecture?: Record<string, Record<number, Architecture>>;
@@ -31,14 +33,14 @@ const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
 /** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, or in a `street`. */
-export function createCity({ streets, land, places = [], square }: CityFiles, district: string, street = '') {
+export function createCity({ streets, land, places = [], square, details }: CityFiles, district: string, street = '') {
   const network = new Network(streets.junctions, streets.roads, streets.restrictions);
   const known = new Set(streets.squares);
   const name = districtName(district);
   const begin = streets.districts.find((d) => d.name === name) ?? streets.districts.find((d) => d.name === FIRST_PLACE) ?? streets.districts[0];
   const historic = places.filter((p) => p[4] || p[0] === 'church').map(([, , x, z]) => ({ x, z }));
   const inStreet = street ? startIn(network, street, network.nodes[begin.from], streets.crossings) : null;
-  return new Town({
+  const town = new Town({
     name: `Frankfurt ${inStreet ? street : begin.name}`,
     credit: '© OpenStreetMap contributors',
     network,
@@ -67,4 +69,6 @@ export function createCity({ streets, land, places = [], square }: CityFiles, di
     hasParkedCars: true,
     cars: 26,
   });
+  if (details) town.details = new StreetDetails(details);
+  return town;
 }
