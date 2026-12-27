@@ -4,6 +4,8 @@ A small driving test simulator for the browser. You drive on the real streets of
 practice town; an examiner gives directions in
 German and notes your mistakes.
 
+[Frankfurt sunlight, weather, survey reports and data limitations](FRANKFURT.md)
+
 [Review 100 simulation checks, demonstration locations and current limitations](SIMULATION_RULES.md). The verification approach draws on [CARLA ScenarioRunner](https://github.com/carla-simulator/scenario_runner).
 
 ## Start
