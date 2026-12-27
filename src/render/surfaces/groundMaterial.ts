@@ -41,7 +41,7 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
 
   const flat = smoothstep(0.9, 1, normalWorldGeometry.y);
   // Low places fill with water when it rains.
-  const water = smoothstep(0.36, 0.22, wide).mul(LIVE.wet).mul(puddles).mul(flat);
+  const water = float(1).sub(smoothstep(0.22, 0.36, wide)).mul(smoothstep(0.4, 1, LIVE.wet)).mul(puddles).mul(flat);
   const river = land ? smoothstep(0.35, 0.65, land.b.sub(land.r)).mul(flat) : float(0);
   const woods = land ? smoothstep(0.3, 0.7, land.r.sub(land.b)) : float(0);
   const slabs = library('paving');
@@ -52,7 +52,7 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   // Wet asphalt becomes nearly black; concrete stays much brighter, so that one can always see the edge of the road.
   const dry = ground.mul(mix(float(1), float(puddles === 1 ? 0.48 : 0.74), damp)).mul(mix(float(1), float(0.7), water));
   material.colorNode = vec4(mix(dry, color('#27464a'), river), 1);
-  material.roughnessNode = mix(mix(mix(shape.a, shape.a.mul(0.62), damp), float(0.2), water), float(0.22), river);
+  material.roughnessNode = mix(mix(mix(shape.a, shape.a.mul(0.68).max(0.45), damp), shape.a.mul(0.16).add(0.09), water), float(0.22), river);
   // The sky near the horizon would make the river white.
   if (land) material.aoNode = mix(float(1), float(0.5), river);
   material.metalnessNode = float(0);
