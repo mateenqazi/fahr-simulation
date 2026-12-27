@@ -94,7 +94,7 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
       disc(c, signal.x, signal.z - 0.93, 0.65, '#ff926b');
       disc(c, signal.x, signal.z + 0.93, 0.65, '#89e6ae');
     }
-    if (reach < 480) for (const p of town.details.amenities.near(at, reach)) {
+    if (!town.life && reach < 480) for (const p of town.details.amenities.near(at, reach)) {
       if (p.kind === 'bus') {
         disc(c, p.x, p.z, 2.15, '#006c41');
         disc(c, p.x, p.z, 1.25, '#ffe246');
@@ -109,5 +109,16 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
       disc(c, stop.x, stop.z, 1.7, '#fff');
     }
     c.restore();
+  }
+  // Bus stops in the colours of their sign, and entrances to the underground in blue
+  if (town.life && reach < 500) {
+    for (const { x, z } of town.life.stops.near(at, reach)) {
+      disc(c, x, z, 2.6, '#157658');
+      disc(c, x, z, 1.7, '#ffd800');
+    }
+    for (const { x, z } of town.life.metro.near(at, reach)) {
+      drawPill(c, x - 2.4, z - 2.4, 4.8, 4.8, 0.8, '#fff');
+      drawPill(c, x - 1.9, z - 1.9, 3.8, 3.8, 0.5, '#0b4ea2');
+    }
   }
 }

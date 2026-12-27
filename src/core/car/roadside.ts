@@ -4,7 +4,7 @@ import { CAR, forward, type CarState } from './geometry';
 import { impact } from './impact';
 
 export interface RoadObject extends Point {
-  kind: 'tree' | 'signal' | 'fixture' | 'platform';
+  kind: 'tree' | 'signal' | 'post' | 'fixture' | 'platform';
   radius: number;
   /** Tilt about the foot of the object in world space. */
   tilt: (direction: Point, angle: number) => void;
@@ -34,9 +34,11 @@ export class Roadside {
     }
   }
 
-  contact(before: CarState, car: CarState, dt: number) {
+  /** Nothing blocks the car in the `free` circle: a parking exercise there needs the ground behind the kerb. */
+  contact(before: CarState, car: CarState, dt: number, free: (Point & { radius: number }) | null = null) {
     // At 120 Hz even top speed advances less than 0.4 m. Test the whole body, not just its corners.
-    for (const body of this.grid.near(car, 3)) {
+    for (const body of this.grid.near(car, 4)) {
+      if (free && Math.hypot(body.x - free.x, body.z - free.z) < free.radius) continue;
       const gap = clearance(car, body);
       if (gap >= 0) continue;
       const previous = clearance(before, body);
@@ -44,7 +46,7 @@ export class Roadside {
       const event = impact(car, body);
       const closing = (previous - gap) / dt;
       const strength = Math.min(1, closing / 13);
-      if ((body.kind === 'tree' || body.kind === 'signal') && strength > 0.025) {
+      if ((body.kind === 'tree' || body.kind === 'signal' || body.kind === 'post') && strength > 0.025) {
         const d = Math.hypot(body.x - car.x, body.z - car.z) || 1;
         const direction = { x: (body.x - car.x) / d, z: (body.z - car.z) / d };
         this.moving.set(body, { direction, strength, time: 0 });

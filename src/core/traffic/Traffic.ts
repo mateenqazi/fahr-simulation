@@ -1,5 +1,6 @@
 import { FLEET, forward, overlap, sizeOfModel, type CarState, type SpecialModel, type Vehicle, type VehicleModel } from '../car';
 import { SPECIALS, tramExit, tramLinks, type Hazards } from '../hazards';
+import { busPlacesOn } from '../hazards/tram';
 import { exitsOf, laneAt, PRACTICE_TOWN, type Link, type Node, type Point, type Town } from '../town';
 import { CROWDS, drawOf, pick, roomOn, towards, type Crowd } from './crowd';
 import { mayClear, mayEnter } from './enter';
@@ -224,12 +225,15 @@ export class Traffic {
     const roads = squares ? [...network.roadsNear(p, this.crowd.most)] : network.roads;
     const trams = model === 'tram' ? tramLinks(this.town) : null;
     const room = model === 'bus' || model === 'tram' ? 60 : ROOM;
-    return roads.flatMap((r) => r.links).filter((l) => {
+    const links = roads.flatMap((r) => r.links).filter((l) => {
       if (l.closed || l.path.length - l.from.reach - l.to.reach < room || (squares && !this.isAround(l, p, near))) return false;
       if (trams) return trams.has(l) && !!tramExit(l);
       if (model === 'cyclist') return l.road.limit <= 50;
       return model !== 'bus' || l.road.limit > 30;
     });
+    // Buses belong to the streets on which their lines run.
+    const lines = model === 'bus' ? links.filter((l) => busPlacesOn(this.town, l, sizeOfModel('bus').length)?.length) : [];
+    return lines.length ? lines : links;
   }
 
   /** A replacement vehicle has no approach phase in which pedestrians can see it. */
@@ -291,6 +295,7 @@ export class Traffic {
     car.crowd = this.crowd;
     if (goal) car.follow(goal);
     if (this.hazards) car.obstructionsOf = this.hazards.obstructions.of;
+    if (model === 'bus' && this.town.life) car.serve((l) => busPlacesOn(this.town, l, car.size.length));
     return car;
   }
 

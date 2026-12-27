@@ -215,8 +215,8 @@ export class NavigationScreen {
     const taken = [[WIDTH / 2 - 290, 0, 580, 90], [WIDTH - 170, 0, 170, 125], [CAR.x - 40, CAR.y - 40, 80, 80], ...(d.next ? [[0, 0, 200, 360]] : [])];
     const near = d.town.landmarksNear(d, 170).sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z));
     // Give stations and landmarks priority, then fill free space with the closest businesses.
-    const shops = [...d.town.details?.businesses.near(d, 120) ?? []]
-      .filter(p => Math.hypot(p.x - d.x, p.z - d.z) <= 120)
+    const shops = [...d.town.life?.shops.near(d, 120) ?? d.town.details?.businesses.near(d, 120) ?? []]
+      .filter(p => p.name && Math.hypot(p.x - d.x, p.z - d.z) <= 120)
       .sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z))
       .slice(0, 6).map(p => ({ ...p, kind: 'business' as const }));
     for (const { kind, name, x: px, z: pz } of [...near, ...shops]) {

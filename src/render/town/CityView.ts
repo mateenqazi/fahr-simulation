@@ -10,6 +10,7 @@ import { addBlocks } from './blocks';
 import { addNames } from './names';
 import { addSkyline } from './blocks/skyline';
 import { addCycleways } from './cycleways';
+import { addFurniture } from './furniture';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
 import { addStreets, freeze, type TownView } from './index';
@@ -234,7 +235,8 @@ export class CityView implements TownView {
     addMappedWays(small, part);
     addPlatforms(small, part);
     yield;
-    const sites = streetSites(town, square);
+    // The detailed street-life renderer owns these objects when both layers are available.
+    const sites = town.life ? [] : streetSites(town, square);
     addGardens(small, part, sites);
     piece.lights = addTrafficLights(small, part);
     piece.heads = addStreetLamps(small, part, sites);
@@ -244,6 +246,12 @@ export class CityView implements TownView {
     addNames(small, part, sites);
     addMarkets(small, part);
     yield;
-    piece.windows = yield* addBlocks(group, part);
+    const showTiny = yield* addFurniture(small, part);
+    yield;
+    const showWindows = yield* addBlocks(group, part);
+    piece.windows = (x, z) => {
+      showTiny(x, z);
+      showWindows(x, z);
+    };
   }
 }

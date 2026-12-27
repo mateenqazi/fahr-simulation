@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { color, float, fwidth, hash, instanceIndex, mix, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
 import { businessAt } from './business';
-import type { Block, Town } from '../../../core/town';
+import type { Block, Shop, ShopKind, Town } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { boxInMetres, instanced, merged, painted } from '../../geometry';
 import { canvasTexture, matt } from '../../materials';
@@ -9,9 +9,11 @@ import { once, onceShape } from '../../once';
 import { surface } from '../../surfaces/library';
 import { wallMaterial } from '../../surfaces/wallMaterial';
 import { balcony, door, doorFrame, shutters, WINDOW, windowFrame } from '../houses/parts';
+import { addLandmarks, replacesBlock } from '../landmarks';
 import type { Part } from '../part';
 import { FLOORS, sidesOf, type Side } from './plan';
 import { drawRoof, pigment, roofPlan } from './roofs';
+import { shopfrontsOf, shopsByBlock, type Shopfront } from './shopPlan';
 import { Storefronts } from './storefronts';
 import { Surfaces } from './surfaces';
 
@@ -27,6 +29,10 @@ const STONE = ['#c3c6c6', '#99a1a6', '#d6d3cb', '#7d858a', '#c9bda8', '#b5aca0',
 const GRAND = { floor: 7, wide: 1.75, high: 0.42 };
 /** Sandstone, as on most of them in Frankfurt */
 const SANDSTONE = ['#d9c7a0', '#cfb98f', '#e0d2b4', '#c99f82'];
+/** Without a list of real shops, some houses get one of these. */
+const INVENTED: [ShopKind, string][] = [['bakery', 'Bäckerei'], ['florist', 'Blumen'], ['cafe', 'Café'], ['food', 'Obst & Gemüse'], ['books', 'Buchhandlung'], ['kiosk', 'Kiosk']];
+/** Metres around a shop in which there is no other window or door on the ground floor */
+const BESIDE_SHOP = 0.75;
 const DOORS = ['#4a3020', '#2c4236', '#5b2723', '#2f3a45', '#6a4a2c'];
 
 const pick = <T>(list: readonly T[], n: number) => list[Math.floor(n) % list.length];
@@ -93,8 +99,7 @@ function dormers(square: Square, { style, height }: Block, sides: Side[]) {
   }
 }
 
-function addOpenings(square: Square, block: Block, sides: Side[], town: Town) {
-  const { height, kind, style, shop, tower, grand } = block;
+function addOpenings(square: Square, { height, kind, style, shop, tower, grand }: Block, sides: Side[], fronts: readonly Shopfront[], isMapped: boolean) {
   const floors = Math.max(1, Math.round((height - 0.35) / (grand ? GRAND.floor : FLOORS[kind])));
   const storey = (height - 0.25) / floors;
   for (const side of sides) {
@@ -102,14 +107,19 @@ function addOpenings(square: Square, block: Block, sides: Side[], town: Town) {
     const bays = side.bays;
     // Keep an entrance beside the shop and never span a gap against a neighbouring building.
     const spacing = bays[1] - bays[0];
-    const business = businessAt(town, block, side);
-    const retail = !tower && !grand && side.isFront && height >= 4 && storey >= 2.95 && bays.length >= 3 &&
-      spacing >= 2.4 && spacing <= 3.7 && (business || shop || (!town.details && style % 7 === 0 && floors >= 3));
-    const doorAt = side.isFront ? bays[retail ? 2 : style % bays.length] : -1;
-    if (retail) square.shops.add(style, onSide(side, (bays[0] + bays[1]) / 2, 0.11, 0.04, (2 * spacing - 0.5) / 5, Math.min(1, storey / 3.7)), business);
+    const retail = !isMapped && !tower && !grand && side.isFront && height >= 4 && storey >= 2.95 && bays.length >= 3 &&
+      spacing >= 2.4 && spacing <= 3.7 && (shop || (style % 7 === 0 && floors >= 3));
+    const own = fronts.filter((f) => f.side === side);
+    const isShop = (s: number) => own.some((f) => Math.abs(f.s - s) < f.width / 2 + BESIDE_SHOP);
+    // The way to the flats is beside the shops; where they need the whole wall, there is none.
+    const doors = bays.filter((s) => !isShop(s));
+    const doorAt = !side.isFront ? -1 : retail ? bays[2] : doors.length ? doors[style % doors.length] : -1;
+    const low = Math.min(1, storey / 3.7);
+    for (const f of own) square.shops.add(f.shop.kind, f.shop.name, onSide(side, f.s, 0.11, 0.04), f.width, low);
+    if (retail) square.shops.add(...pick(INVENTED, style), onSide(side, (bays[0] + bays[1]) / 2, 0.11, 0.04), 2 * spacing - 0.5, low);
     for (const s of bays) {
       for (let floor = 0; !tower && floor < floors; floor++) {
-        if (floor === 0 && (s === doorAt || (retail && s <= bays[1]))) continue;
+        if (floor === 0 && (s === doorAt || isShop(s) || (retail && s <= bays[1]))) continue;
         const y = storey * (floor + 0.55);
         if (kind === 'modern') {
           square.panes.push(onSide(side, s, y, 0.05, Math.min(2.64, side.width * 0.88) / WINDOW.w, Math.min(1.55, storey * 0.45)));
@@ -130,6 +140,26 @@ function addOpenings(square: Square, block: Block, sides: Side[], town: Town) {
     square.doors.push(onSide(side, doorAt, 0.1, 0.085));
     square.doorColors.push(pick(DOORS, style / 7));
   }
+}
+
+/** A small house for a kiosk that is in no building. It looks to the street and stands on the pavement. */
+function addKiosk(square: Square, shop: Shop, town: Town) {
+  const [w, d, h] = [3.4, 2.2, 3.7];
+  const { road, along, far, right } = town.network.locate(shop);
+  if (!right || far < road.half + d / 2 + 1.2) return;
+  const s = Math.min(road.path.length, Math.max(0, along));
+  const { heading } = road.path.pose(s);
+  // `out` looks from the kiosk to the road.
+  const out = { x: -Math.cos(heading) * Math.sign(right), z: -Math.sin(heading) * Math.sign(right) };
+  const wall = { x: -out.z, z: out.x };
+  const corner = (a: number, b: number) => ({ x: shop.x + wall.x * a + out.x * b, z: shop.z + wall.z * a + out.z * b });
+  if ([[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([a, b]) => town.hitsBuilding(corner(a * (w / 2 + 0.4), b * (d / 2 + 0.4))))) return;
+  const turn = new THREE.Matrix4().makeRotationY(Math.atan2(out.x, out.z)).setPosition(shop.x, 0.1, shop.z);
+  square.trims.push(
+    painted(boxInMetres(w, h, d).translate(0, h / 2, 0).applyMatrix4(turn), '#ddd2b8'),
+    painted(boxInMetres(w + 0.7, 0.16, d + 0.9).translate(0, h + 0.06, 0.15).applyMatrix4(turn), '#5a5f62'),
+  );
+  square.shops.add('kiosk', shop.name, turn.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, d / 2 + 0.02)), w - 0.5);
 }
 
 /** 0 before `at` and 1 behind it. The edge is as wide as a pixel; a hard one would flicker in small windows. */
@@ -208,19 +238,35 @@ const STEP = 8;
  * All real buildings of a part. It works in small steps, so that the picture does not stop while driving.
  * Returns a function that shows the fine windows around a point.
  */
-export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Generator<void, (x: number, z: number) => void> {
+export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (x: number, z: number) => void> {
+  const { town, blocks, square: corner } = part;
   const squares = new Map<string, { square: Square; x: number; z: number }>();
   const tiles = new Surfaces(), bricks = new Surfaces();
   let count = 0;
+  const isMapped = !!town.life && !!corner;
+  const { inside, alone } = isMapped ? shopsByBlock(town, blocks, corner) : { inside: new Map<Block, Shop[]>(), alone: [] };
+  yield;
   for (const block of blocks) {
     if (++count % STEP === 0) yield;
+    // A landmark has its own model on the same ground plan.
+    if (replacesBlock(town, block)) continue;
     const [i, j] = [Math.floor(block.outline[0].x / SQUARE), Math.floor(block.outline[0].z / SQUARE)];
     const key = `${i},${j}`;
     if (!squares.has(key)) squares.set(key, { square: new Square(bricks), x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE });
     const { square } = squares.get(key)!;
     const sides = sidesOf(block, town);
+    const fronts = inside.has(block) ? shopfrontsOf(inside.get(block)!, sides, town) : [];
+    // Older maps only carry the business points in details.json.
+    if (!town.life && town.details && !block.tower && !block.grand) {
+      for (const side of sides) {
+        const business = businessAt(town, block, side);
+        if (!business) continue;
+        const shop: Shop = { ...business, kind: 'shop' };
+        fronts.push(...shopfrontsOf([shop], sides, town));
+      }
+    }
     if (block.tower) {
-      addOpenings(square, block, sides, town);
+      addOpenings(square, block, sides, fronts, isMapped || !!town.details);
       continue;
     }
     const plan = roofPlan(block);
@@ -230,8 +276,16 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
     const tint = pigment(block.wallColor, base);
     addWalls(square, building, sides, tint);
     if (drawRoof(tiles, square.shell, block, plan, tint)) dormers(square, building, sides);
-    addOpenings(square, building, sides, town);
+    addOpenings(square, building, sides, fronts, isMapped || !!town.details);
   }
+
+  for (const shop of alone) {
+    const [i, j] = [Math.floor(shop.x / SQUARE), Math.floor(shop.z / SQUARE)];
+    const found = squares.get(`${i},${j}`);
+    if (found) addKiosk(found.square, shop, town);
+  }
+
+  yield* addLandmarks(scene, part);
 
   const plaster = once('city plaster', () => wallMaterial(surface('plaster'), { bumps: 0.8, facade: true }));
   const roofs = once('city tiles', () => wallMaterial(surface('roofTiles'), { bumps: 0.55 }));
@@ -243,7 +297,7 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
   const paint = once('door paint', () => matt('#ffffff', { vertexColors: true, roughness: 0.55 }));
   const glass = onceShape('window glass', () => new THREE.PlaneGeometry(WINDOW.w, WINDOW.h));
   const picture = onceShape('window picture', () => new THREE.PlaneGeometry(WINDOW.w + 0.26, WINDOW.h + 0.28));
-  const levels: { x: number; z: number; fine: THREE.Group; rough: THREE.Object3D }[] = [];
+  const levels: { x: number; z: number; fine: THREE.Group; rough: THREE.Object3D; shops: Storefronts }[] = [];
 
   for (const { square, x, z } of squares.values()) {
     yield;
@@ -251,7 +305,7 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
     scene.add(instanced(glass, once('panes', paneMaterial), square.panes, false));
     const fine = new THREE.Group();
     fine.visible = false;
-    square.shops.build(fine);
+    square.shops.build(scene);
     if (square.shutters.length) {
       const pairs = instanced(onceShape('city shutters', shutters), wood, square.shutters, false);
       square.shutterColors.forEach((c, i) => pairs.setColorAt(i, new THREE.Color(c)));
@@ -269,14 +323,16 @@ export function* addBlocks(scene: THREE.Object3D, { town, blocks }: Part): Gener
     const rough = instanced(picture, once('far windows', farWindows), square.windows, false);
     const far = new THREE.Group().add(rough);
     scene.add(fine, far);
-    levels.push({ x, z, fine, rough: far });
+    levels.push({ x, z, fine, rough: far, shops: square.shops });
   }
   return (x, z) => {
     for (const level of levels) {
       // A hysteresis band avoids swapping models on every frame near a boundary.
       // The nearest house of the square counts: the driver must not see the change.
       const [dx, dz] = [Math.abs(level.x - x), Math.abs(level.z - z)].map((d) => Math.max(0, d - SQUARE / 2));
-      const isNear = Math.hypot(dx, dz) < FINE + (level.fine.visible ? 12 : 0);
+      const metres = Math.hypot(dx, dz);
+      level.shops.show(metres);
+      const isNear = metres < FINE + (level.fine.visible ? 12 : 0);
       level.fine.visible = isNear;
       level.rough.visible = !isNear;
     }
