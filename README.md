@@ -8,14 +8,20 @@ German and notes your mistakes.
 
 ## Start
 
-You need Node.js 20 or newer.
+Use Node.js 22.12 or later with npm.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 Open the address that appears in the terminal. `npm test` runs the tests, `npm run build` makes the files for a website in `dist`.
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for setup, testing and pull requests.
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through
+[private security reporting](SECURITY.md).
 
 ## Pipeline
 
@@ -23,7 +29,14 @@ Open the address that appears in the terminal. `npm test` runs the tests, `npm r
 at the same time. The check `CI passed` is green only when all of them are. On `main`, it also keeps the finished website for
 14 days. It publishes nothing. To run one part here: `npm test -- --shard=1/4`.
 
-## Credits and distribution
+## License and distribution
+
+The original simulator code and its documentation use the [MIT License](LICENSE).
+Keep the copyright and license notice with copies or substantial portions of the software.
+The production build includes it as `LICENSE.txt`.
+
+The Frankfurt database, third-party models, libraries and other separately licensed material
+retain their own terms. See [the credits](CREDITS.md) before redistributing assets.
 
 Publish the complete `dist/` directory. The menu links to **Credits and licenses** in both driving locations.
 The build includes the third-party notices and a separate download of the Frankfurt map under
