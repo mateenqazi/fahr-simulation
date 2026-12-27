@@ -42,7 +42,12 @@ export class Sky {
     if (!picture) this.pictures.set(key, (picture = skyPicture(look, key === 'night clear')));
     this.scene.background = this.scene.environment = picture;
     this.scene.environmentIntensity = look.ambient * 0.55;
-    this.fill.intensity = look.fill;
+    // Approximate diffuse ground bounce. Wet paving absorbs more incident light.
+    const altitude = Math.max(0, new THREE.Vector3(...look.sun.from).normalize().y);
+    const bounce = look.sun.strength * altitude * 0.14 * (1 - 0.38 * look.wet);
+    this.fill.color.set(look.horizon).lerp(new THREE.Color('#faf9f6'), 0.65);
+    this.fill.groundColor.set('#aca69c').multiplyScalar(0.55 + bounce);
+    this.fill.intensity = look.fill * (0.78 + 0.22 * look.clouds);
     this.sun.color.set(look.sun.color);
     this.sun.intensity = look.sun.strength;
     const fog = this.scene.fog as THREE.FogExp2;
