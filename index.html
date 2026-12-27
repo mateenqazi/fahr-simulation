@@ -86,7 +86,6 @@
       <fieldset id="daytime" class="segments"><legend>Time of day</legend><div><label><input type="radio" name="daytime" value="morning" /><span>Morning</span></label><label><input type="radio" name="daytime" value="noon" /><span>Noon</span></label><label><input type="radio" name="daytime" value="day" /><span>Afternoon</span></label><label><input type="radio" name="daytime" value="evening" /><span>Evening</span></label><label><input type="radio" name="daytime" value="night" /><span>Night</span></label></div></fieldset>
       <div class="pair">
         <fieldset id="week" class="segments"><legend>Day</legend><div><label><input type="radio" name="week" value="workday" /><span>Workday</span></label><label><input type="radio" name="week" value="free" /><span>Free day</span></label></div></fieldset>
-        <label><input id="solarTime" type="checkbox" /> Frankfurt sunlight at free drive start</label>
         <fieldset id="weather" class="segments"><legend>Weather</legend><div><label><input type="radio" name="weather" value="clear" /><span>Clear</span></label><label><input type="radio" name="weather" value="rain" /><span>Rain</span></label><label><input type="radio" name="weather" value="fog" /><span>Fog</span></label></div></fieldset>
       </div>
       <p id="trafficLine" role="status"></p>
@@ -125,6 +124,9 @@
         <div role="tabpanel" id="groupTraffic" aria-labelledby="tabTraffic" hidden>
           <label class="row"><span>Amount of traffic<small>“Fits the time of day” follows the time and the day on the main page</small></span><select id="density"><option value="auto">Fits the time of day</option><option value="quiet">Almost empty</option><option value="light">Light</option><option value="normal">Normal</option><option value="dense">Heavy</option><option value="rush">Rush hour</option></select></label>
           <label class="row"><span>Cyclists, buses and hazards<small>Also trams, roadworks, people on the road and sirens</small></span><input type="checkbox" role="switch" id="hazards" /></label>
+          <label class="row"><span>Frankfurt sunlight<small>Use the date and time at free drive start</small></span><input id="solarTime" type="checkbox" role="switch" /></label>
+          <label class="row"><span>Frankfurt weather<small>Use current weather for free driving</small></span><input id="liveWeather" type="checkbox" role="switch" /></label>
+          <small>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> <span id="weatherStatus" role="status"></span></small>
         </div>
         <div role="tabpanel" id="groupDriving" aria-labelledby="tabDriving" hidden>
           <label class="row beforeDrive"><span>Pedals and steering<small>The six-speed automatic creeps when you release the brake</small></span><select id="handling"><option value="realistic">Realistic</option><option value="easy">Easy</option></select></label>

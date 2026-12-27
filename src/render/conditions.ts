@@ -81,7 +81,13 @@ function preset({ daytime, weather }: Conditions): Look {
 }
 
 export function lookOf(conditions: Conditions): Look {
-  const base = preset(conditions);
+  const base = { ...preset(conditions) };
+  const sample = conditions.snapshot;
+  if (sample) {
+    base.clouds = sample.cloud_cover / 100;
+    base.fog = Math.max(0.001, Math.min(0.04, 1.73 / Math.max(1, sample.visibility)));
+    base.sun = { ...base.sun, strength: base.sun.strength * (1 - 0.75 * base.clouds) };
+  }
   if (!conditions.solarTime) return base;
   const { from, elevation } = solar(conditions.solarTime);
   const daylight = Math.max(0, Math.min(1, (elevation + 6) / 10));

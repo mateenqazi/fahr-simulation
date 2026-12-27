@@ -38,7 +38,7 @@ export class Sky {
   show(conditions: Conditions) {
     const look = (this.look = lookOf(conditions));
     const key = `${conditions.daytime} ${conditions.weather}`;
-    const dynamic = !!conditions.solarTime;
+    const dynamic = !!conditions.solarTime || !!conditions.snapshot;
     const cacheKey = dynamic ? 'solar' : key;
     if (dynamic) {
       this.pictures.get(cacheKey)?.dispose();

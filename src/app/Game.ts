@@ -16,6 +16,7 @@ import { FullScreen } from './fullscreen';
 import { Hud } from './Hud';
 import { PreparationPanel } from './PreparationPanel';
 import { Report } from './report';
+import { frankfurtWeather, weatherOf, type Snapshot } from '../core/weather';
 import { solar } from '../core/solar';
 import { connectSettings, type Settings } from './settings';
 import { SettingsPanel } from './SettingsPanel';
@@ -50,6 +51,7 @@ export class Game {
   private pausedFrom: 'entry' | 'drive' = 'drive';
   private last = performance.now() / 1000;
 
+  private snapshot?: Snapshot;
   private readonly settings: Settings;
   /** Hints, notes about faults, directions on the screen and the map. The real test has none of them. */
   private assistance: Assistance = assistanceFor('free');
@@ -106,6 +108,25 @@ export class Game {
   }
 
   private connectButtons() {
+    const live = $<HTMLInputElement>('liveWeather');
+    let request = 0;
+    live.onchange = async () => {
+      const current = ++request;
+      this.snapshot = undefined;
+      const status = $('weatherStatus');
+      status.textContent = live.checked ? 'Fetching Frankfurt weather… Manual weather applies until ready.' : '';
+      if (!live.checked) return;
+      try {
+        const sample = await frankfurtWeather();
+        if (request !== current) return;
+        this.snapshot = sample;
+        status.textContent = `${sample.temperature_2m} °C · ${sample.cloud_cover}% cloud · wind ${sample.wind_speed_10m} km/h · ${sample.snowfall ? 'snow modelled as rain with lower grip' : weatherOf(sample)}`;
+      } catch {
+        if (request !== current) return;
+        live.checked = false;
+        status.textContent = 'Weather unavailable. Using manual settings.';
+      }
+    };
     $('start').onclick = () => this.start({ kind: this.settings.drive });
     $('openSettings').onclick = () => this.settingsPanel.open($('openSettings'), false);
     $('pauseSettings').onclick = () => this.settingsPanel.open($('pauseSettings'), true);
@@ -174,11 +195,13 @@ export class Game {
     const { x, z, heading } = town.start;
     const solarTime = wanted.kind === 'free' && !wanted.seed && $<HTMLInputElement>('solarTime').checked ? Date.now() : undefined;
     const daytime = solarTime ? solar(solarTime).daytime : settings.daytime;
-    const { weather, week } = settings;
+    const snapshot = wanted.kind === 'free' && !wanted.seed ? this.snapshot : undefined;
+    const weather = snapshot ? weatherOf(snapshot) : settings.weather;
+    const { week } = settings;
     const density = !settings.density || settings.density === 'auto' ? densityAt(daytime, week) : settings.density;
     const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
     return {
-      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week, solarTime }, handling: settings.handling ?? 'realistic',
+      map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week, solarTime, snapshot }, handling: settings.handling ?? 'realistic',
       hazards: { density, hazards: settings.hazards !== 'off' },
       ...(wanted.route || wanted.task ? {} : { start: { x, z, heading } }),
       ...(isTest ? { minutes: Number(settings.minutes ?? 20), withTask: settings.exercise !== 'off', preparation: settings.preparation === 'on' } : {}),
