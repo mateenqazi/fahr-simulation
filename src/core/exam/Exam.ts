@@ -47,7 +47,7 @@ export interface Surroundings {
   pedestrians?: Pedestrians;
 }
 
-const CRASHES = { platform: 'crash', tree: 'crashTree', signal: 'crashSignal', house: 'crash', car: 'crashCar', cyclist: 'crashCyclist', person: 'crashPerson' } as const;
+const CRASHES = { fixture: 'crash', platform: 'crash', tree: 'crashTree', signal: 'crashSignal', house: 'crash', car: 'crashCar', cyclist: 'crashCyclist', person: 'crashPerson' } as const;
 
 /** Exercises that do not end with the first success */
 const ATTEMPTS = 2;
