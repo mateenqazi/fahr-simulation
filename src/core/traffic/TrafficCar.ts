@@ -658,7 +658,13 @@ export class TrafficCar implements Vehicle {
     if (!obstacle) return Infinity;
     // Whoever wants to drive around a standing car keeps more room.
     const free = obstacle.gap - (this.isBlocked ? CHANGE.around : STANDING_GAP);
-    return Math.min(before(free, obstacle.speed), (Math.max(0, free) / this.crowd.gap) * this.grip);
+    // The dry-road headway already includes response time. Reserve extra distance
+    // for reduced grip behind moving traffic, leaving room for the lane-change planner.
+    const closing = Math.max(0, this.speed - obstacle.speed);
+    const reaction = Math.max(0.55, Math.min(1.25, 0.85 / this.care));
+    const reserve = obstacle.speed > 0.5 ? Math.min(5, closing * reaction * Math.max(0, 1 - this.grip)) : 0;
+    const usable = Math.max(0, free - reserve);
+    return Math.min(before(usable, obstacle.speed), (usable / this.crowd.gap) * this.grip);
   }
 
   /** The speed at which a gap opens for a person in the other lane who signals and is a little ahead */
