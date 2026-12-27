@@ -18,7 +18,7 @@ arrows to incoming roads, derives driving directions and starting positions,
 and divides buildings and trees into map squares. These changes are part
 of the database distributed under the same license.
 
-The data consists of districts.json, land.json, places.json, streets.json and
+The data consists of districts.json, land.json, places.json, details.json, streets.json and
 one JSON file for every key in the squares array of streets.json. Each square's file
 name is its key followed by .json.
 
@@ -27,3 +27,8 @@ it with gzip to obtain a JSON object with this notice and a files object
 keyed by file name. The download contains the full database used by that
 release. The license applies to the map database. Software and 3D assets
 have their own terms.
+
+In details.json, amenities are [kind, east, south, optional name] in
+decimetres from the same origin as the street layer. They include bus
+stops, subway entrances, street lights, bicycle parking, benches, bins
+and post boxes. The dates array records source snapshot timestamps.

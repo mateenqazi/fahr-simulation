@@ -152,6 +152,7 @@ export class Drive {
     if (obstacle) {
       if (Math.abs(this.car.speed) > CRASH_FROM) this.exam.crash(obstacle.surface);
       Object.assign(this.car, before, { speed: 0, motion: undefined, abs: undefined });
+      if (obstacle.dent) this.damage.add(this.car, obstacle.dent);
       this.hit(obstacle);
       return;
     }

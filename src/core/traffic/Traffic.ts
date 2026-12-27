@@ -200,10 +200,16 @@ export class Traffic {
     const { cyclist, bus, tram } = SPECIALS[this.crowd.gathers && !this.town.squares ? 'normal' : density];
     const wanted: SpecialModel[] = entering ? ['tram'] : [...Array(bus).fill('bus'), ...Array(tram).fill('tram'), ...Array(cyclist).fill('cyclist')];
     for (const model of wanted) {
+      const links = this.linksFor(model, middle, entering ? NEAR : 0);
+      if (!links.length) continue;
+      // Try nearby tracks first at startup. Later arrivals stay outside the visible area.
+      const nearby = model === 'tram' && !entering ? links.filter(link => {
+        const p = link.path.pose(link.path.length / 2);
+        return Math.hypot(p.x - middle.x, p.z - middle.z) < 210;
+      }) : [];
       for (let attempt = 0; attempt < 12; attempt++) {
-        const links = this.linksFor(model, middle, entering ? NEAR : 0);
-        if (!links.length) break;
-        const car = this.carOn(links[Math.floor(this.random() * links.length)], this.cars.length, model);
+        const pool = nearby.length && attempt < 6 ? nearby : links;
+        const car = this.carOn(pool[Math.floor(this.random() * pool.length)], this.cars.length, model);
         if (Math.hypot(car.x - middle.x, car.z - middle.z) < (entering ? NEAR : FREE_AT_START) || !this.clearOfCrossings(car) || !this.isAlone(car, null)) continue;
         this.cars.push(car);
         this.specials.push(model);

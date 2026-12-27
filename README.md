@@ -307,4 +307,31 @@ On close maps, green lines show cycle routes, grey lines show railways and purpl
 
 Street geometry is simplified. Mapped trees that conflict with buildings, roads or junctions are omitted from the 3D view. Woodland still uses procedural fill. Poles stay at the kerb, and road markings and moving trams follow the driving network. Surface tracks and separate paths omit grade-separated sections in 3D. Campus and mall markers use feature centres. Building facades, traffic volumes and timetables are approximations.
 
-To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Run `node tools/streetDetails.mjs details.json points.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.
+The street layer includes 7,119 named businesses and 275 tram platform records from OpenStreetMap. Navigation gives landmarks priority over shops. A shop gets a named 3D sign only when its mapped point lies inside a building near suitable street-facing windows. Platform signs face the nearest surface tram or light rail track. Shelters use the mapped shelter tag and a standard design. Where geometry overlaps a road, a shelter can shift up to three metres or be omitted.
+
+To inspect the station scene locally, run `npm run dev` and open `/frankfurt-visual-qa.html?webgl#Tram`. For a drive nearby, select Frankfurt, enter Münchener Straße and use normal traffic with hazards on. Active trams need a connected track and space to start safely. They do not follow a live timetable.
+
+To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Save the output of `tools/frontages.overpassql` as `frontages.json`. Save `tools/streetscape.overpassql` results as `streetscape.json`. Run `node tools/streetDetails.mjs details.json points.json frontages.json streetscape.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.
+
+### Citywide coverage checks
+
+Choose any of the 46 Frankfurt districts in **Place**. Leave **Street** blank to use that district’s starting position. A specific street overrides the district start. Mapped features load as the car moves.
+
+The December 2026 OpenStreetMap import contains 27,474 street fixtures and transport access points. The all-tile check found space for 21,822 of them across 1,323 cells, including 106 without a building file. These counts describe the simulation’s placement checks, not a survey of every street.
+
+| Feature | Imported | Fits the 3D scene |
+| --- | ---: | ---: |
+| Street lamps | 9,296 | 6,445 |
+| Benches | 5,798 | 5,481 |
+| Bicycle parking locations | 5,782 | 4,386 |
+| Bins | 4,360 | 3,469 |
+| Bus stops | 1,542 | 1,436 |
+| Post boxes | 464 | 393 |
+| Station entrances | 232 | 212 |
+
+The 3D scene uses standard models and signs. It retains generated lighting in gaps. A stop may shift up to three metres from its mapped point or platform edge to avoid obstructions. Of 275 tram platform records, 263 have a usable site, including 202 with shelters. Tracks and transit markers can appear on the map even where the driving network cannot support a moving tram.
+
+Run `npm test -- test/frankfurtCoverage.test.ts` to check the district starts, tram platforms and tiles. For visual checks, start the development server and open one of these paths.
+
+- `/frankfurt-visual-qa.html?webgl&district=Bornheim` opens the selected district with a district picker.
+- `/frankfurt-visual-qa.html?webgl&survey` draws a labelled grid of all 46 starts. This takes several minutes on some systems. It uses the static street scene and omits moving traffic and shadows.

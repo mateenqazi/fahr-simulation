@@ -1,3 +1,5 @@
+import { streetSites } from './amenities';
+import { addPlatforms } from './platforms';
 import { addMappedWays } from './mappedWays';
 import { Roadside, type RoadObject } from '../../core/car/roadside';
 import { addMarkets } from './markets';
@@ -230,14 +232,16 @@ export class CityView implements TownView {
     yield* addCycleways(small, part);
     yield;
     addMappedWays(small, part);
+    addPlatforms(small, part);
     yield;
-    addGardens(small, part);
+    const sites = streetSites(town, square);
+    addGardens(small, part, sites);
     piece.lights = addTrafficLights(small, part);
-    piece.heads = addStreetLamps(small, part);
+    piece.heads = addStreetLamps(small, part, sites);
     yield;
     addTrees(small, part, piece.distant);
     yield;
-    addNames(small, part);
+    addNames(small, part, sites);
     addMarkets(small, part);
     yield;
     piece.windows = yield* addBlocks(group, part);

@@ -1,3 +1,4 @@
+import type { Site } from './amenities';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { color, float, positionLocal } from 'three/tsl';
@@ -24,10 +25,19 @@ function pole() {
 }
 
 /** Street lamps. Returns the places of their light. */
-export function addStreetLamps(scene: THREE.Object3D, part: Part) {
+export function addStreetLamps(scene: THREE.Object3D, part: Part, sites: Site[] = []) {
   const poles: THREE.Matrix4[] = [];
   const pools: THREE.Matrix4[] = [];
   const heads: THREE.Vector3[] = [];
+  const mapped = sites.filter(p => p.kind === 'lamp');
+  for (const { x, z, yaw } of mapped) {
+    const rotation = yaw + Math.PI/2;
+    poles.push(new THREE.Matrix4().makeRotationY(rotation).setPosition(x, .1, z));
+    const head = new THREE.Vector3(x + Math.sin(yaw)*(ARM+.2), HEIGHT+.15, z + Math.cos(yaw)*(ARM+.2));
+    heads.push(head);
+    pools.push(new THREE.Matrix4().setPosition(head.x, .03, head.z));
+    part.objects?.push({ kind: 'fixture', x, z, radius: .09, tilt() {} });
+  }
   // A long road has lamps in several squares: each square puts up its own.
   for (const link of part.roads.flatMap((road) => road.links)) {
     const at = (along: number, right: number) => link.path.beside(link.path.length + along, right);
@@ -43,6 +53,9 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
     for (const before of metres) {
       if (!isHere(before)) continue;
       const p = at(-before, link.road.half + 0.65);
+      // Keep fallback lighting where the source has gaps, including across tile boundaries.
+      if (part.town.details && [...part.town.details.amenities.near(p, 22)].some(q =>
+        q.kind === 'lamp' && Math.hypot(q.x-p.x, q.z-p.z) < 22)) continue;
       const turned = () => new THREE.Matrix4().makeRotationY(-p.heading);
       poles.push(turned().setPosition(p.x, 0.1, p.z));
       const head = at(-before, link.road.half + 0.65 - ARM - 0.2);
