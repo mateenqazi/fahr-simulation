@@ -94,6 +94,12 @@ export function drawTown(c: Context, town: Town, at: Point, reach: number, color
       disc(c, signal.x, signal.z - 0.93, 0.65, '#ff926b');
       disc(c, signal.x, signal.z + 0.93, 0.65, '#89e6ae');
     }
+    if (reach < 480) for (const p of town.details.amenities.near(at, reach)) {
+      if (p.kind === 'bus') {
+        disc(c, p.x, p.z, 2.15, '#006c41');
+        disc(c, p.x, p.z, 1.25, '#ffe246');
+      } else if (p.kind === 'entrance') drawPill(c, p.x-2, p.z-2, 4, 4, .45, '#194477');
+    }
     if (reach < 600) for (const platform of town.details.platforms.near(at, reach)) {
       if (platform.shape.length > 1) drawLine(c, platform.shape, 1.15, '#418578');
       else disc(c, platform.x, platform.z, 1.65, '#418578');

@@ -16,6 +16,30 @@ function closest(p: Point, { a, b }: Segment) {
 
 /** Face the tracks. Where the simplified carriageway overlaps the platform, try a short shift away. */
 export function platformSite(town: Town, p: Platform) {
+  const centre = fitAt(town, p, p.shelter);
+  if (centre?.shelter || (centre && !p.shelter) || p.shape.length < 2) return centre;
+  // A bounding box centre can fall in a lane or beyond a curved platform.
+  // Search the surveyed edges, closest first, before giving up the shelter.
+  const candidates: Point[] = [];
+  for (let i=1; i<p.shape.length; i++) {
+    const a = p.shape[i-1], b = p.shape[i];
+    const count = Math.ceil(Math.hypot(a.x-b.x, a.z-b.z)/4);
+    for (let k=0; k<count; k++) {
+      const t = (k+.5)/count;
+      candidates.push({ x: a.x+(b.x-a.x)*t, z: a.z+(b.z-a.z)*t });
+    }
+  }
+  const distance = (q: Point) => Math.hypot(q.x-p.x, q.z-p.z);
+  let fallback = centre;
+  for (const q of candidates.sort((a,b) => distance(a)-distance(b))) {
+    const site = fitAt(town, q, p.shelter);
+    if (site?.shelter || (site && !p.shelter)) return site;
+    fallback ??= site;
+  }
+  return fallback;
+}
+
+function fitAt(town: Town, p: Point, covered: boolean) {
   const lines = [...town.details!.lines.near(p, 32)].filter(l => !l.separated);
   const rail = lines.filter(l => l.kind === 'tram' || l.kind === 'light_rail')
     .map(l => closest(p, l)).sort((a, b) => a.distance - b.distance)[0];
@@ -23,7 +47,7 @@ export function platformSite(town: Town, p: Platform) {
   const yaw = Math.atan2(rail.dx, rail.dz), sin = Math.sin(yaw), cos = Math.cos(yaw);
   const clear = (q: Point) => !town.network.onRoad(q) && !town.hitsBuilding(q) &&
     lines.every(l => closest(q, l).distance > (l.kind === 'cycle' ? 1 : 1.4));
-  for (const shelter of p.shelter ? [true, false] : [false]) {
+  for (const shelter of covered ? [true, false] : [false]) {
     for (const shift of [0, 0.75, 1.5, 2.25, 3]) {
       const x = p.x - shift * sin, z = p.z - shift * cos;
       const at = (u: number, v: number) => ({ x: x + u*cos + v*sin, z: z - u*sin + v*cos });

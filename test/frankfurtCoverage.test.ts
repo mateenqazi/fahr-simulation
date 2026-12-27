@@ -37,6 +37,6 @@ it('checks every mapped tram platform against its surrounding city blocks', asyn
     placed++;
     if (site.shelter) sheltered++;
   }
-  expect(placed).toBeGreaterThanOrEqual(236);
-  expect(sheltered).toBeGreaterThanOrEqual(172);
+  expect(placed).toBeGreaterThanOrEqual(263);
+  expect(sheltered).toBeGreaterThanOrEqual(202);
 });

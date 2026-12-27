@@ -79,7 +79,14 @@ it('places tram shelters off the driving lanes near Hauptbahnhof', async () => {
     const site = platformSite(city, p);
     if (!site) return [];
     expect(city.network.onRoad(site) || city.hitsBuilding(site)).toBe(false);
-    expect(Math.hypot(site.x-p.x, site.z-p.z)).toBeLessThan(3.01);
+    // A long platform can be served at a point along its surveyed edge instead of the centre.
+    let gap = Math.hypot(site.x-p.x, site.z-p.z);
+    for (let i=1; i<p.shape.length; i++) {
+      const a = p.shape[i-1], b = p.shape[i], dx = b.x-a.x, dz = b.z-a.z;
+      const t = Math.max(0, Math.min(1, ((site.x-a.x)*dx + (site.z-a.z)*dz)/(dx*dx + dz*dz || 1)));
+      gap = Math.min(gap, Math.hypot(site.x-a.x-dx*t, site.z-a.z-dz*t));
+    }
+    expect(gap).toBeLessThan(3.01);
     return [{ ...site, name: p.name }];
   });
   expect(sites.some(s => s.shelter && s.name.startsWith('Hauptbahnhof'))).toBe(true);

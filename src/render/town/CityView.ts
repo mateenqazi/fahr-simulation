@@ -241,7 +241,7 @@ export class CityView implements TownView {
     yield;
     addTrees(small, part, piece.distant);
     yield;
-    addNames(small, part);
+    addNames(small, part, sites);
     addMarkets(small, part);
     yield;
     piece.windows = yield* addBlocks(group, part);
