@@ -3,19 +3,22 @@
 <canvas></canvas><footer>© OpenStreetMap contributors · Land Hessen · <span>Loading</span></footer>
 <script type="module">
 import * as T from 'three/webgpu'
+import {lanePoint} from './src/core/town'
 import {loadTown} from './src/app/towns'
 import {addTown} from './src/render/town'
 import {HazardView} from './src/render/hazards'
 import {platformSite} from './src/render/town/platforms'
 import {Sky} from './src/render/sky'
-const town=await loadTown('Westend-Süd'), scene=new T.Scene(), sky=new Sky(scene);
+const params = new URLSearchParams(location.search)
+const survey = params.has('survey')
+const town=await loadTown(params.get('district') || 'Westend-Süd'), scene=new T.Scene(), sky=new Sky(scene);
 const renderer=new T.WebGPURenderer({canvas:document.querySelector('canvas'),antialias:true,reversedDepthBuffer:true,forceWebGL:location.search.includes('webgl')})
 await renderer.init()
-renderer.setSize(innerWidth,innerHeight)
+renderer.setSize(survey ? 300 : innerWidth,survey ? 168 : innerHeight)
 renderer.toneMapping=T.ACESFilmicToneMapping
-renderer.shadowMap.enabled=true
+renderer.shadowMap.enabled=!survey
 renderer.shadowMap.type=T.PCFShadowMap
-const view=addTown(scene,town), cam=new T.PerspectiveCamera(54,innerWidth/innerHeight,.05,3200)
+const view=addTown(scene,town), cam=new T.PerspectiveCamera(54,survey ? 300/168 : innerWidth/innerHeight,.05,3200)
 const {x,z,heading:h}=town.start;
 const tracks=new HazardView(scene,town,{})
 async function draw(name,eye,target,daytime='day',weather='clear') {
@@ -33,14 +36,53 @@ const poses=[
 ['Houses',[x,8,z],[x+Math.sin(h+0.9)*30,7,z-Math.cos(h+0.9)*30]],['Dusk',[-176,76,-88],[15,66,780],'evening'],
 ['Fog',[x,1.7,z],[x+Math.sin(h)*60,2.4,z-Math.cos(h)*60],'day','fog'],['Roofs',[x+108,68,z+97],[x,15,z]],
 ['Night',[x,4,z],[x+Math.sin(h+0.75)*42,6,z-Math.cos(h+0.75)*42],'night']]
+const { districts } = await (await fetch(import.meta.env.BASE_URL+'maps/frankfurt/streets.json')).json()
+const picker = document.createElement('select')
+picker.setAttribute('aria-label','District')
+for (const {name} of districts) picker.add(new Option(name,name))
+picker.value = town.name.slice('Frankfurt '.length)
+picker.onchange = () => {
+  const url = new URL(location.href)
+  url.searchParams.set('district',picker.value)
+  url.searchParams.delete('survey')
+  url.hash = 'Start'
+  location.href = url.href
+}
+document.querySelector('footer').append(picker)
+if (survey) {
+  // Reuse the production scene and tile loader, releasing distant tiles as each district loads.
+  renderer.domElement.style.display = 'none'
+  const sheet = document.createElement('canvas')
+  const columns = 6
+  sheet.width = columns*300
+  sheet.height = Math.ceil(districts.length/columns)*190
+  sheet.style.cssText = 'width:100%;height:auto'
+  document.body.prepend(sheet)
+  const c = sheet.getContext('2d')
+  c.fillStyle = '#122431'
+  c.fillRect(0,0,sheet.width,sheet.height)
+  c.font = 'bold 14px system-ui'
+  c.fillStyle = '#fff'
+  for (const [i,d] of districts.entries()) {
+    const link = town.network.links.find(l => l.from.id === d.from && l.to.id === d.to)
+    const p = lanePoint(link,d.along)
+    await draw(d.name,[p.x,1.7,p.z],[p.x+Math.sin(p.heading)*60,2.4,p.z-Math.cos(p.heading)*60])
+    if (town.hasMissing) throw Error('Missing map tiles in '+d.name)
+    const left = i%columns*300, top = Math.floor(i/columns)*190
+    c.drawImage(renderer.domElement,left,top)
+    c.fillText(d.name,left+6,top+184)
+  }
+  document.querySelector('span').textContent = districts.length+' districts rendered'
+} else {
 const station = { x: 213, z: 1287 }
-await town.loadAround(station,720)
+if (!params.has('district')) await town.loadAround(station,720)
 const platform = [...town.details.platforms.near(station,60)].find(p => p.name === 'Hauptbahnhof/Münchener Straße' && p.shelter)
-const site = platform && platformSite(town,platform)
+const site = !params.has('district') && platform && platformSite(town,platform)
 if (site) {
   const eye = site.at(-5,9)
   poses.push(['Tram',[eye.x,1.7,eye.z],[site.x,1.65,site.z]])
 }
-await draw(...(poses.find(p => p[0] === location.hash.slice(1)) ?? poses[0]))
+await draw(...(poses.find(p => p[0] === location.hash.slice(1)) ?? poses[params.has('district') ? 1 : 0]))
 for (const args of poses){const b=document.createElement('button');b.textContent=args[0];b.onclick=()=>draw(...args);document.querySelector('footer').append(b)}
+}
 </script>

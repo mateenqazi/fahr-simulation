@@ -40,3 +40,29 @@ it('checks every mapped tram platform against its surrounding city blocks', asyn
   expect(placed).toBeGreaterThanOrEqual(263);
   expect(sheltered).toBeGreaterThanOrEqual(202);
 });
+
+it('visits every city tile, including mapped fixtures outside building tiles', async () => {
+  const size = streets.square;
+  const keys = new Set(streets.squares);
+  for (const [,x,z] of read('details').amenities)
+    keys.add(city.squareAt({x:x/10,z:z/10}).join('_'));
+  let blocks = 0;
+  const totals: Record<string, number> = {};
+  // Walk adjacent cells in strips to reuse the neighbouring buildings for collision checks.
+  const cells = [...keys].map(key => key.split('_').map(Number)).sort(([x,z],[a,b]) => x-a || z-b);
+  for (const [i,j] of cells) {
+    await city.loadAround({ x:(i+.5)*size, z:(j+.5)*size }, size);
+    if (city.hasMissing) throw Error('Missing Frankfurt tile near '+i+'_'+j);
+    const square = city.loaded.get(i+'_'+j)!;
+    blocks += square.blocks.length;
+    for (const site of streetSites(city, square)) {
+      if (!Number.isFinite(site.x + site.z + site.yaw) || city.network.onRoad(site) || city.hitsBuilding(site))
+        throw Error('Unsafe '+site.kind+' at '+site.x+', '+site.z);
+      totals[site.kind] = (totals[site.kind] ?? 0) + 1;
+    }
+  }
+  console.info({ tiles: keys.size, blocks, totals });
+  expect(blocks).toBeGreaterThan(120000);
+  for (const kind of ['bus','entrance','lamp','post','bench','bin','rack'])
+    expect(totals[kind], kind).toBeGreaterThan(0);
+});
