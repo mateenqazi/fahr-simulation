@@ -83,6 +83,9 @@ export class Sky {
     // Seen from the sun, the area moves by whole pixels of the shadow picture. Otherwise all edges would shimmer.
     const right = new THREE.Vector3(0, 1, 0).cross(from).normalize();
     const pixel = (2 * area) / shadow.mapSize.width;
+    // Approximate solar penumbra at a typical street-level receiver.
+    shadow.radius = THREE.MathUtils.clamp(0.085 / pixel, 1, 3.5);
+    shadow.normalBias = THREE.MathUtils.clamp(pixel * 0.65, 0.018, 0.09);
     for (const axis of [right, from.clone().cross(right)]) {
       const along = middle.dot(axis);
       middle.addScaledVector(axis, Math.round(along / pixel) * pixel - along);
