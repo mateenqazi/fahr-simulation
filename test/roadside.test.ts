@@ -26,6 +26,7 @@ describe('solid roadside objects', () => {
     drive.roadside!.add([body]);
     drive.update(0.1, pedals, eyes);
     expect(drive.car.impact?.surface).toBe(kind);
+    expect(drive.damage.get(drive.car)?.[0].depth ?? 0).toBeGreaterThan(0);
     expect(drive.car.glass).toBe(1);
     expect(drive.exam.faults.map(f => f.id)).toContain(kind === 'tree' ? 'crashTree' : 'crashSignal');
     const gap = clearance(drive.car, body);

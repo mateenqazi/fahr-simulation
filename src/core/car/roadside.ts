@@ -49,7 +49,19 @@ export class Roadside {
         const direction = { x: (body.x - car.x) / d, z: (body.z - car.z) / d };
         this.moving.set(body, { direction, strength, time: 0 });
       }
-      return { ...event, strength, glass: closing < 8 ? 0 : event.glass, surface: body.kind };
+      // Project the pole onto the nearest point of the body, including corner strikes.
+      // Use first contact, since a fast car can travel farther than a pole radius per tick.
+      const t = Math.max(0, previous / (previous - gap));
+      const f = forward(before.heading + t * (car.heading - before.heading));
+      const dx = body.x - before.x - t * (car.x - before.x);
+      const dz = body.z - before.z - t * (car.z - before.z);
+      const u = -f.z * dx + f.x * dz, v = -f.x * dx - f.z * dz;
+      const x = Math.max(-CAR.width / 2, Math.min(CAR.width / 2, u));
+      const z = Math.max(-CAR.length / 2, Math.min(CAR.length / 2, v));
+      const distance = Math.hypot(u - x, v - z);
+      const dent = distance > 0 ? { x, z, nx: (u - x) / distance, nz: (v - z) / distance,
+        depth: Math.min(0.38, Math.max(0, closing - 0.9) * 0.024) } : undefined;
+      return { ...event, dent, strength, glass: closing < 8 ? 0 : event.glass, surface: body.kind };
     }
   }
 
