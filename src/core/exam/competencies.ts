@@ -24,7 +24,7 @@ export const AREA_OF: Record<FaultId, Competency> = {
   cycleLane: 'positioning', pullOverCycle: 'positioning',
   lights: 'control', wipers: 'control', wipersDry: 'control', handbrake: 'control', belt: 'control', seat: 'control', mirrorsSet: 'control',
   vehicleCheck: 'control', taskFailed: 'control', rollBack: 'control',
-  crash: 'control', crashCar: 'control', crashCyclist: 'communication', crashPerson: 'communication',
+  crashTree: 'control', crashSignal: 'control', crash: 'control', crashCar: 'control', crashCyclist: 'communication', crashPerson: 'communication',
 };
 
 export type Grade = 'veryGood' | 'good' | 'sufficient' | 'insufficient';

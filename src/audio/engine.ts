@@ -1,3 +1,4 @@
+import type { Impact } from '../core/car/impact';
 import type { Motion } from '../core/car/dynamics';
 import { audioContext } from './context';
 
@@ -70,7 +71,7 @@ export function engineSound(speed: number, throttle: number, on: boolean, motion
 }
 
 /** A short cabin thump with a higher, faster transient for broken glass. */
-export function impactSound(strength: number, glass: boolean) {
+export function impactSound(strength: number, glass: boolean, surface?: Impact['surface']) {
   const ctx = audioContext();
   if (!ctx) return;
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.48), ctx.sampleRate);
@@ -80,7 +81,10 @@ export function impactSound(strength: number, glass: boolean) {
     const t = i / ctx.sampleRate;
     const noise = Math.random() * 2 - 1;
     low += 0.05 * (noise - low);
-    samples[i] = strength * (low * Math.exp(-10 * t) + 0.26 * Math.sin(2 * Math.PI * (85 - 52 * t) * t) * Math.exp(-17 * t)
+    const material = surface === 'signal'
+      ? (0.13 * Math.sin(2 * Math.PI * 413 * t) + 0.06 * Math.sin(2 * Math.PI * 963 * t)) * Math.exp(-10 * t)
+      : surface === 'tree' ? (0.3 * noise + 0.2 * Math.sin(2 * Math.PI * 145 * t)) * Math.exp(-28 * t) : 0;
+    samples[i] = strength * (surface === 'person' ? 0.45 : 1) * (material + low * Math.exp(-10 * t) + 0.26 * Math.sin(2 * Math.PI * (85 - 52 * t) * t) * Math.exp(-17 * t)
       + (glass ? 0.22 * noise * Math.exp(-14 * t) : 0));
   }
   const source = ctx.createBufferSource();

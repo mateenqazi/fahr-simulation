@@ -122,6 +122,14 @@ export class Pedestrians {
   update(dt: number, cars: readonly Vehicle[]) {
     const coming = cars.map((car) => ({ car, ahead: crossingAhead(car, this.town) }));
     for (const person of this.people) {
+      if (!person.fall && person.isOnRoad) {
+        const hit = cars.find((car) => Math.abs(car.speed) > STANDING && Math.abs(car.x - person.x) < sizeOf(car).length && covers(car, person, BODY));
+        if (hit) person.struckBy(hit);
+      }
+      if (person.fall) {
+        person.fall.update(dt, person);
+        continue;
+      }
       if (person.isStray) {
         person.update(dt, () => cars.every((car) => hasTime(car, person)), (next) => cars.some((car) => blocks(car, person, next)));
         continue;
@@ -160,6 +168,12 @@ export class Pedestrians {
   }
 
   hit(car: Vehicle) {
-    return this.people.find((p) => covers(car, p, BODY));
+    return this.people.find((p) => {
+      if (covers(car, p, BODY)) return true;
+      if (!p.fall) return false;
+      const { direction, angle } = p.fall;
+      const reach = 1.5 * Math.sin(angle);
+      return [0.5, 1].some((t) => covers(car, { x: p.x + direction.x * reach * t, z: p.z + direction.z * reach * t }, BODY));
+    });
   }
 }

@@ -21,6 +21,13 @@ export class Grid<T> {
     }
   }
 
+  /** Remove a point inserted without padding, for example when a city square unloads. */
+  removePoint(item: T, { x, z }: Point) {
+    const key = Math.floor(x / this.size) * 100003 + Math.floor(z / this.size);
+    const cell = this.cells.get(key);
+    if (cell?.delete(item) && !cell.size) this.cells.delete(key);
+  }
+
   /** Everything in the squares around a place; some of it may be a little farther away than `radius`. */
   near({ x, z }: Point, radius: number): Set<T> {
     const { size } = this;

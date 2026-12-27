@@ -83,3 +83,7 @@ out center;
 Run `node tools/transport.mjs rails.json locations.json` after rebuilding the street network. Road identifiers depend on import order. The matcher samples every six metres and requires at least 78% of road samples to be within ten metres of similarly aligned track. A stop candidate must be within twelve metres of a sample. Updated extracts may change the counts.
 
 [CARLA ScenarioRunner](https://github.com/carla-simulator/scenario_runner) informed the structure of the project verification checklist. No CARLA assets or source code are bundled.
+
+## Street ambience
+
+The 20-second stereo loop in `public/audio/street.wav` was generated with OpenAI Sound, then crossfaded and level-adjusted for playback in the simulator. The simulator synthesizes nearby tyre noise and impact sounds in Web Audio.

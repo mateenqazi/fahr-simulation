@@ -1,3 +1,4 @@
+import { Roadside, type RoadObject } from '../../core/car/roadside';
 import { addMarkets } from './markets';
 import * as THREE from 'three/webgpu';
 import { facesOf, type Barrier, type Box, type Crossing, type Face, type Node, type Point, type Road, type Square, type Town } from '../../core/town';
@@ -34,6 +35,7 @@ type Items = Pick<Part, 'nodes' | 'roads' | 'crossings' | 'barriers'> & { faces:
 
 /** What is drawn of one square */
 interface Piece {
+  objects: RoadObject[];
   square: Square;
   /** The same square without its houses. It stays until this one is ready. */
   before?: Piece;
@@ -58,6 +60,7 @@ interface WideFace {
 
 /** Draws the part of a city that is around the driver. New squares are built in small steps while driving. */
 export class CityView implements TownView {
+  readonly roadside = new Roadside();
   private readonly pieces = new Map<string, Piece>();
   private readonly items = new Map<string, { [K in keyof Items]: Items[K][number][] }>();
   private readonly wide: WideFace[] = [];
@@ -164,7 +167,7 @@ export class CityView implements TownView {
   private begin(square: Square, before?: Piece): Piece {
     const half = this.town.squares!.size / 2;
     const piece: Piece = {
-      square, before,
+      square, before, objects: [],
       middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), distant: new THREE.Group(), work: null, lights: () => {}, heads: [], windows: () => {},
     };
     piece.distant.visible = false;
@@ -179,6 +182,7 @@ export class CityView implements TownView {
     piece.before = undefined;
     piece.work = null;
     this.queue = this.queue.filter((p) => p !== piece);
+    this.roadside.remove(piece.objects);
     discard(piece.group);
   }
 
@@ -191,6 +195,7 @@ export class CityView implements TownView {
       piece.work = null;
       freeze(piece.group);
       this.scene.add(piece.group);
+      this.roadside.add(piece.objects);
       this.queue.shift();
       if (piece.before) this.end(piece.before);
       piece.before = undefined;
@@ -203,7 +208,7 @@ export class CityView implements TownView {
     const { faces, ...items } = this.itemsOf(square.key);
     const { size } = town.squares!;
     const part: Part = {
-      town, ...items, seed: Math.abs(square.x * 31 + square.z * 17) % 100000, buildings: [], blocks: square.blocks, trees: square.trees,
+      town, ...items, objects: piece.objects, seed: Math.abs(square.x * 31 + square.z * 17) % 100000, buildings: [], blocks: square.blocks, trees: square.trees,
       land: [...town.landNear(middle, size / 2)], square,
       owns: (road, metres) => this.squareOf(road, metres) === square.key,
     };

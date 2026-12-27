@@ -35,6 +35,8 @@ const FAULTS = {
   turnLane: { serious: false, de: 'Falsch eingeordnet: Richtung passt nicht zum Fahrstreifen', en: 'Went this way from the wrong lane' },
   noEntry: { serious: true, de: 'Verbotene Einfahrt: falsche Richtung in der Einbahnstraße', en: 'Ignored a no-entry sign: wrong way in a one-way street' },
   crash: { serious: true, de: 'Zusammenstoß mit einem Haus oder einer Absperrung', en: 'Hit a building or a barrier' },
+  crashTree: { serious: true, de: 'Zusammenstoß mit einem Baum', en: 'Hit a tree' },
+  crashSignal: { serious: true, de: 'Zusammenstoß mit einem Ampelmast', en: 'Hit a traffic light pole' },
   crashCar: { serious: true, de: 'Zusammenstoß mit einem Auto', en: 'Hit another car' },
   giveWay: { serious: true, de: 'Vorfahrt missachtet', en: 'Did not give way' },
   crashPerson: { serious: true, de: 'Zusammenstoß mit einer Person', en: 'Hit a person' },

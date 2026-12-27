@@ -1,3 +1,4 @@
+import type { Roadside } from '../core/car/roadside';
 import { impact, type Impact } from '../core/car/impact';
 import { tick } from '../audio';
 import { Handling, stepCar, type CarState, type Pedals } from '../core/car';
@@ -20,6 +21,7 @@ const CRASH_FROM = 0.3;
 /** One drive from start to result: the car, its indicator, the others on the road and the exam. */
 export class Drive {
   readonly car: CarState;
+  roadside?: Roadside;
   readonly exam: Exam;
   readonly indicator = new Indicator(tick);
   readonly traffic: Traffic;
@@ -141,11 +143,25 @@ export class Drive {
       this.exam.crash();
       return;
     }
+    const obstacle = this.roadside?.contact(before, this.car, STEP);
+    if (obstacle) {
+      if (Math.abs(this.car.speed) > CRASH_FROM) this.exam.crash(obstacle.surface);
+      Object.assign(this.car, before, { speed: 0, motion: undefined, abs: undefined });
+      this.hit(obstacle);
+      return;
+    }
     const touched = touching(this.car, this.traffic, this.pedestrians);
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
     const event = impact(this.car, touched.other);
-    if (Math.abs(this.car.speed) > CRASH_FROM) this.exam.crash(touched.kind);
+    if (Math.abs(this.car.speed) > CRASH_FROM) {
+      if (touched.kind === 'person') {
+        touched.other.struckBy(this.car);
+        event.surface = 'person';
+        event.glass = 0;
+      }
+      this.exam.crash(touched.kind);
+    }
     Object.assign(this.car, before, { speed: 0, motion: undefined, abs: undefined });
     if (Math.abs(before.speed) > CRASH_FROM || !before.impact) this.hit(event, touched.kind === 'car' || touched.kind === 'house');
   }

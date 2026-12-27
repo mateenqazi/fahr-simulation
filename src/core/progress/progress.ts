@@ -81,7 +81,7 @@ const ROUTES: { title: string; faults: FaultId[]; requirements: Requirement[] }[
   { title: 'One-way streets', faults: ['noEntry', 'forbiddenTurn', 'wrongSide'], requirements: ['oneway', 'zone30', 'left'] },
 ];
 const EXERCISES: { task: TaskId; title: string; faults: FaultId[] }[] = [
-  { task: 'emergency', title: 'Emergency braking', faults: ['distance', 'crashCar', 'crash', 'crashPerson', 'crashCyclist'] },
+  { task: 'emergency', title: 'Emergency braking', faults: ['distance', 'crashCar', 'crash', 'crashTree', 'crashSignal', 'crashPerson', 'crashCyclist'] },
   { task: 'parallel', title: 'Parallel parking', faults: ['kerb', 'pullOver', 'pullOverMirror'] },
   { task: 'turnAround', title: 'Turning around', faults: ['offRoad', 'taskLook'] },
   { task: 'hill', title: 'Hill start', faults: ['rollBack', 'handbrake'] },

@@ -5,6 +5,7 @@ import { instanced } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
 import { eachApproach } from './approaches';
+import { roadsideInstances } from './roadside';
 import type { Part } from './part';
 
 const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.Color(color).multiplyScalar(2.2));
@@ -37,9 +38,10 @@ export function addTrafficLights(scene: THREE.Object3D, part: Part) {
     arrivals.push(arrival);
   });
   if (!arrivals.length) return () => {};
-  scene.add(instanced(onceShape('light pole', poleAndBox), once('light pole material', () => matt('#24282b', { roughness: 0.6, side: THREE.DoubleSide })), places));
+  const poles = instanced(onceShape('light pole', poleAndBox), once('light pole material', () => matt('#24282b', { roughness: 0.6, side: THREE.DoubleSide })), places);
   const lamps = instanced(onceShape('lamp', () => new THREE.CircleGeometry(0.12, 20)), once('lamp colour', () => new THREE.MeshBasicMaterial()), lampPlaces, false);
-  scene.add(lamps);
+  scene.add(poles, lamps);
+  if (part.objects) roadsideInstances(part.objects, 'signal', places, [[poles, places], [lamps, lampPlaces]]);
   const shown: (Light | null)[] = arrivals.map(() => null);
   return (time: number) => {
     arrivals.forEach((arrival, k) => {

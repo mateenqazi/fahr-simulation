@@ -1,8 +1,10 @@
+import type { RoadObject } from '../../core/car/roadside';
 import type { Barrier, Block, Building, Crossing, Land, Node, Point, Road, Town } from '../../core/town';
 
 /** What is drawn at once: a whole small town, or one square of a city */
 export interface Part {
   town: Town;
+  objects?: RoadObject[];
   /** Another number for each square, so that they do not look the same */
   seed: number;
   nodes: readonly Node[];
