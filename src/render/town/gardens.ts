@@ -8,6 +8,7 @@ import { surface } from '../surfaces/library';
 import { wallMaterial } from '../surfaces/wallMaterial';
 import { eachApproach, hasRoom, isBeforeRing, isTight } from './approaches';
 import { onWall } from './houses/shell';
+import { inSquare, middleOf } from './furniture/room';
 import { planHouse } from './houses/plan';
 import type { Part } from './part';
 
@@ -51,6 +52,13 @@ export function addGardens(scene: THREE.Object3D, part: Part) {
   }
   if (hedges.length) scene.add(merged(hedges, wallMaterial(surface('hedge'), { bumps: 1.6 })));
 
+  // Where the city has mapped its benches or bins, nobody needs invented ones.
+  const isMapped = (kind: 'benches' | 'bins') => {
+    if (!town.life || !part.square) return false;
+    const [middle, half] = [middleOf(part), town.squares!.size / 2];
+    return inSquare(part, kind === 'bins' ? town.life.near(kind, middle, half) : town.life.benches.near(middle, half)).length > 0;
+  };
+  const [hasBenches, hasBins] = [isMapped('benches'), isMapped('bins')];
   const random = seeded(99 + part.seed);
   const benches: THREE.Matrix4[] = [];
   const bins: THREE.Matrix4[] = [];
@@ -62,8 +70,8 @@ export function addGardens(scene: THREE.Object3D, part: Part) {
       // They look to the road.
       list.push(new THREE.Matrix4().makeRotationY(-p.heading - Math.PI / 2).setPosition(p.x, 0.12, p.z));
     };
-    if (random() < 0.4) put(benches, -20);
-    if (random() < 0.55) put(bins, -17.5);
+    if (random() < 0.4 && !hasBenches) put(benches, -20);
+    if (random() < 0.55 && !hasBins) put(bins, -17.5);
   });
   const material = once('furniture', () => matt('#ffffff', { vertexColors: true, roughness: 0.6 }));
   scene.add(instanced(onceShape('bench', bench), material, benches), instanced(onceShape('bin', bin), material, bins));

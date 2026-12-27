@@ -4,6 +4,7 @@ import {
 } from 'three/tsl';
 import { LIVE } from '../conditions';
 import type { LandMap } from '../town/LandMap';
+import { surface as library } from './library';
 import type { Surface } from './surface';
 
 interface Options {
@@ -41,10 +42,13 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   const flat = smoothstep(0.9, 1, normalWorldGeometry.y);
   // Low places fill with water when it rains.
   const water = smoothstep(0.36, 0.22, wide).mul(LIVE.wet).mul(puddles).mul(flat);
-  const river = land ? smoothstep(0.35, 0.65, land.b).mul(flat) : float(0);
-  const woods = land ? smoothstep(0.3, 0.7, land.r) : float(0);
+  const river = land ? smoothstep(0.35, 0.65, land.b.sub(land.r)).mul(flat) : float(0);
+  const woods = land ? smoothstep(0.3, 0.7, land.r.sub(land.b)) : float(0);
+  const slabs = library('paving');
+  const paved = land ? smoothstep(0.42, 0.58, land.r.min(land.b)) : float(0);
   const damp = LIVE.wet.mul(puddles ? 1 : 0.5);
-  const ground = mix(base, base.mul(vec3(0.74, 0.62, 0.52)), woods);
+  const soil = mix(base, base.mul(vec3(0.74, 0.62, 0.52)), woods);
+  const ground = land ? mix(soil, texture(slabs.color, place.div(slabs.metres)).rgb.mul(texture(slabs.color, place.div(slabs.metres * 9.7)).g.mul(0.9).add(0.72)), paved) : soil;
   // Wet asphalt becomes nearly black; concrete stays much brighter, so that one can always see the edge of the road.
   const dry = ground.mul(mix(float(1), float(puddles === 1 ? 0.48 : 0.74), damp)).mul(mix(float(1), float(0.7), water));
   material.colorNode = vec4(mix(dry, color('#27464a'), river), 1);
@@ -54,7 +58,7 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   material.metalnessNode = float(0);
 
   const bumps = shape.rgb.mul(2).sub(1);
-  const strength = flat.mul(float(1).sub(water.mul(0.95))).mul(float(1).sub(river.mul(0.9)));
+  const strength = flat.mul(float(1).sub(paved.mul(0.85))).mul(float(1).sub(water.mul(0.95))).mul(float(1).sub(river.mul(0.9)));
   // Small waves that run across the river
   const wave = (x: number, z: number, speed: number) => sin(positionWorld.x.mul(x).add(positionWorld.z.mul(z)).add(LIVE.time.mul(speed)));
   const waves = land ? vec2(wave(1.1, 0.5, 1.3).add(wave(-2.7, 1.9, 2.1).mul(0.7)), wave(0.4, 1.3, 1.1).add(wave(2.2, 2.9, -1.9).mul(0.7))).mul(river).mul(0.075) : vec2(0, 0);

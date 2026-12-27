@@ -90,7 +90,7 @@ The parameters are estimates for practice. The map has no measured surface heigh
 ## Traffic and hazards
 
 The menu sets how dense the traffic is and whether there are hazards: cyclists, buses with stops, trams, roadworks, delivery vans, rows of parked cars that leave room for one car, people who
-cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. Tram corridors and stop candidates come from OpenStreetMap. Bus stops and temporary hazards are generated. Named markets can have stalls where space permits. Shop signs and advertising are fictional.
+cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. Tram corridors and stop candidates come from OpenStreetMap. Buses stop at the mapped stops, but there are no real lines or timetables. Temporary hazards are generated. Named markets can have stalls where space permits. The shops are real, see *Shops and street life*; posters are invented.
 
 The other drivers look as far ahead as they need to stop, pass cyclists when nobody comes, slow down before a very short street, and wait inside the junction to turn left at a light.
 
@@ -158,7 +158,29 @@ Survey coverage is concentrated around district starts and the central skyline. 
 heights first, then accepts a survey match only when the footprint bounds and area agree. Elsewhere it
 estimates dimensions from floors, building type and size. The renderer uses mapped roof shapes, orientation,
 colours and materials where available. Complex roofs are simplified. Building finishes without source tags,
-storefronts, landmark crowns and extra garden trees are artistic approximations.
+and extra garden trees are artistic approximations.
+
+Fifteen landmarks have their own model on their mapped ground plan (`src/render/town/landmarks`): Römer, Ostzeile, Alte Nikolaikirche, Kaiserdom, Paulskirche,
+Alte Oper, Eschenheimer Turm, Hauptwache, Katharinenkirche, Hauptbahnhof, Festhalle, Großmarkthalle, Dreikönigskirche, Städel and Höchster Schloss. The best-known
+towers have their own silhouette (`blocks/skyline.ts`). They are simplified and were made from general knowledge and tagged heights, not measured from photographs.
+
+### Shops and street life
+
+`tools/streetLife.mjs` takes shops, bakeries, cafés, restaurants, pharmacies, banks and hotels from OpenStreetMap, with their real names in plain letters and no
+logos (`public/maps/frankfurt/life.json`, 7,684 of them on 27 December 2026). `src/render/town/blocks/shopPlan.ts` puts each one on the wall nearest to its
+place, rather to a street than to a yard; in three districts that were checked, more than 95% find a wall, half of them within about 3 metres. The window, its colours and the goods
+behind it are invented for each kind of shop. A kiosk in no building stands by itself. Empty shops stay empty. Betting offices, erotic shops and shops
+inside stations or on other floors are left out. In front of shops and station entrances the ground is paved up to the walls. A shop may have closed or changed since the map was made.
+
+```bash
+curl -fsSG --data-urlencode data@tools/streetLife.overpassql https://overpass-api.de/api/interpreter -o data/city/layers/street-life.json
+node tools/streetLife.mjs data/city/layers/street-life.json
+```
+
+`src/render/town/furniture` puts up bus and tram stops with their names, shelters, station entrances, benches, bins, bicycle stands, post boxes, containers, advertising columns,
+bollards, fountains, clocks, memorials and fuel stations at their mapped places; `streetLamps.ts` does so for the lamps. Because the roads are simplified, a thing may move up to
+3 metres to stand behind the kerb (a fuel canopy up to 18 metres more, towards the road), otherwise it is left out. Whether a sign shows U or S is our own list, and fuel prices are invented. The car can hit these things,
+and that is a serious fault.
 
 ### Cycle lanes and tracks
 
@@ -216,7 +238,7 @@ pressed again in the menu or in the pause.
 
 Choose a district, or write a street in *Street*; the drive then begins there. At the junctions, signs show the real
 street names. Churches, schools, museums, public buildings, towers and parks have their real names on the map in the car, and
-the buildings also a board. The names come from OpenStreetMap (`tools/places.mjs`); shops, hotels and companies are left out.
+the buildings also a board. The names come from OpenStreetMap (`tools/places.mjs`); real shops have their name above the window.
 
 ## Picture
 

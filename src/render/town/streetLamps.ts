@@ -1,11 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { color, float, positionLocal } from 'three/tsl';
+import type { Point, Road } from '../../core/town';
 import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
 import { hasRoom, isBeforeRing } from './approaches';
+import { beside, inSquare, middleOf, roadBeside, roomOf } from './furniture/room';
+import { addSolids, roadsideInstances } from './roadside';
 import type { Part } from './part';
 
 const HEIGHT = 5.6;
@@ -23,11 +26,65 @@ function pole() {
   ])!;
 }
 
+/** Lower lamps without an arm, for parks and squares */
+const PARK_HEIGHT = 3.7;
+/** So many metres behind the kerb, a lamp no longer belongs to the road. */
+const AT_ROAD = 7;
+/** Metres around a mapped lamp in which the same street needs no other one */
+const LIT = 45;
+
+function parkPole() {
+  const dark = '#33393c';
+  return mergeGeometries([
+    painted(new THREE.CylinderGeometry(0.04, 0.06, PARK_HEIGHT, 10).translate(0, PARK_HEIGHT / 2, 0), dark),
+    painted(new THREE.CylinderGeometry(0.09, 0.11, 0.5, 10).translate(0, 0.25, 0), dark),
+    painted(new THREE.CylinderGeometry(0.06, 0.3, 0.12, 14).translate(0, PARK_HEIGHT + 0.44, 0), dark),
+    painted(new THREE.CylinderGeometry(0.17, 0.08, 0.06, 12).translate(0, PARK_HEIGHT + 0.02, 0), dark),
+  ])!;
+}
+
+export interface MappedLamp extends Point {
+  /** Turns the arm to the road */
+  yaw: number;
+  road: Road;
+  isAtRoad: boolean;
+}
+
+/** The real lamps of a square and those just outside of it, all beside the carriageway */
+export function mappedLamps(part: Part): MappedLamp[] {
+  const { town } = part;
+  if (!town.life || !part.square || !town.squares) return [];
+  const room = roomOf(part);
+  return inSquare(part, town.life.near('lamps', middleOf(part), town.squares.size / 2 + LIT), LIT).flatMap((lamp) => {
+    const at = room.settle(lamp, 0.12);
+    if (!at) return [];
+    room.take(at, 0.15);
+    const { road, kerb, yaw } = roadBeside(town, at);
+    return [{ ...at, road, yaw: yaw + Math.PI / 2, isAtRoad: kerb < AT_ROAD }];
+  });
+}
+
+/** Has the map lamps on this stretch? It does not know all of them, so the other streets keep the invented ones. */
+export const isLit = (lamps: readonly MappedLamp[], road: Road, p: Point) =>
+  lamps.some((l) => l.isAtRoad && Math.hypot(l.x - p.x, l.z - p.z) < LIT && (l.road === road || (!!road.name && l.road.name === road.name)));
+
 /** Street lamps. Returns the places of their light. */
 export function addStreetLamps(scene: THREE.Object3D, part: Part) {
   const poles: THREE.Matrix4[] = [];
   const pools: THREE.Matrix4[] = [];
   const heads: THREE.Vector3[] = [];
+  const parkPoles: THREE.Matrix4[] = [];
+  const { town } = part;
+  const mapped = mappedLamps(part);
+  for (const lamp of inSquare(part, mapped)) {
+    const place = new THREE.Matrix4().makeRotationY(lamp.yaw).setPosition(lamp.x, 0.1, lamp.z);
+    const head = lamp.isAtRoad ? beside(lamp, lamp.yaw, -ARM - 0.2, 0) : lamp;
+    (lamp.isAtRoad ? poles : parkPoles).push(place);
+    heads.push(new THREE.Vector3(head.x, lamp.isAtRoad ? HEIGHT + 0.15 : PARK_HEIGHT + 0.3, head.z));
+    const size = lamp.isAtRoad ? 1 : 0.6;
+    // Behind the kerb, the ground is higher.
+    pools.push(new THREE.Matrix4().makeRotationY(lamp.yaw).scale(new THREE.Vector3(size, 1, size)).setPosition(head.x, lamp.isAtRoad ? 0.03 : 0.17, head.z));
+  }
   // A long road has lamps in several squares: each square puts up its own.
   for (const link of part.roads.flatMap((road) => road.links)) {
     const at = (along: number, right: number) => link.path.beside(link.path.length + along, right);
@@ -43,6 +100,8 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
     for (const before of metres) {
       if (!isHere(before)) continue;
       const p = at(-before, link.road.half + 0.65);
+      if (isLit(mapped, link.road, p)) continue;
+      if (town.life) roomOf(part).take(p, 0.15);
       const turned = () => new THREE.Matrix4().makeRotationY(-p.heading);
       poles.push(turned().setPosition(p.x, 0.1, p.z));
       const head = at(-before, link.road.half + 0.65 - ARM - 0.2);
@@ -50,7 +109,8 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
       pools.push(turned().setPosition(head.x, 0.03, head.z));
     }
   }
-  scene.add(instanced(onceShape('lamp pole', pole), once('lamp pole material', () => matt('#ffffff', { vertexColors: true, roughness: 0.5, metalness: 0.5 })), poles));
+  const posts = instanced(onceShape('lamp pole', pole), once('lamp pole material', () => matt('#ffffff', { vertexColors: true, roughness: 0.5, metalness: 0.5 })), poles);
+  scene.add(posts);
 
   const glow = once('lamp glow', () => {
     const material = new THREE.MeshBasicNodeMaterial();
@@ -58,7 +118,15 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part) {
     return material;
   });
   const glass = onceShape('lamp glass', () => new THREE.BoxGeometry(0.6, 0.03, 0.19).translate(-ARM - 0.2, HEIGHT + 0.1, 0));
-  scene.add(instanced(glass, glow, poles, false));
+  const glasses = instanced(glass, glow, poles, false);
+  scene.add(glasses);
+  // A lamp shakes with its light when a car hits it.
+  if (part.objects && poles.length) roadsideInstances(part.objects, 'post', poles, [[posts, poles], [glasses, poles]]);
+  addSolids(part.objects, parkPoles.map((m) => ({ x: m.elements[12], z: m.elements[14] })), 0.08);
+  if (parkPoles.length) {
+    scene.add(instanced(onceShape('park lamp pole', parkPole), once('lamp pole material', () => matt('#ffffff', { vertexColors: true, roughness: 0.5, metalness: 0.5 })), parkPoles));
+    scene.add(instanced(onceShape('park lamp glass', () => new THREE.CylinderGeometry(0.22, 0.14, 0.34, 14).translate(0, PARK_HEIGHT + 0.22, 0)), glow, parkPoles, false));
+  }
 
   const light = once('lamp light', () => {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });

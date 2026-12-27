@@ -4,7 +4,8 @@ import { CAR, forward, type CarState } from './geometry';
 import { impact } from './impact';
 
 export interface RoadObject extends Point {
-  kind: 'tree' | 'signal';
+  /** `post` is everything else that stands beside the road: lamps, stops, post boxes */
+  kind: 'tree' | 'signal' | 'post';
   radius: number;
   /** Tilt about the foot of the object in world space. */
   tilt: (direction: Point, angle: number) => void;
@@ -34,9 +35,11 @@ export class Roadside {
     }
   }
 
-  contact(before: CarState, car: CarState, dt: number) {
+  /** Nothing blocks the car in the `free` circle: a parking exercise there needs the ground behind the kerb. */
+  contact(before: CarState, car: CarState, dt: number, free: (Point & { radius: number }) | null = null) {
     // At 120 Hz even top speed advances less than 0.4 m. Test the whole body, not just its corners.
-    for (const body of this.grid.near(car, 3)) {
+    for (const body of this.grid.near(car, 4)) {
+      if (free && Math.hypot(body.x - free.x, body.z - free.z) < free.radius) continue;
       const gap = clearance(car, body);
       if (gap >= 0) continue;
       const previous = clearance(before, body);

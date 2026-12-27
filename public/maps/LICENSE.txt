@@ -18,7 +18,7 @@ arrows to incoming roads, derives driving directions and starting positions,
 and divides buildings and trees into map squares. These changes are part
 of the database distributed under the same license.
 
-The data consists of districts.json, land.json, places.json, streets.json and
+The data consists of details.json, districts.json, land.json, life.json, places.json, streets.json and
 one JSON file for every key in the squares array of streets.json. Each square's file
 name is its key followed by .json.
 

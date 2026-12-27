@@ -39,7 +39,7 @@ them to OpenStreetMap footprints near district starts and in central Frankfurt. 
 map database remains under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 The simulator generates the facade, glass, roof and shop textures, vegetation and simplified landmark
-crowns locally. Shop signs are fictional. No third-party imagery or proprietary 3D tiles are included.
+crowns locally. Names and places of shops come from OpenStreetMap; their fronts are our own drawing, without logos. No third-party imagery or proprietary 3D tiles are included.
 
 ## Sound
 
