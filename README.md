@@ -8,14 +8,20 @@ German and notes your mistakes.
 
 ## Start
 
-You need Node.js 20 or newer.
+Use Node.js 22.12 or later with npm.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 Open the address that appears in the terminal. `npm test` runs the tests, `npm run build` makes the files for a website in `dist`.
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for setup, testing and pull requests.
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through
+[private security reporting](SECURITY.md).
 
 ## Pipeline
 
