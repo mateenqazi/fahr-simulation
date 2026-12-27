@@ -87,6 +87,16 @@ export class TrafficCar implements Vehicle {
   heading = 0;
   speed = 0;
   braking = false;
+  private impactBrake = 0;
+
+  /** Transfer momentum along the lane, then brake. Rail vehicles stay on their timetable. */
+  receiveImpact(closing: number, along: number) {
+    if (this.isOnRails) return;
+    const share = this.model === 'bus' ? 0.1 : 0.48;
+    this.speed = Math.max(0, this.speed + Math.min(5, closing * share) * along);
+    this.impactBrake = Math.min(3, 0.5 + closing * 0.2);
+    this.braking = true;
+  }
   waited = 0;
   /** Seconds at the line in front of the junction, whatever the reason was */
   stood = 0;
@@ -199,7 +209,7 @@ export class TrafficCar implements Vehicle {
 
   /** Does it stand at a stop with its hazard lights on? */
   get hasHazardLights() {
-    return this.model === 'bus' && this.stopFor > 0 && this.speed < 0.1;
+    return this.impactBrake > 0 || this.model === 'bus' && this.stopFor > 0 && this.speed < 0.1;
   }
 
   get isOnRails() {
@@ -308,7 +318,8 @@ export class TrafficCar implements Vehicle {
     if (!this.manner.staysInLane) this.changeLane(dt, others, toZebra);
     this.passCyclist(others, toZebra);
     this.moveAside(dt);
-    const wanted = Math.min(this.passing ? PASS.speed : Infinity, this.narrowSpeed(dt, others), this.stopSpeed(dt), this.makesWay ? this.speedAside() : Infinity, this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.holdSpeed(dt, ask), this.trafficSpeed(), this.zebraSpeed(toZebra), this.letIn(dt, others));
+    this.impactBrake = Math.max(0, this.impactBrake - dt);
+    const wanted = this.impactBrake > 0 ? 0 : Math.min(this.passing ? PASS.speed : Infinity, this.narrowSpeed(dt, others), this.stopSpeed(dt), this.makesWay ? this.speedAside() : Infinity, this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.holdSpeed(dt, ask), this.trafficSpeed(), this.zebraSpeed(toZebra), this.letIn(dt, others));
     const change = Math.max(-HARDEST * this.grip * dt, Math.min(2.2 * dt, wanted - this.speed));
     this.braking = change < -0.3 * dt || (this.speed < 0.2 && wanted < 0.5);
     this.speed = Math.max(0, this.speed + change);

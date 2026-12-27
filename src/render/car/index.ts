@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { panelDamage } from './dents';
+import type { Dent } from '../../core/car/damage';
 import type { Suspension } from '../Suspension';
 import type { CarState } from '../../core/car';
 import { LIVE } from '../conditions';
@@ -26,6 +28,7 @@ export function buildPlayerCar(levels: CarLevel[]) {
   const body = buildBody(levels.slice(0, 1), PAINT, false);
   const mirrors = buildMirrors(EYE, carPaint(PAINT));
   const bonnet = new THREE.Mesh(levels[0].parts.paint, carPaint(PAINT, levels[0].shade, WINDOW_EDGE));
+  const dentBonnet = panelDamage([bonnet]);
   bonnet.castShadow = bonnet.receiveShadow = true;
   cockpit.group.add(mirrors.inside, bonnet);
   group.add(cockpit.group, body.group, mirrors.cameras);
@@ -49,7 +52,9 @@ export function buildPlayerCar(levels: CarLevel[]) {
     mirrors,
     /** Belongs to the picture, not to the car */
     mirrorView,
-    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo | null, dt: number, suspension?: Suspension) {
+    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo | null, dt: number, suspension?: Suspension, dents?: readonly Dent[]) {
+      body.damage(dents);
+      dentBonnet(dents);
       group.position.set(car.x, 0, car.z);
       group.rotation.y = -car.heading;
       rolled += car.speed * dt;

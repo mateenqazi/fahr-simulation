@@ -1,3 +1,5 @@
+import { collision, Damage } from '../core/car/damage';
+import { TrafficCar } from '../core/traffic';
 import type { Roadside } from '../core/car/roadside';
 import { impact, type Impact } from '../core/car/impact';
 import { tick } from '../audio';
@@ -22,6 +24,8 @@ const CRASH_FROM = 0.3;
 export class Drive {
   readonly car: CarState;
   roadside?: Roadside;
+  readonly damage = new Damage();
+  private lastContact?: object;
   readonly exam: Exam;
   readonly indicator = new Indicator(tick);
   readonly traffic: Traffic;
@@ -116,6 +120,7 @@ export class Drive {
   /** Puts the car back for another round. */
   private putAt({ x, z, heading }: StartSpot) {
     this.handling.reset();
+    this.lastContact = undefined;
     Object.assign(this.car, { x, z, heading, impact: undefined, glass: 0, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
     this.previous = { ...this.car };
     this.traffic.clearAround(this.car);
@@ -151,9 +156,22 @@ export class Drive {
       return;
     }
     const touched = touching(this.car, this.traffic, this.pedestrians);
+    if (!touched || touched.other !== this.lastContact) this.lastContact = undefined;
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
     const event = impact(this.car, touched.other);
+    if (touched.kind === 'car' && !this.lastContact) {
+      const other = touched.other;
+      const hit = collision(this.car, other);
+      if (hit) {
+        this.lastContact = other;
+        this.damage.add(this.car, hit.first);
+        this.damage.add(other, hit.second);
+        event.strength = Math.min(1, hit.closing / 13);
+        event.glass = hit.first.nz < -0.7 ? (hit.closing >= 14 ? 2 : hit.closing >= 8 ? 1 : 0) : 0;
+        if (other instanceof TrafficCar) other.receiveImpact(hit.closing, hit.push);
+      }
+    }
     if (Math.abs(this.car.speed) > CRASH_FROM) {
       if (touched.kind === 'person') {
         touched.other.struckBy(this.car);

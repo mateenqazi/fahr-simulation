@@ -1,3 +1,4 @@
+import type { Damage } from '../../core/car/damage';
 import { tramStop } from '../../core/hazards/tram';
 import * as THREE from 'three/webgpu';
 import type { CarModel } from '../../core/car';
@@ -121,6 +122,7 @@ function buildWorks({ link, from, to, width }: Obstruction) {
 export class HazardView {
   private readonly group = new THREE.Group();
   private readonly shown = new Map<Obstruction, THREE.Object3D>();
+  private readonly panels = new Map<Obstruction, ReturnType<typeof buildBody>['damage'][]>();
   private readonly doors: THREE.Mesh[] = [];
   private rails: THREE.Object3D | null = null;
   private target: { of: Task['target']; mesh: THREE.Object3D } | null = null;
@@ -132,7 +134,7 @@ export class HazardView {
     scene.add(this.group);
   }
 
-  update(scenery: Scenery | null, camera: Point, _time: number) {
+  update(scenery: Scenery | null, camera: Point, _time: number, damage?: Damage) {
     const hazards = scenery?.hazards ?? null;
     if (hazards !== this.from) {
       this.from = hazards;
@@ -141,7 +143,15 @@ export class HazardView {
     this.showTarget(scenery?.task ?? null);
     this.showDoors(hazards?.doors.doors ?? []);
     const extra = hazards?.obstructions.extra.length ?? 0;
-    if (Math.hypot(camera.x - this.last.x, camera.z - this.last.z) < STEP && extra === this.extra) return;
+    if (Math.hypot(camera.x - this.last.x, camera.z - this.last.z) >= STEP || extra !== this.extra) {
+      this.refresh(hazards, camera, extra);
+    }
+    for (const [obstacle, panels] of this.panels) {
+      panels.forEach((show, i) => show(damage?.get(obstacle.bodies[i])));
+    }
+  }
+
+  private refresh(hazards: Hazards | null, camera: Point, extra: number) {
     this.extra = extra;
     this.last = { x: camera.x, z: camera.z };
     this.showObstacles(hazards, camera);
@@ -152,6 +162,8 @@ export class HazardView {
     const near = new Set(hazards ? hazards.obstructions.near(camera, VISIBLE) : []);
     for (const [o, object] of this.shown) {
       if (near.has(o)) continue;
+      this.panels.get(o)?.forEach(show => show());
+      this.panels.delete(o);
       discard(object);
       this.shown.delete(o);
     }
@@ -165,10 +177,13 @@ export class HazardView {
 
   private buildCars(o: Obstruction) {
     const group = new THREE.Group();
+    const panels: ReturnType<typeof buildBody>['damage'][] = [];
+    this.panels.set(o, panels);
     o.bodies.forEach((body, n) => {
       const colors = ['#e4e4df', '#27466e', '#767d83', '#8f1f1b'];
       // The geometry belongs to all cars: only the frame around it is new.
-      const { group: car, update } = buildBody(this.models[(body.model ?? 'van') as CarModel], colors[(n + Math.floor(o.from)) % colors.length], false);
+      const { group: car, update, damage } = buildBody(this.models[(body.model ?? 'van') as CarModel], colors[(n + Math.floor(o.from)) % colors.length], false);
+      panels.push(damage);
       car.position.set(body.x, 0, body.z);
       car.rotation.y = -body.heading;
       update(0, 0, { braking: false, signal: 0, blink: o.kind === 'delivery', hazard: o.kind === 'delivery', head: false });
