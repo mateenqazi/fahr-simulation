@@ -103,6 +103,9 @@ export const LIVE = {
   horizon: uniform(new Color(DAYTIMES.day.horizon)),
   haze: uniform(DAYTIMES.day.fog),
   wet: uniform(0),
+  foliage: uniform(new Color('#ffffff')),
+  leafCover: uniform(1),
+  wind: uniform(1),
   lamps: uniform(0),
   /** Seconds, for wind and rain */
   time: uniform(0),

@@ -141,15 +141,15 @@ function growTree(s: Species, seed: number) {
 function leafMaterial(kind: Species['leaf']) {
   const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.75 });
   const picture = texture(twig(kind), uv());
-  material.colorNode = picture.rgb.mul(vertexColor().rgb).mul(1.5);
-  material.opacityNode = picture.a;
+  material.colorNode = picture.rgb.mul(vertexColor().rgb).mul(LIVE.foliage).mul(1.5);
+  material.opacityNode = picture.a.mul(LIVE.leafCover);
   material.alphaTest = 0.45;
   // Soft edges; hard ones flicker.
   material.alphaToCoverage = true;
   // Wind: the top moves more than the trunk.
   const sway = sin(LIVE.time.mul(1.3).add(positionWorld.x.mul(0.4)).add(positionWorld.z.mul(0.3)))
     .add(sin(LIVE.time.mul(3.1).add(positionLocal.x.mul(4)).add(positionLocal.y.mul(3))).mul(0.35));
-  const amount = positionLocal.y.sub(2).max(0).mul(0.008).add(float(0.004));
+  const amount = positionLocal.y.sub(2).max(0).mul(0.008).add(float(0.004)).mul(LIVE.wind);
   material.positionNode = positionLocal.add(vec3(sway.mul(amount), 0, sway.mul(amount).mul(0.6)));
   return material;
 }

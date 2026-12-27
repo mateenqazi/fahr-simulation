@@ -62,6 +62,13 @@ export class Sky {
     LIVE.horizon.value.copy(fog.color);
     LIVE.haze.value = look.fog;
     LIVE.wet.value = look.wet;
+    const month = conditions.solarTime ? Number(new Intl.DateTimeFormat('en', {
+      timeZone: 'Europe/Berlin', month: 'numeric',
+    }).format(conditions.solarTime)) : 6;
+    const winter = month <= 3 || month === 12;
+    LIVE.foliage.value.set(winter ? '#b89674' : month >= 10 ? '#ff9644' : month === 4 ? '#dbffb5' : '#ffffff');
+    LIVE.leafCover.value = winter ? 0 : month === 11 ? 0.6 : 1;
+    LIVE.wind.value = conditions.snapshot ? Math.min(2.5, conditions.snapshot.wind_speed_10m / 14) : 1;
     LIVE.lamps.value = look.lamps;
   }
 
