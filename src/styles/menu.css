@@ -98,3 +98,15 @@
   .kinds span { padding-block: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { [role='switch'], [role='switch']::before { transition: none; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  #menu > * { animation: menuArrival 480ms 120ms ease-out backwards; }
+  #menu > header, #menu > p { animation-delay: 0ms; }
+  #menu > :is(#start, .pair, footer) { animation-delay: 230ms; }
+  #menu button { transition: translate 160ms ease, filter 160ms ease; }
+  #menu button:hover { translate: 0 -2px; }
+  #menu button:active { translate: 0 1px; }
+  #start::after { content: ' →'; display: inline-block; animation: driveArrow 2.8s 1s ease-in-out infinite; }
+}
+@keyframes menuArrival { from { opacity: 0; transform: translateY(10px); } }
+@keyframes driveArrow { 0%, 30%, 100% { transform: translateX(5px); } 15% { transform: translateX(11px); } }
