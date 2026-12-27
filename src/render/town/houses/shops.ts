@@ -17,7 +17,7 @@ export const shopBoard = (name: string, color: string) =>
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.letterSpacing = '10px';
-    c.fillText(name, 512, 68);
+    c.fillText(name, 512, 68, 960);
   });
 
 /** A look into a shop: a lit room with shelves and goods. */

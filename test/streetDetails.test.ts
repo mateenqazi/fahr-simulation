@@ -43,3 +43,65 @@ it('builds visible paired rails at the station and draws the local map with fini
   expect(colors.has('#985082')).toBe(true);
   expect(colors.has('#737888')).toBe(true);
 });
+
+it('keeps named bakeries and distinct tram boarding locations around Hauptbahnhof', () => {
+  const d = city.details!;
+  const nearby = [...d.businesses.near(station, 180)];
+  expect(nearby.some(b => b.category === 'bakery' && b.name === 'Der Bäcker Eifler')).toBe(true);
+  const stops = [...d.platforms.near(station, 250)].filter(p => p.name === 'Hauptbahnhof/Münchener Straße');
+  expect(stops).toHaveLength(2);
+  expect(stops.filter(p => p.shelter)).toHaveLength(1);
+  expect([...d.platforms.near(station, 300)].some(p => p.shape.length > 3)).toBe(true);
+});
+
+it('matches real establishments to street-facing windows inside their own footprint', async () => {
+  const { businessAt } = await import('../src/render/town/blocks/business');
+  const { sidesOf } = await import('../src/render/town/blocks/plan');
+  const { isInside } = await import('../src/core/town');
+  await city.loadAround(station, 500);
+  const names = new Set<string>();
+  for (const square of city.loaded.values()) for (const block of square.blocks) {
+    for (const side of sidesOf(block, city)) {
+      const shop = businessAt(city, block, side);
+      if (!shop) continue;
+      expect(side.isFront && isInside(shop, block.outline)).toBe(true);
+      names.add(shop.name);
+    }
+  }
+  expect(names.size).toBeGreaterThan(10);
+});
+
+it('places tram shelters off the driving lanes near Hauptbahnhof', async () => {
+  const { platformSite } = await import('../src/render/town/platforms');
+  await city.loadAround(station, 650);
+  const platforms = [...city.details!.platforms.near(station, 500)];
+  const sites = platforms.flatMap(p => {
+    const site = platformSite(city, p);
+    if (!site) return [];
+    expect(city.network.onRoad(site) || city.hitsBuilding(site)).toBe(false);
+    // A long platform can be served at a point along its surveyed edge instead of the centre.
+    let gap = Math.hypot(site.x-p.x, site.z-p.z);
+    for (let i=1; i<p.shape.length; i++) {
+      const a = p.shape[i-1], b = p.shape[i], dx = b.x-a.x, dz = b.z-a.z;
+      const t = Math.max(0, Math.min(1, ((site.x-a.x)*dx + (site.z-a.z)*dz)/(dx*dx + dz*dz || 1)));
+      gap = Math.min(gap, Math.hypot(site.x-a.x-dx*t, site.z-a.z-dz*t));
+    }
+    expect(gap).toBeLessThan(3.01);
+    return [{ ...site, name: p.name }];
+  });
+  expect(sites.some(s => s.shelter && s.name.startsWith('Hauptbahnhof'))).toBe(true);
+});
+
+it('runs a tram within sight of the Hauptbahnhof district', async () => {
+  const { Traffic } = await import('../src/core/traffic');
+  const { Hazards } = await import('../src/core/hazards');
+  const { seeded } = await import('../src/core/random');
+  const player = { ...station, heading: 0, speed: 0, steer: 0, reverse: false };
+  const traffic = new Traffic(seeded(42), player, 1, 0, city, new Hazards(city, 42, { hazards: true, density: 'normal' }));
+  const tram = traffic.cars.find(c => c.model === 'tram');
+  expect(tram).toBeDefined();
+  const { x, z } = tram!;
+  expect(Math.hypot(x - station.x, z - station.z)).toBeLessThan(250);
+  for (let i=0; i<300; i++) traffic.update(1/30, i/30, { car: player, signal: 0 });
+  expect(Math.hypot(tram!.x-x, tram!.z-z)).toBeGreaterThan(1);
+});

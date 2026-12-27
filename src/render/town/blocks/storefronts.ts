@@ -6,6 +6,9 @@ import { canvasTexture, matt } from '../../materials';
 import { once, onceShape } from '../../once';
 import { awning, shopBoard, shopFrame, shopRoom } from '../houses/shops';
 
+import type { Business } from '../../../core/town/details';
+
+const STYLES = new Map(Object.entries({ bakery: 0, florist: 1, cafe: 2, greengrocer: 3, restaurant: 4, books: 5, supermarket: 6, pharmacy: 7 }));
 const SHOPS = [
   ['BÄCKEREI', '#774733'],
   ['BLUMEN', '#25564a'],
@@ -17,12 +20,16 @@ const SHOPS = [
   ['DROGERIE', '#385553'],
 ];
 
-/** Fictional shopfronts. Share one frame, sign and window per style across the whole city. */
+/** Reuse the window and canopy meshes while keeping named signs local to the loaded tile. */
 export class Storefronts {
   private readonly shops = SHOPS.map(() => [] as THREE.Matrix4[]);
 
-  add(style: number, matrix: THREE.Matrix4) {
-    this.shops[style % SHOPS.length].push(matrix);
+  private readonly names = new Map<THREE.Matrix4, string>();
+
+  add(style: number, matrix: THREE.Matrix4, business?: Business) {
+    const n = business ? STYLES.get(business.category) ?? 2 : style % SHOPS.length;
+    this.shops[n].push(matrix);
+    if (business) this.names.set(matrix, business.name);
   }
 
   build(group: THREE.Group) {
@@ -64,9 +71,21 @@ export class Storefronts {
         group.add(instanced(panel, poster, places, false));
       }
       const pane = onceShape('shop glass', () => new THREE.PlaneGeometry(5, 1.94).translate(0, 1.55, 0.045));
-      const fascia = onceShape('shop fascia', () => new THREE.PlaneGeometry(5, 0.55).translate(0, 3.28, 0.13));
+      const fascia = onceShape('shop fascia', () => new THREE.PlaneGeometry(5, 0.55).translate(0, 3.48, 0.13));
       group.add(instanced(frame, wood, places, false), instanced(canopy, wood, places),
-        instanced(pane, room, places, false), instanced(fascia, sign, places, false));
+        instanced(pane, room, places, false));
+      const generic = places.filter(place => !this.names.has(place));
+      if (generic.length) group.add(instanced(fascia, sign, generic, false));
+      for (const place of places) {
+        const label = this.names.get(place);
+        if (!label) continue;
+        const map = shopBoard(label, tint);
+        const material = matt('#ffffff', { map, emissiveMap: map, emissive: '#393939' });
+        const board = new THREE.Mesh(fascia, material);
+        board.applyMatrix4(place);
+        board.userData.own = [map, material];
+        group.add(board);
+      }
     });
   }
 }

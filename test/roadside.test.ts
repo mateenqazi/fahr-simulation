@@ -26,6 +26,7 @@ describe('solid roadside objects', () => {
     drive.roadside!.add([body]);
     drive.update(0.1, pedals, eyes);
     expect(drive.car.impact?.surface).toBe(kind);
+    expect(drive.damage.get(drive.car)?.[0].depth ?? 0).toBeGreaterThan(0);
     expect(drive.car.glass).toBe(1);
     expect(drive.exam.faults.map(f => f.id)).toContain(kind === 'tree' ? 'crashTree' : 'crashSignal');
     const gap = clearance(drive.car, body);
@@ -38,6 +39,21 @@ describe('solid roadside objects', () => {
     drive.car.speed = -2;
     drive.update(0.1, pedals, eyes);
     expect(clearance(drive.car, body)).toBeGreaterThan(gap);
+  });
+
+  it('dents the front corner against a rigid tram shelter without shaking the shelter', () => {
+    const drive = start(15);
+    const post: RoadObject = { ...carPoint(drive.car, 2.6, 0.7), kind: 'platform', radius: 0.08, tilt: vi.fn() };
+    drive.roadside!.add([post]);
+    drive.update(0.1, pedals, eyes);
+    expect(drive.car.impact?.surface).toBe('platform');
+    expect(clearance(drive.car, post)).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(drive.car.speed)).toBeLessThan(0.1); // Automatic idle creep after the impact.
+    const dent = drive.damage.get(drive.car)![0];
+    expect(dent.x).toBeCloseTo(0.7, 1);
+    expect(dent.nz).toBeCloseTo(-1);
+    drive.roadside!.update(0.1);
+    expect(post.tilt).not.toHaveBeenCalled();
   });
 
   it('clears a round corner and drops the collider when its square unloads', () => {
