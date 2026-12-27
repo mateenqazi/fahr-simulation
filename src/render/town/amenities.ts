@@ -1,7 +1,7 @@
 import { hasCycleTrack, type Point, type Town } from '../../core/town';
 import type { Amenity } from '../../core/town/details';
 
-export interface Site extends Amenity { yaw: number }
+export interface Site extends Amenity { yaw: number; placement: 'mapped' | 'approximate'; displacement: number }
 
 /** Assign by original position so unloading a neighbouring square cannot duplicate a fixture. */
 export function streetSites(town: Town, square: Point): Site[] {
@@ -32,7 +32,7 @@ export function streetSites(town: Town, square: Point): Site[] {
       }
       return true;
     });
-    if (clear) sites.push({ ...p, x, z, yaw });
+    if (clear) sites.push({ ...p, x, z, yaw, displacement: shift, placement: shift ? 'approximate' : 'mapped'  });
   }
   return sites;
 }

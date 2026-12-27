@@ -38,6 +38,10 @@ export function* addFurniture(small: THREE.Object3D, part: Part): Generator<void
   const { square, town } = part;
   if (!town.life || !square || !town.squares) return () => {};
   const plan = yield* planFurniture(part);
+  // Models, inferred headings and offsets have no field survey.
+  small.userData.furniture = Object.entries(plan).map(([kind, items]) => ({
+    kind, count: items.length, placement: 'approximate',
+  }));
   for (const [kind, { radius, beside: across = [0], ahead = [0] }] of Object.entries(SOLID) as [ThingKind, NonNullable<(typeof SOLID)[ThingKind]>][])
     for (const thing of plan[kind]) addSolids(part.objects, across.flatMap((a) => ahead.map((b) => beside(thing, thing.yaw, a * (kind === 'fuel' ? thing.scale ?? 1 : 1), b * (thing.scale ?? 1)))), radius);
   const tiny = new THREE.Group();
