@@ -5,6 +5,9 @@ import { layers, makeNoise } from '../surfaces/noise';
 const WIDTH = 1024;
 const HEIGHT = 512;
 
+/** The ground gives back less light than the sky: about a third. Without this, a ledge would be as bright below as on top. */
+const GROUND = [0.64, 0.61, 0.56];
+
 /** Paints the whole sky as one picture: colours, clouds and the glow around the sun. */
 export function skyPicture(look: Look, stars: boolean) {
   const noise = makeNoise(5);
@@ -45,6 +48,9 @@ export function skyPicture(look: Look, stars: boolean) {
         c = c.map((v, k) => mix(v, cloud[k] * shade, amount * 0.88));
       }
       c = c.map((v, k) => v + sunColor[k] * glow);
+      // Only well below the horizon: in a view from above, a narrow line of this picture can be seen behind the last ground.
+      const below = mix(0, 1, (-up - 0.08) / 0.12);
+      c = c.map((v, k) => v * mix(1, GROUND[k], below));
       if (stars && up > 0.1 && noise(x * 0.93, y * 0.97, 4096) > 0.996) c = c.map((v) => v + 120);
       image.data.set([c[0], c[1], c[2], 255], (y * WIDTH + x) * 4);
     }

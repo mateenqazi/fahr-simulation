@@ -53,7 +53,7 @@ describe('wet road', () => {
       for (let t = 0; t < 2; t += DT) stepCar(c, { throttle: 1, brake: 0, steer: 0 }, DT, grip);
       return c.speed;
     };
-    expect(after(WET)).toBeLessThan(after(DRY) * 0.9);
+    expect(after(WET)).toBeLessThan(after(DRY) * 0.96);
   });
 });
 

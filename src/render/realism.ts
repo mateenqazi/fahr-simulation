@@ -83,7 +83,7 @@ export class Realism {
     // `seen.rgb` has been multiplied by its alpha already.
     const mirror = share.mul(gloss).mul(outside).clamp(0, 1);
     const shown = lit.rgb.mul(float(1).sub(mirror.mul(seen.a))).add(seen.rgb.mul(mirror));
-    const glow = bloom(color, 0.12, 0.35, 1.25);
+    const glow = bloom(color, 0.12, 0.35, 1.4);
     this.pipeline = new THREE.RenderPipeline(renderer, vec4(shown.add(glow.rgb.mul(LIVE.lamps)), 1));
   }
 
