@@ -46,8 +46,9 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   const base = detail.mul(color(tint)).mul(wide.mul(0.9).add(float(0.72)));
 
   const flat = smoothstep(0.9, 1, normalWorldGeometry.y);
-  // Low places fill with water when it rains.
-  const water = float(1).sub(smoothstep(0.22, 0.36, wide)).mul(smoothstep(0.4, 1, LIVE.wet)).mul(puddles).mul(flat);
+  // Low places fill with water when it rains: about a fifth of the road. The level is 1 at the usual brightness of the picture.
+  const level = wide.div(isAlong ? library('asphalt').mean : surface.mean);
+  const water = float(1).sub(smoothstep(0.84, 0.95, level)).mul(smoothstep(0.4, 1, LIVE.wet)).mul(puddles).mul(flat);
   const river = land ? smoothstep(0.35, 0.65, land.b.sub(land.r)).mul(flat) : float(0);
   const woods = land ? smoothstep(0.3, 0.7, land.r.sub(land.b)) : float(0);
   const slabs = library('paving');
@@ -57,8 +58,13 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   const ground = land ? mix(soil, texture(slabs.color, place.div(slabs.metres)).rgb.mul(texture(slabs.color, place.div(slabs.metres * 9.7)).g.mul(0.9).add(0.72)), paved) : soil;
   // Wet asphalt becomes nearly black; concrete stays much brighter, so that one can always see the edge of the road.
   const dry = ground.mul(mix(float(1), float(puddles === 1 ? 0.48 : 0.74), damp)).mul(mix(float(1), float(0.7), water));
-  material.colorNode = vec4(mix(dry, color('#27464a'), river), 1);
-  material.roughnessNode = mix(mix(mix(shape.a, shape.a.mul(0.68).max(0.45), damp), shape.a.mul(0.16).add(0.09), water), float(0.22), river);
+  // Snow: closed on lawns and pavements, thinner and dirty on the road, where the darker wheel tracks of ground.ts lie on it.
+  const isRoad = puddles >= 0.8;
+  const cover = smoothstep(float(isRoad ? 0.25 : 0.05), float(isRoad ? 0.75 : 0.4), LIVE.snow.add(level.sub(1).mul(0.5))).mul(isRoad ? 0.72 : 0.94);
+  const snow = cover.mul(smoothstep(0, 0.1, LIVE.snow)).mul(flat).mul(river.oneMinus());
+  const white = color(isRoad ? '#c9cbcd' : '#e9edf1');
+  material.colorNode = vec4(mix(mix(dry, color('#27464a'), river), white, snow), 1);
+  material.roughnessNode = mix(mix(mix(mix(shape.a, shape.a.mul(0.68).max(0.45), damp), shape.a.mul(0.16).add(0.09), water), float(0.22), river), float(0.9), snow);
   // The sky near the horizon would make the river white.
   if (land) material.aoNode = mix(float(1), float(0.5), river);
   material.metalnessNode = float(0);
