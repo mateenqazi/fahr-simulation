@@ -1,5 +1,7 @@
 import { forward, type Vehicle } from '../core/car';
 import type { Conditions } from '../core/conditions';
+import type { Town } from '../core/town';
+import { ambientSound, transmissionOf } from './ambience';
 import { audioContext } from './context';
 
 function createStreet(ctx: AudioContext) {
@@ -37,11 +39,12 @@ function createStreet(ctx: AudioContext) {
 let street: ReturnType<typeof createStreet> | undefined;
 
 export function streetSound(listener?: Vehicle, cars: readonly Vehicle[] = [], conditions?: Conditions, inside = true,
-  blocked?: (point: { x: number; z: number }) => boolean) {
+  blocked?: (point: { x: number; z: number }) => boolean, town?: Town, driven = 0) {
   const ctx = audioContext();
   if (!ctx || (!listener && !street)) return;
   const mix = street ??= createStreet(ctx);
   const time = ctx.currentTime;
+  ambientSound(ctx, listener, cars, conditions, inside, blocked, town, driven);
   if (!listener) {
     mix.bed.setTargetAtTime(0, time, 0.035);
     mix.passing.setTargetAtTime(0, time, 0.035);
@@ -53,17 +56,7 @@ export function streetSound(listener?: Vehicle, cars: readonly Vehicle[] = [], c
     const dx = car.x - listener.x, dz = car.z - listener.z;
     const distance = Math.hypot(dx, dz);
     if (distance > 35 || car.speed < 0.5) continue;
-    // Test the sound path at most every four metres between source and listener.
-    let transmission = 1;
-    if (blocked) {
-      const steps = Math.ceil(distance / 4);
-      for (let i = 1; i < steps; i++) {
-        if (blocked({ x: listener.x + dx * i / steps, z: listener.z + dz * i / steps })) {
-          transmission = 0.22;
-          break;
-        }
-      }
-    }
+    const transmission = transmissionOf(listener, car, blocked);
     const weight = transmission * Math.min(1, car.speed / 15) * (1 - distance / 35) ** 2 / (1 + distance * 0.12);
     energy += weight;
     right += weight * (dz * f.x - dx * f.z) / Math.max(1, distance);

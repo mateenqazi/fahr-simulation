@@ -1,6 +1,7 @@
 import type { Impact } from '../core/car/impact';
 import type { Motion } from '../core/car/dynamics';
 import { audioContext } from './context';
+import { tyreSound } from './tyres';
 
 let engine: ReturnType<typeof createEngine> | null = null;
 
@@ -52,6 +53,7 @@ export function engineSound(speed: number, throttle: number, on: boolean, motion
   const ctx = audioContext();
   if (!ctx) return;
   engine ??= createEngine(ctx);
+  tyreSound(speed, on, motion);
   const v = Math.abs(speed);
   const gear = GEARS.findIndex((top, n) => n > 0 && v < top);
   const share = (v - GEARS[gear - 1]) / (Math.min(GEARS[gear], 45) - GEARS[gear - 1]);
