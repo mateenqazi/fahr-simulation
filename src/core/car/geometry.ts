@@ -41,13 +41,20 @@ export type Vehicle = Pick<CarState, 'x' | 'z' | 'heading' | 'speed'> & {
   readonly signal?: number;
   /** The road behind the next junction, if it is known, and the metres to its beginning */
   readonly onto?: { link: Link; metres: number };
+  /** The stiff parts of a vehicle that bends, from the front to the back. The place and the size are those of the whole. */
+  readonly parts?: readonly Vehicle[];
+  readonly isOnRails?: boolean;
 };
 
 /** Cars without a size are as large as the one of the player. */
 export const sizeOf = (v: Vehicle): Size => v.size ?? CAR;
 
 /** Prepares the question: is a point below this car, or closer to it than the given metres? */
-export function area(v: Vehicle, ahead = 0, beside = ahead) {
+export function area(v: Vehicle, ahead = 0, beside = ahead): (p: { x: number; z: number }) => boolean {
+  if (v.parts) {
+    const all = v.parts.map((part) => area(part, ahead, beside));
+    return (p) => all.some((isBelow) => isBelow(p));
+  }
   const f = forward(v.heading);
   const { length, width } = sizeOf(v);
   const [long, wide] = [length / 2 + ahead, width / 2 + beside];
@@ -60,10 +67,12 @@ export function area(v: Vehicle, ahead = 0, beside = ahead) {
 export const covers = (v: Vehicle, p: { x: number; z: number }, ahead = 0, beside = ahead) => area(v, ahead, beside)(p);
 
 /** Do two cars touch? Looks for a side of one car that separates them. */
-export function overlap(a: Vehicle, b: Vehicle) {
+export function overlap(a: Vehicle, b: Vehicle): boolean {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   if (Math.abs(dx) + Math.abs(dz) > sizeOf(a).length + sizeOf(b).length) return false;
+  if (a.parts) return a.parts.some((part) => overlap(part, b));
+  if (b.parts) return b.parts.some((part) => overlap(a, part));
   const cos = Math.abs(Math.cos(a.heading - b.heading));
   const sin = Math.abs(Math.sin(a.heading - b.heading));
   const apartFrom = (v: Vehicle, other: Vehicle) => {
