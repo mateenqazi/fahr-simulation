@@ -236,12 +236,14 @@ export class View {
   }
 
   /** The film behind the menu: a car of the traffic is drawn as the car of the player, and the camera follows it. */
-  drawMenu(dt: number, seconds: number, others: Others) {
+  /** `pointer` is where the mouse is, from -1 to 1. */
+  drawMenu(dt: number, seconds: number, others: Others, pointer = { x: 0, y: 0 }) {
     const frame = this.film.update(dt, seconds, others.cars);
     const { x, z } = this.camera.camera.position;
     this.isFilming = true;
     this.entry.group.visible = this.player.mirrorView.group.visible = false;
     this.isMoving = false;
+    this.camera.look(dt, pointer);
     this.camera.film(frame, frame.star);
     // The road gets soft as in a real film, but not from one shot to the next one.
     const share = frame.isCut || dt <= 0 ? 0 : EXPOSURE / dt;

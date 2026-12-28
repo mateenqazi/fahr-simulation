@@ -92,6 +92,9 @@ const FILM_WIDTH = 30;
 /** From this width in pixels on, the menu stands on the left; its right edge is `edge` pixels from the left. In a narrower window, it covers all below the top quarter. */
 const MENU = { beside: 760, edge: (width: number) => Math.min(64, Math.max(16, width * 0.04)) + 448 };
 
+/** Radians that the film behind the menu turns at most when the mouse is at the edge of the window */
+const SWAY = { side: 0.04, up: 0.018 };
+
 /** The three views: the film behind the menu, from the seat, and from behind the car. */
 export class ViewCamera {
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.05, 900);
@@ -113,6 +116,8 @@ export class ViewCamera {
   private chase: THREE.Vector3 | null = null;
   /** The middle of what the menu leaves free, from the middle of the window, as a part of half its size */
   private free = { right: 0, up: 0 };
+  /** How far the film looks after the mouse, from -1 to 1 */
+  private sway = { x: 0, y: 0 };
 
   constructor() {
     this.camera.rotation.order = 'YXZ';
@@ -149,6 +154,13 @@ export class ViewCamera {
   }
 
   /** A picture of the film behind the menu. The lens moves its middle, or the `star`, to where the menu leaves it free, without turning the camera. */
+  /** The town behind the menu turns softly after the mouse, as if somebody turned the head. */
+  look(dt: number, { x, y }: { x: number; y: number }) {
+    const share = 1 - Math.exp(-Math.min(dt, 0.1) * 2.6);
+    this.sway.x += (x - this.sway.x) * share;
+    this.sway.y += (y - this.sway.y) * share;
+  }
+
   film({ eye, aim, fov, aside = 1 }: Sight, star: Point | null = null) {
     const { camera } = this;
     const { aspect } = camera;
@@ -161,6 +173,8 @@ export class ViewCamera {
     // Above the menu there is only a strip: the car has to be in its middle, not below it.
     if (this.free.up && star) camera.lookAt(star.x, 0.8, star.z);
     else camera.lookAt(aim.x, aim.y, aim.z);
+    camera.rotation.y -= this.sway.x * SWAY.side;
+    camera.rotation.x -= this.sway.y * SWAY.up;
   }
 
   follow(dt: number, car: CarState, { look, mirror, far }: Eyes, grade = 0, signal: SignalAhead | null = null) {
