@@ -1,6 +1,7 @@
+import { color } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { HALF_ROAD, isAllowed, laneLine, ZEBRA, type Point, type Road } from '../../core/town';
-import { matt } from '../materials';
+import { paintGlow } from '../car/headlight';
 import { instanced } from '../geometry';
 import { once, onceShape } from '../once';
 import { eachApproach } from './approaches';
@@ -9,10 +10,17 @@ import type { Part } from './part';
 
 const STRIPE = 0.5;
 const DASH = 3;
+/** The centre line: in towns 3 metres and a gap of 6, outside 4 and 8. Where nobody should pass, as before junctions and crossings, the gap is only half a line. */
+const CENTRE = { town: 3, outside: 4, dense: 40, crossing: 20 };
 /** Pieces of a long line on straight streets; on bent ones they are shorter. */
 const LONG = 6;
 
-export const paintMaterial = () => once('paint', () => matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+export const paintMaterial = () => once('paint', () => {
+  const material = new THREE.MeshStandardNodeMaterial({ color: '#dcdad2', roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // The glass beads in the paint shine in our own headlights.
+  material.emissiveNode = color('#dcdad2').mul(paintGlow());
+  return material;
+});
 
 /** Centre lines, stop lines, zebra crossings and the places for parking. */
 export function addMarkings(scene: THREE.Object3D, part: Part) {
@@ -59,13 +67,21 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
     if (road.oneway || road.plain) continue;
     const zebras = [...part.town.walkwaysNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
     const end = path.length - links[0].to.reach - 1;
-    for (let s = links[0].from.reach + 2; s < end; s += 2 * DASH) {
-      const middle = s + DASH / 2;
+    // Whether a road is outside of the town is estimated from its limit.
+    const dash = road.limit > 50 ? CENTRE.outside : CENTRE.town;
+    const start = links[0].from.reach + 2;
+    // A bend between two roads is no junction.
+    const [before, behind] = links.map((l) => (l.arrival.control === 'bend' ? 0 : CENTRE.dense));
+    const crossings = [...zebras, ...(part.town.fords?.along(road) ?? [])];
+    for (let s = start, gap = 0; s < end; s += dash + gap) {
+      const middle = s + dash / 2;
+      const isDense = end - s < before || s - start < behind || crossings.some((c) => Math.abs(c.metres - middle) < CENTRE.crossing);
+      gap = isDense ? dash / 2 : 2 * dash;
       if (!isHere(road, middle)) continue;
-      // The centre line stops at a zebra crossing.
-      if (zebras.some((c) => Math.abs(c.metres - middle) < (ZEBRA + DASH) / 2)) continue;
+      // The centre line stops at a crossing.
+      if (crossings.some((c) => Math.abs(c.metres - middle) < (ZEBRA + dash) / 2)) continue;
       const p = path.pose(middle);
-      paint(p, p.heading, 0.14, DASH);
+      paint(p, p.heading, 0.14, dash);
     }
   }
   eachApproach(part, (link, at) => {

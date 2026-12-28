@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { isAllowed, lightState, type Arrival, type Light } from '../../core/town';
+import { isAllowed, lightState, signalPole, type Arrival, type Light } from '../../core/town';
 import { instanced } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
@@ -8,7 +8,8 @@ import { eachApproach } from './approaches';
 import { roadsideInstances } from './roadside';
 import type { Part } from './part';
 
-export const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.Color(color).multiplyScalar(2.2));
+/** Stronger ones would become pale in the picture: red has to stay red. */
+export const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.Color(color).multiplyScalar(0.85));
 export const LAMP_OFF = ['#3a1210', '#3a2c0c', '#0c3019'].map((color) => new THREE.Color(color));
 export const SHOWS: Record<Light, boolean[]> = {
   red: [true, false, false],
@@ -28,22 +29,10 @@ export function addTrafficLights(scene: THREE.Object3D, part: Part) {
   const arrivals: Arrival[] = [];
   const places: THREE.Matrix4[] = [];
   const lampPlaces: THREE.Matrix4[] = [];
-  eachApproach(part, (link, at) => {
-    const { arrival, to, road } = link;
+  eachApproach(part, (link) => {
+    const { arrival } = link;
     if (arrival.control !== 'light' || !isAllowed(link)) return;
-    // Signal nodes often mark a stop line in the lane. Keep the pole at the kerb
-    // and use only the longitudinal correction on the same approach.
-    const nominal = at(-to.reach + 0.3, road.half + 0.75);
-    let shift = 0, nearest = 5;
-    for (const point of part.town.details?.signals.near(nominal, 5) ?? []) {
-      const dx = point.x - nominal.x, dz = point.z - nominal.z;
-      const along = dx * Math.sin(nominal.heading) - dz * Math.cos(nominal.heading);
-      const distance = Math.hypot(dx, dz);
-      if (distance >= nearest || along > 0.4 || along < -2.5) continue;
-      nearest = distance;
-      shift = along;
-    }
-    const { x, z, heading } = at(-to.reach + 0.3 + shift, road.half + 0.75);
+    const { x, z, heading } = signalPole(link, part.town);
     const place = new THREE.Matrix4().makeRotationY(-heading).setPosition(x, 0, z);
     places.push(place);
     for (let n = 0; n < 3; n++) lampPlaces.push(place.clone().multiply(new THREE.Matrix4().makeTranslation(0, 3.07 - n * 0.32, 0.235)));

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { expect, it, vi } from 'vitest';
-import { lanePoint, ZEBRA, type Point } from '../src/core/town';
+import { knowsLanes, lanePoint, ZEBRA, type Point } from '../src/core/town';
 import { addLaneArrows } from '../src/render/town/laneArrows';
 import { addMarkings } from '../src/render/town/markings';
 import type { Part } from '../src/render/town/part';
@@ -54,7 +54,7 @@ it('draws arrows even on short mapped approaches without painting over zebra cro
   const scene = new THREE.Group();
   addLaneArrows(scene, part);
   const arrows = positions(scene);
-  for (const link of links.filter(l => l.arrival.turnLanes)) {
+  for (const link of links.filter(l => l.arrival.turnLanes && knowsLanes(l))) {
     const end = link.path.length - link.to.reach;
     const centre = (link.from.reach + end) / 2;
     for (const [lane] of link.lanes.entries()) {

@@ -1,6 +1,8 @@
+import { texture } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FORD, FORD_LINE, lightAt, mayWalk, PAVEMENT, type Ford, type Pose } from '../../core/town';
+import { signGlow } from '../car/headlight';
 import { instanced } from '../geometry';
 import { canvasTexture, matt } from '../materials';
 import { once, onceShape } from '../once';
@@ -119,7 +121,12 @@ export function addFords(scene: THREE.Object3D, part: Part) {
   if (islands.length) {
     scene.add(instanced(onceShape('island', () => new THREE.BoxGeometry(ISLAND.wide, ISLAND.high, ISLAND.long).translate(0, ISLAND.high / 2, 0)), once('island material', () => matt('#b3afa6', { roughness: 0.9 })), islands));
     const poles = instanced(onceShape('island pole', () => new THREE.CylinderGeometry(0.035, 0.035, 1.5, 8).translate(0, 0.75, 0)), once('island pole material', () => matt('#8f959a', { roughness: 0.5 })), signs);
-    const discs = instanced(onceShape('pass right', () => new THREE.CircleGeometry(0.3, 28).translate(0, 1.35, 0.045)), once('pass right material', () => new THREE.MeshStandardMaterial({ map: passFace(), roughness: 0.5 })), signs, false);
+    const discs = instanced(onceShape('pass right', () => new THREE.CircleGeometry(0.3, 28).translate(0, 1.35, 0.045)), once('pass right material', () => {
+      const map = passFace();
+      const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.5 });
+      material.emissiveNode = texture(map).rgb.mul(signGlow());
+      return material;
+    }), signs, false);
     scene.add(poles, discs);
     if (part.objects) roadsideInstances(part.objects, 'signal', signs, [[poles, signs], [discs, signs]]);
   }
