@@ -3,11 +3,14 @@ import type { Daytime, Week } from '../conditions';
 /** From an empty town at night to the rush hour */
 export type Density = 'quiet' | 'light' | 'normal' | 'dense' | 'rush';
 
-/** On workdays, everybody drives to work in the morning. On free days, people sleep long, and noon is the busiest time. */
+/** On workdays, everybody drives to work in the morning, and home in the evening. On free days, people sleep long, and noon is the busiest time. */
 const BY_TIME: Record<Week, Record<Daytime, Density>> = {
-  workday: { morning: 'rush', noon: 'dense', day: 'normal', evening: 'light', night: 'quiet' },
+  workday: { morning: 'rush', noon: 'dense', day: 'normal', evening: 'dense', night: 'quiet' },
   free: { morning: 'light', noon: 'rush', day: 'dense', evening: 'light', night: 'quiet' },
 };
+/** The part of the day to which a time on the clock belongs, in minutes since midnight */
+export const daytimeAt = (minutes: number): Daytime =>
+  minutes < 5 * 60 || minutes >= 21 * 60 ? 'night' : minutes < 10 * 60 ? 'morning' : minutes < 14 * 60 ? 'noon' : minutes < 16.5 * 60 ? 'day' : 'evening';
 export const densityAt = (daytime: Daytime, week: Week = 'workday'): Density => BY_TIME[week][daytime];
 
 export interface HazardSettings {

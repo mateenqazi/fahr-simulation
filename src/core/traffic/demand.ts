@@ -66,7 +66,7 @@ export function placeAt(town: Town, p: Point): Place {
 }
 
 /** How many people drive on large roads, go shopping or work in offices at this time: our own estimates, 1 is the most. */
-interface Hour { roads: number; shopping: number; work: number; commute: -1 | 0 | 1 }
+export interface Hour { roads: number; shopping: number; work: number; commute: -1 | 0 | 1 }
 const HOURS: Record<Week, Record<Daytime, Hour>> = {
   workday: {
     // `commute`: 1 towards the centre, -1 out of it
@@ -80,7 +80,7 @@ const HOURS: Record<Week, Record<Daytime, Hour>> = {
     night: { roads: 0.55, shopping: 0.3, work: 0, commute: 0 },
   },
 };
-const hourOf = ({ daytime, week = 'workday' }: Conditions) => HOURS[week][daytime];
+export const hourOf = ({ daytime, week = 'workday' }: Conditions) => HOURS[week][daytime];
 
 /** How busy a place is compared with the usual density of this time: about 0.5 in a sleeping street, 1.7 on a main road in the rush hour */
 export function busyness(place: Place, conditions: Conditions) {
