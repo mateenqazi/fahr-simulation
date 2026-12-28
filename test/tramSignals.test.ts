@@ -63,8 +63,8 @@ describe('the signals for trams', () => {
         traffic.update(1 / 30, t, watcher);
         if (stands) waited++;
         // Rolling the last centimetres to the line is no start.
-        if (stood && before <= 0.6 && tram.speed > 0.6) {
-          expect(now, `${link.road.name} starts`).toBe('straight');
+        if (stood && before <= 1.2 && tram.speed > 1.2) {
+          expect(['straight', 'left', 'right'], `${link.road.name} starts`).toContain(now);
           started++;
         }
         stood ||= stands;

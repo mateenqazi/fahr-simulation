@@ -1,19 +1,51 @@
-import { exitsByLane, laneInto, turnInto, type Link, type Town } from '../town';
+import { SPECIAL_MODELS } from '../car/models';
+import { exitsByLane, exitsOf, isFord, turnInto, type Link, type Town } from '../town';
 import { ZEBRA } from '../town/crossings';
+import turned from '../town/tramTurns.json';
 import { tracks } from '../town/transport.json';
 
 const lines = new WeakMap<Town, Set<Link>>();
 const mapped = new Map(tracks.map(track => [track.id, track]));
-const rails = new WeakSet<Link>();
-const stops = new WeakMap<Link, { name: string; along: number }>();
+const exits = new WeakMap<Link, Link>();
+/** With `fromRoad`, no platform is mapped near the stop: people get on and off from the road. */
+const stops = new WeakMap<Link, { name: string; along: number; fromRoad: boolean }>();
 export const tramStop = (link: Link) => stops.get(link);
 
-/** Stay on the inside rail and never take an untracked turn at the end of a corridor. */
-export function tramExit(link: Link): Link | null {
-  const lane = link.lanes.length - 1;
-  return exitsByLane(link)[lane].find(exit => rails.has(exit) && laneInto(link, lane, exit) === exit.lanes.length - 1 &&
-    (link.arrival.control === 'bend' || turnInto(link, exit) === 'straight')) ?? null;
+/** The next road of a tram. It never leaves the rails: at the end of a corridor there is none. */
+export const tramExit = (link: Link): Link | null => exits.get(link) ?? null;
+
+/** Straight on where the tracks go on, else a turn that mapped track joins (tools/tramTurns.mjs). Trams keep to the inside rail, also where the road becomes wider or narrower. */
+function chooseExit(link: Link, rails: ReadonlySet<Link>, turns: ReadonlySet<string>) {
+  const straight = exitsOf(link).find(exit => rails.has(exit) && (link.arrival.control === 'bend' || turnInto(link, exit) === 'straight'));
+  return straight ?? exitsByLane(link)[link.lanes.length - 1].find(exit => rails.has(exit) && turns.has(`${link.id}>${exit.id}`));
 }
+
+/** Metres that a tram can still drive from the start of this road; Infinity on a loop */
+export function tramWay(link: Link) {
+  let metres = 0;
+  const seen = new Set<Link>();
+  for (let at: Link | null = link; at; at = tramExit(at)) {
+    if (seen.has(at)) return Infinity;
+    seen.add(at);
+    metres += at.path.length;
+  }
+  return metres;
+}
+
+/** Half a tram and some air: so far from a junction its middle stands at a stop. A stop of the map may be moved by this many metres. */
+const AT_STOP = { room: SPECIAL_MODELS.tram.length / 2 + 1, shift: 12 };
+/** The nearest place to a mapped stop where the whole tram stands on the road and on no crossing */
+function stopPlace(town: Town, link: Link, wanted: number) {
+  const [first, last] = [link.from.reach + AT_STOP.room, link.path.length - link.to.reach - AT_STOP.room];
+  const crossings = [...town.walkwaysNear(link.path.pose(wanted), 45)].filter(c => c.road === link.road && !(isFord(c) && c.node))
+    .map(c => (link === link.road.links[0] ? c.metres : link.path.length - c.metres));
+  for (let far = 0; far <= AT_STOP.shift; far++) for (const along of [wanted - far, wanted + far])
+    if (along >= first && along <= last && crossings.every(c => Math.abs(c - along) > AT_STOP.room + ZEBRA / 2)) return along;
+  return null;
+}
+
+/** So close to a stop in metres, a mapped platform belongs to it, also under another name. */
+const PLATFORM = 25;
 
 /** OSM track corridors snapped to the simplified road network, not scheduled services. */
 export function tramLinks(town: Town) {
@@ -27,14 +59,18 @@ export function tramLinks(town: Town) {
     if (!track || track.name !== road.name) continue;
     for (const link of road.links) {
       if (link.closed || link.from.round || link.to.round) continue;
-      rails.add(link);
       result.add(link);
-      if (track.stop) {
-        const { along } = link.path.project(track.stop);
-        if (along > link.from.reach + 14 && along < link.path.length - link.to.reach - 14)
-          stops.set(link, { name: track.stop.name, along });
-      }
+      const along = track.stop && stopPlace(town, link, link.path.project(track.stop).along);
+      const at = track.stop;
+      const fromRoad = !!at && !!town.details && ![...town.details.platforms.near(at, PLATFORM)].some(p => Math.hypot(p.x - at.x, p.z - at.z) < PLATFORM);
+      if (at && along) stops.set(link, { name: at.name, along, fromRoad });
     }
+  }
+  // The numbers of the directions belong to one map only.
+  const turns = new Set(turned.roads === town.network.roads.length ? (turned.turns as number[][]).map(([from, to]) => `${from}>${to}`) : []);
+  for (const link of result) {
+    const exit = chooseExit(link, result, turns);
+    if (exit) exits.set(link, exit);
   }
   return result;
 }
