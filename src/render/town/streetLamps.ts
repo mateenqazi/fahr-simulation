@@ -5,6 +5,7 @@ import { color, float, positionLocal } from 'three/tsl';
 import type { Point, Road } from '../../core/town';
 import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
+import { LAYER } from '../layers';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
 import { hasRoom, isBeforeRing } from './approaches';
@@ -142,11 +143,12 @@ export function addStreetLamps(scene: THREE.Object3D, part: Part, sites?: Site[]
   const light = once('lamp light', () => {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     const falloff = float(1).sub(positionLocal.xz.length().div(9)).max(0);
-    material.colorNode = color('#ffb868').mul(falloff.mul(falloff)).mul(LIVE.lamps).mul(0.17);
+    material.colorNode = color('#ffb868').mul(falloff.mul(falloff)).mul(LIVE.lamps).mul(0.12);
     return material;
   });
   const spots = instanced(onceShape('lamp spot', () => new THREE.CircleGeometry(9, 28).rotateX(-Math.PI / 2)), light, pools, false);
   spots.renderOrder = 2;
+  spots.layers.set(LAYER.night);
   scene.add(spots);
   return heads;
 }

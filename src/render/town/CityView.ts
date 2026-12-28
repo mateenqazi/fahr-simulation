@@ -5,6 +5,7 @@ import { Roadside, type RoadObject } from '../../core/car/roadside';
 import { addMarkets } from './markets';
 import * as THREE from 'three/webgpu';
 import { facesOf, type Barrier, type Box, type Crossing, type Face, type Node, type Point, type Road, type Square, type Town } from '../../core/town';
+import { LAYER } from '../layers';
 import { discard } from '../once';
 import { addBlocks } from './blocks';
 import { addNames } from './names';
@@ -20,6 +21,7 @@ import type { Part } from './part';
 import { addLampLight, addStreetLamps } from './streetLamps';
 import { addBusLanes } from './busLanes';
 import { addCycleSignals } from './cycleSignals';
+import { addRailings } from './railings';
 import { addFords } from './fords';
 import { addTrafficLights } from './trafficLights';
 import { addTramSignals } from './tramSignals';
@@ -37,8 +39,31 @@ const STEP = 40;
 const BUDGET = 2;
 /** Farther away than this, the small things of a square are not drawn. */
 const SMALL = 470;
+/**
+ * From this distance in metres on, something of this width in metres is less than three pixels wide in the finest mirror
+ * (a picture of 305 pixels for 27 degrees), so the mirrors leave it out.
+ */
+const MIRROR = { from: 200, width: 0.8 };
 /** Land that is wider than this does not belong to one square. */
 const WIDE = 450;
+
+/** Things in a square that are too narrow for a far mirror. What shines stays: at night, even a small lamp is seen from far away. */
+function narrowThings(group: THREE.Object3D) {
+  const found: THREE.Object3D[] = [];
+  const [size, scale] = [new THREE.Vector3(), new THREE.Vector3()];
+  group.traverse((o) => {
+    if (!(o instanceof THREE.InstancedMesh) || !o.count || o.layers.mask !== 1) return;
+    const { emissiveNode, isMeshStandardMaterial, isMeshStandardNodeMaterial } = o.material as THREE.MeshStandardNodeMaterial & { isMeshStandardMaterial?: boolean };
+    if (emissiveNode || !(isMeshStandardMaterial || isMeshStandardNodeMaterial)) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const [, width] = o.geometry.boundingBox!.getSize(size).toArray().sort((a: number, b: number) => b - a);
+    const { array } = o.instanceMatrix;
+    let largest = 0;
+    for (let n = 0; n < o.count; n++) for (const k of [0, 4, 8]) largest = Math.max(largest, scale.fromArray(array, n * 16 + k).length());
+    if (width * largest <= MIRROR.width) found.push(o);
+  });
+  return found;
+}
 
 type Items = Pick<Part, 'nodes' | 'roads' | 'crossings' | 'barriers'> & { faces: readonly Face[] };
 
@@ -53,6 +78,8 @@ interface Piece {
   /** Signs, markings, lamps and other things that nobody sees from far away */
   small: THREE.Group;
   distant: THREE.Group;
+  /** What the mirrors leave out from far away, and whether they do so now */
+  narrow: { things: THREE.Object3D[]; isOut: boolean };
   /** Steps that are still to do */
   work: Iterator<void> | null;
   lights: (time: number) => void;
@@ -143,8 +170,15 @@ export class CityView implements TownView {
       this.lateFrames = 0;
     }
     const heads: THREE.Vector3[] = [];
+    const half = this.town.squares!.size / 2;
     for (const piece of this.pieces.values()) {
       piece.windows(x, z);
+      const edge = Math.hypot(...[piece.middle.x - x, piece.middle.z - z].map((d) => Math.max(0, Math.abs(d) - half)));
+      const isOut = edge > MIRROR.from + (piece.narrow.isOut ? 0 : 10);
+      if (isOut !== piece.narrow.isOut && !piece.work) {
+        piece.narrow.isOut = isOut;
+        for (const thing of piece.narrow.things) thing.layers.set(isOut ? LAYER.small : 0);
+      }
       const far = Math.hypot(piece.middle.x - x, piece.middle.z - z);
       piece.small.visible = far < SMALL + (piece.small.visible ? STEP : 0);
       piece.distant.visible = !piece.small.visible;
@@ -184,7 +218,7 @@ export class CityView implements TownView {
     const half = this.town.squares!.size / 2;
     const piece: Piece = {
       square, before, objects: [],
-      middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), distant: new THREE.Group(), work: null, lights: () => {}, heads: [], windows: () => {},
+      middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), distant: new THREE.Group(), narrow: { things: [], isOut: false }, work: null, lights: () => {}, heads: [], windows: () => {},
     };
     piece.distant.visible = false;
     piece.group.add(piece.small, piece.distant);
@@ -210,6 +244,7 @@ export class CityView implements TownView {
       if (!piece.work?.next().done) continue;
       piece.work = null;
       freeze(piece.group);
+      piece.narrow.things = narrowThings(piece.small);
       this.scene.add(piece.group);
       this.roadside.add(piece.objects);
       this.queue.shift();
@@ -250,6 +285,7 @@ export class CityView implements TownView {
     yield;
     // The detailed street-life renderer owns these objects when both layers are available.
     const sites = town.life ? [] : streetSites(town, square);
+    addRailings(small, part);
     addGardens(small, part, sites);
     const [showLights, showFords] = [addTrafficLights(small, part), addFords(small, part)];
     const [showTrams, showCycles] = [addTramSignals(small, part), addCycleSignals(small, part)];
@@ -261,7 +297,7 @@ export class CityView implements TownView {
     };
     piece.heads = addStreetLamps(small, part, sites);
     yield;
-    addTrees(small, part, piece.distant);
+    yield* addTrees(small, part, piece.distant);
     yield;
     addNames(small, part, sites);
     addMarkets(small, part);

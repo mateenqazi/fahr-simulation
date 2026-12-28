@@ -123,7 +123,7 @@ describe('buses', () => {
       for (let time = 0; time < 200; time += 1 / 30) {
         traffic.update(1 / 30, time, null);
         for (const bus of traffic.cars) {
-          if (bus.model !== 'bus' || !bus.hasHazardLights) continue;
+          if (!bus.isAtStop) continue;
           const { link } = bus.here;
           const { along } = link.path.project(bus);
           expect(Math.min(...busPlacesOn(town, link, bus.size.length)!.map((s) => Math.abs(s + link.from.reach - along)))).toBeLessThan(1);

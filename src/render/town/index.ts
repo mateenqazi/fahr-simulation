@@ -60,7 +60,7 @@ export function addTown(scene: THREE.Scene, town: Town): TownView {
   for (const _ of addCycleways(group, part));
   addHouses(group, town);
   addGardens(group, part);
-  addTrees(group, part);
+  for (const _ of addTrees(group, part));
   const switchLights = addTrafficLights(group, part);
   const heads = addStreetLamps(group, part);
   roadside.add(objects);
