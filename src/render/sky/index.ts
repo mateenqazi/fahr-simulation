@@ -1,7 +1,10 @@
 import * as THREE from 'three/webgpu';
+import { fog, max } from 'three/tsl';
 import type { Conditions } from '../../core/conditions';
 import type { Point } from '../../core/town';
 import { LIVE, lookOf, type Look } from '../conditions';
+import { LAYER } from '../layers';
+import { edgeShare, hazeShare } from './haze';
 import { skyPicture } from './skyPicture';
 
 const SHADOW_AREA = 60;
@@ -27,12 +30,18 @@ export class Sky {
     shadow.mapSize.set(2048, 2048);
     // The mirrors show the same shadows; one drawing for each picture is enough.
     shadow.autoUpdate = false;
+    // Whichever camera is the first one, the shadows are those of all things.
+    shadow.camera.layers.enable(LAYER.small);
     scene.add(this.sun, this.sun.target, this.fill);
-    scene.fog = new THREE.FogExp2('#ffffff', 0.002);
+    scene.fogNode = fog(LIVE.horizon, max(hazeShare(), edgeShare()));
   }
 
   set shadowSize(size: number) {
-    this.sun.shadow.mapSize.set(size, size);
+    const { shadow } = this.sun;
+    if (shadow.mapSize.width === size) return;
+    shadow.mapSize.set(size, size);
+    // Drawn in the very next picture: three.js looks at the new size once, and then every material needs the new shadows.
+    shadow.needsUpdate = true;
   }
 
   show(conditions: Conditions) {
@@ -56,16 +65,14 @@ export class Sky {
     this.fill.intensity = look.fill * (0.78 + 0.22 * look.clouds);
     this.sun.color.set(look.sun.color);
     this.sun.intensity = look.sun.strength;
-    const fog = this.scene.fog as THREE.FogExp2;
-    fog.color.set(look.horizon);
-    fog.density = look.fog;
-    LIVE.horizon.value.copy(fog.color);
+    LIVE.horizon.value.set(look.horizon);
     LIVE.haze.value = look.fog;
     LIVE.wet.value = look.wet;
+    LIVE.snow.value = look.snow;
     const month = conditions.solarTime ? Number(new Intl.DateTimeFormat('en', {
       timeZone: 'Europe/Berlin', month: 'numeric',
     }).format(conditions.solarTime)) : 6;
-    const winter = month <= 3 || month === 12;
+    const winter = month <= 3 || month === 12 || look.snow > 0;
     LIVE.foliage.value.set(winter ? '#b89674' : month >= 10 ? '#ff9644' : month === 4 ? '#dbffb5' : '#ffffff');
     LIVE.leafCover.value = winter ? 0 : month === 11 ? 0.6 : 1;
     LIVE.wind.value = conditions.snapshot ? Math.min(2.5, conditions.snapshot.wind_speed_10m / 14) : 1;
@@ -85,9 +92,7 @@ export class Sky {
       Object.assign(shadow.camera, { left: -area, right: area, top: area, bottom: -area, far: overview ? away * 2 : 260 });
       shadow.camera.updateProjectionMatrix();
     }
-    const fog = this.scene.fog as THREE.FogExp2;
-    fog.density = this.look.fog * (overview && this.look.fog <= 0.003 ? 0.68 : 1);
-    LIVE.haze.value = fog.density;
+    LIVE.haze.value = this.look.fog * (overview && this.look.fog <= 0.0006 ? 0.68 : 1);
 
     const from = new THREE.Vector3(...this.look.sun.from).normalize();
     const middle = overview
