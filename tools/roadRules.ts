@@ -14,8 +14,11 @@ const BENT = (75 * Math.PI) / 180;
 const NEAR = [35, 60];
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
+const facingOf = (tags: Tags) => tags.direction ?? tags[tags.highway + ':direction'];
+
 function sign(tags: Tags) {
-  if (tags.stop === 'all' || tags['traffic_sign:conditional']) return;
+  // "all" speaks for every approach. Only the one to which this sign is tied by its direction is certain.
+  if ((tags.stop === 'all' && !facingOf(tags)) || tags['traffic_sign:conditional']) return;
   const stop = tags.highway === 'stop' || tags.traffic_sign === 'DE:206';
   const giveWay = tags.highway === 'give_way' || tags.traffic_sign === 'DE:205';
   if (stop !== giveWay) return stop ? 'stop' : 'yield';
@@ -151,7 +154,7 @@ export function applyRoadRules(
   for (const { id, tags } of nodes) {
     if (!tags) continue;
     const rule = sign(tags);
-    if (rule) signs.set(id, { rule, facing: tags.direction ?? tags[tags.highway + ':direction'] });
+    if (rule) signs.set(id, { rule, facing: facingOf(tags) });
   }
   const isUsable = ({ tags }: Way) => tags.junction !== 'roundabout' && tags.junction !== 'circular' && !tags['oneway:conditional'] &&
     (!tags.oneway || ['yes', '-1', 'no'].includes(tags.oneway));
@@ -221,26 +224,29 @@ export function applyRoadRules(
     }
   }
 
-  for (const [id, { rule, facing }] of signs) {
+  for (const [id, { rule, facing: tagged }] of signs) {
     if (rule === 'priority' || !waysAt.has(id)) continue;
     if (degree.get(id)! > 2) { miss(rule, 'on the junction itself'); continue; }
-    // Count unmatched source junctions too. An undirected sign between two close
-    // junctions cannot safely be assigned even if only one junction survived.
-    const found: (Link | string)[] = [];
-    for (const way of waysAt.get(id)!) {
-      const k = way.nodes.indexOf(id);
-      if (!isUsable(way) || (facing && (k === 0 || k === way.nodes.length - 1))) continue;
-      for (const step of [1, -1]) {
-        if (!isOpen(way, step) || !way.geometry[k + step] || (facing && facing !== (step === 1 ? 'forward' : 'backward'))) continue;
-        const most = NEAR[facing ? 1 : 0];
-        const there = toJunction(way, k, step, most);
-        if (there && there.metres <= most && degree.get(there.way.nodes[there.k])! > 2) found.push(resolve(there.way, there.k, there.step));
+    // "both" are two signs, one for each direction. Neither may belong to a junction far behind the other one.
+    for (const facing of tagged === 'both' ? ['forward', 'backward'] : [tagged]) {
+      // Count unmatched source junctions too. An undirected sign between two close
+      // junctions cannot safely be assigned even if only one junction survived.
+      const found: (Link | string)[] = [];
+      for (const way of waysAt.get(id)!) {
+        const k = way.nodes.indexOf(id);
+        if (!isUsable(way) || (facing && (k === 0 || k === way.nodes.length - 1))) continue;
+        for (const step of [1, -1]) {
+          if (!isOpen(way, step) || !way.geometry[k + step] || (facing && facing !== (step === 1 ? 'forward' : 'backward'))) continue;
+          const most = NEAR[facing && tagged !== 'both' ? 1 : 0];
+          const there = toJunction(way, k, step, most);
+          if (there && there.metres <= most && degree.get(there.way.nodes[there.k])! > 2) found.push(resolve(there.way, there.k, there.step));
+        }
       }
+      if (found.length !== 1) miss(rule, found.length ? 'two junctions possible' : 'no junction in its direction');
+      else if (typeof found[0] === 'string') miss(rule, found[0]);
+      else if (found[0].arrival.control === 'light') miss(rule, 'traffic light in the game');
+      else add(found[0], rule);
     }
-    if (found.length !== 1) miss(rule, found.length ? 'two junctions possible' : 'no junction in its direction');
-    else if (typeof found[0] === 'string') miss(rule, found[0]);
-    else if (found[0].arrival.control === 'light') miss(rule, 'traffic light in the game');
-    else add(found[0], rule);
   }
   const byJunction = new Map<number, Map<Link, Rule>>();
   for (const [link, rule] of rules) {
