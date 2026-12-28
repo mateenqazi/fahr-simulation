@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { SPECIAL_MODELS, type SpecialModel } from '../../core/car';
+import { SPECIAL_MODELS, TRAM_PARTS, type SpecialModel } from '../../core/car';
+import type { Pose } from '../../core/town';
 import type { CarLights } from '../car/body';
 import { buildBody } from '../car/body';
 import { lampMaterial } from '../car/materials';
@@ -13,6 +14,8 @@ type Lights = CarLights;
 interface Shown {
   group: THREE.Group;
   update(steer: number, rolled: number, lights: Lights): void;
+  /** Puts the parts of a vehicle that bends to their places; `whole` is where the group is. */
+  bend?(whole: Pose, parts: readonly Pose[]): void;
 }
 
 const coloured = () => once('special coloured', () => matt('#ffffff', { vertexColors: true, roughness: 0.55 }));
@@ -26,24 +29,24 @@ const bar = (from: [number, number, number], to: [number, number, number], r: nu
   return painted(new THREE.CylinderGeometry(r, r, way.length(), 8).applyQuaternion(turn).translate(...a.add(b).multiplyScalar(0.5).toArray()), color);
 };
 
-/** Lamps at the front, the back and both sides of a long vehicle */
-function lamps(group: THREE.Group, width: number, length: number, height: number) {
+/** Lamps at the front, the back and both sides of a long vehicle. If it bends, `rear` is its last part, as long as the first one. */
+function lamps(group: THREE.Group, width: number, length: number, height: number, rear = group) {
   const [head, tail] = [lampMaterial('#c9d0d4', '#fff2d8'), lampMaterial('#5c0f0c', '#ff0a04')];
   const amber = [lampMaterial('#7a4a30', '#ff8a12'), lampMaterial('#7a4a30', '#ff8a12')];
-  const lamp = (w: number, x: number, z: number, material: THREE.Material) => {
+  const lamp = (to: THREE.Group, w: number, x: number, z: number, material: THREE.Material) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.05), material);
     mesh.position.set(x, height, z);
-    group.add(mesh);
+    to.add(mesh);
   };
   for (const side of [-1, 1]) {
-    lamp(0.32, side * (width / 2 - 0.3), -length / 2 - 0.01, head.material);
-    lamp(0.26, side * (width / 2 - 0.25), length / 2 + 0.01, tail.material);
-    for (const end of [-1, 1]) lamp(0.13, side * (width / 2 - 0.07), end * (length / 2 + 0.01), amber[side > 0 ? 1 : 0].material);
+    lamp(group, 0.32, side * (width / 2 - 0.3), -length / 2 - 0.01, head.material);
+    lamp(rear, 0.26, side * (width / 2 - 0.25), length / 2 + 0.01, tail.material);
+    for (const end of [-1, 1]) lamp(end < 0 ? group : rear, 0.13, side * (width / 2 - 0.07), end * (length / 2 + 0.01), amber[side > 0 ? 1 : 0].material);
   }
   return ({ braking, signal, blink, head: on, hazard }: Lights) => {
     head.level.value = on ? Math.max(1.5, LIVE.lamps.value * 5) : 0;
-    tail.level.value = braking ? 2.2 : on ? 0.5 : 0;
-    amber.forEach((a, k) => (a.level.value = blink && (hazard || signal === (k ? 1 : -1)) ? 5 : 0));
+    tail.level.value = braking ? 1.6 : on ? 0.4 : 0;
+    amber.forEach((a, k) => (a.level.value = blink && (hazard || signal === (k ? 1 : -1)) ? 2 : 0));
   };
 }
 
@@ -101,36 +104,104 @@ function coach(group: THREE.Group, w: number, l: number, h: number, floor: numbe
   group.add(sign);
 }
 
+/** No line and no destination: the map data of this project has no routes. */
 function bus(): Shown {
   const group = new THREE.Group();
   const { width: w, length: l, wheelbase } = SPECIAL_MODELS.bus;
-  coach(group, w, l, 2.98, 0.33, '#e9e7e0', '#1c6e67', '36  Stadtmitte');
+  coach(group, w, l, 2.98, 0.33, '#e9e7e0', '#1c6e67', 'Stadtbus');
   const front = -wheelbase / 2 - 0.25;
   const roll = wheels(group, [[-w / 2 + 0.16, front, true], [w / 2 - 0.16, front, true], [-w / 2 + 0.2, front + wheelbase], [w / 2 - 0.2, front + wheelbase]], 0.48, 0.3);
   const light = lamps(group, w, l, 0.78);
   return { group, update: (steer, rolled, lights) => (roll(steer, rolled), light(lights)) };
 }
 
+/** Turquoise like the trams of Frankfurt. The operator names its colour, but no value for it: this one is estimated. */
+const TRAM = { paint: '#1a8c98', roof: '#d9dcdb', skirt: '#33393d', floor: 0.3, top: 3.4 };
+
+/** One stiff part of the tram, with a slanting nose where its driver sits. The shape is our own, not a model of a real type. */
+function tramPart(long: number, nose: -1 | 0 | 1) {
+  const group = new THREE.Group();
+  const { width: w } = SPECIAL_MODELS.tram;
+  const { paint, roof, skirt, floor, top } = TRAM;
+  // Between two parts, there is a joint.
+  const ends = [-1, 1].map((end) => end * (long / 2 - (end === nose ? 0 : 0.25)));
+  /** A side view, from the back to the front, as wide as the tram */
+  const across = (points: [z: number, y: number][], wide: number) => {
+    const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
+    return new THREE.ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(wide / 2, 0, 0);
+  };
+  // The nose leans back above the lamps.
+  const [low, high] = [1.15, top - 0.25];
+  const lean = 0.75;
+  const at = (k: 0 | 1, y: number) => ends[k] - (nose === (k ? 1 : -1) ? nose * lean * Math.max(0, (y - low) / (high - low)) : 0);
+  const heights = [floor, low, high, top];
+  const side: [number, number][] = [...heights.map((y): [number, number] => [at(0, Math.min(y, high)), y]), ...[...heights].reverse().map((y): [number, number] => [at(1, Math.min(y, high)), y])];
+  const middle = (ends[0] + ends[1]) / 2, body = ends[1] - ends[0];
+  const from = nose < 0 ? ends[0] + 1.6 : ends[0] + 0.35, to = nose > 0 ? ends[1] - 1.6 : ends[1] - 0.35;
+  const parts = [
+    painted(across(side, w), paint),
+    box(w + 0.02, 0.2, body - 0.1, 0, floor + 0.1, middle, skirt),
+    box(w * 0.78, 0.3, body - (nose ? 2 : 0.6), 0, top + 0.13, middle - nose * 0.6, roof),
+    box(w - 0.6, 0.24, 1.9, 0, 0.2, nose * 1.4, '#2a2d30'),
+  ];
+  // The bellows belong to the middle part.
+  if (!nose) for (const end of ends) parts.push(box(w - 0.25, top - 0.55, 0.62, 0, floor + (top - 0.4) / 2, end + Math.sign(end) * 0.22, '#22262a'));
+  const glass: THREE.BufferGeometry[] = [];
+  const doors = nose ? [from + (to - from) * 0.2, from + (to - from) * 0.75] : [middle];
+  const count = Math.round((to - from) / 1.4);
+  for (const s of [-1, 1]) for (let k = 0; k < count; k++) {
+    const z = from + ((k + 0.5) * (to - from)) / count;
+    if (s < 0 || doors.every((d) => Math.abs(d - z) > 1.2)) glass.push(new THREE.BoxGeometry(0.03, 1.25, (to - from) / count - 0.08).translate(s * (w / 2 + 0.006), 2.05, z));
+  }
+  // Double doors, only on the right side: there the platforms are.
+  for (const z of doors) for (const leaf of [-1, 1]) glass.push(new THREE.BoxGeometry(0.05, 2.2, 0.62).translate(w / 2 + 0.012, floor + 1.25, z + leaf * 0.33));
+  if (nose) {
+    const [a, b] = [low + 0.12, high - 0.1];
+    const pane = new THREE.BoxGeometry(w - 0.24, Math.hypot(b - a, (lean * (b - a)) / (high - low)), 0.03);
+    pane.rotateX(-nose * Math.atan2(lean, high - low)).translate(0, (a + b) / 2, (at(nose < 0 ? 0 : 1, a) + at(nose < 0 ? 0 : 1, b)) / 2 + nose * 0.012);
+    glass.push(pane);
+    parts.push(...[-1, 1].map((s) => box(0.08, 0.3, 0.14, s * (w / 2 + 0.14), 2.3, ends[nose < 0 ? 0 : 1] - nose * 0.75, '#1b1e20')));
+  }
+  if (!nose) parts.push(
+    // The pantograph meets the overhead contact wire.
+    bar([0, top + 0.25, 0.9], [0, 4.4, 0.1], 0.03, '#3a3f43'), bar([0, 4.4, 0.1], [0, 5, 0.8], 0.03, '#3a3f43'), box(1.5, 0.05, 0.24, 0, 5.02, 0.8, '#3a3f43'),
+  );
+  group.add(merged(parts, coloured()), merged(glass, windows(), false));
+  if (nose) {
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.62, 0.23), once('sign tram', () => new THREE.MeshBasicMaterial({ map: lineSign('Straßenbahn') })));
+    sign.position.set(0, top - 0.13, at(nose < 0 ? 0 : 1, high) + nose * 0.02);
+    if (nose < 0) sign.rotation.y = Math.PI;
+    group.add(sign);
+  }
+  return group;
+}
+
 function tram(): Shown {
   const group = new THREE.Group();
-  const { width: w, length: l } = SPECIAL_MODELS.tram;
-  // Two cars with a joint between them
-  const half = l / 2 - 0.35;
-  for (const end of [-1, 1]) {
-    const part = new THREE.Group();
-    coach(part, w, half, 3.35, 0.32, '#1d7f86', '#e8e8e4', 'Straßenbahn');
-    part.position.z = end * (half / 2 + 0.3);
-    if (end > 0) part.rotation.y = Math.PI;
-    group.add(part);
-  }
-  group.add(merged([
-    box(w - 0.3, 2.7, 0.7, 0, 1.75, 0, '#22262a'),
-    ...[-1, 1].flatMap((s) => [box(w - 0.5, 0.3, 2.1, 0, 0.2, s * 5.6, '#2a2d30')]),
-    // Pantograph meets the overhead contact wire
-    bar([0, 3.6, 1.6], [0, 4.3, 0.7], 0.03, '#3a3f43'), bar([0, 4.3, 0.7], [0, 5, 1.5], 0.03, '#3a3f43'), box(1.5, 0.05, 0.24, 0, 5.02, 1.5, '#3a3f43'),
-  ], coloured()));
-  const light = lamps(group, w, l, 0.75);
-  return { group, update: (_steer, _rolled, lights) => light(lights) };
+  const { width: w } = SPECIAL_MODELS.tram;
+  const last = TRAM_PARTS.length - 1;
+  const parts = TRAM_PARTS.map((long, k) => tramPart(long, k === 0 ? -1 : k === last ? 1 : 0));
+  // Until somebody bends it, it stands on a straight track.
+  let z = -SPECIAL_MODELS.tram.length / 2;
+  parts.forEach((part, k) => {
+    part.name = `tram part ${k}`;
+    part.position.z = z + TRAM_PARTS[k] / 2;
+    z += TRAM_PARTS[k];
+  });
+  group.add(...parts);
+  const light = lamps(parts[0], w, TRAM_PARTS[0], 0.75, parts[last]);
+  return {
+    group,
+    update: (_steer, _rolled, lights) => light(lights),
+    bend(whole, places) {
+      const [cos, sin] = [Math.cos(whole.heading), Math.sin(whole.heading)];
+      places.forEach((p, k) => {
+        const [dx, dz] = [p.x - whole.x, p.z - whole.z];
+        parts[k].position.set(dx * cos + dz * sin, 0, dz * cos - dx * sin);
+        parts[k].rotation.y = whole.heading - p.heading;
+      });
+    },
+  };
 }
 
 const SHIRTS = ['#c4452f', '#2f6db0', '#d9a21b', '#3d7c4a', '#7a4a86', '#d6d3cb', '#28323a'];

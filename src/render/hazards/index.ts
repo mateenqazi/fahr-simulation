@@ -253,7 +253,7 @@ export class HazardView {
         }
       }
       const exit = tramExit(link);
-      if (exit && lines.has(exit)) follow(curve(link, exit, lane));
+      if (exit && lines.has(exit)) follow(curve(link, exit, lane, exit.lanes.length - 1));
     }
     if (!places.length) return;
     const material = once('rail', () => matt('#6f7579', { metalness: 0.7, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
