@@ -14,10 +14,15 @@ import { addFurniture } from './furniture';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
 import { addStreets, freeze, type TownView } from './index';
+import { addHouseNumbers } from './houseNumbers';
 import { LandMap } from './LandMap';
 import type { Part } from './part';
 import { addLampLight, addStreetLamps } from './streetLamps';
+import { addBusLanes } from './busLanes';
+import { addCycleSignals } from './cycleSignals';
+import { addFords } from './fords';
 import { addTrafficLights } from './trafficLights';
+import { addTramSignals } from './tramSignals';
 import { addTrees } from './trees';
 
 /** Houses are loaded and drawn up to this distance in metres. Behind it, haze hides everything. */
@@ -145,6 +150,8 @@ export class CityView implements TownView {
       piece.distant.visible = !piece.small.visible;
       if (!piece.small.visible) continue;
       piece.lights(time);
+      // While the houses of a square come later, its first version is still in sight.
+      piece.before?.lights(time);
       heads.push(...piece.heads);
     }
     this.lightLamps(heads, x, z);
@@ -235,6 +242,7 @@ export class CityView implements TownView {
     shapes.addIslands(items.nodes);
     yield* shapes.build(group);
     addStreets(small, part);
+    addBusLanes(small, part);
     yield* addCycleways(small, part);
     yield;
     addMappedWays(small, part);
@@ -243,7 +251,14 @@ export class CityView implements TownView {
     // The detailed street-life renderer owns these objects when both layers are available.
     const sites = town.life ? [] : streetSites(town, square);
     addGardens(small, part, sites);
-    piece.lights = addTrafficLights(small, part);
+    const [showLights, showFords] = [addTrafficLights(small, part), addFords(small, part)];
+    const [showTrams, showCycles] = [addTramSignals(small, part), addCycleSignals(small, part)];
+    piece.lights = (time) => {
+      showTrams(time);
+      showCycles(time);
+      showLights(time);
+      showFords(time);
+    };
     piece.heads = addStreetLamps(small, part, sites);
     yield;
     addTrees(small, part, piece.distant);
@@ -254,8 +269,10 @@ export class CityView implements TownView {
     const showTiny = yield* addFurniture(small, part);
     yield;
     const showWindows = yield* addBlocks(group, part);
+    const showNumbers = addHouseNumbers(small, part);
     piece.windows = (x, z) => {
       showTiny(x, z);
+      showNumbers(x, z);
       showWindows(x, z);
     };
   }

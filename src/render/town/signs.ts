@@ -1,12 +1,12 @@
 import { texture } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { limitSigns, ZEBRA, type Pose } from '../../core/town';
+import { busLaneOf, limitSigns, ZEBRA, type Pose } from '../../core/town';
 import { instanced } from '../geometry';
 import { matt } from '../materials';
 import { once, onceShape } from '../once';
 import { eachApproach, hasRoom } from './approaches';
 import type { Part } from './part';
-import { LIMITS, signFaces, type SignKind } from './signFaces';
+import { LIMITS, PLATE, signFaces, type SignKind } from './signFaces';
 
 /** Metres from the kerb */
 const BESIDE = 0.7;
@@ -34,6 +34,15 @@ export function addSigns(scene: THREE.Object3D, part: Part) {
       const zebra = n ? path.length - metres : metres;
       put('zebra', path.beside(zebra - ZEBRA / 2 - 0.6, road.half + BESIDE));
     });
+  // A bus lane may begin far from the next junction, so its sign belongs to the place where it stands.
+  for (const road of part.roads) for (const link of road.links) {
+    const bus = busLaneOf(link);
+    if (!bus || (part.owns && !part.owns(road, link === road.links[0] ? bus.from : link.path.length - bus.from))) continue;
+    const place = link.path.beside(bus.from + 0.5, road.half + BESIDE);
+    put('busLane', place);
+    const plates: SignKind[] = [...(bus.taxi ? ['taxiFree' as const] : []), ...(bus.bicycle ? ['cycleFree' as const] : []), ...(bus.hours ? ['busHours' as const] : [])];
+    plates.forEach((kind, k) => byKind.set(kind, [...(byKind.get(kind) ?? []), new THREE.Matrix4().makeRotationY(-place.heading).setPosition(place.x, -BELOW - k * 0.75 * PLATE, place.z)]));
+  }
   eachApproach(part, (link, at) => {
     const { control } = link.arrival;
     const { reach } = link.to;

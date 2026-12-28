@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { turnsOfLane, ZEBRA, type Turn } from '../../core/town';
+import { isBusOnly, turnsOfLane, ZEBRA, type Turn } from '../../core/town';
 import { instanced } from '../geometry';
 import { canvasTexture, matt } from '../materials';
 import { once, onceShape } from '../once';
@@ -56,7 +56,7 @@ export function addLaneArrows(scene: THREE.Object3D, part: Part) {
     const short = link.arrival.turnLanes && free <= PLACES[0] + 8;
     const offsets = short ? [free / 2] : PLACES;
     const range = link.to.reach + PLACES[PLACES.length - 1] + ZEBRA + SIZE.h;
-    const zebras = [...part.town.crossingsNear(link.to, range)].filter(c => c.road === link.road);
+    const zebras = [...part.town.walkwaysNear(link.to, range)].filter(c => c.road === link.road);
     link.lanes.forEach((right, lane) => {
       const turns = turnsOfLane(link, lane);
       const kind = turns.join('+');
@@ -64,6 +64,8 @@ export function addLaneArrows(scene: THREE.Object3D, part: Part) {
       for (const metres of offsets) {
         const before = link.to.reach + metres;
         if (!hasRoom(link, before + (short ? SIZE.h / 2 + 1 : 8))) continue;
+        // An arrow for cars in the bus lane would send them into it.
+        if (!lane && isBusOnly(link, link.path.length - before - SIZE.h / 2)) continue;
         const along = link.road.links[0] === link ? link.path.length - before : before;
         if (zebras.some(c => Math.abs(c.metres - along) < (SIZE.h + ZEBRA) / 2 + 0.5)) continue;
         const { x, z, heading } = at(-before, right);
