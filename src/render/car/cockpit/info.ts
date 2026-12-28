@@ -45,8 +45,11 @@ export const FONT = 'system-ui, sans-serif';
 const CLOCK: Record<Daytime, number> = { morning: 7 * 60 + 40, noon: 12 * 60 + 15, day: 15 * 60 + 5, evening: 19 * 60 + 40, night: 22 * 60 + 15 };
 const DEGREES: Record<Daytime, number> = { morning: 14, noon: 22, day: 21, evening: 17, night: 9 };
 
-export function clockOf({ daytime, time }: DashInfo) {
-  const minutes = CLOCK[daytime] + Math.floor(time / 60);
+/** Minutes of the day on the clock in the car */
+export const minutesOf = ({ daytime, time }: Pick<DashInfo, 'daytime' | 'time'>) => CLOCK[daytime] + Math.floor(time / 60);
+
+export function clockOf(info: DashInfo) {
+  const minutes = minutesOf(info);
   return `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 }
 

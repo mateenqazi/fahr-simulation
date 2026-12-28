@@ -1,10 +1,11 @@
 import type { HandlingChoice } from '../core/car';
 import type { Conditions, Week } from '../core/conditions';
 import type { Density } from '../core/hazards';
-import { findStreet, streetNames, type Town } from '../core/town';
+import type { Town } from '../core/town';
 import { districtName, FIRST_PLACE } from '../core/town/districtNames';
 import type { MirrorChoice } from '../render/car';
 import type { QualityChoice } from '../render/quality';
+import { connectStreet } from './addresses';
 import { $ } from './dom';
 import { PRACTICE } from './towns';
 import { trafficLine } from './trafficLine';
@@ -14,7 +15,7 @@ export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week
   drive: 'exam' | 'practice' | 'free';
   /** Where one drives: a district of Frankfurt, or `practice`. Another place needs a new start of the page. */
   place: string;
-  /** A street of Frankfurt in which the drive begins; empty for the usual place in the district */
+  /** A street or an address of Frankfurt where the drive begins, such as "Berger Straße 212"; empty for the usual place in the district */
   street: string;
   quality: QualityChoice;
   /** Tells the driver what to do next */
@@ -43,7 +44,7 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   daytime: ['day', 'morning', 'noon', 'evening', 'night'],
   week: ['workday', 'free'],
   weather: ['clear', 'rain', 'fog'],
-  quality: ['auto', 'low', 'medium', 'high'],
+  quality: ['auto', 'low', 'medium', 'high', 'ultra'],
   hints: ['off', 'on'],
   english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
@@ -78,24 +79,6 @@ export function fillPlaces(districts: readonly string[]) {
   group.label = 'Frankfurt';
   group.append(...districts.map((name) => new Option(name, name)));
   $('place').replaceChildren(group, new Option('Practice town', PRACTICE));
-}
-
-/** The field for the street helps with the names and says when there is no such street. */
-function connectStreet(town: Town, settings: Settings, save: () => void) {
-  const [field, help] = [$<HTMLInputElement>('street'), $('streetHelp')];
-  $('streetField').toggleAttribute('hidden', settings.place === PRACTICE);
-  // A street from another version of the map
-  if (settings.street && town.start.link.road.name !== settings.street) settings.street = '';
-  field.value = settings.street;
-  $('streetNames').replaceChildren(...streetNames(town.network).map((name) => new Option(name)));
-  field.onchange = () => {
-    const found = findStreet(town.network, field.value);
-    const isKnown = !!found && streetNames(town.network).includes(found);
-    help.textContent = field.value.trim() && !isKnown ? 'This street is not in the simulator. Please choose one from the list.' : '';
-    if ((field.value.trim() && !isKnown) || (found ?? '') === settings.street) return;
-    settings.street = found ?? '';
-    save();
-  };
 }
 
 /** Connects the choices in the menu with the settings and remembers them. */

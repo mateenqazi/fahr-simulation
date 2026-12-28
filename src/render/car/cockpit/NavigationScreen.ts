@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { roadStudy } from '../../../core/roadStudy';
-import type { Landmark, Road } from '../../../core/town';
+import { addressesOf, type Landmark, type Road } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { plate } from '../../geometry';
 import { drawLine, drawPill, drawTown } from '../../mapDrawing';
@@ -149,7 +149,7 @@ export class NavigationScreen {
     this.drawNames(c, d, colors);
     this.drawLandmarks(c, d, colors);
     this.drawCar(c);
-    this.drawStreet(c, link.road);
+    this.drawStreet(c, link.road, addressesOf(d.town)?.nearestNumber(d, link.road.name));
     const guide = roadStudy(link, along, right, d.plan ?? null);
     if (guide && network.onRoad(d)) {
       const top = guide.detail ? 392 : 441;
@@ -260,8 +260,10 @@ export class NavigationScreen {
     c.restore();
   }
 
-  private drawStreet(c: Context, { name }: Road) {
-    if (!name) return;
+  /** The street and, as soon as the houses are known, the nearest number */
+  private drawStreet(c: Context, road: Road, number?: string | null) {
+    if (!road.name) return;
+    const name = number ? `${road.name} ${number}` : road.name;
     c.font = `700 43px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
