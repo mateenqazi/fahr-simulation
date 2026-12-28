@@ -78,7 +78,7 @@ export function busPlacesOn(town: Town, link: Link, length: number): readonly nu
   if (!list) {
     const { path, from, to, road } = link;
     const long = path.length - from.reach - to.reach;
-    const zebras = [...town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road).map((c) => (link === road.links[0] ? c.metres : path.length - c.metres) - from.reach);
+    const zebras = [...town.walkwaysNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road).map((c) => (link === road.links[0] ? c.metres : path.length - c.metres) - from.reach);
     // The front door stands at the pole.
     list = long < FREE_AT_STOP.road ? [] : stops.map((along) => along - from.reach - length / 2 + 1).flatMap((wanted) => {
       const s = Math.min(long - FREE_AT_STOP.end, Math.max(FREE_AT_STOP.start, wanted));
