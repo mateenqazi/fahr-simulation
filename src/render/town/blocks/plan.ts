@@ -1,4 +1,4 @@
-import type { Block, Point, Town } from '../../../core/town';
+import { doorWallOf, type Block, type Point, type Town } from '../../../core/town';
 
 /** One side of a building. The street or the yard is on the side of `out`. */
 export interface Side {
@@ -44,7 +44,10 @@ export function sidesOf(block: Block, town: Town): Side[] {
     const score = side.width / near.far;
     if (!best || score > best.score) best = { side, score };
   }
-  if (best) best.side.isFront = true;
+  // The map knows the street of the address. Only then is it a wall that is not near a road.
+  const door = doorWallOf(block);
+  const front = door !== undefined && sides[door]?.bays.length ? sides[door] : best?.side;
+  if (front) front.isFront = true;
   return sides;
 }
 

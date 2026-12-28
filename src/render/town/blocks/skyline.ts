@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
-import { color, float, mix, output, positionView, positionWorld, smoothstep, texture, uv, vec4, vertexColor } from 'three/tsl';
+import { color, mix, output, positionView, positionWorld, smoothstep, texture, uv, vec4, vertexColor } from 'three/tsl';
 import { seeded } from '../../../core/random';
 import { isInside, type Point, type Tower } from '../../../core/town';
 import { LIVE } from '../../conditions';
 import { canvasTexture } from '../../materials';
+import { EDGE, edgeShare, hazeShare } from '../../sky/haze';
 import { once } from '../../once';
-import { domTower } from '../landmarks/towers';
+import { domTower, langerFranz } from '../landmarks/towers';
+import { HEIGHTS, HIGHRISES } from './highrises';
 import { Surfaces } from './surfaces';
 
 const GLASS = ['#749db7', '#b9c9d0', '#548396', '#d2bdab', '#889eaa', '#738594'];
@@ -21,12 +23,38 @@ function circle(p: Point, radius: number, count = 24): Point[] {
   });
 }
 
+/** Metres to the far plane of the camera: the skyline fades out before it. */
+export const SKYLINE_FAR = 12000;
+/** The air above the roofs. All numbers here belong to `towerSight` and to the same formula in `towerMaterial`. */
+const AIR = {
+  /** Metres after which clear air leaves 1/e of a colour: about 34 km of sight, as on an ordinary dry day. Estimated. */
+  clear: 8700,
+  /** Metres above the street between which the haze of the street gives way to clear air */
+  roofs: [25, 140],
+  /** Wetness of the weather (LIVE.wet: 0 when it is clear, 0.15 in fog, 1 in rain) and density of the haze from which on there is no clear air. All times of day in clear weather have to stay below the first density. */
+  wet: [0.02, 0.14], haze: [0.0006, 0.0015],
+  /** Metres in which the last rest disappears, so that nothing is cut off at the far plane */
+  end: [9000, 11500],
+} as const;
+
+/** The share of its own colour that a part of a tower keeps, `metres` away and `height` metres above the street. The same as in `towerMaterial`, for the tests. */
+export function towerSight(metres: number, height: number, haze: number, wet = 0) {
+  const { smoothstep, lerp } = THREE.MathUtils;
+  const street = Math.exp(-metres * haze);
+  const roofs = smoothstep(height, ...AIR.roofs);
+  const isClear = (1 - smoothstep(wet, ...AIR.wet)) * (1 - smoothstep(haze, ...AIR.haze));
+  return lerp(street, Math.max(street, Math.exp(-metres / AIR.clear)), roofs * isClear) * (1 - smoothstep(metres, EDGE.from, EDGE.to) * (1 - roofs)) * (1 - smoothstep(metres, ...AIR.end));
+}
+
 type Look = Tower['crown'] | 'ezb' | 'omni' | 'taunus' | 'trianon' | 'opern' | 'japan' | 'silver' | 'henninger';
 /**
  * Towers that everybody in Frankfurt knows. OSM has only their plan and sometimes a height; where it is missing or wrong, the
  * well-known height stands here.
  */
-const KNOWN: (Point & { look: Look; height?: number })[] = [
+const KNOWN: (Point & { look?: Look; height?: number })[] = [
+  ...HEIGHTS,
+  // Westendstraße 1: the walls end at 200 m, the crown reaches 208 m.
+  { x: -46, z: 882, height: 200 },
   { x: 2890, z: 1050, look: 'ezb', height: 185 }, { x: 720, z: 772, look: 'omni', height: 190 }, { x: 712, z: 880, look: 'taunus', height: 170 },
   { x: 258, z: 640, look: 'trianon', height: 186 }, { x: 510, z: 262, look: 'opern', height: 170 }, { x: 674, z: 802, look: 'japan', height: 115 },
   { x: 440, z: 982, look: 'silver', height: 166 }, { x: 2197, z: 2372, look: 'henninger', height: 140 }, { x: -735, z: 681, look: 'messe', height: 257 },
@@ -289,6 +317,51 @@ export function twinTowers() {
   return { glass, trim };
 }
 
+/** The high-rises that the map has only as a low block, or not at all */
+export function moreTowers() {
+  const glass = new Surfaces(), trim = new Surfaces();
+  for (const { height, from, tone, ring, bands, posts, look } of HIGHRISES) {
+    if (look === 'stone') continue;
+    const paint = new THREE.Color(tone);
+    if (look === 'disc') {
+      disc(glass, trim, ring, from, height, paint);
+      continue;
+    }
+    shell(glass, ring, from, height, paint);
+    const edge = turned(ring, 1.006, 0);
+    shell(trim, edge, height - 1.2, height + 0.2, slate);
+    if (height < ABOVE_ALL_CAMERAS) trim.flat(edge, height + 0.2, slate);
+    if (posts) for (const p of ring) shell(trim, circle(p, 0.5, 4), from, height, metal);
+    if (bands) for (let y = from + bands; y < height - 3; y += bands) shell(trim, turned(ring, 1.008, 0), y, y + 0.85, metal);
+  }
+  return { glass, trim };
+}
+
+/** An upright round slab of glass. Its lower end lies in the low building; `ring` begins with one long side. */
+function disc(glass: Surfaces, trim: Surfaces, [a, b, c, d]: Point[], from: number, top: number, paint: THREE.Color) {
+  const [long, radius] = [Math.hypot(b.x - a.x, b.z - a.z), (top - from) / 2];
+  const spot = (p: Point, q: Point, angle: number): number[] => {
+    const t = 0.5 + (Math.sin(angle) * radius) / long;
+    return [p.x + (q.x - p.x) * t, from + radius - Math.cos(angle) * radius, p.z + (q.z - p.z) * t];
+  };
+  const count = 36;
+  const out = [(b.z - a.z) / long, 0, (a.x - b.x) / long];
+  for (const [p, q, side] of [[a, b, 1], [d, c, -1]] as const) {
+    for (let k = 1; k < count - 1; k++) {
+      const angles = [0, k, k + 1].map((n) => (n * 2 * Math.PI) / count);
+      // From the front, the first side has its left end at `b`.
+      if (side > 0) angles.reverse();
+      glass.triangle(angles.map((w) => spot(p, q, w)), angles.map((w) => [(Math.sin(w) * radius) / 17.2, (radius - Math.cos(w) * radius) / 29.2]), out.map((v) => v * side), paint);
+    }
+  }
+  for (let k = 0; k < count; k++) {
+    const [low, high] = [k, k + 1].map((n) => (n * 2 * Math.PI) / count);
+    const middle = (low + high) / 2;
+    const normal = [(Math.sin(middle) * (b.x - a.x)) / long, -Math.cos(middle), (Math.sin(middle) * (b.z - a.z)) / long];
+    trim.quad([spot(a, b, low), spot(a, b, high), spot(d, c, high), spot(d, c, low)], [[0, 0], [1, 0], [1, 1], [0, 1]], normal, metal);
+  }
+}
+
 /** A repeating eight-storey section with transoms, blinds and a separate night light mask. */
 function facade(lights: boolean) {
   const random = seeded(449);
@@ -326,10 +399,14 @@ function towerMaterial(windows: boolean, shine = 0) {
   }
   // Match the street haze up to the surrounding rooftops. Otherwise a foreground
   // roof can disappear in the mist and leave a sharp cut across a clearer tower.
-  const clearWeather = float(1).sub(smoothstep(0.003, 0.007, LIVE.haze));
-  const aboveRoofs = smoothstep(25, 140, positionWorld.y).mul(clearWeather);
-  const depth = positionView.z.negate().mul(LIVE.haze).mul(mix(float(1), float(0.3), aboveRoofs));
-  const clear = depth.mul(depth).negate().exp().mul(float(1).sub(smoothstep(2500, 3100, positionView.z.negate())));
+  // Above them, in dry weather, the air is much clearer than the haze of the streets. The foot of a tower goes with the houses
+  // around it, the top stays in sight. Keep `towerSight` the same.
+  const metres = positionView.length();
+  const aboveRoofs = smoothstep(...AIR.roofs, positionWorld.y);
+  const street = hazeShare().oneMinus();
+  const isClear = smoothstep(...AIR.wet, LIVE.wet).oneMinus().mul(smoothstep(...AIR.haze, LIVE.haze).oneMinus());
+  const high = metres.div(AIR.clear).negate().exp().max(street);
+  const clear = mix(street, high, aboveRoofs.mul(isClear)).mul(edgeShare().mul(aboveRoofs.oneMinus()).oneMinus()).mul(smoothstep(...AIR.end, metres).oneMinus());
   material.outputNode = vec4(mix(LIVE.horizon, output.rgb, clear), 1);
   return material;
 }
@@ -345,11 +422,11 @@ export function addSkyline(scene: THREE.Scene, towers: Tower[]) {
   const own = [{ glass, trim }];
   // The next ones are not in the list of the map.
   const isFrankfurt = towers.some((t) => t.crown === 'messe');
-  if (isFrankfurt) own.push(twinTowers());
+  if (isFrankfurt) own.push(twinTowers(), moreTowers());
   for (const batches of own) {
     if (!batches.glass.empty) add(batches.glass.build(), 'tower glazing', () => towerMaterial(true));
     if (!batches.trim.empty) add(batches.trim.build(), 'tower metal', () => towerMaterial(false));
   }
   if (!glow.empty) add(glow.build(), 'tower lights', () => towerMaterial(false, 1.5), false);
-  if (isFrankfurt) for (const { geometry } of domTower()) add(geometry, 'tower stone', () => towerMaterial(false, 0.2));
+  if (isFrankfurt) for (const { geometry } of [...domTower(), ...langerFranz()]) add(geometry, 'tower stone', () => towerMaterial(false, 0.2));
 }
