@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { WALK, type Pedestrian } from '../../core/pedestrians';
+import type { Walker } from '../../core/pedestrians';
 import type { PersonModel } from '../models/personModel';
 import { dress, OUTFITS } from './clothes';
 
@@ -38,6 +38,9 @@ function supportArm({ joint, end, clearance }: Figure['arms'][number], ground: n
   joint.quaternion.premultiply(lift);
 }
 
+/** Metres around the middle of the body that every step and every fall stays inside, for the largest person */
+const REACH = { middle: new THREE.Vector3(0, 0.95, 0), radius: 1.6 };
+
 /** One person with a figure for each level of detail; only one of them is shown and moved. */
 export class Person {
   readonly group = new THREE.Group();
@@ -53,12 +56,13 @@ export class Person {
     this.time = n * 1.7;
     this.figures = model.levels.map(({ scene, animations }) => {
       const root = clone(scene);
+      root.updateMatrixWorld(true);
       root.traverse((o) => {
         if (!(o instanceof THREE.SkinnedMesh)) return;
         o.material = dress(o.material as THREE.MeshStandardMaterial, o.geometry, outfit);
         o.castShadow = o.receiveShadow = true;
-        // The box in the file belongs to a person who stands still.
-        o.frustumCulled = false;
+        // The box in the file belongs to a person who stands still, so a wider ball around every pose decides who is in the picture.
+        o.boundingSphere = new THREE.Sphere(REACH.middle.clone(), REACH.radius).applyMatrix4(o.matrixWorld.clone().invert());
       });
       // The files look to +z, the game to -z.
       root.rotation.y = Math.PI;
@@ -86,13 +90,13 @@ export class Person {
   }
 
   /** Shows the person where they were `behind` seconds ago, at the same moment as the cars. */
-  move(p: Pedestrian, dt: number, camera: THREE.Vector3, behind = 0) {
+  move(p: Walker, dt: number, camera: THREE.Vector3, behind = 0, isInView = true) {
     const ease = Math.min(1, dt * 7);
     if (!p.fall) this.time += dt;
     this.moving += ((p.walking ? 1 : 0) - this.moving) * ease;
     // Turns the shorter way round.
     this.turn += Math.atan2(Math.sin(-p.heading - this.turn), Math.cos(-p.heading - this.turn)) * ease;
-    const back = p.walking ? WALK * behind : 0;
+    const back = p.walking ? p.pace * behind : 0;
     const ground = p.isOnRoad ? 0 : 0.125;
     this.group.position.set(p.x - Math.sin(p.heading) * back, ground, p.z + Math.cos(p.heading) * back);
     this.group.rotation.set(0, this.turn, 0);
@@ -109,6 +113,8 @@ export class Person {
     const far = camera.distanceTo(this.group.position);
     const shown = DISTANCES.filter((d) => far >= d).length - 1;
     this.figures.forEach((f, n) => (f.root.visible = n === shown));
+    // Behind the driver, only the mirrors see somebody: there nobody notices the legs.
+    if (!isInView && !p.fall) return;
     const figure = this.figures[shown];
     const { mixer, walk, idle, joints } = figure;
     // Restore the sampled pose before mixing, even if this figure was reused for a different walker.

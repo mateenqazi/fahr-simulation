@@ -12,7 +12,7 @@ import { prepareSession, type Session } from '../core/session';
 import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
 import { Exam, startIn, type Driver, type ExamOptions, type Mode, type Side } from '../core/exam';
 import { lookingInMirror } from '../core/exam/types';
-import { Pedestrians } from '../core/pedestrians';
+import { Pedestrians, Strollers } from '../core/pedestrians';
 import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
 import { Indicator } from './Indicator';
@@ -31,8 +31,12 @@ export class Drive {
   readonly indicator = new Indicator(tick);
   readonly traffic: Traffic;
   readonly pedestrians: Pedestrians;
+  /** People on the pavements. No rule of the test looks at them, but a car on the pavement can hit them. */
+  readonly strollers: Strollers;
   /** Switches that the driver has to think of */
   lights = false;
+  /** The lever for the main beam; it only lights together with the low beam. */
+  mainBeam = false;
   wipers = false;
   /** Obstacles and doors; null in a drive without them */
   readonly hazards: Hazards | null;
@@ -57,6 +61,7 @@ export class Drive {
     this.exam = new Exam(mode, random(1), conditions, town, options);
     this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards, session ? conditions : undefined);
     this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car, settings?.density);
+    this.strollers = new Strollers(town, (session?.seed ?? Math.floor(Math.random() * 2 ** 31)) + 11, conditions, (p, radius) => this.roadside?.near(p, radius) ?? []);
   }
 
   /** The picture shows the moment this many seconds before the last step. Then everything moves evenly, however many steps fit into one picture. */
@@ -78,6 +83,15 @@ export class Drive {
 
   toggleReverse() {
     if (Math.abs(this.car.speed) < 0.3) this.car.reverse = !this.car.reverse;
+  }
+
+  toggleLights() {
+    this.lights = !this.lights;
+    if (!this.lights) this.mainBeam = false;
+  }
+
+  toggleMainBeam() {
+    this.mainBeam = this.lights && !this.mainBeam;
   }
 
   toggleHandbrake() {
@@ -135,6 +149,7 @@ export class Drive {
     traffic.update(dt, time, player, (car) => pedestrians.distanceToStop(car));
     if (player) pedestrians.follow(player.car);
     pedestrians.update(dt, player ? [...traffic.cars, player.car] : traffic.cars, time);
+    this.strollers.update(dt, player?.car ?? null);
   }
 
   private hit(event: Impact, solid = true) {
@@ -162,10 +177,10 @@ export class Drive {
       this.hit(obstacle);
       return;
     }
-    const touched = touching(this.car, this.traffic, this.pedestrians);
+    const touched = touching(this.car, this.traffic, this.pedestrians, this.strollers);
     if (!touched || touched.other !== this.lastContact) this.lastContact = undefined;
     // Who already touches somebody may move away, so that nobody gets stuck.
-    if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians)) return;
+    if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians, this.strollers)) return;
     const event = impact(this.car, touched.other);
     if (touched.kind === 'car' && !this.lastContact) {
       const other = touched.other;
