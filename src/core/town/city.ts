@@ -1,16 +1,25 @@
+import { setBusLanes, type BusLaneFile } from './busLanes';
 import { StreetDetails, type DetailFile } from './details';
+import { describeHouses, type HouseFile } from './houses';
+import { Fords, type FordFile } from './fords';
 import { StreetLife, type LifeFile } from './life';
+import { RoadTags, type RoadTagFile } from './roadTags';
 import { districtName, FIRST_PLACE } from './districtNames';
 import { isInside, type Architecture, type Block, type Tower } from './buildings';
 import type { Point } from './geometry';
 import { Network, type NodeDefinition, type RoadDefinition } from './network';
-import { startIn } from './streetStart';
+import { addressLabel, type Address } from './addresses';
+import { startAt, startIn } from './streetStart';
 import { Town, type Land, type Landmark, type Square } from './Town';
 
 /** The files that tools/importCity.mjs writes */
 export interface CityFiles {
   details?: DetailFile;
   life?: LifeFile;
+  houses?: HouseFile;
+  fords?: FordFile;
+  roads?: RoadTagFile;
+  buslanes?: BusLaneFile;
   streets: {
     square: number;
     architecture?: Record<string, Record<number, Architecture>>;
@@ -34,34 +43,39 @@ const LANDS: Record<string, Land['kind']> = { w: 'water', f: 'forest', p: 'park'
 const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
-/** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, or in a `street`. */
-export function createCity({ streets, land, places = [], square, details, life }: CityFiles, district: string, street = '') {
+/** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, in a `street`, or at a `house`. */
+export function createCity({ streets, land, places = [], square, details, life, houses, fords, roads, buslanes }: CityFiles, district: string, street = '', house?: Address | null) {
   const network = new Network(streets.junctions, streets.roads, streets.restrictions);
+  // Before anybody asks which lane leads where
+  if (buslanes && buslanes.roads === network.roads.length) setBusLanes(buslanes, network.roads);
   const known = new Set(streets.squares);
   const name = districtName(district);
   const begin = streets.districts.find((d) => d.name === name) ?? streets.districts.find((d) => d.name === FIRST_PLACE) ?? streets.districts[0];
   const historic = places.filter((p) => p[4] || p[0] === 'church').map(([, , x, z]) => ({ x, z }));
-  const inStreet = street ? startIn(network, street, network.nodes[begin.from], streets.crossings) : null;
+  const atHouse = house ? startAt(network, house, streets.crossings) : null;
+  const inStreet = !atHouse && street ? startIn(network, street, network.nodes[begin.from], streets.crossings) : null;
   const town = new Town({
-    name: `Frankfurt ${inStreet ? street : begin.name}`,
+    name: `Frankfurt ${atHouse ? addressLabel(house!) : inStreet ? street : begin.name}`,
     credit: '© OpenStreetMap contributors',
     network,
     buildings: [],
     crossings: streets.crossings,
-    start: inStreet ?? begin,
+    start: atHouse ?? inStreet ?? begin,
     squares: {
       size: streets.square,
       skyline: streets.skyline?.map(([crown, height, style, ...outline]) => ({ crown, height, style, outline: pairs(outline, 10) })),
       has: (key) => known.has(key),
       load: async (key): Promise<Pick<Square, 'blocks' | 'trees'>> => {
         const { blocks, trees } = await square(key);
-        return {
-          blocks: blocks.map(([kind, height, style, ...outline], i) => {
+        const list = blocks.map(([kind, height, style, ...outline], i) => {
             const block: Block = { kind: KINDS[kind], height, style, outline: pairs(outline, 10), ...streets.architecture?.[key]?.[i] };
             // Churches and historic buildings are neither offices nor flats.
             if (block.kind !== 'shed' && !block.tower && (block.total ?? height) >= 9 && historic.some((p) => isInside(p, block.outline))) Object.assign(block, { kind: 'old', grand: true });
             return block;
-          }),
+        });
+        describeHouses(houses, key, list);
+        return {
+          blocks: list,
           trees: pairs(trees, 10),
         };
       },
@@ -77,5 +91,8 @@ export function createCity({ streets, land, places = [], square, details, life }
   });
   if (details) town.details = new StreetDetails(details);
   if (life) town.life = new StreetLife(life);
+  // Tags of another map would belong to other streets.
+  if (roads && roads.roads === network.roads.length) town.tags = new RoadTags(roads, network.roads);
+  if (fords) town.fords = new Fords(fords, network);
   return town;
 }

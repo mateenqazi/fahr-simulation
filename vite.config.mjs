@@ -10,7 +10,7 @@ function mapDownload() {
   const read = (file) => readFileSync(new URL('./public/maps/' + file, import.meta.url), 'utf8');
   const streets = JSON.parse(read('frankfurt/streets.json'));
   const files = { 'streets.json': streets };
-  for (const key of ['districts', 'details', 'life', 'land', 'places', ...streets.squares]) {
+  for (const key of ['districts', 'details', 'life', 'houses', 'fords', 'roads', 'buslanes', 'addresses', 'land', 'places', ...streets.squares]) {
     files[key + '.json'] = JSON.parse(read('frankfurt/' + key + '.json'));
   }
   return gzipSync(JSON.stringify({ notice: read('LICENSE.txt'), files }));
