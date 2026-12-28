@@ -29,7 +29,7 @@ for (const file of readdirSync(from).filter((f) => f.endsWith('.json'))) {
 }
 const read = (name) => JSON.parse(readFileSync(`${to}/${name}.json`, 'utf8'));
 const streets = read('streets');
-const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: process.env.VITE_CACHE ?? 'node_modules/.vite-tools' });
+const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: process.env.VITE_CACHE ?? 'node_modules/.vite-tools' });
 const count = { source: 0, noRoad: 0, unmarked: 0, junction: 0, otherJunction: 0, zebra: 0, tooClose: 0, atLights: 0, alone: 0, plain: 0, islands: 0 };
 try {
   const { createCity } = await server.ssrLoadModule('/src/core/town/index.ts');

@@ -3,7 +3,7 @@ import { CAR } from '../src/core/car';
 import { JunctionCheck } from '../src/core/exam/checks/junction';
 import { planRoute } from '../src/core/exam/route';
 import { seeded } from '../src/core/random';
-import { curve, exitsByLane, exitsOf, isAllowed, lanePoint, lanesFor, turnsOfLane, type Link } from '../src/core/town';
+import { knowsLanes, curve, exitsByLane, exitsOf, isAllowed, lanePoint, lanesFor, turnsOfLane, type Link } from '../src/core/town';
 import { approachOn, mustGiveWay } from '../src/core/traffic';
 import { TrafficCar } from '../src/core/traffic/TrafficCar';
 import { frankfurt } from './helpers/city';
@@ -83,7 +83,8 @@ describe('Frankfurt road controls', () => {
   });
 
   it('keeps every mapped lane on the road and every legal exit reachable', () => {
-    const marked = network.links.filter(l => l.arrival.turnLanes);
+    // One mapped approach leads from the right lane to the left and from the left one to the right: the game does not believe it.
+    const marked = network.links.filter(l => l.arrival.turnLanes && knowsLanes(l));
     expect(marked.length).toBeGreaterThan(40);
     for (const link of marked) {
       const lists = exitsByLane(link);

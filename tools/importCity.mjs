@@ -11,6 +11,7 @@ import { place } from './coordinates.mjs';
 import { realRoundabouts, unlikeReal } from './roundabouts.mjs';
 import { namedPlaces } from './places.mjs';
 import { districtStarts } from './districts.mjs';
+import { splitFiles } from './mapFiles.mjs';
 import { createServer } from 'vite';
 
 const [, , from, to] = process.argv;
@@ -1205,8 +1206,10 @@ const suburbs = all.filter((e) => e.type === 'node' && e.tags?.place === 'suburb
 const districts = districtStarts(layer('areas'), suburbs, place, city, crossings, game.lanePoint);
 log('districts:', districts.length, districts.map((d) => d.name).join(', '));
 
-rmSync(to, { recursive: true, force: true });
+// Only its own files: the layers of other tools stay, because the sources of some of them were asked for once and are not kept.
 mkdirSync(to, { recursive: true });
+const { own, layers } = splitFiles(readdirSync(to));
+for (const file of own) rmSync(`${to}/${file}`);
 let bytes = 0;
 const write = (name, data) => {
   const text = JSON.stringify(data);
@@ -1219,4 +1222,5 @@ write('land', land);
 write('places', namedPlaces(all));
 for (const [key, s] of squares) write(key, s);
 log(`written: ${squares.size + 4} files, ${(bytes / 1e6).toFixed(1)} MB`);
+if (layers.length) log('kept, but made for the roads and houses before; run their tools again:', layers.join(', '));
 await server.close();

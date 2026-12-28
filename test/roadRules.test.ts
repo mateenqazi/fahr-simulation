@@ -55,6 +55,24 @@ describe('matching OpenStreetMap rules to approaches', () => {
     expect(defs[0].control).toBe('right');
   });
 
+  it('uses a STOP for all approaches only where its direction is known, and never for the other streets', () => {
+    const all = { highway: 'stop', stop: 'all' };
+    expect(crossroad({ signs: { 5: { ...all, direction: 'forward' } } }).map(l => l.arrival.control)).toEqual(['yield', 'priority', 'stop', 'priority']);
+    expect(crossroad({ signs: { 5: all } }).every(l => l.arrival.control === 'right')).toBe(true);
+  });
+
+  it('reads a STOP for both directions as one sign for each near junction', () => {
+    const both = { highway: 'stop', direction: 'both' };
+    expect(crossroad({ signs: { 5: both } }).map(l => l.arrival.control)).toEqual(['yield', 'priority', 'stop', 'priority']);
+    // Between two junctions 40 m apart, each of them gets its own.
+    const defs: NodeDefinition[] = [[0, 0], [0, -40], [0, 100], [100, 0], [0, -140], [100, -40]].map(([x, z]) => ({ x, z, control: 'right' }));
+    const roads = [[0, 1], [2, 0], [3, 0], [4, 1], [5, 1]].map(([from, to]) => ({ from, to, limit: 30, name: 'Nord' }));
+    const source = (nodes: number[]) => ({ nodes, tags: { name: 'Nord' }, geometry: nodes.map(id => id === 6 ? { lat: -20, lon: 0 } : { lat: defs[id].z, lon: defs[id].x }) });
+    applyRoadRules([source([2, 0, 6, 1, 4]), source([3, 0]), source([5, 1])], [{ id: 6, tags: both }], place, new Network(defs, roads), defs);
+    expect(defs[1].stops).toEqual([0]);
+    expect(defs[0].stops).toEqual([1]);
+  });
+
   it('ignores restricted and conditional lane arrangements', () => {
     for (const extra of ['access:lanes:forward', 'turn:lanes:forward:conditional', 'oneway:conditional']) {
       const [, , north] = crossroad({ north: { 'turn:lanes:forward': 'left|through;right', [extra]: 'yes' } });
