@@ -22,7 +22,7 @@ export function transmission(previous: Powertrain, speed: number, reverse: boole
   let shift = Math.max(0, previous.shift - dt);
   // A downshift must leave room below the upshift threshold, including during kickdown.
   if (!reverse && !shift) {
-    const up = 2150 + 3000 * throttle ** 2;
+    const up = 2150 + 3500 * throttle ** 2;
     const coupled = shaft * ratio(gear);
     if (gear < RATIOS.length && coupled > up) gear++;
     else if (gear > 1 && coupled < 1120 + 1700 * throttle ** 3 && shaft * ratio(gear - 1) < up - 300) gear--;
@@ -37,7 +37,7 @@ export function transmission(previous: Powertrain, speed: number, reverse: boole
   const clutch = 1 - 0.74 * Math.sin(Math.PI * shift / SHIFT_TIME);
   const limiter = Math.max(0, Math.min(1, (6100 - coupled) / 450, reverse ? (6 - forward) / 1.2 : 1));
   const load = throttle * clutch * limiter;
-  const torque = Math.max(95, 155 - 0.000005 * (rpm - 3350) ** 2);
+  const torque = Math.max(95, 186 - 0.000006 * (rpm - 3350) ** 2);
   const drive = torque * load * reduction * 0.9 / WHEEL_RADIUS;
   const creep = 900 * Math.max(0, 1 - forward / 1.95) * (1 - throttle) * clutch;
   const overrun = Math.min(1, Math.max(0, (coupled - 940) / 480)) * (1 - load) * clutch;

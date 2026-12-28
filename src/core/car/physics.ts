@@ -57,7 +57,7 @@ function speedOnHill(car: CarState, throttle: number, brake: number, grade: numb
   return Math.abs(v) <= hold ? 0 : v - Math.sign(v) * hold;
 }
 
-/** Moves the car. Returns true when it has hit a house. `grip` is 1 on dry asphalt; `grade` is the slope, 0.1 is 10 % uphill. */
+/** Moves the car. Returns true when it has hit a house or the edge of a river. `grip` is 1 on dry asphalt; `grade` is the slope, 0.1 is 10 % uphill. */
 export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, town: Town = PRACTICE_TOWN, grade = 0) {
   // Stones hold less than asphalt, above all when they are wet.
   grip = gripOn(surfaceUnder(car, town), grip);
@@ -67,7 +67,7 @@ export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, tow
     for (let i = 0; i < steps; i++) {
       const { x, z, heading } = car;
       integrate(car, car.motion ?? atRest(), pedals, dt / steps, grip, town, grade);
-      if (corners(car).some(town.hitsBuilding)) {
+      if (corners(car).some((p) => town.hitsBuilding(p) || town.isInWater(p))) {
         Object.assign(car, { x, z, heading, speed: 0, motion: atRest(), abs: undefined });
         return true;
       }
@@ -93,7 +93,7 @@ export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, tow
   const f = forward(car.heading);
   car.x += f.x * car.speed * dt;
   car.z += f.z * car.speed * dt;
-  if (corners(car).some(town.hitsBuilding)) {
+  if (corners(car).some((p) => town.hitsBuilding(p) || town.isInWater(p))) {
     Object.assign(car, before, { speed: 0 });
     return true;
   }
