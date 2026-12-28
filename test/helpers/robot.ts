@@ -1,7 +1,8 @@
 import { CAR, stepCar, type CarState, type Pedals } from '../../src/core/car';
 import { CLEAR_DAY, gripOf, needsLights, needsWipers } from '../../src/core/conditions';
 import { startIn, TURN_SIDE, type Driver, type Exam, type Side } from '../../src/core/exam';
-import { curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, mayStopAtKerb, Path, PRACTICE_TOWN, ringWay, type RingWay, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn } from '../../src/core/town';
+import { busLaneOf, curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, mayStopAtKerb, Path, PRACTICE_TOWN, ringWay, type RingWay, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn, lightAhead, metresOnRoad,
+} from '../../src/core/town';
 import type { Pedestrians } from '../../src/core/pedestrians';
 import { approachOn, laneIsFree, mayEnter, obstacleAhead, wayThrough, type Traffic } from '../../src/core/traffic';
 
@@ -82,7 +83,7 @@ class Robot {
     if (this.pedestrians?.hit(this.car)) this.exam.crash('person');
     this.traffic?.update(DT, this.exam.time, { car: this.car, signal: driver.signal }, (c) => this.pedestrians?.distanceToStop(c) ?? Infinity);
     this.pedestrians?.follow(this.car);
-    this.pedestrians?.update(DT, [...(this.traffic?.cars ?? []), this.car]);
+    this.pedestrians?.update(DT, [...(this.traffic?.cars ?? []), this.car], this.exam.time);
     this.exam.update(DT, this.car, driver, { cars: this.traffic?.cars, pedestrians: this.pedestrians });
     this.goBack();
   }
@@ -179,13 +180,16 @@ class Robot {
       return;
     }
     const { plan } = exam;
-    const wanted = inCurve || link.lanes.length < 2 ? [] : exam.isPullingOver ? [0] : plan?.announced && plan.link === link ? lanesFor(link, plan.exit) : [];
-    if (!wanted.length || wanted.includes(lane) || toBox < 30) {
+    const wanted = inCurve || link.lanes.length < 2 ? [] : exam.isPullingOver ? (mayStopAtKerb(link) ? [0] : []) : plan?.announced && plan.link === link ? lanesFor(link, plan.exit) : [];
+    if (!wanted.length || wanted.includes(lane) || toBox < (busLaneOf(link) ? 8 : 30)) {
       this.change = null;
       return;
     }
     this.change ??= { to: wanted[0], side: wanted[0] < lane ? 1 : -1, time: 0 };
     this.change.time += DT;
+    // A bus lane is crossed only where its line is broken.
+    const bus = busLaneOf(link);
+    if (bus && wanted[0] === 0 && link.path.project(this.car).along < bus.open) return;
     const isReady = this.change.time > 2 && (!this.habits.look || (this.change.time - 2) % 2.5 < 1);
     if (isReady && (!this.habits.gap || laneIsFree(this.car, link, wanted[0], this.traffic?.cars ?? [], 3))) this.lane = wanted[0];
   }
@@ -217,11 +221,30 @@ class Robot {
       const closed = this.mustWait(toBox);
       if (closed || this.mustGiveWay(toBox, exit, turn)) slowTo(0, toBox - 2);
     }
-    const toZebra = this.habits.zebra ? this.pedestrians?.distanceToStop(this.car) : undefined;
+    // Lights along the road, also when nobody walks there
+    const ahead = this.habits.lights ? lightAhead(this.car, this.town.fords, this.exam.time, CAR.length, (ford) => metresOnRoad(ford, this.car)?.metres ?? null, 90) : null;
+    if (ahead && ahead.light !== 'green' && ahead.distance > this.car.speed ** 2 / 14) slowTo(0, ahead.distance - 1);
+    const toZebra = this.habits.zebra ? this.pedestrians?.distanceToStop({ ...this.car, onto: this.onto(exit, toBox, inCurve) }) : undefined;
     if (toZebra !== undefined && toZebra > this.car.speed ** 2 / 14) slowTo(0, toZebra - 1.5);
+    const bus = busLaneOf(link);
+    if (bus && this.change?.to === 0) slowTo(7, bus.open - link.path.project(this.car).along);
     // Behind a car that is in the way, there is a gap.
     if (this.change && this.change.time > 5 && this.change.to !== this.lane) speed = Math.min(speed, 6);
     return Math.min(speed, this.speedBehind(exit));
+  }
+
+  /** The road into which the car goes, and the metres to it: a careful driver looks at the crossing there before turning. */
+  private onto(exit: Link, toBox: number, inCurve: boolean) {
+    if (inCurve) {
+      let metres = 0;
+      let last: Point = this.car;
+      for (const p of this.path) {
+        metres += Math.hypot(p.x - last.x, p.z - last.z);
+        last = p;
+      }
+      return { link: this.link, metres };
+    }
+    return toBox < 30 ? { link: exit, metres: toBox + CAR.length / 2 + this.through(this.link, exit).length } : undefined;
   }
 
   private through(link: Link, exit: Link) {

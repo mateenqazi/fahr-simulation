@@ -7,7 +7,9 @@ import type { TrafficCar } from '../traffic';
 import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
 import { assess, type Situation } from './assess';
+import { BusLaneCheck } from './checks/busLane';
 import { CycleLaneCheck } from './checks/cycleLane';
+import { FordCheck } from './checks/ford';
 import { EquipmentCheck } from './checks/equipment';
 import { HazardCheck } from './checks/hazards';
 import { JunctionCheck, type Exit } from './checks/junction';
@@ -144,11 +146,13 @@ export class Exam {
   private readonly speed: SpeedCheck;
   private readonly lane: LaneCheck;
   private readonly cycleLane: CycleLaneCheck;
+  private readonly busLane: BusLaneCheck;
   readonly junction: JunctionCheck;
   readonly laneChange: LaneChangeCheck;
   private readonly traffic: TrafficCheck;
   private readonly equipment: EquipmentCheck;
   private readonly zebra: ZebraCheck;
+  private readonly ford: FordCheck;
   private readonly hazard: HazardCheck | null;
   pullOver: PullOverCheck | null = null;
   private others: Surroundings = {};
@@ -188,9 +192,11 @@ export class Exam {
     this.speed = new SpeedCheck(this.report, network);
     this.lane = new LaneCheck(this.report, network);
     this.cycleLane = new CycleLaneCheck(this.report, network);
+    this.busLane = new BusLaneCheck(this.report, network);
     this.junction = new JunctionCheck(this.report, network);
     this.laneChange = new LaneChangeCheck(this.report, network);
     this.zebra = new ZebraCheck(this.report, town);
+    this.ford = new FordCheck(this.report, town);
     this.traffic = new TrafficCheck(this.report, gripOf(conditions));
     this.equipment = new EquipmentCheck(this.report, conditions);
     this.say(mode === 'exam' ? PHRASES.start : mode === 'training' ? PHRASES.training : PHRASES.free);
@@ -273,6 +279,7 @@ export class Exam {
     this.speed.update(dt, car);
     this.lane.update(dt, car);
     this.cycleLane.update(dt, car, driver);
+    this.busLane.update(dt, car, cars);
     this.equipment.update(dt, car, driver);
     this.laneChange.update(dt, this.time, car, driver, cars);
     const exit = this.junction.update(this.time, car, driver);
@@ -287,6 +294,7 @@ export class Exam {
     }
     this.traffic.update(dt, this.time, car, driver, cars, this.junction.arrived);
     this.zebra.update(car, pedestrians);
+    this.ford.update(dt, this.time, car, pedestrians, this.junction.arrived);
     this.hazard?.update(dt, car, cars, pedestrians, this.junction.arrived);
     if (this.finished) return;
     this.updateTask(dt, car, driver);
@@ -301,7 +309,7 @@ export class Exam {
     this.announce(car);
     this.checkRound(car);
     if (!this.pullOver) return;
-    const mustWait = !!this.junction.arrived || this.zebra.isWaiting || standsInTraffic(car, driver, cars, this.town.network);
+    const mustWait = !!this.junction.arrived || this.zebra.isWaiting || this.ford.isWaiting || standsInTraffic(car, driver, cars, this.town.network);
     if (this.pullOver.update(dt, car, driver, mustWait) && !this.finished) this.complete();
   }
 
@@ -367,6 +375,7 @@ export class Exam {
   afterRestart() {
     this.restart = null;
     this.junction.reset();
+    this.ford.reset();
     this.atEntry = null;
   }
 

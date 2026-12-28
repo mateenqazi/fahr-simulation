@@ -1,5 +1,5 @@
 import { CAR, carPoint, corners, overlap, type CarState } from '../../car';
-import { mayStopAtKerb, type Network, type Town } from '../../town';
+import { busLaneOf, mayStopAtKerb, type Network, type Town } from '../../town';
 import { approachOf, obstacleAhead, type TrafficCar } from '../../traffic';
 import type { ReportFault } from '../faults';
 import type { Driver } from '../types';
@@ -28,7 +28,7 @@ export function atRightKerb(car: CarState, town: Town) {
   const clearance = BEFORE_JUNCTION + CAR.length / 2;
   if (along < link.from.reach + clearance || link.path.length - along < link.to.reach + clearance) return false;
   if (corners(car).some((p) => link.path.project(p).far > link.road.half)) return false;
-  for (const crossing of town.crossingsNear(car, 10)) {
+  for (const crossing of town.walkwaysNear(car, 10)) {
     if (Math.hypot(car.x - crossing.x, car.z - crossing.z) < clearance + 2) return false;
   }
   for (const parked of town.parkedNear(car, 6)) if (overlap(car, parked)) return false;
@@ -65,7 +65,10 @@ export class PullOverCheck {
     if (!this.mirrored) this.report('pullOverMirror');
     if (!this.signalled) this.report('pullOver');
     const here = laneOf(car, this.town.network);
-    if (here && !mayStopAtKerb(here.link)) this.report('pullOverCycle');
+    const bus = here && busLaneOf(here.link);
+    if (bus) {
+      if (here.along > bus.from && here.along < bus.to) this.report('busLane');
+    } else if (here && !mayStopAtKerb(here.link)) this.report('pullOverCycle');
     return true;
   }
 }
