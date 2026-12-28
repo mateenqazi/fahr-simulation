@@ -75,9 +75,9 @@ const ROUTES: { title: string; faults: FaultId[]; requirements: Requirement[] }[
   { title: 'Right of way and signs', faults: ['giveWay', 'stop'], requirements: ['rightFirst', 'stop', 'yield'] },
   { title: 'Traffic lights', faults: ['red'], requirements: ['light', 'left', 'right'] },
   { title: 'Turning: mirror, signal, shoulder', faults: ['signal', 'signalWrong', 'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'cyclistCut'], requirements: ['left', 'right', 'light'] },
-  { title: 'Several lanes', faults: ['laneSignal', 'laneMirror', 'laneShoulder', 'laneCut', 'betweenLanes', 'turnLane'], requirements: ['lanes', 'left', 'light'] },
+  { title: 'Several lanes', faults: ['laneSignal', 'laneMirror', 'laneShoulder', 'laneCut', 'betweenLanes', 'turnLane', 'busLane'], requirements: ['lanes', 'left', 'light'] },
   { title: '30 km/h zones and speed', faults: ['speed', 'speedHigh', 'doorZone', 'busPass'], requirements: ['zone30', 'rightFirst', 'oneway'] },
-  { title: 'People at crossings', faults: ['zebra', 'pedestrianClose', 'crashPerson'], requirements: ['zebra', 'zone30'] },
+  { title: 'People at crossings', faults: ['zebra', 'turnPerson', 'pedestrianClose', 'crashPerson'], requirements: ['zebra', 'zone30'] },
   { title: 'One-way streets', faults: ['noEntry', 'forbiddenTurn', 'wrongSide'], requirements: ['oneway', 'zone30', 'left'] },
 ];
 const EXERCISES: { task: TaskId; title: string; faults: FaultId[] }[] = [

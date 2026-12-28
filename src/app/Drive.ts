@@ -53,8 +53,9 @@ export class Drive {
     this.car = { ...startIn(town, options.start), handbrake: true };
     this.previous = { ...this.car };
     this.grip = gripOf(conditions);
+    town.isNight = conditions.daytime === 'night';
     this.exam = new Exam(mode, random(1), conditions, town, options);
-    this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards);
+    this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards, session ? conditions : undefined);
     this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car, settings?.density);
   }
 
@@ -133,7 +134,7 @@ export class Drive {
     const { traffic, pedestrians } = this;
     traffic.update(dt, time, player, (car) => pedestrians.distanceToStop(car));
     if (player) pedestrians.follow(player.car);
-    pedestrians.update(dt, player ? [...traffic.cars, player.car] : traffic.cars);
+    pedestrians.update(dt, player ? [...traffic.cars, player.car] : traffic.cars, time);
   }
 
   private hit(event: Impact, solid = true) {

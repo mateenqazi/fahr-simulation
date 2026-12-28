@@ -1,3 +1,4 @@
+import { isPlaceSettled } from './addresses';
 import { streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
 import { entrySound, prepareEntrySound, stopEntrySound } from '../audio/entry';
 import { entryAt } from '../core/entry';
@@ -127,7 +128,13 @@ export class Game {
         status.textContent = 'Weather unavailable. Using manual settings.';
       }
     };
-    $('start').onclick = () => this.start({ kind: this.settings.drive });
+    $('start').onclick = () => {
+      const begin = () => this.start({ kind: this.settings.drive });
+      const settled = isPlaceSettled();
+      // Sound and full screen are only allowed directly in a click, so nothing waits without need.
+      if (settled === true) begin();
+      else void settled.then((isSettled) => isSettled && begin());
+    };
     $('openSettings').onclick = () => this.settingsPanel.open($('openSettings'), false);
     $('pauseSettings').onclick = () => this.settingsPanel.open($('pauseSettings'), true);
     $('openTraining').onclick = () => this.openTraining();
@@ -355,7 +362,7 @@ export class Game {
     const { emergency } = drive.traffic;
     sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
     for (const text of drive.exam.speech.splice(0)) speak(text);
-    streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, this.view.camera.inside, drive.town.hitsBuilding);
+    streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, this.view.camera.inside, drive.town.hitsBuilding, drive.town, drive.exam.time);
     engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain');
     rainSound(this.weather === 'rain');
     if (drive.exam.finished) {

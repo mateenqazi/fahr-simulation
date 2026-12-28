@@ -1,8 +1,8 @@
-import { surfaceHeight, surfaceFeatures } from '../town/roadSurface';
+import { roughnessOf, stoneHeight, surfaceHeight, surfaceFeatures, surfaceUnder, swayOn } from '../town/roadSurface';
 import { CAR, carPoint, forward, type CarState } from './geometry';
 import type { Pedals } from './physics';
 import { idle, transmission } from './powertrain';
-import type { Town } from '../town';
+import type { RoadSurface, Town } from '../town';
 
 // Front-wheel-drive hatchback. Distances from the centre of mass to each axle.
 const MASS = 1390, INERTIA = 2230, HEIGHT = 0.54, TRACK = 1.54;
@@ -15,27 +15,33 @@ export function atRest() {
   return {
     ...idle(), heights: [] as number[], jolt: 0, lateralSpeed: 0, yawRate: 0, longitudinal: 0, lateral: 0, brake: 0,
     frontLoad: REAR / CAR.wheelbase, slip: 0, roughness: 0, roadRoll: 0, roadPitch: 0,
+    /** What the tyres roll on; undefined is asphalt */
+    paving: undefined as RoadSurface | undefined, stones: 0,
   };
 }
 export type Motion = ReturnType<typeof atRest>;
 
-/** Sample the tyre tracks separately. The map only distinguishes road from its surroundings. */
+/** Sample the tyre tracks separately. Asphalt is smooth; stones and slabs are only where the map knows them. */
 function contact(car: CarState, town: Town) {
   const features = surfaceFeatures(town.network.locate(car).road, town);
   const heights: number[] = [];
+  const below = surfaceUnder(car, town);
+  const stones = roughnessOf(below);
   const outside = (ahead: number, side: number) => {
     const p = carPoint(car, ahead * CAR.wheelbase / 2, side * TRACK / 2);
     const off = !town.network.onRoad(p);
-    heights.push(off ? 0.065 : surfaceHeight(p, features));
+    heights.push(off ? 0.065 : stones ? surfaceHeight(p, features) + stoneHeight(p, stones) : surfaceHeight(p, features));
     return Number(off);
   };
   const fl = outside(1, -1), fr = outside(1, 1), rl = outside(-1, -1), rr = outside(-1, 1);
+  const off = (fl + fr + rl + rr) / 4;
+  const sway = stones ? swayOn(car, stones) : null;
   return {
-    heights,
+    heights, stones, paving: below?.surface,
     front: (fl + fr) / 2, rear: (rl + rr) / 2,
-    roughness: (fl + fr + rl + rr) / 4,
-    roadRoll: (fr + rr - fl - rl) * 0.022,
-    roadPitch: (fl + fr - rl - rr) * 0.014,
+    roughness: off,
+    roadRoll: (fr + rr - fl - rl) * 0.022 + (sway?.roll ?? 0),
+    roadPitch: (fl + fr - rl - rr) * 0.014 + (sway?.pitch ?? 0),
   };
 }
 
@@ -85,7 +91,7 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const lateral = (across + rearY) / MASS;
   const yawAcceleration = (FRONT * across - REAR * rearY) / INERTIA;
   const drag = 0.5 * 1.225 * 0.66 * v * v;
-  const rolling = weight * (0.012 + 0.04 * surface.roughness);
+  const rolling = weight * (0.012 + 0.04 * surface.roughness + 0.006 * surface.stones);
   const drive = pull * cos - dynamic * frontY * sin - weight * grade;
   const free = v + dt * (drive / MASS + dynamic * last.yawRate * last.lateralSpeed);
   const resistance = (frontBrake * cos + rearBrake + rolling + drag) * dt / MASS;
@@ -112,6 +118,7 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
     longitudinal: (next - v) / dt - dynamic * last.yawRate * last.lateralSpeed + grade * g,
     lateral: dynamic * lateral + (1 - dynamic) * next * rollingYaw,
     slip: dynamic * clamp((Math.max(Math.abs(frontSlip), Math.abs(rearSlip)) - 0.055) / 0.18),
-    roughness: surface.roughness, roadPitch: surface.roadPitch, roadRoll: surface.roadRoll,
+    // The body trembles on stones much less than beside the road.
+    roughness: Math.max(surface.roughness, 0.35 * surface.stones), paving: surface.paving, stones: surface.stones, roadPitch: surface.roadPitch, roadRoll: surface.roadRoll,
   };
 }

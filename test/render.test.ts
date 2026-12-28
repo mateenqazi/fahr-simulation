@@ -66,6 +66,19 @@ describe('graphics quality', () => {
   });
 });
 
+describe('realistic light', () => {
+  it('is only there when the person has chosen it, and never on a slow computer by itself', () => {
+    expect(new QualityControl('ultra').level).toMatchObject({ realism: true, pixels: 1.25 });
+    for (const choice of ['low', 'medium', 'high'] as const) expect(new QualityControl(choice).level.realism).toBe(false);
+    const auto = new QualityControl('auto');
+    run(auto, 60, 120);
+    expect(auto.level).toMatchObject({ quality: 'high', realism: false });
+    const chosen = new QualityControl('ultra');
+    run(chosen, 15, 30);
+    expect(chosen.level.quality).toBe('ultra');
+  });
+});
+
 describe('suspension', () => {
   const car = { x: 0, z: 0, heading: 0, speed: 10, steer: 0, reverse: false };
   it('dips when braking and comes back to rest', () => {

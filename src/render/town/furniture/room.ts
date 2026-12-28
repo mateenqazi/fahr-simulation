@@ -66,7 +66,7 @@ export class Room {
       const [s, side] = isBack ? [road.path.length - along, -right] : [along, right];
       if (s > band.start - r && s < band.end + r && side > band.from - r && side < band.to + r) return false;
     }
-    for (const c of town.crossingsNear(p, 12)) {
+    for (const c of town.walkwaysNear(p, 12)) {
       const [x, z] = [p.x - c.x, p.z - c.z];
       if (Math.abs(x * c.along.x + z * c.along.z) < ZEBRA / 2 + 0.4 + r && Math.abs(x * c.across.x + z * c.across.z) < c.road.half + BEFORE_ZEBRA + r) return false;
     }

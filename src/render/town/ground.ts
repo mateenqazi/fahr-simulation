@@ -5,7 +5,9 @@ import { merged } from '../geometry';
 import { once } from '../once';
 import { groundMaterial } from '../surfaces/groundMaterial';
 import { surface } from '../surfaces/library';
+import { addCobbles, prepareCobbles } from './cobbles';
 import type { LandMap } from './LandMap';
+import { parkingMaterials } from './parkingBays';
 import type { Part } from './part';
 
 /** The land around the town goes on for so many metres. */
@@ -111,16 +113,20 @@ function trackMaterial() {
 }
 
 /** The road surface below everything */
-export function addAsphalt(scene: THREE.Object3D, { middle, size }: Town) {
+export function addAsphalt(scene: THREE.Object3D, { middle, size, tags }: Town) {
   const road = new THREE.Mesh(
     new THREE.PlaneGeometry(size + 20, size + 20).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z),
     groundMaterial(surface('asphalt'), { puddles: 1 }),
   );
   road.receiveShadow = true;
   scene.add(road);
+  if (tags) prepareCobbles(scene, middle, parkingMaterials());
 }
 
-export function addTracks(scene: THREE.Object3D, { roads, nodes, owns }: Pick<Part, 'roads' | 'nodes' | 'owns'>) {
+/** Stones where the map has them, and the tracks of the wheels on all roads */
+export function addTracks(scene: THREE.Object3D, part: Part) {
+  const { roads, nodes, owns } = part;
+  addCobbles(scene, part);
   const bands = roads.map((road) => band(road, owns)).filter((shape) => shape.getAttribute('position').count);
   bands.push(...nodes.filter((n) => n.round).map(ringBand));
   if (!bands.length) return;

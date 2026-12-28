@@ -1,4 +1,4 @@
-import { surfaceFeatures } from '../../core/town/roadSurface';
+import { isPaved, surfaceFeatures } from '../../core/town/roadSurface';
 import * as THREE from 'three/webgpu';
 import { seeded } from '../../core/random';
 import { placeOn, type Road } from '../../core/town';
@@ -73,6 +73,8 @@ export function addRoadDetails(scene: THREE.Object3D, part: Part) {
   const lists = { crack: [], patch: [], manhole: [], drain: [] } as Record<string, THREE.Matrix4[]>;
   const put = (kind: string, road: Road, metres: number, side: number, w: number, d: number, turn: number) => {
     if (part.owns && !part.owns(road, metres)) return;
+    // Stones do not crack like tar.
+    if (isPaved(part.town.tags?.surfaceAt(road, metres))) return;
     const { x, z, across } = placeOn(road, metres);
     lists[kind].push(
       new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(w, 1, d)).setPosition(x + across.x * side, 0.006, z + across.z * side),
@@ -89,6 +91,8 @@ export function addRoadDetails(scene: THREE.Object3D, part: Part) {
     };
     for (let k = 0; k < 4; k++) put('crack', road, place(), (random() - 0.5) * 6, 1.6 + random() * 2, 1.6 + random() * 2, random() * 6);
     for (const f of surfaceFeatures(road, part.town)) {
+      // A long road touches several squares; only one of them draws each thing.
+      if (part.owns && !part.owns(road, f.metres)) continue;
       lists[f.kind].push(new THREE.Matrix4().makeRotationY(f.turn).scale(new THREE.Vector3(f.w, 1, f.d)).setPosition(f.x, 0.006, f.z));
     }
   }

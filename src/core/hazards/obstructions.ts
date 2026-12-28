@@ -28,7 +28,7 @@ const SIDE = 0.45;
 const WIDTH: Record<ObstructionKind, number> = { roadworks: 2.5, delivery: 2.2, narrow: 2.05 };
 const LENGTH: Record<ObstructionKind, number> = { roadworks: 11, delivery: 6.2, narrow: 11.5 };
 
-const zebrasOn = (town: Town, road: Road) => [...town.crossingsNear(road.path.pose(road.path.length / 2), road.path.length / 2 + 10)].filter((c) => c.road === road);
+const zebrasOn = (town: Town, road: Road) => [...town.walkwaysNear(road.path.pose(road.path.length / 2), road.path.length / 2 + 10)].filter((c) => c.road === road);
 
 /** Can people drive around something here, one after the other? */
 export function isNarrowable(town: Town, road: Road) {

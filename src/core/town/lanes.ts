@@ -1,3 +1,4 @@
+import { busLaneOf } from './busLanes';
 import type { Pose } from './geometry';
 import { turnBetween, type Link, type Turn } from './network';
 
@@ -33,11 +34,26 @@ export function mappedExits(link: Link, lanes: readonly (readonly Turn[])[], exi
 }
 
 const known = new WeakMap<Link, Link[][]>();
+const forCars = new WeakMap<Link, Link[][]>();
+/** Beside a bus lane, cars go everywhere from their own lane. Only for a right turn they change into the bus lane, shortly before the junction. */
+function besideBusLane(link: Link): Link[][] {
+  let lists = forCars.get(link);
+  if (!lists) {
+    const exits = exitsOf(link);
+    const right = link.arrival.control === 'bend' ? [] : exits.filter((exit) => turnInto(link, exit) === 'right');
+    const others = exits.filter((exit) => !right.includes(exit));
+    forCars.set(link, (lists = right.length && others.length ? [right, others] : [exits, exits]));
+  }
+  return lists;
+}
+
 /**
  * Mapped arrows take precedence. Without them, the right lane normally leads straight on or
  * to the right, from the left one straight on or to the left. A lane that ends behind the junction is only for turning.
+ * `inBusLane` is for those who may drive in a bus lane.
  */
-export function exitsByLane(link: Link): Link[][] {
+export function exitsByLane(link: Link, inBusLane = false): Link[][] {
+  if (!inBusLane && busLaneOf(link)) return besideBusLane(link);
   let lists = known.get(link);
   if (lists) return lists;
   const exits = exitsOf(link);
@@ -60,9 +76,10 @@ export function exitsByLane(link: Link): Link[][] {
 }
 
 /** The lane in which a car arrives behind the junction */
-export function laneInto(link: Link, lane: LaneNumber, exit: Link): LaneNumber {
+export function laneInto(link: Link, lane: LaneNumber, exit: Link, inBusLane = false): LaneNumber {
   const last = exit.lanes.length - 1;
   const turn = link.arrival.control === 'bend' ? 'straight' : turnInto(link, exit);
+  if (busLaneOf(exit)) return !inBusLane ? last : turn === 'straight' ? Math.min(last, lane) : 0;
   // Two parallel turning lanes continue side by side where the receiving street allows it.
   if (last > 0 && link.lanes.length > 1 && turn !== 'straight' && link.arrival.turnLanes &&
     mappedExits(link, link.arrival.turnLanes)?.every(list => list.includes(exit))) return Math.min(last, lane);
@@ -75,8 +92,11 @@ export function laneAt(link: Link, right: number): LaneNumber {
   return link.lanes.reduce((best, offset, k) => (Math.abs(offset - right) < Math.abs(link.lanes[best] - right) ? k : best), 0);
 }
 
-/** The lanes from which one may take this exit */
-export const lanesFor = (link: Link, exit: Link): LaneNumber[] => exitsByLane(link).flatMap((exits, k) => (exits.includes(exit) ? [k] : []));
+/** The lanes from which one may take this exit. A car uses the bus lane only where no other lane leads there. */
+export function lanesFor(link: Link, exit: Link, inBusLane = false): LaneNumber[] {
+  const lanes = exitsByLane(link, inBusLane).flatMap((exits, k) => (exits.includes(exit) ? [k] : []));
+  return !inBusLane && lanes.length > 1 && busLaneOf(link) ? lanes.slice(1) : lanes;
+}
 
 /** The directions of a lane, from left to right */
 export const turnsOfLane = (link: Link, lane: number): Turn[] => {

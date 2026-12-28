@@ -8,16 +8,16 @@ import { eachApproach } from './approaches';
 import { roadsideInstances } from './roadside';
 import type { Part } from './part';
 
-const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.Color(color).multiplyScalar(2.2));
-const LAMP_OFF = ['#3a1210', '#3a2c0c', '#0c3019'].map((color) => new THREE.Color(color));
-const SHOWS: Record<Light, boolean[]> = {
+export const LAMP_ON = ['#ff2a1f', '#ffb000', '#19e36b'].map((color) => new THREE.Color(color).multiplyScalar(2.2));
+export const LAMP_OFF = ['#3a1210', '#3a2c0c', '#0c3019'].map((color) => new THREE.Color(color));
+export const SHOWS: Record<Light, boolean[]> = {
   red: [true, false, false],
   redyellow: [true, true, false],
   yellow: [false, true, false],
   green: [false, false, true],
 };
 
-const poleAndBox = () => {
+export const poleAndBox = () => {
   const visors = [0, 1, 2].map((n) =>
     new THREE.CylinderGeometry(0.145, 0.145, 0.2, 16, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 3.07 - n * 0.32, 0.32));
   return mergeGeometries([new THREE.CylinderGeometry(0.06, 0.06, 3.4, 10).translate(0, 1.7, 0), new THREE.BoxGeometry(0.36, 1, 0.25).translate(0, 2.75, 0.1), ...visors])!;

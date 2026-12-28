@@ -1,6 +1,6 @@
 import { CAR, carPoint, type CarState } from '../car';
 import {
-  angleBetween, curve, curveBetween, exitsByLane, exitsInRing, laneAt, laneInto, lanePoint, lightState, turnBetween, turnInto,
+  angleBetween, curve, curveBetween, exitsByLane, exitsInRing, firstLane, laneAt, laneInto, lanePoint, lightState, turnBetween, turnInto,
   seenFrom, type Arrival, type LaneNumber, type Link, type Network, type Node, type Point, type Pose, type Turn,
 } from '../town';
 
@@ -53,8 +53,8 @@ const nameOf = (node: Node) => {
   return networks.get(node)!;
 };
 
-export const wayThrough = (link: Link, exit: Link, lane: LaneNumber = 0) =>
-  remembered(`${nameOf(link.to)}:${link.id}.${lane}>${exit.id}`, () => throughJunction(curve(link, exit, lane), exit, laneInto(link, lane, exit)));
+export const wayThrough = (link: Link, exit: Link, lane: LaneNumber = 0, into = laneInto(link, lane, exit)) =>
+  remembered(`${nameOf(link.to)}:${link.id}.${lane}>${exit.id}.${into}`, () => throughJunction(curve(link, exit, lane, into), exit, into));
 
 /** When a bus turns, its rear swings out: then the space between the two lines has to be larger. */
 const LONG = { from: 8, narrow: 5.5 };
@@ -241,7 +241,7 @@ function approachInside(node: Node, car: CarState, signal: number): Approach | n
   const { arrival, start, key, lane } = best!;
   const way = exitFor(arrival, signal);
   if (!way) return null;
-  const into = way.turn === 'right' ? 0 : way.turn === 'left' ? way.exit.lanes.length - 1 : Math.min(lane, way.exit.lanes.length - 1);
+  const into = Math.max(firstLane(way.exit), way.turn === 'right' ? 0 : way.turn === 'left' ? way.exit.lanes.length - 1 : Math.min(lane, way.exit.lanes.length - 1));
   const line = remembered(`${nameOf(node)}:${key}>${way.exit.id}`, () => throughJunction(curveBetween(start, lanePoint(way.exit, way.exit.from.reach, into)), way.exit, into));
   return {
     arrival, ...way, lane, into, way: line, distance: 0, speed: Math.max(0, car.speed), length: CAR.length, entered: true,

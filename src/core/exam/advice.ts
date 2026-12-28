@@ -1,7 +1,7 @@
 import { CAR, carPoint, type CarState, type Vehicle } from '../car';
 import { needsLights, needsWipers } from '../conditions';
 import type { Pedestrians } from '../pedestrians';
-import { lanesFor, lightState, ringWay, mayStopAtKerb } from '../town';
+import { busLaneOf, lanesFor, lightState, ringWay, mayStopAtKerb, lightAhead, metresOnRoad } from '../town';
 import { hears, laneIsFree, TrafficCar } from '../traffic';
 import { laneOf } from './checks/laneChange';
 import { isSpeeding } from './checks/speed';
@@ -29,7 +29,9 @@ export function adviceFor(exam: Exam, car: CarState, driver: Driver, pedestrians
   if (car.reverse) return null;
   if (cars.some((c) => c instanceof TrafficCar && c.hasSiren && Math.cos(c.heading - car.heading) > 0.7 && hears(car, c))) return 'siren';
   if (isSpeeding(car.speed, town.network.limitAt(car))) return 'tooFast';
-  if (pedestrians && pedestrians.distanceToStop(car) < stopWay(car.speed)) return 'person';
+  const light = lightAhead(car, town.fords, exam.time, CAR.length, (ford) => metresOnRoad(ford, car)?.metres ?? null);
+  if (light && light.distance >= 0 && light.light.startsWith('red') && light.distance < stopWay(car.speed)) return 'redLight';
+  if (pedestrians && pedestrians.distanceToPeople({ ...car, ...turningInto(exam, car) }) < stopWay(car.speed)) return 'person';
   return atJunction(exam, car) ?? equipment() ?? forLane(exam, car, driver, cars) ?? forTurn(exam, car, driver);
 
   function equipment(): Advice | null {
@@ -37,6 +39,14 @@ export function adviceFor(exam: Exam, car: CarState, driver: Driver, pedestrians
     if (needsWipers(conditions) !== driver.wipers) return driver.wipers ? 'wipersOff' : 'wipers';
     return null;
   }
+}
+
+/** The road into which the driver turns next: people on the crossing there go first. */
+function turningInto(exam: Exam, car: CarState) {
+  const { plan } = exam;
+  const metres = plan?.announced && plan.turn !== 'straight' ? exam.metresToPlan(car) : null;
+  // About the length of a turn
+  return plan && metres !== null && metres < 25 ? { onto: { link: plan.exit, metres: metres + (plan.turn === 'left' ? 16 : 9) } } : {};
 }
 
 /** Traffic lights and stop signs on this road */
@@ -55,6 +65,9 @@ function atJunction({ town, junction, time }: Exam, car: CarState): Advice | nul
 /** Behind this distance in metres to the junction, it is too late to change the lane. */
 const TOO_LATE = 18;
 
+/** Metres before a bus lane, and before its broken line, at which the steps into the other lane begin */
+const BEFORE_BUS_LANE = 50;
+
 /** On a large street: the steps into the lane for the next direction, or to the right side at the end of the test */
 function forLane(exam: Exam, car: CarState, driver: Driver, cars: readonly Vehicle[]): Advice | null {
   const { plan, pullOver, laneChange, time, town } = exam;
@@ -62,13 +75,17 @@ function forLane(exam: Exam, car: CarState, driver: Driver, cars: readonly Vehic
   if (!here || here.link.lanes.length < 2 || car.speed < 1) return null;
   const { link, lane, along } = here;
   if (link.path.length - link.to.reach - along < TOO_LATE) return null;
-  const wanted = pullOver ? [0] : plan?.announced && plan.link === link ? lanesFor(link, plan.exit) : [];
+  const bus = busLaneOf(link);
+  let wanted = pullOver ? (mayStopAtKerb(link) ? [0] : []) : plan?.announced && plan.link === link ? lanesFor(link, plan.exit) : [];
+  // Out of the bus lane, or not into it: cars cross it only where its line is broken.
+  if (bus && along < bus.open - (lane ? BEFORE_BUS_LANE : 0)) wanted = along > bus.from - BEFORE_BUS_LANE ? [1] : [];
   if (!wanted.length || wanted.includes(lane)) return null;
   const side = wanted[0] < lane ? 1 : -1;
   const done = laneChange.isReady(time, side);
   if (!done.mirror) return 'mirror';
   if (driver.signal !== side) return side < 0 ? 'signalLeft' : 'signalRight';
   if (!done.shoulder) return side < 0 ? 'lookLeft' : 'lookRight';
+  if (bus && side > 0 && along < bus.open) return null;
   if (!laneIsFree(car, link, wanted[0], cars, 2)) return 'laneTaken';
   return side < 0 ? 'changeLeft' : 'changeRight';
 }

@@ -92,7 +92,7 @@ export function* addCycleways(scene: THREE.Object3D, part: Part): Generator<void
   /** The parts of a band between the zebra crossings */
   const freeParts = ({ link, start, end }: CycleBand) => {
     const { road, path } = link;
-    const zebras = [...town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road).map((c) => (road.links[0] === link ? c.metres : path.length - c.metres)).sort((a, b) => a - b);
+    const zebras = [...town.walkwaysNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road).map((c) => (road.links[0] === link ? c.metres : path.length - c.metres)).sort((a, b) => a - b);
     const parts: [number, number][] = [];
     let from = start;
     for (const s of [...zebras, Infinity]) {

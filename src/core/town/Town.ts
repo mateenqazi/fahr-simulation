@@ -1,15 +1,22 @@
 import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
 import { isNear, wallsOf, type Block, type Building, type Tower } from './buildings';
+import { firstLane } from './busLanes';
 import { crossingOn, type Crossing } from './crossings';
 import { paintedBand } from './cycleways';
 import type { Point, Pose } from './geometry';
 import { Grid } from './Grid';
 import { lanePoint } from './lanes';
 import { HALF_ROAD, type Link, type Network, type Road } from './network';
+import { bayRowsOf, carsInBays, hasRoomAtKerb, taggedShare, type BayRow } from './parking';
+import type { RoadTags } from './roadTags';
 
 /** A car that stands beside the road all the time */
-export type ParkedCar = Vehicle & { model: CarModel };
+export type ParkedCar = Vehicle & {
+  model: CarModel;
+  /** Metres above the road, for a place behind the kerb */
+  up?: number;
+};
 
 /** Water, a forest or a park. The first line is the border, the others are islands. */
 export interface Land {
@@ -85,6 +92,8 @@ export class Town {
   details?: import('./details').StreetDetails;
   /** Real shops, stops and street furniture; only Frankfurt has them. */
   life?: import('./life').StreetLife;
+  /** Real surface and parking of the streets */
+  tags?: RoadTags;
   readonly network: Network;
   readonly name: string;
   readonly credit: string;
@@ -111,6 +120,8 @@ export class Town {
   private readonly landGrid = new Grid<Land>(500);
   private readonly landmarkGrid = new Grid<Landmark>(200);
   private readonly parking = new Map<Road, ParkedCar[]>();
+  private readonly rows = new Map<Road, BayRow[]>();
+  private night = false;
   private readonly hasParkedCars: boolean;
 
   constructor({ name, network, buildings, crossings, start, squares, land = [], landmarks = [], hasParkedCars = false, cars = 10, credit = '' }: TownDefinition) {
@@ -133,7 +144,7 @@ export class Town {
     this.barriers = barriersOf(network);
     this.solid = wallsOf([...buildings, ...this.barriers.map((b) => ({ ...b, depth: 0.3, height: 1, style: 0 }))]);
     const link = network.links.find((l) => l.from.id === start.from && l.to.id === start.to)!;
-    this.start = { ...lanePoint(link, start.along), link };
+    this.start = { ...lanePoint(link, start.along, firstLane(link)), link };
     const box = [Infinity, -Infinity, Infinity, -Infinity];
     for (const { path } of network.roads)
       for (const { x, z } of path.points) [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x), Math.max(box[1], x), Math.min(box[2], z), Math.max(box[3], z)];
@@ -155,6 +166,15 @@ export class Town {
     return this.crossingGrid.near(p, radius);
   }
 
+  /** Crossings for people that are no zebras; only Frankfurt has them. */
+  fords?: import('./fords').Fords;
+
+  /** Zebra crossings, and those between broken lines: nobody parks or builds something on any of them. */
+  walkwaysNear(p: Point, radius: number): Iterable<Crossing> {
+    const zebras = this.crossingsNear(p, radius);
+    return this.fords ? [...zebras, ...this.fords.near(p, radius)] : zebras;
+  }
+
   /** Water, forests and parks near a place */
   landNear(p: Point, radius: number): Set<Land> {
     return this.landGrid.near(p, radius);
@@ -165,10 +185,28 @@ export class Town {
     return [...this.landmarkGrid.near(p, radius)].filter((l) => Math.hypot(l.x - p.x, l.z - p.z) < radius);
   }
 
+  /** The rows of places behind the kerb of this road */
+  bayRowsOn(road: Road): readonly BayRow[] {
+    let rows = this.rows.get(road);
+    if (!rows) this.rows.set(road, (rows = this.hasParkedCars ? bayRowsOf(this, road) : []));
+    return rows;
+  }
+
+  /** At night, more places are taken. The drive says it before anybody asks for the cars. */
+  get isNight() {
+    return this.night;
+  }
+
+  set isNight(night: boolean) {
+    if (night === this.night) return;
+    this.night = night;
+    this.parking.clear();
+  }
+
   /** The cars that stand beside this road; always the same ones */
   parkedOn(road: Road): readonly ParkedCar[] {
     let cars = this.parking.get(road);
-    if (!cars) this.parking.set(road, (cars = this.hasParkedCars && road.oneway && road.links[0].lanes.length === 1 && !road.closed ? this.park(road) : []));
+    if (!cars) this.parking.set(road, (cars = this.hasParkedCars ? [...(hasRoomAtKerb(road) ? this.park(road) : []), ...carsInBays(this, this.bayRowsOn(road))] : []));
     return cars;
   }
 
@@ -180,7 +218,7 @@ export class Town {
   private park(road: Road) {
     const { id, path, links } = road;
     const random = seeded(60325 + id * 31);
-    const zebras = [...this.crossingGrid.near(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
+    const zebras = [...this.walkwaysNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
     const cars: ParkedCar[] = [];
     // Where a two-way street goes on as this one, everybody moves from the right lane to the middle. That needs room.
     const isNarrower = links[0].from.arms.length === 2 && links[0].from.arms.some((arm) => !arm.out.road.oneway);
@@ -191,7 +229,8 @@ export class Town {
       for (let s = start + PLACE / 2; s < end - PLACE / 2; s += PLACE) {
         const [there, which, shift] = [random(), random(), random()];
         const along = s + (shift - 0.5) * 0.7;
-        if (there > 0.5 || zebras.some((z) => Math.abs(z.metres - along) < FREE.zebra)) continue;
+        // Half of the places are taken where nobody has mapped the parking.
+        if (there > (taggedShare(this, road, side, along) ?? 0.5) || zebras.some((z) => Math.abs(z.metres - along) < FREE.zebra)) continue;
         // On bent streets, a car needs more room.
         if (path.bends.some((b) => Math.abs(b.at - along) < 4 && b.radius < 45)) continue;
         const model = FLEET[Math.floor(which * FLEET.length)];

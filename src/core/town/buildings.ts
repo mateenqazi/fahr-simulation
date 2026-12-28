@@ -1,4 +1,5 @@
 import type { Point } from './geometry';
+import type { Era, Use } from './houses';
 
 /** A house on a rectangle. */
 export interface Building extends Point {
@@ -23,6 +24,10 @@ export interface Architecture {
   brick?: boolean;
   shop?: boolean;
   tower?: boolean;
+  /** From the map, see houses.ts */
+  use?: Use;
+  /** Estimated; without it, the house looks as it always did. */
+  era?: Era;
   /** A church or a historic public building: high rooms, tall windows and a large roof */
   grand?: boolean;
 }

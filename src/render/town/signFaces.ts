@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import { canvasTexture } from '../materials';
+import { drawBicycle } from './cycleways';
 
 const SIGN_SIZE = 256;
 
@@ -45,6 +46,21 @@ const zoneSign = (limit: number, isEnd = false) => () =>
     c.stroke();
   });
 const zoneFaces = (kind: 'zone' | 'zoneEnd') => ZONES.map((limit) => [`${kind}${limit}`, zoneSign(limit, kind === 'zoneEnd')]);
+
+/** A white plate below a sign. It fills only the upper part of its picture, so that the next one fits below it. */
+export const PLATE = 100 / SIGN_SIZE;
+const plate = (draw: (c: CanvasRenderingContext2D) => void) => () =>
+  canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
+    c.fillStyle = '#111111';
+    c.fillRect(4, 2, 248, 96);
+    c.fillStyle = '#ffffff';
+    c.fillRect(8, 6, 240, 88);
+    c.fillStyle = c.strokeStyle = '#111111';
+    c.font = 'bold 50px Arial';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    draw(c);
+  });
 
 /** Draws the face of each traffic sign. */
 export const signFaces = {
@@ -181,6 +197,39 @@ export const signFaces = {
       c.fillStyle = '#c1121c';
       c.fillRect(56, 44, 144, 44);
     }),
+  /** Zeichen 245: a white bus from the front on blue */
+  busLane: () =>
+    canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
+      for (const [r, color] of [[126, '#ffffff'], [120, '#14559c']] as const) {
+        c.beginPath();
+        c.arc(128, 128, r, 0, 7);
+        c.fillStyle = color;
+        c.fill();
+      }
+      const box = (x: number, y: number, w: number, h: number, r: number, color: string) => {
+        c.beginPath();
+        c.roundRect(x, y, w, h, r);
+        c.fillStyle = color;
+        c.fill();
+      };
+      box(70, 52, 116, 138, 16, '#ffffff');
+      for (const x of [80, 152]) box(x, 180, 24, 28, 5, '#ffffff');
+      for (const x of [52, 192]) box(x, 88, 12, 34, 5, '#ffffff');
+      box(94, 62, 68, 14, 4, '#14559c');
+      box(82, 86, 92, 50, 7, '#14559c');
+      for (const x of [94, 162]) {
+        c.beginPath();
+        c.arc(x, 163, 9, 0, 7);
+        c.fill();
+      }
+    }),
+  taxiFree: plate((c) => c.fillText('Taxi frei', 128, 52, 216)),
+  cycleFree: plate((c) => {
+    c.fillText('frei', 178, 52, 110);
+    c.translate(22, 12);
+    drawBicycle(c, 100, 78);
+  }),
+  busHours: plate((c) => c.fillText('Mo-Sa 6-10 h', 128, 52, 224)),
   ...(Object.fromEntries([...zoneFaces('zone'), ...zoneFaces('zoneEnd')]) as Record<`${'zone' | 'zoneEnd'}${(typeof ZONES)[number]}`, () => THREE.CanvasTexture>),
   ...(Object.fromEntries(LIMITS.map((limit) => [`limit${limit}`, limitSign(limit)])) as Record<`limit${(typeof LIMITS)[number]}`, () => THREE.CanvasTexture>),
 };

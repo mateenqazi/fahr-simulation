@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Block, Point } from '../../../core/town';
+import { ERAS } from './eras';
 import { smaller } from './plan';
 import type { Surfaces } from './surfaces';
 
@@ -23,7 +24,9 @@ export function roofPlan(block: Block) {
       return { form: 'grand', rise, eaves: whole - rise, inset: wide.inset };
     }
   }
-  let form: string = block.roof ?? (kind !== 'old' || height > 32 ? 'flat'
+  // An apartment block after the war has a low roof, too, but only where it is narrow.
+  const usual = block.era && ERAS[block.era].roof;
+  let form: string = block.roof ?? (usual && !(usual === 'gabled' && (outline.length !== 4 || height > 22)) ? usual : kind !== 'old' || height > 32 ? 'flat'
     : outline.length === 4 && height < 12 ? (style % 3 ? 'gabled' : 'hipped') : 'mansard');
   if (kind === 'shed' || (total ?? height) <= 3) form = 'flat';
   const span = Math.min(...outline.map((p, i) => {
@@ -86,7 +89,7 @@ function pitched(tiles: Surfaces, walls: Surfaces, block: Block, plan: ReturnTyp
 export function drawRoof(tiles: Surfaces, walls: Surfaces, block: Block, plan: ReturnType<typeof roofPlan>, paint: THREE.Color) {
   const { outline, style } = block;
   const { eaves, rise, form } = plan;
-  const tile = pigment(block.roofColor, TILES[style % TILES.length]);
+  const tile = pigment(block.roofColor, (block.era ? ERAS[block.era].tiles : TILES)[style % (block.era ? ERAS[block.era].tiles : TILES).length]);
   if (!rise) {
     walls.flat(outline, eaves, pigment(block.roofColor, '#92938c'));
     return false;

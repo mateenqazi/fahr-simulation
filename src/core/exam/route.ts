@@ -1,5 +1,5 @@
 import type { CarState } from '../car';
-import { curve, exitNumber, exitsByLane, exitsOf, laneAt, laneInto, lanePoint, lanesFor, ringWay, turnInto, type Link, type Network, type Point, type Turn } from '../town';
+import { busLaneOf, curve, exitNumber, exitsByLane, exitsOf, laneAt, laneInto, lanePoint, lanesFor, ringWay, turnInto, type Link, type Network, type Point, type Turn } from '../town';
 import type { Side } from './types';
 
 /** The next junction and what to do there. */
@@ -76,6 +76,15 @@ export function routeAhead(network: Network, car: CarState, plan: Plan | null): 
     const end = link.path.length - link.to.reach;
     // The way leads into the lane that fits to the direction, as soon as it is known.
     const known = plan?.announced && plan.link === link ? lanesFor(link, plan.exit) : [];
+    // Never along in a bus lane: out of it at once, and over it only where its line is broken.
+    const bus = busLaneOf(link);
+    if (bus && along + 25 < bus.open) {
+      if (!lane) [along, lane] = [along + 25, 1];
+      if (known.length && !known.includes(lane)) {
+        follow(link, Math.max(along + STEP, link.from.reach), bus.open);
+        along = bus.open;
+      }
+    }
     if (known.length && !known.includes(lane)) {
       along = Math.min(end, along + 25);
       [lane] = known;

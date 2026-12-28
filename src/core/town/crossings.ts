@@ -41,12 +41,14 @@ export interface CrossingAhead {
   distance: number;
   /** Direction in which the car will drive over it */
   heading: number;
+  /** Is it on the road into which the car goes at the junction? */
+  isBehindTurn: boolean;
 }
 
 /** Metres to a crossing on the road where the car is now */
-export function metresOnRoad({ road: { path }, metres }: Crossing, car: Vehicle) {
+export function metresOnRoad({ road: { path, half }, metres }: Crossing, car: Vehicle) {
   const place = path.project(car);
-  if (place.far > HALF_ROAD) return null;
+  if (place.far > half) return null;
   const change = Math.abs(angleBetween(path.pose(place.along).heading, car.heading));
   const sideways = change > Math.PI / 4 && change < (Math.PI * 3) / 4;
   return sideways ? null : { metres: (metres - place.along) * (change < Math.PI / 2 ? 1 : -1), heading: car.heading };
@@ -60,17 +62,21 @@ function metresBehindTurn({ road, metres }: Crossing, { onto }: Vehicle) {
   return { metres: onto.metres + along - link.from.reach, heading: link.path.pose(along).heading };
 }
 
-/** The zebra crossing in front of a car or below it. A car in the traffic also sees the one behind its next turn. */
-export function crossingAhead(car: Vehicle, town: Town): CrossingAhead | null {
+/**
+ * The zebra crossing in front of a car or below it. A car in the traffic also sees the one behind its next turn. With
+ * `withFords`, crossings between broken lines count, too.
+ */
+export const crossingAhead = (car: Vehicle, town: Town, withFords = false): CrossingAhead | null => crossingsAhead(car, town, withFords)[0] ?? null;
+
+/** All of them up to the view of a driver, the nearest first. Whoever turns has one before the junction and one behind the turn. */
+export function crossingsAhead(car: Vehicle, town: Town, withFords = false): CrossingAhead[] {
   const reach = (ZEBRA + sizeOf(car).length) / 2;
-  let nearest: CrossingAhead | null = null;
-  for (const crossing of town.crossingsNear(car, VIEW + HALF_ROAD)) {
+  const found: CrossingAhead[] = [];
+  for (const crossing of withFords ? town.walkwaysNear(car, VIEW + HALF_ROAD) : town.crossingsNear(car, VIEW + HALF_ROAD)) {
     if ((crossing.x - car.x) ** 2 + (crossing.z - car.z) ** 2 > (VIEW + HALF_ROAD) ** 2) continue;
     const ahead = metresOnRoad(crossing, car) ?? metresBehindTurn(crossing, car);
     if (!ahead || ahead.metres > VIEW || ahead.metres < -reach) continue;
-    // Two crossings may follow each other: the first one counts.
-    const distance = ahead.metres - reach;
-    if (!nearest || distance < nearest.distance) nearest = { crossing, distance, heading: ahead.heading };
+    found.push({ crossing, distance: ahead.metres - reach, heading: ahead.heading, isBehindTurn: car.onto?.link.road === crossing.road });
   }
-  return nearest;
+  return found.sort((a, b) => a.distance - b.distance);
 }

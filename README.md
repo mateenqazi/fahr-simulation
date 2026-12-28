@@ -107,6 +107,11 @@ The parameters are estimates for practice. The map has no measured surface heigh
 The menu sets how dense the traffic is and whether there are hazards: cyclists, buses with stops, trams, roadworks, delivery vans, rows of parked cars that leave room for one car, people who
 cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. Tram corridors and stop candidates come from OpenStreetMap. Buses stop at the mapped stops, but there are no real lines or timetables. Temporary hazards are generated. Named markets can have stalls where space permits. The shops are real, see *Shops and street life*; posters are invented.
 
+Cars, vans, taxis and buses have made-up number plates, mostly from Frankfurt. Every number starts with 0: the list in Anlage 1 of the German vehicle registration rules has no
+such numbers. How much traffic there is, and how many taxis and vans, depends on the place and the time: main roads, shops, towers and stations come from the map, the
+amounts are our estimates and not traffic counts. Each district has its own quiet sounds, such as birds, the hum of the banking quarter, trams, the Main or church bells, all
+made by the program.
+
 The other drivers look as far ahead as they need to stop, pass cyclists when nobody comes, slow down before a very short street, and wait inside the junction to turn left at a light.
 
 ## The map of Frankfurt
@@ -140,7 +145,7 @@ on a large street. The other cars change the lane too: for their next turn, or t
 signal for two seconds first, wait for a gap, and let you go first when you signal to the same side.
 When you signal into their lane, the calmer drivers (more than half) slow down and make room for some seconds.
 Everything is flat. The importer fitted 26 single-lane roundabouts. Unmatched rings remain simplified junctions. Motorways and a few
-narrow corners are omitted. Only explicit zebra crossings are included.
+narrow corners are omitted. Zebra crossings come only from explicit tags; other marked crossings are described below.
 
 ### Frankfurt road rules
 
@@ -178,6 +183,42 @@ and extra garden trees are artistic approximations.
 Fifteen landmarks have their own model on their mapped ground plan (`src/render/town/landmarks`): Römer, Ostzeile, Alte Nikolaikirche, Kaiserdom, Paulskirche,
 Alte Oper, Eschenheimer Turm, Hauptwache, Katharinenkirche, Hauptbahnhof, Festhalle, Großmarkthalle, Dreikönigskirche, Städel and Höchster Schloss. The best-known
 towers have their own silhouette (`blocks/skyline.ts`). They are simplified and were made from general knowledge and tagged heights, not measured from photographs.
+
+### Houses of each district
+
+`tools/houseTypes.mjs` finds the use of each building (apartments, house, terrace, office, shop) and its district in the original data; about half of the buildings
+have such a tag. The map knows the year for only 402 buildings, so `src/core/town/houses.ts` **estimates** the time of the others from use, height and district: tall houses
+with sandstone ledges in the Nordend and Westend, low houses with shutters in former villages, plain plaster from after the war, white cubes with flat roofs on the
+Riedberg and along the Europa-Allee. Colours and shares are chosen by eye (`src/render/town/blocks/eras.ts`). Tags for colour, roof and material always come first.
+
+```bash
+node --max-old-space-size=6000 tools/houseTypes.mjs data/city public/maps/frankfurt
+node tools/addresses.mjs data/city
+```
+
+### Road surface and parking
+
+The surface and the parking of each street come from OpenStreetMap (`tools/importRoadTags.mjs`, `public/maps/frankfurt/roads.json`). Sett, cobbles and paving stones are
+drawn, felt and heard only where they are mapped, about 40 km; unknown streets stay asphalt. Parallel, diagonal and perpendicular places lie behind the kerb where the
+simplified road has no room for them, and not at junctions, zebra crossings, bus stops, trees or houses. Grip, sound, the angle of diagonal places and the number of
+parked cars are estimates. Bans at certain hours are ignored. Run the tool again after each `importCity.mjs`:
+
+```bash
+node tools/importRoadTags.mjs data/city public/maps/frankfurt
+```
+
+Crossings between broken lines ("Fußgängerfurten") come from OpenStreetMap, too (`tools/importFords.mjs`, `public/maps/frankfurt/fords.json`). At a junction
+with lights, people cross while the cars on that road have red. Whoever turns into the road has to let them cross, although the car has green: the examiner
+watches this. Crossings along a road have their own light. Where the crossings and islands are is mapped; how long the lights show green is estimated.
+
+Ten directions of real streets have a bus lane from OpenStreetMap, where the simulated road has two lanes (`tools/importBusLanes.mjs`,
+`public/maps/frankfurt/buslanes.json`). Cars may cross it only on the last 40 metres before a right turn. Trams have their own signals at 101 junctions, which show
+exactly the program that the trams obey. The small lights for bicycles are estimated and follow the lights for cars; the green arrow for bicycles is drawn only where it is mapped.
+
+```sh
+node tools/importFords.mjs data/city public/maps/frankfurt
+node tools/importBusLanes.mjs data/city public/maps/frankfurt
+```
 
 ### Shops and street life
 
@@ -251,7 +292,7 @@ pressed again in the menu or in the pause.
 
 ## Finding a place you know
 
-Choose a district, or write a street in *Street*; the drive then begins there. At the junctions, signs show the real
+Choose a district, or type a street or a real address such as `Berger Straße 212` in *Street or address*; the drive then begins as near to it as a car may stand. An unknown number becomes the nearest one, and for a pedestrian street the menu offers the nearest street for cars. The houses show their real numbers (88,339 addresses from OpenStreetMap, `tools/addresses.mjs`); size and exact place of the plates are estimates. At the junctions, signs show the real
 street names. Churches, schools, museums, public buildings, towers and parks have their real names on the map in the car, and
 the buildings also a board. The names come from OpenStreetMap (`tools/places.mjs`); real shops have their name above the window.
 
@@ -269,7 +310,7 @@ It stands still for people who prefer reduced motion.
 
 ## Not in it yet
 
-Additional roundabout shapes, streets with more than two lanes for each direction, motorways, bridges and hills with a height, scheduled tram services, cycle paths, and force feedback for steering wheels.
+Additional roundabout shapes, streets with more than two lanes for each direction, motorways, bridges and hills with a height, scheduled tram services, cycle paths away from roads, and force feedback for steering wheels.
 
 ## Files
 

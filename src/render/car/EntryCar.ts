@@ -5,7 +5,7 @@ import type { CarLevel } from '../models/carModel';
 import { buildBody } from './body';
 import { pad, pipe } from './cockpit/Cabin';
 import { CAR_DETAILS, carPaint } from './materials';
-import { PAINT } from './index';
+import { PAINT, PLATE_TEXT } from './index';
 
 // Local to the five-door hatchback. Keep the mirror, glass, handle and door card together.
 const HINGE = new THREE.Vector3(-0.854, 0, -0.721);
@@ -34,7 +34,7 @@ export function buildEntryCar(level: CarLevel) {
     leaf.castShadow = mesh.castShadow = part !== 'glass';
     leaf.receiveShadow = mesh.receiveShadow;
     moving.add(leaf);
-  });
+  }, PLATE_TEXT);
   car.group.add(hinge);
   // Reveal the sill, jambs and inner trim when the door swings out.
   const lining = matt('#19222a'), seal = matt('#080f14'), metal = matt('#697984');

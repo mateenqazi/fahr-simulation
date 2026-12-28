@@ -28,6 +28,26 @@ export function windowFrame() {
   ])!;
 }
 
+/** The usual window since the fifties: one wide pane beside a small one, without stone around it */
+export function plainFrame(color = '#f6f5f1') {
+  const { w, h } = WINDOW;
+  return mergeGeometries([
+    ...[-1, 1].map((s) => box(0.08, h, 0.08, s * (w / 2 - 0.04), 0, 0.02, color)),
+    ...[-1, 1].map((s) => box(w, 0.08, 0.08, 0, s * (h / 2 - 0.04), 0.02, color)),
+    box(0.07, h, 0.07, w * 0.12, 0, 0.02, color),
+    box(w + 0.16, 0.05, 0.16, 0, -h / 2 - 0.03, 0.07, color === '#f6f5f1' ? '#b9b7b0' : '#4a4e52'),
+  ])!;
+}
+
+/** Glass between slim posts, as on new blocks of flats */
+export function glassBalcony() {
+  const [w, d, h] = [3, 1.5, 1.05];
+  const parts = [box(w, 0.2, d, 0, -0.1, d / 2, '#e4e4e1'), box(w, 0.05, 0.05, 0, h, d - 0.04, '#5a5f63')];
+  parts.push(box(w - 0.1, h - 0.15, 0.02, 0, h / 2, d - 0.04, '#a9bcc2'));
+  for (const s of [-1, 1]) parts.push(box(0.02, h - 0.15, d - 0.1, s * (w / 2 - 0.03), h / 2, d / 2, '#a9bcc2'), box(0.05, 0.05, d, s * (w / 2 - 0.03), h, d / 2, '#5a5f63'));
+  return mergeGeometries(parts)!;
+}
+
 export function shutters() {
   const { w, h } = WINDOW;
   const parts: THREE.BufferGeometry[] = [];

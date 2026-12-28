@@ -1,4 +1,4 @@
-export type Quality = 'low' | 'medium' | 'high';
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export type QualityChoice = Quality | 'auto';
 
 export interface Level {
@@ -11,22 +11,26 @@ export interface Level {
   mirrorSize: number;
   /** Glow around lamps */
   glow: boolean;
+  /** Light from wall to wall and reflections in wet roads */
+  realism: boolean;
 }
 
 const level = (quality: Quality, pixels: number): Level => ({
   quality,
   pixels,
-  shadowSize: { low: 1024, medium: 2048, high: 4096 }[quality],
+  shadowSize: { low: 1024, medium: 2048, high: 4096, ultra: 4096 }[quality],
   shadowEvery: quality === 'low' ? 2 : 1,
-  mirrorSize: { low: 256, medium: 384, high: 512 }[quality],
+  mirrorSize: { low: 256, medium: 384, high: 512, ultra: 512 }[quality],
   glow: quality !== 'low',
+  realism: quality === 'ultra',
 });
 
 /** From the fastest to the most beautiful picture. */
 const LADDER = [
   level('low', 0.7), level('low', 1), level('medium', 1), level('medium', 1.4), level('high', 1.5), level('high', 2),
 ];
-const FIXED: Record<Quality, Level> = { low: LADDER[1], medium: LADDER[3], high: LADDER[5] };
+const FIXED: Record<Quality, Level> = { low: LADDER[1], medium: LADDER[3], high: LADDER[5], ultra: level('ultra', 1.25) };
+// `ultra` is not on the ladder: on an Apple M1 it takes about twice as long, so only the person can choose it.
 
 /** Use wall time so skipped frames cannot coincide with every scheduled mirror update. */
 export class MirrorSchedule {

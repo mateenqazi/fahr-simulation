@@ -1,6 +1,7 @@
 import type { FaultId } from '../faults';
 import type { Text } from '../types';
-import { cycleBand, type Link, type Town } from '../../town';
+import { cycleBand, type BayRow, type Link, type Town, PARKING_FLAGS } from '../../town';
+import { surfaceUnder } from '../../town/roadSurface';
 import { EmergencyBraking, HillStart, TurnAround } from './moving';
 import { BayParking, hasRoomForBay, ParallelParking } from './parking';
 import type { Site, Task, TaskId } from './types';
@@ -14,6 +15,12 @@ const ROOM: Record<TaskId, [number, number]> = { parallel: [30, 22], bay: [26, 1
 /** Metres to a zebra crossing */
 const ZEBRA = 14;
 
+/** Does a row of parking places lie within so many metres of a place on this link? */
+function isBeside({ road, from, to }: BayRow, link: Link, along: number, metres: number) {
+  const s = link === road.links[0] ? along : road.path.length - along;
+  return s > from - metres && s < to + metres;
+}
+
 /** A place for this exercise on a road, at least `after` metres along it. Null if the road does not fit. */
 export function siteOn(town: Town, id: TaskId, link: Link, after = 0): Site | null {
   const { road, path } = link;
@@ -23,12 +30,22 @@ export function siteOn(town: Town, id: TaskId, link: Link, after = 0): Site | nu
   // Nobody parks on a cycle lane, and no parking bay lies across a cycle track.
   if ((id === 'parallel' || id === 'bay') && cycleBand(link)) return null;
   const [before, behind] = ROOM[id];
-  const zebras = [...town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road)
+  const zebras = [...town.walkwaysNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road)
     .map((c) => (link === road.links[0] ? c.metres : path.length - c.metres));
   const wide = id === 'emergency' ? 0 : ZEBRA;
   for (let s = Math.max(link.from.reach + before, after + before); s <= path.length - link.to.reach - behind; s += 3) {
     if (zebras.some((z) => Math.abs(z - s) < wide)) continue;
     if (path.bends.some((b) => Math.abs(b.at - s) < 25 && b.radius < 90)) continue;
+    // The cars and the bay of an exercise need the kerb for themselves, without real parking places behind it.
+    if ((id === 'parallel' || id === 'bay') && town.bayRowsOn(road).some((row) => (row.side > 0) === (link === road.links[0]) && isBeside(row, link, s, id === 'bay' ? 7 : 14))) continue;
+    // How far a car brakes is measured for asphalt.
+    if (id === 'emergency' && [-20, 0, 20].some((d) => surfaceUnder(path.pose(s + d), town))) continue;
+    // A real sign may forbid what the examiner asks for.
+    if (id === 'parallel' || id === 'bay') {
+      const isFirst = link === road.links[0];
+      const flags = town.tags?.parkingAt(road, isFirst ? 1 : -1, isFirst ? s : path.length - s)?.flags ?? 0;
+      if (flags & (PARKING_FLAGS.NO_STOPPING | PARKING_FLAGS.NO_PARKING)) continue;
+    }
     const site = { link, along: s };
     if (id === 'bay' && !hasRoomForBay(town, site)) continue;
     return site;

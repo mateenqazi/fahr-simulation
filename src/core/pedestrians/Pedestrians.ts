@@ -1,7 +1,7 @@
 import { covers, sizeOf, type Vehicle } from '../car';
 import { WALKERS, type Density } from '../hazards/settings';
 import { seeded } from '../random';
-import { crossingAhead, crossingOn, HALF_ROAD, metresOnRoad, PRACTICE_TOWN, ZEBRA, type Crossing, type CrossingAhead, type Point, type Road, type Town } from '../town';
+import { crossingsAhead, crossingOn, HALF_ROAD, isFord, lightAhead, mayWalk, metresOnRoad, PRACTICE_TOWN, ZEBRA, type Crossing, type CrossingAhead, type Point, type Road, type Town } from '../town';
 import { Pedestrian } from './Pedestrian';
 
 /** Half the width of a person */
@@ -11,22 +11,24 @@ const STANDING = 0.3;
 /** People keep this distance in metres to cars that move and to cars that stand. */
 const SPACE = { moving: 1, standing: BODY + 0.1 };
 
-/** A car and the zebra crossing that it will reach next */
+/** A car and the crossings that it will reach */
 interface Coming {
   car: Vehicle;
-  ahead: CrossingAhead | null;
+  ahead: readonly CrossingAhead[];
 }
 
 /** People step onto the road only when each car stands or can still stop without trouble. */
-function letsPass({ car, ahead }: Coming, person: Pedestrian) {
-  if (!ahead || ahead.crossing !== person.crossing) return true;
+function letsPass({ car, ahead: all }: Coming, person: Pedestrian) {
+  const ahead = all.find((a) => a.crossing === person.crossing);
+  // Nobody knows where the learner turns to: people wait while that car moves near them.
+  if (!ahead) return !!car.onto || Math.abs(car.speed) < STANDING || Math.hypot(car.x - person.crossing.x, car.z - person.crossing.z) > 9;
   if (ahead.distance < 0) return false;
   return car.speed < STANDING || ahead.distance - 1 > (car.speed * car.speed) / 6 + car.speed * 0.8;
 }
 
 /** Does this car stand on the zebra? */
 const standsOn = ({ car, ahead }: Coming, person: Pedestrian) =>
-  Math.abs(car.speed) < STANDING && ahead?.crossing === person.crossing && ahead.distance < 0;
+  Math.abs(car.speed) < STANDING && ahead.some((a) => a.crossing === person.crossing && a.distance < 0);
 
 /** Is this car in the way of the next step? Walking away from a car is always possible. */
 function blocks(car: Vehicle, person: Pedestrian, next: Point) {
@@ -59,6 +61,7 @@ function hasTime(car: Vehicle, person: Pedestrian) {
 /** All people in the town. */
 export class Pedestrians {
   people: readonly Pedestrian[];
+  private time = 0;
   private readonly known = new Map<Crossing, Pedestrian[]>();
   /** Where the people were chosen the last time */
   private middle: Point;
@@ -74,7 +77,8 @@ export class Pedestrians {
   /** In a large town, only the crossings around the driver have people. */
   private peopleAround() {
     const { town } = this;
-    const crossings = town.squares ? [...town.crossingsNear(this.middle, AROUND)] : town.crossings;
+    // Crossings without lights and zebra are only marks: there, cars go first.
+    const crossings = town.squares ? [...town.walkwaysNear(this.middle, AROUND)].filter((c) => !isFord(c) || c.hasLights) : town.crossings;
     const atZebras = crossings.flatMap((crossing) => {
       let people = this.known.get(crossing);
       if (!people) this.known.set(crossing, (people = this.peopleAt(crossing)));
@@ -83,6 +87,33 @@ export class Pedestrians {
     if (!this.strayShare) return atZebras;
     const roads = town.squares ? town.network.roadsNear(this.middle, AROUND) : town.network.roads;
     return [...atZebras, ...[...roads].flatMap((road) => this.strayOn(road) ?? [])];
+  }
+
+  /** The cars behind the kerb: where they are along the road, how much of it they take, and whether they stand across the pavement */
+  private behindKerb(road: Road) {
+    return this.town.parkedOn(road).filter((car) => car.up).map((car) => {
+      const { along } = road.path.project(car);
+      const cos = Math.min(1, Math.abs(Math.cos(car.heading - road.path.pose(along).heading)));
+      const { length, width } = sizeOf(car);
+      return { along, reach: (length * cos + width * Math.sqrt(1 - cos ** 2)) / 2 + BODY, isAcross: cos < 0.9 };
+    });
+  }
+
+  /** The nearest place where nobody would have to step out of a parked car; null if there is none */
+  private gapNear(road: Road, wanted: number, first: number, last: number): number | null {
+    const cars = this.behindKerb(road);
+    for (let far = 0; far < 30; far += 0.5) for (const s of [wanted + far, wanted - far]) if (s >= first && s <= last && cars.every((c) => Math.abs(c.along - s) > c.reach)) return s;
+    return null;
+  }
+
+  /** How far people can walk on the pavement to both sides of a crossing, up to the first car across it */
+  private roomAt({ road, metres }: Crossing): [number, number] {
+    const room: [number, number] = [Infinity, Infinity];
+    for (const { along, reach, isAcross } of this.behindKerb(road)) {
+      const side = along < metres ? 0 : 1;
+      if (isAcross) room[side] = Math.min(room[side], Math.max(0, Math.abs(along - metres) - reach));
+    }
+    return room;
   }
 
   private readonly strays = new Map<Road, Pedestrian | null>();
@@ -94,9 +125,10 @@ export class Pedestrians {
     let person: Pedestrian | null = null;
     const fits = road.half === HALF_ROAD && !road.closed && road.limit <= 50 && last - first > 12;
     if (fits && random() < this.strayShare) {
-      const crossing = crossingOn(road, first + random() * (last - first));
+      const wanted = first + random() * (last - first);
+      const crossing = crossingOn(road, this.gapNear(road, wanted, first, last) ?? wanted);
       const isFree = [...this.town.crossingsNear(crossing, STRAY.zebra + ZEBRA)].every((c) => Math.hypot(c.x - crossing.x, c.z - crossing.z) > STRAY.zebra);
-      if (isFree) person = new Pedestrian(crossing, random() < 0.5 ? 1 : -1, 0, this.random, true);
+      if (isFree && this.gapNear(road, crossing.metres, first, last) !== null) person = new Pedestrian(crossing, random() < 0.5 ? 1 : -1, 0, this.random, true, undefined, this.roomAt(crossing));
     }
     this.strays.set(road, person);
     return person;
@@ -105,7 +137,9 @@ export class Pedestrians {
   private peopleAt(crossing: Crossing) {
     const { random } = this;
     const { second, third, rest } = WALKERS[this.density];
-    const walker = (lane: number) => new Pedestrian(crossing, random() < 0.5 ? 1 : -1, lane, random, false, rest);
+    // There are many crossings with lights: at some of them, nobody waits just now.
+    if (isFord(crossing) && random() > second + 0.1) return [];
+    const walker = (lane: number) => new Pedestrian(crossing, random() < 0.5 ? 1 : -1, lane, random, false, rest, this.roomAt(crossing));
     const people = [walker(-0.9)];
     if (random() < second) people.push(walker(0.9));
     if (third && random() < third) people.push(walker(0));
@@ -119,8 +153,10 @@ export class Pedestrians {
     this.people = this.peopleAround();
   }
 
-  update(dt: number, cars: readonly Vehicle[]) {
-    const coming = cars.map((car) => ({ car, ahead: crossingAhead(car, this.town) }));
+  /** `time` is that of the lights; without it, the people count for themselves. */
+  update(dt: number, cars: readonly Vehicle[], time = this.time + dt) {
+    this.time = time;
+    const coming = cars.map((car) => ({ car, ahead: crossingsAhead(car, this.town, true) }));
     for (const person of this.people) {
       if (!person.fall && person.isOnRoad) {
         const hit = cars.find((car) => Math.abs(car.speed) > STANDING && Math.abs(car.x - person.x) < sizeOf(car).length && covers(car, person, BODY));
@@ -135,17 +171,32 @@ export class Pedestrians {
         continue;
       }
       person.zebraIsBlocked = coming.some((c) => standsOn(c, person));
+      const { crossing } = person;
+      person.hasGreen = !isFord(crossing) || mayWalk(crossing, time);
       person.update(
         dt,
-        () => coming.every((c) => letsPass(c, person)),
+        () => person.hasGreen && coming.every((c) => letsPass(c, person)),
         (next) => cars.some((car) => blocks(car, person, next)),
       );
     }
   }
 
-  /** Metres to the zebra if this car has to let somebody cross, otherwise Infinity. */
+  /** Metres to the zebra if this car has to let somebody cross, or to a red light along the road; otherwise Infinity. */
   distanceToStop(car: Vehicle) {
+    return Math.min(this.distanceToPeople(car), this.toLight(car));
+  }
+
+  distanceToPeople(car: Vehicle) {
     return Math.min(this.toZebra(car), this.toStrays(car));
+  }
+
+  /** Metres to the line of a crossing with lights along the road, when it is not green */
+  private toLight(car: Vehicle) {
+    if (!this.town.fords) return Infinity;
+    const ahead = lightAhead(car, this.town.fords, this.time, sizeOf(car).length, (ford) => metresOnRoad(ford, car)?.metres ?? null);
+    // At yellow, only those stop who can do so softly.
+    if (!ahead || ahead.distance < 0 || ahead.light === 'green' || (ahead.light === 'yellow' && ahead.distance < (car.speed * car.speed) / 6)) return Infinity;
+    return ahead.distance;
   }
 
   /** Metres to somebody who is on the road without a zebra */
@@ -161,10 +212,9 @@ export class Pedestrians {
   }
 
   private toZebra(car: Vehicle) {
-    const ahead = crossingAhead(car, this.town);
-    if (!ahead || ahead.distance < 0) return Infinity;
-    const somebody = this.people.some((p) => p.crossing === ahead.crossing && p.isInWayOf(ahead.heading));
-    return somebody ? ahead.distance : Infinity;
+    const ahead = crossingsAhead(car, this.town, true).find(({ crossing, distance, heading, isBehindTurn }) =>
+      distance >= 0 && this.people.some((p) => p.crossing === crossing && p.isInWayOf(heading, isBehindTurn)));
+    return ahead?.distance ?? Infinity;
   }
 
   hit(car: Vehicle) {

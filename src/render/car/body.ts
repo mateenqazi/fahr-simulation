@@ -6,7 +6,8 @@ import * as THREE from 'three/webgpu';
 import { color, float, positionLocal, smoothstep } from 'three/tsl';
 import { LIVE } from '../conditions';
 import type { CarLevel, CarPart } from '../models/carModel';
-import { CAR_DETAILS, CAR_GLASS, carPaint, FAR_GLASS, lampMaterial } from './materials';
+import { platesFor } from './plates';
+import { CAR_DETAILS, CAR_GLASS, carPaint, FAR_GLASS, lampMaterial, repaint } from './materials';
 
 export interface CarLights {
   braking: boolean;
@@ -37,9 +38,9 @@ function beam(front: number) {
   return mesh;
 }
 
-/** A car seen from outside. Forward is -z, right is +x. */
+/** A car seen from outside. Forward is -z, right is +x. With `plate`, a hatchback carries its own one; others share one mesh. */
 export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
-  fitPart?: (part: CarPart, mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>) => void) {
+  fitPart?: (part: CarPart, mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>) => void, plate?: string) {
   const group = new THREE.Group();
   const lod = new THREE.LOD();
   group.add(lod);
@@ -50,12 +51,15 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   const rolling: THREE.Object3D[] = [];
   /** Everything above the wheels, for each shape */
   const panels: THREE.Mesh[] = [];
+  const paints: THREE.MeshPhysicalNodeMaterial[] = [];
   const shells: THREE.Object3D[] = [];
 
   levels.forEach((level, n) => {
     const last = n === levels.length - 1;
+    const coat = carPaint(paint, level.shade);
+    paints.push(coat);
     const materials: Record<CarPart, THREE.Material> = {
-      paint: carPaint(paint, level.shade), glass: last ? FAR_GLASS : CAR_GLASS, details: CAR_DETAILS,
+      paint: coat, glass: last ? FAR_GLASS : CAR_GLASS, details: CAR_DETAILS,
       front: head.material, rear: tail.material, left: amber[0].material, right: amber[1].material,
     };
     const car = new THREE.Group();
@@ -69,6 +73,11 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
       fitPart?.(part, mesh);
       panels.push(mesh);
       shell.add(mesh);
+    }
+    if (plate && !n) {
+      const plates = platesFor('hatchback', plate);
+      panels.push(plates);
+      shell.add(plates);
     }
     for (const { geometry, position, steers } of level.wheels) {
       const pivot = new THREE.Group();
@@ -90,6 +99,8 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
   return {
     group,
     damage: panelDamage(panels),
+    /** The same body for another car */
+    paint: (color: string, dirt = 0) => paints.forEach((p) => repaint(p, color, dirt)),
     /** Swings on the springs, in radians and metres; the wheels stay on the road. */
     lean(pitch: number, roll: number, bounce: number) {
       for (const shell of shells) {

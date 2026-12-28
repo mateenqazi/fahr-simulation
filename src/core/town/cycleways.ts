@@ -1,3 +1,4 @@
+import { busLaneOf } from './busLanes';
 import { angleBetween, Path } from './geometry';
 import { curveBetween } from './junctions';
 import type { Link, Road } from './network';
@@ -107,8 +108,8 @@ export function paintedBand(link: Link) {
   return band && isPainted(band.kind) ? band : null;
 }
 
-/** May a car stand at the right kerb? On cycle lanes of both kinds it is forbidden. */
-export const mayStopAtKerb = (link: Link) => !paintedBand(link);
+/** May a car stand at the right kerb? On cycle lanes of both kinds and on bus lanes it is forbidden. */
+export const mayStopAtKerb = (link: Link) => !paintedBand(link) && !busLaneOf(link);
 
 export const hasCycleTrack = (link: Link) => !!cycleBand(link)?.isTrack;
 
