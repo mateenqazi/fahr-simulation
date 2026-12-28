@@ -26,7 +26,8 @@ export function roofPlan(block: Block) {
   }
   // An apartment block after the war has a low roof, too, but only where it is narrow.
   const usual = block.era && ERAS[block.era].roof;
-  let form: string = block.roof ?? (usual && !(usual === 'gabled' && (outline.length !== 4 || height > 22)) ? usual : kind !== 'old' || height > 32 ? 'flat'
+  // No storey in the roof means a flat one, unless the map names its form.
+  let form: string = block.roof ?? (block.roofLevels === 0 ? 'flat' : usual && !(usual === 'gabled' && (outline.length !== 4 || height > 22)) ? usual : kind !== 'old' || height > 32 ? 'flat'
     : outline.length === 4 && height < 12 ? (style % 3 ? 'gabled' : 'hipped') : 'mansard');
   if (kind === 'shed' || (total ?? height) <= 3) form = 'flat';
   const span = Math.min(...outline.map((p, i) => {
@@ -34,7 +35,9 @@ export function roofPlan(block: Block) {
     return Math.hypot(p.x - q.x, p.z - q.z);
   }));
   const pitch = form === 'mansard' || outline.length !== 4 ? 2.7 : Math.min(5.2, Math.max(1.2, span * 0.34));
-  const rise = form === 'flat' ? 0 : Math.min(block.rise ?? pitch, total ? total - 2.6 : height * 0.65);
+  // The middle heights of measured roofs with one and with two storeys in them
+  const lived = block.roofLevels ? [3.7, 4.4][block.roofLevels - 1] : 0;
+  const rise = form === 'flat' ? 0 : Math.min(block.rise ?? Math.max(pitch, lived), total ? total - 2.6 : height * 0.65);
   const regular = form !== 'mansard' && outline.length === 4 && outline.every((p, i) => {
     const a = outline[(i + 1) % 4], b = outline[(i + 2) % 4];
     return (a.x - p.x) * (b.z - a.z) - (b.x - a.x) * (a.z - p.z) > 0.1;

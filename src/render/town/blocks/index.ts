@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { color, float, fwidth, hash, instanceIndex, mix, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
+import { color, float, fwidth, hash, instanceIndex, mix, smoothstep, step, texture, userData, uv, vec3 } from 'three/tsl';
 import { businessAt } from './business';
 import type { Block, Shop, ShopKind, Town } from '../../../core/town';
 import { LIVE } from '../../conditions';
@@ -13,6 +13,7 @@ import { addLandmarks, replacesBlock } from '../landmarks';
 import type { Part } from '../part';
 import { ERAS, type EraLook } from './eras';
 import { FLOORS, sidesOf, type Side } from './plan';
+import { isRaised } from './highrises';
 import { drawRoof, pigment, roofPlan } from './roofs';
 import { shopfrontsOf, shopsByBlock, type Shopfront } from './shopPlan';
 import { Storefronts } from './storefronts';
@@ -37,6 +38,8 @@ const BESIDE_SHOP = 0.75;
 const DOORS = ['#4a3020', '#2c4236', '#5b2723', '#2f3a45', '#6a4a2c'];
 
 const pick = <T>(list: readonly T[], n: number) => list[Math.floor(n) % list.length];
+
+const FRAMES = ['stone', 'plain', 'dark'] as const satisfies readonly EraLook['frame'][];
 
 /** Everything in one square of the town */
 class Square {
@@ -114,8 +117,8 @@ function dormers(square: Square, { style, height }: Block, sides: Side[]) {
   }
 }
 
-function addOpenings(square: Square, { height, kind, style, shop, tower, grand, era }: Block, sides: Side[], fronts: readonly Shopfront[], isMapped: boolean) {
-  const floors = Math.max(1, Math.round((height - 0.35) / (grand ? GRAND.floor : FLOORS[kind])));
+function addOpenings(square: Square, { height, kind, style, shop, tower, grand, era, floors: mapped }: Block, sides: Side[], fronts: readonly Shopfront[], isMapped: boolean) {
+  const floors = mapped && height / mapped > 2.2 && height / mapped < 5 ? mapped : Math.max(1, Math.round((height - 0.35) / (grand ? GRAND.floor : FLOORS[kind])));
   const storey = (height - 0.25) / floors;
   const look = era && ERAS[era];
   const oneIn = (count: number) => count > 0 && style % count === 0;
@@ -196,9 +199,36 @@ function edgeAt(at: THREE.Node<'float'> | number, value: THREE.Node<'float'>) {
   return smoothstep(middle.sub(half), middle.add(half), value);
 }
 
+/**
+ * The number of a window in its part of the city. It decides about curtains and light, so a window keeps it when its picture
+ * from far away gives way to the fine model: `first` is the number of the first window that a mesh draws.
+ */
+const windowNumber = () => instanceIndex.add(userData('first', 'uint') as unknown as THREE.Node<'uint'>);
+const from = <T extends THREE.Object3D>(first: number, mesh: T) => Object.assign(mesh, { userData: { first } });
+
+/**
+ * Pictures of windows for a whole part, in one mesh for each kind of frame. Where the fine windows are shown, the pictures
+ * shrink to nothing, so that the others need no mesh of their own.
+ */
+export class FarWindows {
+  constructor(readonly mesh: THREE.InstancedMesh, private readonly places: readonly THREE.Matrix4[]) {}
+
+  /** Shows or hides `count` pictures from the number `first` on. */
+  show(first: number, count: number, isShown: boolean) {
+    const { instanceMatrix } = this.mesh;
+    for (let n = first; n < first + count; n++) {
+      if (isShown) this.places[n].toArray(instanceMatrix.array, n * 16);
+      else instanceMatrix.array.fill(0, n * 16, (n + 1) * 16);
+    }
+    // Only these go to the graphics card.
+    instanceMatrix.addUpdateRange(first * 16, count * 16);
+    instanceMatrix.needsUpdate = true;
+  }
+}
+
 /** Deep reveals, pleated curtains, and roller shades at different heights; x and y go from 0 to 1 over the glass. */
 function rooms(x: THREE.Node<'float'>, y: THREE.Node<'float'>) {
-  const seed = hash(instanceIndex);
+  const seed = hash(windowNumber());
   const edge = x.sub(0.5).abs().mul(2);
   const cloth = smoothstep(seed.mul(0.44).add(0.33), seed.mul(0.44).add(0.42), edge);
   // Pleats that are smaller than a pixel become one even colour.
@@ -209,7 +239,7 @@ function rooms(x: THREE.Node<'float'>, y: THREE.Node<'float'>) {
   const room = mix(color('#12222c'), color('#547383'), y.mul(0.65));
   const curtains = mix(color('#786659'), color('#c2b9a2'), seed);
   const shade = smoothstep(0.02, 0.22, float(1).sub(y)).mul(0.55).add(0.45);
-  const lit = step(0.52, hash(instanceIndex.add(911)));
+  const lit = step(0.52, hash(windowNumber().add(911)));
   const light = mix(color('#ffbd75'), color('#ffddaa'), seed);
   return {
     color: mix(room, curtains, mask.mul(0.68)).mul(shade),
@@ -294,8 +324,9 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
         fronts.push(...shopfrontsOf([shop], sides, town));
       }
     }
-    if (block.tower) {
-      addOpenings(square, block, sides, fronts, isMapped || !!town.details);
+    // The skyline draws the walls of a high-rise, near and far.
+    if (block.tower || (town.squares && isRaised(block))) {
+      addOpenings(square, { ...block, tower: true }, sides, fronts, isMapped || !!town.details);
       continue;
     }
     const plan = roofPlan(block);
@@ -327,12 +358,26 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
   const paint = once('door paint', () => matt('#ffffff', { vertexColors: true, roughness: 0.55 }));
   const glass = onceShape('window glass', () => new THREE.PlaneGeometry(WINDOW.w, WINDOW.h));
   const picture = onceShape('window picture', () => new THREE.PlaneGeometry(WINDOW.w + 0.26, WINDOW.h + 0.28));
-  const levels: { x: number; z: number; fine: THREE.Group; rough: THREE.Object3D; shops: Storefronts }[] = [];
+  const levels: { x: number; z: number; fine: THREE.Group; far: { windows: FarWindows; first: number; count: number }[]; shops: Storefronts }[] = [];
 
-  for (const { square, x, z } of squares.values()) {
+  // From far away, all windows of the part are one mesh for each kind of frame, and so are the panes of the offices.
+  const cells = [...squares.values()];
+  const far = {} as Record<EraLook['frame'], FarWindows | null>;
+  for (const frame of FRAMES) {
+    yield;
+    const places = cells.flatMap(({ square }) => square.windows[frame]);
+    far[frame] = places.length ? new FarWindows(from(0, instanced(picture, once(`far windows ${frame}`, () => farWindows(FAR_FRAMES[frame])), places, false)), places) : null;
+    if (far[frame]) scene.add(far[frame].mesh);
+  }
+  yield;
+  const panes = cells.flatMap(({ square }) => square.panes);
+  if (panes.length) scene.add(instanced(glass, once('panes', paneMaterial), panes, false));
+  const drawn: Record<EraLook['frame'], number> = { stone: 0, plain: 0, dark: 0 };
+
+  for (const { square, x, z } of cells) {
     yield;
     if (!square.shell.empty || square.trims.length) scene.add(merged([square.shell.build(), ...square.trims], plaster));
-    scene.add(instanced(glass, once('panes', paneMaterial), square.panes, false));
+    yield;
     const fine = new THREE.Group();
     fine.visible = false;
     square.shops.build(scene);
@@ -347,17 +392,20 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
       instanced(onceShape('window frame', windowFrame), wood, square.windows.stone, false),
       instanced(onceShape('plain window frame', plainFrame), wood, square.windows.plain, false),
       instanced(onceShape('dark window frame', () => plainFrame('#3b4045')), wood, square.windows.dark, false),
-      // One for each kind, as in the picture from far away: the number of a window decides about its curtains and light.
-      ...Object.values(square.windows).map((places) => instanced(glass, once('apartment glass', apartmentGlass), places, false)),
+      // One for each kind, with the same numbers as in the picture from far away
+      ...FRAMES.map((frame) => from(drawn[frame], instanced(glass, once('apartment glass', apartmentGlass), square.windows[frame], false))),
       instanced(onceShape('balcony', balcony), wood, square.balconies),
       instanced(onceShape('glass balcony', glassBalcony), wood, square.glassBalconies),
       instanced(onceShape('door frame', doorFrame), wood, square.doors, false),
       doors,
     );
-    const far = new THREE.Group();
-    for (const [frame, places] of Object.entries(square.windows)) if (places.length) far.add(instanced(picture, once(`far windows ${frame}`, () => farWindows(FAR_FRAMES[frame as EraLook['frame']])), places, false));
-    scene.add(fine, far);
-    levels.push({ x, z, fine, rough: far, shops: square.shops });
+    scene.add(fine);
+    const pictures = FRAMES.flatMap((frame) => {
+      const [windows, first, count] = [far[frame], drawn[frame], square.windows[frame].length];
+      drawn[frame] += count;
+      return windows && count ? [{ windows, first, count }] : [];
+    });
+    levels.push({ x, z, fine, far: pictures, shops: square.shops });
   }
   return (x, z) => {
     for (const level of levels) {
@@ -367,8 +415,9 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
       const metres = Math.hypot(dx, dz);
       level.shops.show(metres);
       const isNear = metres < FINE + (level.fine.visible ? 12 : 0);
+      if (level.fine.visible === isNear) continue;
       level.fine.visible = isNear;
-      level.rough.visible = !isNear;
+      for (const { windows, first, count } of level.far) windows.show(first, count, !isNear);
     }
   };
 }
