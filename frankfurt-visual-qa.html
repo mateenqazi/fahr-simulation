@@ -9,16 +9,19 @@ import {addTown} from './src/render/town'
 import {HazardView} from './src/render/hazards'
 import {platformSite} from './src/render/town/platforms'
 import {Sky} from './src/render/sky'
+import {usePhotoTone} from './src/render/tone'
 const params = new URLSearchParams(location.search)
 const survey = params.has('survey')
 const town=await loadTown(params.get('district') || 'Westend-Süd'), scene=new T.Scene(), sky=new Sky(scene);
 const renderer=new T.WebGPURenderer({canvas:document.querySelector('canvas'),antialias:true,reversedDepthBuffer:true,forceWebGL:location.search.includes('webgl')})
 await renderer.init()
 renderer.setSize(survey ? 300 : innerWidth,survey ? 168 : innerHeight)
-renderer.toneMapping=T.ACESFilmicToneMapping
+usePhotoTone(renderer)
 renderer.shadowMap.enabled=!survey
 renderer.shadowMap.type=T.PCFShadowMap
 const view=addTown(scene,town), cam=new T.PerspectiveCamera(54,survey ? 300/168 : innerWidth/innerHeight,.05,3200)
+// All things, also those that the game leaves out by day or in the mirrors
+cam.layers.enableAll()
 const {x,z,heading:h}=town.start;
 const tracks=new HazardView(scene,town,{})
 async function draw(name,eye,target,daytime='day',weather='clear') {
