@@ -23,6 +23,11 @@ places.json, roads.json, streets.json and
 one JSON file for every key in the squares array of streets.json. Each square's file
 name is its key followed by .json.
 
+transport.json holds the roads with tram tracks, the tram stops and the
+markets. It is derived from OpenStreetMap too and has the same license. The
+program contains it (src/core/town/transport.json in the source code), and
+the download below includes it.
+
 The website also offers frankfurt.json.gz in the maps directory. Decompress
 it with gzip to obtain a JSON object with this notice and a files object
 keyed by file name. The download contains the full database used by that

@@ -1,4 +1,5 @@
 import { $ } from './dom';
+import { renewWeather } from './weatherAge';
 
 /**
  * Everything that is not important enough for the main page. It lies over the menu or the pause and leaves the screen
@@ -10,6 +11,7 @@ export class SettingsPanel {
   private opener: HTMLElement | null = null;
 
   constructor() {
+    renewWeather();
     $('closeSettings').onclick = () => this.close();
     for (const tab of this.tabs) {
       tab.onclick = () => this.choose(tab);

@@ -1,4 +1,5 @@
 import { audioContext } from './context';
+import { outputOf } from './output';
 
 let clip: AudioBuffer | undefined;
 let loading = false;
@@ -31,7 +32,7 @@ export function entrySound(time: number) {
   stopEntrySound();
   source = ctx.createBufferSource();
   source.buffer = clip;
-  source.connect(ctx.destination);
+  source.connect(outputOf(ctx));
   origin = ctx.currentTime - time;
   source.start(0, time);
 }

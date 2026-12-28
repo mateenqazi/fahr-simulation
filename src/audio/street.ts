@@ -1,15 +1,17 @@
-import { forward, type Vehicle } from '../core/car';
+import type { Vehicle } from '../core/car';
 import type { Conditions } from '../core/conditions';
 import type { Town } from '../core/town';
 import { ambientSound, transmissionOf } from './ambience';
 import { audioContext } from './context';
+import { outputOf } from './output';
+import { dopplerOf, sideOf } from './space';
 
 function createStreet(ctx: AudioContext) {
   const filter = ctx.createBiquadFilter();
   const bed = ctx.createGain();
   bed.gain.value = 0;
   filter.type = 'lowpass';
-  filter.connect(bed).connect(ctx.destination);
+  filter.connect(bed).connect(outputOf(ctx));
   // Don't hold up the first frame or the other audio if the ambient track is unavailable.
   void fetch(import.meta.env.BASE_URL + 'audio/street.wav').then(async (response) => {
     if (!response.ok) return;
@@ -31,7 +33,7 @@ function createStreet(ctx: AudioContext) {
   band.type = 'bandpass';
   band.Q.value = 0.8;
   passing.gain.value = 0;
-  tyres.connect(band).connect(pan).connect(passing).connect(ctx.destination);
+  tyres.connect(band).connect(pan).connect(passing).connect(outputOf(ctx));
   tyres.start();
   return { bed: bed.gain, cutoff: filter.frequency, band: band.frequency, pan: pan.pan, passing: passing.gain };
 }
@@ -50,22 +52,21 @@ export function streetSound(listener?: Vehicle, cars: readonly Vehicle[] = [], c
     mix.passing.setTargetAtTime(0, time, 0.035);
     return;
   }
-  const f = forward(listener.heading);
-  let energy = 0, right = 0;
+  let energy = 0, right = 0, shift = 0;
   for (const car of cars) {
-    const dx = car.x - listener.x, dz = car.z - listener.z;
-    const distance = Math.hypot(dx, dz);
+    const distance = Math.hypot(car.x - listener.x, car.z - listener.z);
     if (distance > 35 || car.speed < 0.5) continue;
     const transmission = transmissionOf(listener, car, blocked);
     const weight = transmission * Math.min(1, car.speed / 15) * (1 - distance / 35) ** 2 / (1 + distance * 0.12);
     energy += weight;
-    right += weight * (dz * f.x - dx * f.z) / Math.max(1, distance);
+    right += weight * sideOf(listener, car);
+    shift += weight * dopplerOf(listener, car);
   }
   const night = conditions?.daytime === 'night', wet = conditions?.weather === 'rain';
   const volume = (inside ? 0.15 : 0.32) * (night ? 0.34 : wet ? 0.55 : 1);
   mix.bed.setTargetAtTime(volume, time, 0.25);
   mix.cutoff.setTargetAtTime(inside ? 1250 : 8500, time, 0.15);
-  mix.band.setTargetAtTime((inside ? 450 : 850) * (wet ? 1.65 : 1), time, 0.08);
+  mix.band.setTargetAtTime((inside ? 450 : 850) * (wet ? 1.65 : 1) * (energy ? shift / energy : 1), time, 0.08);
   mix.pan.setTargetAtTime(energy ? Math.min(1, Math.max(-1, right / energy)) : 0, time, 0.06);
   mix.passing.setTargetAtTime(Math.min(1, energy) * (inside ? 0.11 : 0.2), time, 0.05);
 }

@@ -3,6 +3,8 @@ import type { Conditions } from '../core/conditions';
 import type { Point, Town } from '../core/town';
 import { placeAt, type Place } from '../core/traffic/demand';
 import { minutesOf } from '../render/car/cockpit/info';
+import { outputOf } from './output';
+import { dopplerOf, sideOf } from './space';
 
 /**
  * What one hears of a district besides the cars. All sounds are made here from noise and tones, none is a recording.
@@ -90,12 +92,6 @@ export function transmissionOf(listener: Point, source: Point, blocked?: (point:
   return 1;
 }
 
-/** -1 left of the listener, 1 right */
-const sideOf = (listener: Vehicle, { x, z }: Point) => {
-  const [dx, dz] = [x - listener.x, z - listener.z];
-  return (dx * Math.cos(listener.heading) + dz * Math.sin(listener.heading)) / Math.max(1, Math.hypot(dx, dz));
-};
-
 /** Single sounds at the same time, such as a bird, a step or a bell */
 const MOST = 5;
 /** Sounds that go on all the time: filter of the noise, its width and its loudest volume */
@@ -109,7 +105,7 @@ function createAmbience(ctx: AudioContext) {
   const master = ctx.createGain(), walls = ctx.createBiquadFilter();
   master.gain.value = 0;
   walls.type = 'lowpass';
-  walls.connect(master).connect(ctx.destination);
+  walls.connect(master).connect(outputOf(ctx));
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let k = 0; k < samples.length; k++) samples[k] = Math.random() * 2 - 1;
@@ -286,10 +282,11 @@ function tramSound(ctx: AudioContext, mix: NonNullable<typeof ambience>, listene
     const near = (1 - far(tram) / HEAR.tram) ** 1.5 * transmissionOf(listener, tram, blocked);
     gain.setTargetAtTime(near * Math.min(1, tram.speed / 9) * NOISE.tram[3], now, 0.15);
     pan.setTargetAtTime(Math.min(1, Math.max(-1, sideOf(listener, tram))), now, 0.1);
-    frequency.setTargetAtTime(170 + tram.speed * 16, now, 0.2);
+    const shift = dopplerOf(listener, tram);
+    frequency.setTargetAtTime((170 + tram.speed * 16) * shift, now, 0.2);
     if (tram === state.tram && state.tramSpeed < 0.4 && tram.speed >= 0.4 && now > state.bell) {
       state.bell = now + 12;
-      once(ctx, mix, 0.9, sideOf(listener, tram), 0.05 * near, tones(ctx, [[1180, 1], [2370, 0.5], [3540, 0.25]]));
+      once(ctx, mix, 0.9, sideOf(listener, tram), 0.05 * near, tones(ctx, [[1180 * shift, 1], [2370 * shift, 0.5], [3540 * shift, 0.25]]));
     }
   }
   state.tram = tram;
