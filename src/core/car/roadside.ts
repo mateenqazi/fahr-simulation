@@ -34,6 +34,11 @@ export class Roadside {
     }
   }
 
+  /** Everything that stands near a place, for people who walk around it */
+  near(p: Point, radius: number): Iterable<RoadObject> {
+    return this.grid.near(p, radius);
+  }
+
   /** Nothing blocks the car in the `free` circle: a parking exercise there needs the ground behind the kerb. */
   contact(before: CarState, car: CarState, dt: number, free: (Point & { radius: number }) | null = null) {
     // At 120 Hz even top speed advances less than 0.4 m. Test the whole body, not just its corners.

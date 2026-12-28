@@ -1,4 +1,4 @@
-import { forward, sizeOf, type Vehicle } from './geometry';
+import { forward, overlap, sizeOf, type Vehicle } from './geometry';
 import type { Point } from '../town/geometry';
 
 export interface Dent {
@@ -25,7 +25,9 @@ function local(v: Vehicle, point: Point, normal: Point, depth: number): Dent {
 }
 
 /** For overlapping boxes, the shallowest axis is the contact normal. Only closing velocity crushes panels. */
-export function collision(a: Vehicle, b: Vehicle) {
+export function collision(a: Vehicle, whole: Vehicle) {
+  // A tram is hit at one of its parts.
+  const b = whole.parts?.find((part) => overlap(a, part)) ?? whole;
   const fa = forward(a.heading), fb = forward(b.heading), delta = difference(b, a);
   let normal = fa, least = Infinity;
   for (const axis of [fa, right(fa), fb, right(fb)]) {

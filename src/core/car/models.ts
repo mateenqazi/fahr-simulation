@@ -32,7 +32,8 @@ export const FLEET: readonly CarModel[] = [
 export const SPECIAL_MODELS = {
   cyclist: { length: 1.8, width: 0.6, wheelbase: 1.08 },
   bus: { length: 11.8, width: 2.45, wheelbase: 5.9 },
-  tram: { length: 18, width: 2.3, wheelbase: 7 },
+  // A low-floor tram of the type S in Frankfurt: 30 x 2.40 m in three parts
+  tram: { length: 30, width: 2.4, wheelbase: 1.8 },
   ambulance: { length: 5.95, width: 2.02, wheelbase: 3.66 },
 } satisfies Record<string, ModelSize>;
 export type SpecialModel = keyof typeof SPECIAL_MODELS;
@@ -40,6 +41,9 @@ export type VehicleModel = CarModel | SpecialModel;
 export const sizeOfModel = (model: VehicleModel): ModelSize => ({ ...CAR_MODELS, ...SPECIAL_MODELS })[model];
 export const isSpecial = (model: VehicleModel): model is SpecialModel => model in SPECIAL_MODELS;
 
+
+/** The parts of the tram from the front to the back, in metres. Between them it bends. The whole length is published; how long each part is, is estimated. */
+export const TRAM_PARTS: readonly number[] = [11.25, 7.5, 11.25];
 
 /** How one car looks. It belongs to the car as long as it drives, and the same drive gives the same looks again. */
 export interface Look {
