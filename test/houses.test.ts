@@ -28,7 +28,8 @@ describe('houses of each part of Frankfurt', () => {
     expect(nordend.founders).toBeGreaterThan(0.6);
     expect(sossenheim.founders).toBe(0);
     expect(nordend.count.modern).toBe(0);
-    expect(riedberg.count.modern).toBeGreaterThan(riedberg.count.postwar * 3);
+    // Around the start also stand old Kalbach and houses whose mapped roofs are not flat: those are older.
+    expect(riedberg.count.modern).toBeGreaterThan(riedberg.count.postwar);
     expect(seckbach.count.village).toBeGreaterThan(seckbach.count.founders + seckbach.count.modern);
     expect(sossenheim.count.postwar).toBeGreaterThan(20);
     expect(sossenheim.count.founders).toBe(0);
@@ -36,7 +37,7 @@ describe('houses of each part of Frankfurt', () => {
 
   it('know their use from the map, for the right number of buildings in every square', () => {
     const { squares, districts } = read('houses');
-    expect(districts).toHaveLength(47);
+    expect(districts).toHaveLength(48);
     for (const key of ['0_0', '1_-1', '-3_2'])
       expect(squares[key][0]).toHaveLength(read(key).blocks.length);
     const all = Object.values(squares as Record<string, [string]>).map(([uses]) => uses).join('');
@@ -46,7 +47,7 @@ describe('houses of each part of Frankfurt', () => {
 
   it('keep their old look when the list is missing or belongs to another map', () => {
     const block = (): Block => ({ kind: 'old', height: 14, style: 3, outline: [{ x: 0, z: 0 }, { x: 14, z: 0 }, { x: 14, z: 11 }, { x: 0, z: 11 }] });
-    for (const file of [undefined, {}, { districts: ['Bornheim'], squares: { a: ['aa', 0] as [string, number] } }]) {
+    for (const file of [undefined, {}, { districts: ['Bornheim'], squares: { a: ['aa', 'aa', '--', 0] as [string, string, string, number] } }]) {
       const blocks = [block()];
       describeHouses(file, 'a', blocks);
       expect(blocks[0].era).toBeUndefined();

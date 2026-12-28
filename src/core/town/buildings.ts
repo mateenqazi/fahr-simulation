@@ -24,6 +24,12 @@ export interface Architecture {
   brick?: boolean;
   shop?: boolean;
   tower?: boolean;
+  /** Storeys below the roof, where the map says so and the height alone would give another number */
+  floors?: number;
+  /** Storeys in the roof: 0, 1, or 2 for two and more; see houses.ts */
+  roofLevels?: number;
+  /** The year in which it was finished */
+  year?: number;
   /** From the map, see houses.ts */
   use?: Use;
   /** Estimated; without it, the house looks as it always did. */
