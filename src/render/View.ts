@@ -19,6 +19,7 @@ import { buildPedestrians } from './people';
 import { MirrorSchedule, QualityControl, type QualityChoice } from './quality';
 import { HazardView, type Scenery } from './hazards';
 import { addRain } from './rain';
+import { Realism } from './realism';
 import { Suspension } from './Suspension';
 import { Sky } from './sky';
 import { addTown, type TownView } from './town';
@@ -69,6 +70,10 @@ export class View {
   private readonly glowing: THREE.RenderPipeline;
   private readonly plain: THREE.RenderPipeline;
   private readonly picture: ReturnType<typeof pass>;
+  /** The most realistic picture; null until it is wanted for the first time, and where the browser has no WebGPU */
+  private realism: Realism | null = null;
+  private hasRealism = false;
+  private isPreparing = false;
   private isReady = false;
   private frame = 0;
   /** Does the car of the player drive? */
@@ -162,6 +167,8 @@ export class View {
     });
     this.entry.group.visible = true;
     await this.picture.compileAsync(this.renderer);
+    // The setting may be saved from the last visit.
+    if (this.quality.level.realism) await this.wantRealism();
     coolDown();
     this.entry.group.visible = false;
     // This picture shows a mirror: it must not be in sight while the mirrors are drawn.
@@ -171,6 +178,7 @@ export class View {
     this.player.mirrorView.group.visible = true;
     this.plain.render();
     this.glowing.render();
+    this.realism?.render();
     culled.forEach((o) => (o.frustumCulled = true));
     lods.forEach((o) => (o.autoUpdate = true));
     this.camera.inside = true;
@@ -298,12 +306,33 @@ export class View {
     this.refreshMirrors = !inside;
     // While driving, the glow does not come or go.
     if (!this.isMoving) this.hasGlow = level.glow;
-    (this.hasGlow ? this.glowing : this.plain).render();
+    // It does not come or go while driving either: the light of the whole street would change.
+    if (!this.isMoving) this.hasRealism = level.realism && !!this.realism;
+    if (this.hasRealism) this.realism!.render();
+    else (this.hasGlow ? this.glowing : this.plain).render();
     if (mirrorDue && !refresh) this.player.renderMirror(this.renderer, this.scene);
+  }
+
+  /** Prepares the realistic picture the first time that it is wanted. Until it is ready, the usual one goes on. */
+  private async wantRealism() {
+    // The light between walls needs a kind of picture that not every graphics card can draw into.
+    if (this.isPreparing || this.realism || this.backend !== 'WebGPU' || !this.renderer.hasFeature('rg11b10ufloat-renderable')) return;
+    this.isPreparing = true;
+    try {
+      const realism = new Realism(this.renderer, this.scene, this.camera.camera);
+      realism.scale = 0.4;
+      await realism.prepare(this.renderer);
+      this.realism = realism;
+    } catch (error) {
+      console.warn('The realistic light could not start; the usual picture goes on.', error);
+    } finally {
+      this.isPreparing = false;
+    }
   }
 
   private applyQuality() {
     const { level } = this.quality;
+    if (level.realism && this.isReady) void this.wantRealism();
     this.renderer.setPixelRatio(level.pixels < 1 ? level.pixels : Math.min(devicePixelRatio, level.pixels));
     // The mirrors and the large picture share the shadows. A new size later would leave one of them without a picture.
     if (!this.isReady) this.sky.shadowSize = level.shadowSize;
