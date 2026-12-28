@@ -1,5 +1,6 @@
+import { HIGHRISES } from '../blocks/highrises';
 import { DARK_RED, DOM, RED } from './altstadt';
-import { Kit, regular } from './kit';
+import { Kit, regular, ringOf } from './kit';
 
 const [LIGHT, DEEP] = ['#ae7d6b', '#33393d'];
 
@@ -37,5 +38,31 @@ export function domTower() {
   for (const wall of c.fronts(eight(1.7))) wall.panel(arch(0.8, 4.6, 81.7), 0, 0.05, DEEP);
   c.prism(eight(2.2), 86.8, 87.5, DARK_RED, { bottom: true }).cone(eight(2), 87.5, 0, top - 1.6, 0, DARK_RED, 'stone');
   c.box(0.16, 2.6, 0.16, 0, top - 2.6, 0, '#d8ad45').box(0.16, 0.16, 1.1, 0, top - 1, 0, '#d8ad45');
+  return k.build();
+}
+
+/**
+ * "Langer Franz", the tower of the town hall, 60 m. The plan is that of the map and the height is published; storeys, windows
+ * and the low roof that it has had since the war are estimated.
+ */
+export function langerFranz() {
+  const k = new Kit();
+  const { ring: plan } = HIGHRISES.find((h) => h.name === 'Langer Franz')!;
+  const ring = ringOf(plan);
+  const [x, z] = [0, 1].map((n) => ring.reduce((sum, p) => sum + p[n] / ring.length, 0));
+  const scaled = (s: number): [number, number][] => ring.map(([a, b]) => [x + (a - x) * s, z + (b - z) * s]);
+  const [plaster, edge] = ['#e3d3b4', '#b48a6e'];
+  k.prism(ring, 0, 50, plaster, { top: null });
+  k.prism(scaled(1.04), 0, 5.4, edge);
+  for (const y of [18, 34]) k.prism(scaled(1.03), y, y + 0.6, edge, { bottom: true });
+  // The gallery, and above it the narrower top
+  k.prism(scaled(1.12), 48.6, 50.6, edge, { bottom: true });
+  k.prism(scaled(0.9), 50.6, 55.6, plaster, { top: null });
+  k.prism(scaled(1.02), 55.4, 56, edge, { bottom: true });
+  k.cone(scaled(1), 56, x, 60, z, '#5d6664', 'stone');
+  for (const wall of k.fronts(ring)) {
+    for (let y = 8; y < 46; y += 4.4) wall.box(1, 2.1, 0.08, 0, y, 0.04, DEEP);
+    wall.box(1.8, 3, 0.08, 0, 51.6, -0.1, DEEP);
+  }
   return k.build();
 }

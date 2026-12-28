@@ -115,7 +115,7 @@ describe('landmarks of Frankfurt', () => {
 
   it('leaves all other buildings alone', async () => {
     let count = 0;
-    for (const key of ['3_2', '2_1', '1_0', '0_3', '7_2', '2_0', '-3_1', '4_2', '3_3', '2_4', '-21_5']) count += (await town.squares!.load(key)).blocks.filter((b) => replacesBlock(town, b)).length;
+    for (const key of ['3_2', '2_1', '1_0', '0_3', '7_2', '2_0', '-3_1', '4_2', '3_3', '2_4', '-21_5', '1_-3', '-3_14']) count += (await town.squares!.load(key)).blocks.filter((b) => replacesBlock(town, b)).length;
     expect(count).toBe(LANDMARKS.reduce((sum, l) => sum + l.stands.length, 0));
   });
 

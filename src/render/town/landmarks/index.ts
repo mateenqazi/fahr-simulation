@@ -3,12 +3,14 @@ import { isInside, type Block, type Point, type Town } from '../../../core/town'
 import { merged } from '../../geometry';
 import type { Part } from '../part';
 import { dom, fountain, nikolai, ostzeile, paulskirche, roemer, type Outlines } from './altstadt';
+import { igFarben, stadium } from './campus';
 import { eschenheimer, hauptwache, katharinen, oper } from './centre';
 import { festhalle, hauptbahnhof, marketHall } from './halls';
 import { Kit } from './kit';
 import { landmarkMaterial } from './materials';
 import { plazaMaterial, PLAZAS, plazaShape } from './plazas';
 import { dreikoenig, hoechst, staedel } from './riverside';
+import { eisernerSteg, STEG } from './steg';
 
 export interface Landmark {
   name: string;
@@ -41,6 +43,13 @@ export const LANDMARKS: readonly Landmark[] = [
   { name: 'Dreikönigskirche', stands: at([1580, 1253]), height: 81, build: dreikoenig },
   { name: 'Städel', stands: at([775, 1705]), height: 30, build: staedel },
   { name: 'Höchster Schloss', stands: at([-8288, 2249]), height: 49, build: hoechst },
+  { name: 'IG-Farben-Haus', stands: at([446, -800]), height: 35, build: igFarben },
+  { name: 'Deutsche Bank Park', stands: at([-1258, 5551]), height: 32, build: stadium },
+];
+
+/** Known structures that stand on no building of the map. The square around the place draws them. */
+export const STRUCTURES: readonly (Point & Pick<Landmark, 'name' | 'height'> & { build(kit: Kit): Generator<void> })[] = [
+  { name: 'Eiserner Steg', x: STEG.x, z: STEG.z, height: 14.2, build: eisernerSteg },
 ];
 
 /** Metres from the first corner of a building to the place that lies in it */
@@ -78,9 +87,12 @@ export function landmarksOf(blocks: readonly Block[]) {
 /** Draws the landmarks whose buildings belong to this square, in small steps. */
 export function* addLandmarks(scene: THREE.Object3D, part: Part): Generator<void> {
   if (!part.town.squares) return;
-  for (const [{ build }, outlines] of landmarksOf(part.blocks)) {
+  const isHere = (p: Point) => !!part.square && part.town.squareAt(p).join('_') === part.town.squareAt({ x: part.square.x + 1, z: part.square.z + 1 }).join('_');
+  const works = landmarksOf(part.blocks).map(([{ build }, outlines]) => (kit: Kit) => build(kit, outlines));
+  works.push(...STRUCTURES.filter(isHere).map(({ build }) => build));
+  for (const build of works) {
     const kit = new Kit();
-    for (const _ of build(kit, outlines)) yield;
+    for (const _ of build(kit)) yield;
     for (const { layer, geometry } of kit.build()) {
       scene.add(merged([geometry], landmarkMaterial(layer), layer === 'stone' || layer === 'roof'));
       yield;
@@ -88,7 +100,7 @@ export function* addLandmarks(scene: THREE.Object3D, part: Part): Generator<void
   }
   for (const plaza of PLAZAS) {
     const [x, z] = plaza.line[0];
-    if (!part.square || part.town.squareAt({ x, z }).join('_') !== part.town.squareAt({ x: part.square.x + 1, z: part.square.z + 1 }).join('_')) continue;
+    if (!isHere({ x, z })) continue;
     scene.add(merged([plazaShape(plaza)], plazaMaterial(plaza.tint), false));
     yield;
   }
