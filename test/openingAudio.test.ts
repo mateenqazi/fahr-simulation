@@ -1,27 +1,38 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { openingMusic } from '../src/audio/opening';
+import { FADES, LEVEL, openingMusic } from '../src/audio/opening';
 import { entrySound, prepareEntrySound, stopEntrySound } from '../src/audio/entry';
 import { audioContext } from '../src/audio/context';
 import { ENTRY_DURATION } from '../src/core/entry';
 
 vi.mock('../src/audio/context', () => ({ audioContext: vi.fn() }));
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-it('keeps the loading theme through the menu and stops it on entry', () => {
-  const song = { paused: true, play: vi.fn(async () => { song.paused = false; }), pause: () => { song.paused = true; } };
+it('keeps the loading theme through the menu and fades it out on entry', async () => {
+  vi.useFakeTimers();
+  const song = { paused: true, volume: 1, play: vi.fn(async () => { song.paused = false; }), pause: () => { song.paused = true; } };
   const dataset = { screen: 'loading' };
   let update!: () => void;
   vi.stubGlobal('Audio', class { constructor() { return song; } });
   vi.stubGlobal('MutationObserver', class { constructor(fn: () => void) { update = fn; } observe() {} });
   vi.stubGlobal('document', { body: { dataset }, querySelectorAll: () => [], addEventListener() {} });
   openingMusic();
+  // It never begins with a jump.
+  expect(song.volume).toBe(0);
+  await vi.advanceTimersByTimeAsync(FADES.in * 1000 + 60);
+  expect(song.volume).toBeCloseTo(LEVEL);
   dataset.screen = 'menu';
   update();
   expect(song.play).toHaveBeenCalledTimes(1);
   dataset.screen = 'entry';
   update();
+  expect(song.paused).toBe(false);
+  await vi.advanceTimersByTimeAsync(FADES.drive * 500);
+  expect(song.volume).toBeGreaterThan(0.1);
+  expect(song.volume).toBeLessThan(LEVEL * 0.7);
+  await vi.advanceTimersByTimeAsync(FADES.drive * 500 + 60);
   expect(song.paused).toBe(true);
+  expect(song.volume).toBe(0);
 });
 
 it('resumes at the current frame and disconnects on skip', async () => {
