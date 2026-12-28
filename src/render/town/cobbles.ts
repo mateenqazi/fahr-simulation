@@ -19,7 +19,7 @@ const PAVED = {
   sett: () => groundMaterial(surface('sett'), { puddles: 0.9, isAlong: true, tint: '#f4f1ec' }),
   cobble: () => groundMaterial(surface('cobble'), { puddles: 0.9, isAlong: true, tint: '#f4f1ec' }),
   paving: () => groundMaterial(surface('blocks'), { puddles: 0.9, isAlong: true }),
-  concrete: () => groundMaterial(surface('plaster'), { puddles: 0.9, isAlong: true, tint: '#a9a7a1' }),
+  concrete: () => groundMaterial(surface('plaster'), { puddles: 0.9, isAlong: true, tint: '#918f89' }),
 } satisfies Partial<Record<RoadSurface, () => THREE.Material>>;
 type Paved = keyof typeof PAVED;
 export const hasPicture = (name: RoadSurface): name is Paved => name in PAVED;

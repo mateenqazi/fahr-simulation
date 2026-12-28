@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, min, smoothstep } from 'three/tsl';
+import { attribute, float, min, mix, smoothstep } from 'three/tsl';
 import { aroundHole, CORNER, cutOut, islandOf, lawnOf, outline, Path, turnBetween, type Box, type Face, type Node, type Point, type Road, type Town } from '../../core/town';
+import { LIVE } from '../conditions';
 import { merged } from '../geometry';
 import { once } from '../once';
 import { groundMaterial } from '../surfaces/groundMaterial';
@@ -108,7 +109,8 @@ function trackMaterial() {
   const wheel = min(side.sub(lanes.x).abs(), side.sub(lanes.y).abs()).sub(0.75).abs();
   // From the edge of the track to its middle
   const track = float(1).sub(smoothstep(0.05, 0.55, wheel)).mul(float(1).sub(smoothstep(edge.sub(0.4), edge, fromCentre)));
-  material.opacityNode = track.mul(0.17);
+  // In snow, the wheels bring the wet road back.
+  material.opacityNode = track.mul(mix(float(0.17), float(0.55), LIVE.snow));
   return material;
 }
 
@@ -160,7 +162,7 @@ export class LandShapes {
 
   constructor(private readonly town: Town, map?: LandMap) {
     this.layers = [
-      { top: 0.12, material: once('kerb', () => groundMaterial(surface('plaster'), { tint: '#b4b1aa', puddles: 0.2 })), slabs: [] },
+      { top: 0.12, material: once('kerb', () => groundMaterial(surface('plaster'), { tint: '#8f8d87', puddles: 0.2 })), slabs: [] },
       { top: 0.125, material: once('paving', () => groundMaterial(surface('paving'), { puddles: 0.6 })), slabs: [] },
       { top: 0.14, material: once('lawn', () => groundMaterial(surface('grass'), { land: map?.node })), slabs: [] },
     ];
