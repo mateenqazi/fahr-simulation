@@ -16,12 +16,12 @@ export function buildIgnition() {
   group.position.copy(centre);
   group.rotation.copy(angle);
   const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.038, 48)
-    .rotateX(Math.PI / 2).translate(0, 0, -0.006), matt('#262c30'));
+    .rotateX(Math.PI / 2).translate(0, 0, -0.006), matt('#292a2b'));
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.002, 10, 48),
-    matt('#bc9d78', { metalness: 0.75, roughness: 0.32 }));
+    matt('#8d9092', { metalness: 0.75, roughness: 0.32 }));
   rim.position.z = 0.014;
   const key = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 48)
-    .rotateX(Math.PI / 2).translate(0, 0, -0.007), matt('#0e1418'));
+    .rotateX(Math.PI / 2).translate(0, 0, -0.007), matt('#111213'));
   const glow = new THREE.MeshBasicMaterial({ fog: false });
   const symbol = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.0015, 8, 36, Math.PI * 1.65)
     .rotateZ(Math.PI * 0.675).translate(0, -0.001, 0.001), glow);
@@ -31,7 +31,7 @@ export function buildIgnition() {
     group,
     update(entry?: Entry) {
       key.position.z = travel(entry?.press ?? 0);
-      glow.color.set(entry && !entry.running ? '#ffad57' : '#72f7d8');
+      glow.color.set(entry && !entry.running ? '#ffad57' : '#dfe3e6');
     },
   };
 }

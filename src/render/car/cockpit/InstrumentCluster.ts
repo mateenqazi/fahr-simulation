@@ -7,9 +7,9 @@ import { drawArrow, drawWarning, type Warning } from './WarningLights';
 
 const WIDTH = 1000, HEIGHT = 348;
 export const CLUSTER = { w: 0.302, h: 0.302 * HEIGHT / WIDTH };
-const LAMPS: Warning[] = ['handbrake', 'abs', 'lights', 'wipers'];
+const LAMPS: Warning[] = ['handbrake', 'abs', 'lights', 'mainBeam', 'wipers'];
 const GEARS = [0, 5, 10, 16, 23, 45];
-const MINT = '#6fefce';
+const BAR = '#cfd9df';
 
 /** A single instrument ribbon. The physical shroud and support are built with the dashboard. */
 export class InstrumentCluster {
@@ -28,8 +28,8 @@ export class InstrumentCluster {
     const bars = Math.round(d.entry ? 5 * power + 27 * d.entry.sweep : this.rpm / 200);
     const mode = d.reverse ? 'R' : d.handbrake && v < 0.2 ? 'P' : v < 0.2 ? 'D' : 'D' + (d.motion?.gear ?? gear);
     const over = d.help && isSpeeding(v, d.limit);
-    const lamps = LAMPS.map((key) => d.entry?.check || d[key]);
-    this.screen.brightness = (1.08 - LIVE.lamps.value * 0.24) * power;
+    const lamps = LAMPS.map((key) => d.entry?.check || !!d[key]);
+    this.screen.brightness = (0.95 - LIVE.lamps.value * 0.45) * power;
     const key = [speed, mode, d.limit, over, d.signal * Number(d.blink), bars, ...lamps].join('/');
     if (this.shown === key) return;
     this.shown = key;
@@ -58,7 +58,7 @@ export class InstrumentCluster {
     text(String(d.limit), 211, 173, 71, '#11171d', 800);
     text(String(speed), 500, 142, 171, over ? '#ff674f' : '#f5fbff');
     text('km/h', 500, 235, 36, '#b8cbd3', 500);
-    text(mode, 789, 169, 97, MINT);
+    text(mode, 789, 169, 97, BAR);
     for (const s of [-1, 1] as const) {
       c.save();
       c.translate(500 + s * 165, 153);
@@ -67,10 +67,10 @@ export class InstrumentCluster {
       c.restore();
     }
     for (let i = 0; i < 32; i++) {
-      c.fillStyle = i < bars ? MINT : i > 27 ? '#894241' : '#304650';
+      c.fillStyle = i < bars ? BAR : i > 27 ? '#894241' : '#304650';
       c.fillRect(106 + i * 25, 318, 19, 9);
     }
-    LAMPS.forEach((lamp, i) => drawWarning(c, lamp, 365 + i * 90, 284, 58, lamps[i]));
+    LAMPS.forEach((lamp, i) => drawWarning(c, lamp, 340 + i * 80, 284, 58, lamps[i]));
     this.screen.show();
   }
 }

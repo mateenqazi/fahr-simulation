@@ -24,9 +24,9 @@ function display(parts: Parts, { w, h }: typeof CLUSTER, { x, y, z, tilt, turn }
     return new THREE.ExtrudeGeometry(shape, { depth, bevelSize: 0.001, bevelThickness: 0.001, bevelSegments: 3, curveSegments: 10 })
       .translate(0, 0, front - depth).rotateX(tilt).rotateY(turn).translate(x, y, z);
   };
-  parts.add('plastic', '#14212b', layer(0.009, 0.032, -0.006));
-  parts.add('aluminium', '#b9ada0', layer(0.008, 0.004, -0.004));
-  parts.add('gloss', '#05090c', layer(0.0065, 0.004, -0.0013));
+  parts.add('plastic', '#222324', layer(0.009, 0.032, -0.006));
+  parts.add('aluminium', '#7d8082', layer(0.008, 0.004, -0.004));
+  parts.add('gloss', '#08090a', layer(0.0065, 0.004, -0.0013));
   parts.add('rubber', CHARCOAL, pad(w * 0.7, 0.074, 0.052, 0.015).rotateY(turn).translate(x, y - h / 2 - 0.009, z - 0.041));
 }
 
@@ -38,10 +38,10 @@ function dial(parts: Parts, x: number, y: number, z: number) {
   parts.add('plastic', INK, disk(0.0206, 0.004).translate(x, y, z + 0.023));
   for (let i = 0; i < 36; i++) {
     const a = i * Math.PI / 18;
-    parts.add('aluminium', '#75665a', new THREE.BoxGeometry(0.0013, 0.0015, 0.015)
+    parts.add('aluminium', '#5f6163', new THREE.BoxGeometry(0.0013, 0.0015, 0.015)
       .translate(0, 0.0237, 0.013).rotateZ(a).translate(x, y, z));
   }
-  parts.add('cloth', '#e3ecec', pad(0.0025, 0.008, 0.001).translate(x, y + 0.014, z + 0.025));
+  parts.add('cloth', '#e6e7e7', pad(0.0025, 0.008, 0.001).translate(x, y + 0.014, z + 0.025));
 }
 
 export function buildDashboard() {
@@ -50,7 +50,7 @@ export function buildDashboard() {
   // Broad landing pads close the joint with the pillars and surround the demister slots.
   for (const s of [-1, 1]) {
     parts.add('plastic', INK, pad(0.147, 0.091, 0.42, 0.036).rotateX(0.09).translate(s * 0.748, 0.921, -0.86));
-    for (let i = 0; i < 5; i++) parts.add('rubber', '#0a1013',
+    for (let i = 0; i < 5; i++) parts.add('rubber', '#0e0f10',
       pad(0.0045, 0.006, 0.136, 0.002).rotateX(0.09).translate(s * (0.694 + i * 0.01), 0.961, -0.779));
   }
   parts.add('leather', INK, fascia([0.967,-1.16], [0.962,-1.02], [0.928,-0.743], [0.899,-0.54],
@@ -68,7 +68,7 @@ export function buildDashboard() {
   // Double topstitching along the rolled lip.
   for (const z of [-0.491, -0.497]) {
     const seam = Array.from({ length: 40 }, (_, i) => point((i / 39 - 0.5) * 1.53, 0.893 + (-z - 0.491) * 0.14, z));
-    parts.add('cloth', '#a99076', pipe(seam, 0.0007, 80));
+    parts.add('cloth', '#5c5d5f', pipe(seam, 0.0007, 80));
   }
   display(parts, CLUSTER, CLUSTER_AT);
   display(parts, NAVIGATION, NAVIGATION_AT);

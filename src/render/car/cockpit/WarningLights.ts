@@ -33,6 +33,21 @@ const lowBeam: Draw = (c) => {
   }
 };
 
+/** Like the low beam, with level rays */
+const mainBeam: Draw = (c) => {
+  c.beginPath();
+  c.moveTo(3, -13);
+  c.bezierCurveTo(24, -13, 24, 13, 3, 13);
+  c.closePath();
+  c.stroke();
+  for (let k = 0; k < 4; k++) {
+    c.beginPath();
+    c.moveTo(-4, -10 + k * 6.7);
+    c.lineTo(-20, -10 + k * 6.7);
+    c.stroke();
+  }
+};
+
 const wiper: Draw = (c) => {
   c.beginPath();
   c.moveTo(-20, -4);
@@ -51,6 +66,7 @@ export const WARNINGS = {
   handbrake: { draw: circleWith('P'), color: '#ff3b30' },
   abs: { draw: circleWith('ABS'), color: '#ffb52e' },
   lights: { draw: lowBeam, color: '#3be477' },
+  mainBeam: { draw: mainBeam, color: '#3f8cff' },
   wipers: { draw: wiper, color: '#6fc3ff' },
 } satisfies Record<string, { draw: Draw; color: string }>;
 export type Warning = keyof typeof WARNINGS;

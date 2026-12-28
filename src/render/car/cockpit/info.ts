@@ -33,9 +33,13 @@ export interface DashInfo {
   next: { turn: Turn; ring: { exit: number; turned: number } | null; metres: number; lanes: { turns: Turn[]; fits: boolean }[] } | null;
   /** The low beam of this car */
   lights: boolean;
+  /** The main beam, also while it is flashed */
+  mainBeam?: boolean;
   wipers: boolean;
   abs: boolean;
   daytime: Daytime;
+  /** The real moment at which the drive began, with the sun of Frankfurt */
+  solarTime?: number;
   weather: Weather;
   /** Seconds since the start of the drive */
   time: number;
@@ -45,8 +49,16 @@ export const FONT = 'system-ui, sans-serif';
 const CLOCK: Record<Daytime, number> = { morning: 7 * 60 + 40, noon: 12 * 60 + 15, day: 15 * 60 + 5, evening: 19 * 60 + 40, night: 22 * 60 + 15 };
 const DEGREES: Record<Daytime, number> = { morning: 14, noon: 22, day: 21, evening: 17, night: 9 };
 
+/** Minutes since midnight in Frankfurt, wherever this computer is */
+export function berlinMinutes(moment: number) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: 'numeric', minute: 'numeric' }).formatToParts(moment);
+  const [hour, minute] = ['hour', 'minute'].map((type) => Number(parts.find((p) => p.type === type)!.value));
+  return (hour % 24) * 60 + minute;
+}
+
 /** Minutes of the day on the clock in the car */
-export const minutesOf = ({ daytime, time }: Pick<DashInfo, 'daytime' | 'time'>) => CLOCK[daytime] + Math.floor(time / 60);
+export const minutesOf = ({ daytime, solarTime, time }: Pick<DashInfo, 'daytime' | 'solarTime' | 'time'>) =>
+  (solarTime === undefined ? CLOCK[daytime] : berlinMinutes(solarTime)) + Math.floor(time / 60);
 
 export function clockOf(info: DashInfo) {
   const minutes = minutesOf(info);
