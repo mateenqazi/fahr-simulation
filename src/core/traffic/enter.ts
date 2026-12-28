@@ -1,5 +1,5 @@
 import { covers, type Vehicle } from '../car';
-import { lanePoint, lightState } from '../town';
+import { busLaneOf, lanePoint, lightState } from '../town';
 import { aheadInRing, hasRoomInRing } from './ring';
 import { arrivesWithin, hasRed, holdingPoint, mustGiveWay, sameNode, sameSide, stillWaits, waysMeet, type Approach } from './priority';
 
@@ -33,10 +33,19 @@ const WORTH = 2;
  */
 export type Permission = 'go' | 'wait' | 'hold' | 'clear' | 'closed';
 
+/** A bus that turns out of its bus lane swings into the lane beside it. */
+const swingsOut = (me: Approach, o: Approach) =>
+  waysMeet(me, o) && [me, o].some(({ length, turn }) => length > 8 && turn !== 'straight') && me.arrival.node.arms.some((arm) => arm.in.arrival === me.arrival && busLaneOf(arm.in));
+
 const cannotStop = (o: Approach) => o.speed > 0.3 && o.distance < o.speed ** 2 / (2 * FOR_YELLOW) + 1;
+
+/** Seconds from standing to the line, which is 0.4 metres before the junction */
+const toLine = ({ distance }: Approach) => Math.sqrt((2 * Math.max(0, distance - 0.4)) / 2.2);
 
 /** At yellow, the oncoming cars stop. That is the moment for those who have waited to turn left. */
 function mayStartOnYellow(me: Approach, others: Approach[], vehicles: Vehicle[], time: number, stood: number) {
+  // The front has to be over the line before the light is red.
+  if (lightState(me.arrival, time + toLine(me)) !== 'yellow') return false;
   if (me.turn !== 'left' || stood < NO_GAP || !me.arrival.light || lightState(me.arrival, time) !== 'yellow') return false;
   const here = others.filter((o) => sameNode(me, o) && !sameSide(me, o) && waysMeet(me, o));
   return !here.some((o) => o.entered || cannotStop(o)) && exitIsFree(me, vehicles);
@@ -51,7 +60,7 @@ export function mayEnter(me: Approach, others: Approach[], vehicles: Vehicle[], 
   if (here.some((o) => o.entered && !stillWaits(o, me))) return 'closed';
   if (!exitIsFree(me, vehicles)) return 'closed';
   // Two lanes that end in one: the car in front goes first.
-  const beside = others.filter((o) => o.arrival === me.arrival && o.lane !== me.lane && o.exit === me.exit && o.into === me.into);
+  const beside = others.filter((o) => o.arrival === me.arrival && o.lane !== me.lane && ((o.exit === me.exit && o.into === me.into) || swingsOut(me, o)));
   if (beside.some((o) => o.entered || o.distance < me.distance || (o.distance === me.distance && o.lane < me.lane))) return 'wait';
   if (round) {
     const cars = aheadInRing(me, others);

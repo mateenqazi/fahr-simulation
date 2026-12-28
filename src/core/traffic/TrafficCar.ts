@@ -1,7 +1,8 @@
 import { sizeOfModel, type ModelSize, type Vehicle, type VehicleModel } from '../car';
 import { detourAt, RAMP, type Obstruction } from '../hazards/obstructions';
 import { FREE_AT_STOP, tramExit, tramStop } from '../hazards/tram';
-import { angleBetween, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, ringWay, paintedBand, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
+import { angleBetween, busLaneOf, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, ringWay, paintedBand, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
+import { paceOn } from '../town/roadTags';
 import { CROWDS, pick, type Crowd } from './crowd';
 import type { Permission } from './enter';
 import { obstacleAhead, type Obstacle } from './gap';
@@ -74,6 +75,8 @@ const PASS = {
   together: 14,
   radius: 80,
 };
+/** Crossing the bus lane for a right turn: m/s at which it begins, metres for it, and metres that stay free before the junction */
+const INTO_BUS_LANE = { speed: 6.5, way: (speed: number) => 9 + speed * 1.7, before: 3 };
 /** Metres for a change at this speed */
 const wayAside = (speed: number) => Math.min(56, 18 + speed * 2.7);
 
@@ -105,6 +108,8 @@ export class TrafficCar implements Vehicle {
   /** Angle of the front wheels in radians, to the right */
   steer = 0;
   readonly size: ModelSize;
+  /** The traffic sets it when it chooses how the car looks. */
+  isTaxi = false;
 
   private inCurve = false;
   private going = false;
@@ -182,7 +187,7 @@ export class TrafficCar implements Vehicle {
   get approach(): Approach {
     const rest = this.road.length - this.s - this.size.length / 2;
     return {
-      arrival: this.link.arrival, exit: this.exit, turn: this.turn, lane: this.lane, into: this.into, way: wayThrough(this.link, this.exit, this.lane),
+      arrival: this.link.arrival, exit: this.exit, turn: this.turn, lane: this.lane, into: this.into, way: wayThrough(this.link, this.exit, this.lane, this.into),
       place: { x: this.x, z: this.z }, distance: this.inCurve ? 0 : Math.max(0, rest), speed: this.speed, length: this.size.length,
       entered: this.inCurve || this.going,
       ...(this.holdAt === null ? {} : { halt: Math.min(this.holdAt - 0.01, Math.max(0, this.intoJunction) + metresToStop(this.speed, this.grip)) }),
@@ -242,6 +247,22 @@ export class TrafficCar implements Vehicle {
 
   get here() {
     return { link: this.link, inJunction: this.inCurve };
+  }
+
+  /** May it drive along in the bus lane of this road? Bicycles always keep to the right, also where the sign does not name them. */
+  private usesBusLane(link: Link) {
+    return this.model === 'bus' || !!this.manner.siren || !!this.manner.slim || (this.isTaxi && !!busLaneOf(link)?.taxi);
+  }
+
+  /** Is it at the end of a bus lane, where cars may cross the line? */
+  private get mayCross() {
+    const lane = busLaneOf(this.link);
+    return !!lane && this.s + this.link.from.reach >= lane.open;
+  }
+
+  /** Metres for a change of the lane that begins now */
+  private get aside() {
+    return this.mayCross ? INTO_BUS_LANE.way(this.speed) : wayAside(this.speed);
   }
 
   /** The usual distance to the middle of the lane */
@@ -503,28 +524,31 @@ export class TrafficCar implements Vehicle {
       if (this.untilThink > 0) return;
       this.untilThink = CHANGE.think;
       const lane = this.otherLane(others);
-      if (lane !== null && this.hasWayAside(CHANGE.signal) && toZebra === Infinity) this.plan = { lane, side: lane < this.lane ? 1 : -1, time: 0 };
+      if (lane !== null && this.hasWayAside(CHANGE.signal, lane) && toZebra === Infinity) this.plan = { lane, side: lane < this.lane ? 1 : -1, time: 0 };
       return;
     }
     plan.time += dt;
-    if (plan.time > CHANGE.patience || !this.hasWayAside(0)) {
+    if (plan.time > CHANGE.patience || !this.hasWayAside(0, plan.lane)) {
       this.plan = null;
       this.untilThink = CHANGE.pause / 2;
-    } else if (plan.time > CHANGE.signal && toZebra === Infinity && this.hasRoom(plan.lane, others) && !this.othersFirst(plan.side, others)) this.moveTo(plan.lane, true);
+    } else if (plan.time > CHANGE.signal && (!this.entersBusLane(plan.lane) || this.mayCross) && toZebra === Infinity && this.hasRoom(plan.lane, others) && !this.othersFirst(plan.side, others)) this.moveTo(plan.lane, true);
   }
 
   /** The lane into which the driver wants to change: for the next turn, or to pass somebody who is slower */
   private otherLane(others: readonly Vehicle[]): LaneNumber | null {
     const { link, lane, front, wish } = this;
     const rest = this.road.length - this.s;
-    if (wish && rest < wish.from) return lanesFor(link, wish.exit).find((l) => l !== lane) ?? null;
+    const inBusLane = this.usesBusLane(link);
+    if (wish && rest < wish.from) return lanesFor(link, wish.exit, inBusLane).find((l) => l !== lane) ?? null;
+    // Nobody passes in the bus lane.
+    if (lane > 0 && busLaneOf(link) && !inBusLane) return null;
     if (!front || front.speed > this.freeSpeed() * 0.8 || front.gap > 12 + this.speed * 2) return null;
     // Who stands close behind another car cannot drive around it.
     if (front.speed < 1 && front.gap < CHANGE.around - 1) return null;
     // The one in front makes room.
     if (front.vehicle.signal) return null;
     const other = link.lanes.length - 1 - lane;
-    if (!this.isBlocked && rest < CHANGE.settled && !exitsByLane(link)[other].includes(this.exit)) return null;
+    if (!this.isBlocked && rest < CHANGE.settled && !exitsByLane(link, inBusLane)[other].includes(this.exit)) return null;
     const ahead = neighboursIn(this, link, other, others).filter((n) => !n.isBehind).sort((a, b) => a.gap - b.gap)[0];
     return !ahead || ahead.gap > 60 || ahead.vehicle.speed > front.speed + 2 ? other : null;
   }
@@ -538,10 +562,17 @@ export class TrafficCar implements Vehicle {
     return neighboursIn(front.vehicle, link, this.lane, others.filter((o) => o !== front.vehicle)).every((n) => n.isBehind || n.gap > CHANGE.around);
   }
 
+  /** Does a change into this lane cross the line of a bus lane that is not for this car? */
+  private entersBusLane(lane: LaneNumber) {
+    return lane === 0 && !!busLaneOf(this.link) && !this.usesBusLane(this.link);
+  }
+
   /** Is the road long and straight enough for a change that begins in some seconds? */
-  private hasWayAside(seconds: number) {
-    const end = this.s + this.speed * seconds + wayAside(this.speed);
-    if (this.s < this.size.length || end > this.road.length - CHANGE.before) return false;
+  private hasWayAside(seconds: number, lane: LaneNumber) {
+    const crosses = this.entersBusLane(lane);
+    const speed = crosses ? Math.min(this.speed, INTO_BUS_LANE.speed) : this.speed;
+    const end = this.s + speed * seconds + (crosses ? INTO_BUS_LANE.way(speed) : wayAside(speed));
+    if (this.s < this.size.length || end > this.road.length - (crosses ? INTO_BUS_LANE.before : CHANGE.before)) return false;
     return !this.road.bends.some(({ at, radius }) => at > this.s - 5 && at < end + 5 && radius < CHANGE.radius);
   }
 
@@ -551,7 +582,7 @@ export class TrafficCar implements Vehicle {
     if (front && front.speed < 3 && front.gap < CHANGE.around - 2) return false;
     return neighboursIn(this, this.link, lane, others).every(({ vehicle, isBehind, gap, closing }) => {
       const least = STANDING_GAP + 1 + ((isBehind ? vehicle.speed : this.speed) * FOLLOW_SECONDS) / this.grip + closing * 3;
-      return gap > (!isBehind && vehicle.speed < 3 ? Math.max(least, wayAside(this.speed)) : least);
+      return gap > (!isBehind && vehicle.speed < 3 ? Math.max(least, this.aside) : least);
     });
   }
 
@@ -568,11 +599,11 @@ export class TrafficCar implements Vehicle {
     this.road = lanePath(link, lane);
     const { along, right } = this.road.project(here);
     const slope = Math.tan(angleBetween(this.road.pose(along).heading, here.heading));
-    this.shift = new Shift(lane < this.lane ? 1 : -1, along, wayAside(this.speed), right, slope, isNew);
+    this.shift = new Shift(lane < this.lane ? 1 : -1, along, this.aside, right, slope, isNew);
     this.s = along;
     this.lane = lane;
     this.plan = null;
-    const open = exitsByLane(link)[lane];
+    const open = exitsByLane(link, this.usesBusLane(link))[lane];
     this.way = this.chooseTurn([wish?.exit, exit].find((e) => e && open.includes(e)));
     // Whoever has left the lane for its turn wants to come back.
     this.wish = open.includes(wish?.exit ?? exit) ? null : wish ?? { exit, from: CHANGE.settled };
@@ -581,12 +612,15 @@ export class TrafficCar implements Vehicle {
   private freeSpeed() {
     // On a wet road, people drive a little slower.
     const { fastest = Infinity, haste = 1 } = this.manner;
-    return Math.min(fastest, (Math.min(FASTEST, this.network.limitAt(this)) / 3.6) * this.care * haste * this.crowd.haste * (0.75 + 0.25 * this.grip));
+    return Math.min(fastest, (Math.min(FASTEST, this.network.limitAt(this)) / 3.6) * this.care * haste * this.crowd.haste * (0.75 + 0.25 * this.grip) * paceOn(this.link.road));
   }
 
   private roadSpeed() {
     const cruise = Math.min(this.freeSpeed(), this.bendSpeed(), this.shift?.fastest ?? Infinity);
     const slow = this.turn !== 'straight' && !this.link.to.round;
+    // Slowly to the place where the line of the bus lane is broken
+    const lane = !this.inCurve && this.wish && this.lane > 0 && !this.shift && !this.usesBusLane(this.link) ? busLaneOf(this.link) : undefined;
+    if (lane) return Math.min(cruise, before(lane.open - this.link.from.reach - this.s, INTO_BUS_LANE.speed));
     if (this.inCurve) return slow ? CURVE_SPEED : cruise;
     return slow ? Math.min(cruise, before(this.road.length - this.s, CURVE_SPEED)) : cruise;
   }
@@ -728,21 +762,26 @@ export class TrafficCar implements Vehicle {
     if (this.manner.staysInLane || link.lanes.length < 2 || this.road.length < CHANGE.road || link.arrival.control === 'bend') return null;
     const exits = exitsOf(link);
     const exit = exits[Math.floor(this.random() * exits.length)];
-    return exitsByLane(link)[this.lane].includes(exit) ? null : { exit, from: 80 + this.random() * 140 };
+    const inBusLane = this.usesBusLane(link);
+    if (exitsByLane(link, inBusLane)[this.lane].includes(exit)) return null;
+    const from = 80 + this.random() * 140;
+    const lane = inBusLane ? undefined : busLaneOf(link);
+    // The signal begins about two seconds before the broken line.
+    return { exit, from: lane ? link.path.length - link.to.reach - lane.open + 18 : from };
   }
 
   private chooseTurn(wanted?: Link) {
     const { link } = this;
-    const all = exitsByLane(link)[this.lane];
+    const all = exitsByLane(link, this.usesBusLane(link))[this.lane];
     const line = this.manner.stops ? all.filter((e) => this.busPlacesOf(e)?.length) : [];
     const open = line.length ? line : all;
     const preferred = this.model === 'tram' ? tramExit(link) : this.goal && open.find((e) => this.goal!.has(e));
     this.exit = wanted ?? (preferred && open.includes(preferred) ? preferred : null) ?? (this.attraction ? pick(open, (e) => this.attraction!(e) * (link.arrival.control !== 'bend' && turnInto(link, e) === 'left' ? LEFT : 1), this.random) : open[Math.floor(this.random() * open.length)]);
     this.turn = turnInto(link, this.exit);
-    this.into = laneInto(link, this.lane, this.exit);
+    this.into = laneInto(link, this.lane, this.exit, this.usesBusLane(this.exit));
     this.next = lanePath(this.exit, this.into);
-    if (!link.to.round) return new Path(curve(link, this.exit, this.lane));
-    const { way, signal } = ringWay(link, this.exit, this.lane);
+    if (!link.to.round) return new Path(curve(link, this.exit, this.lane, this.into));
+    const { way, signal } = ringWay(link, this.exit, this.lane, this.into);
     this.signalAt = signal;
     return way;
   }

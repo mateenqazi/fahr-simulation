@@ -1,10 +1,12 @@
-import { area, CAR, sizeOf, type Size, type Vehicle } from '../car';
+import { CAR, forward, sizeOf, type Size, type Vehicle } from '../car';
 import type { Point } from '../town';
 
 const LOOK_AHEAD = 40;
 const STEP = 1.5;
 /** Free space between two cars side by side */
 const BESIDE = 0.35;
+/** The same at the front or rear corner of a car that stands across the way, for example in a turn before people who cross */
+const AT_CORNER = 0.1;
 
 export interface Obstacle {
   /** Free metres in front of the bumper. */
@@ -14,6 +16,19 @@ export interface Obstacle {
   vehicle: Vehicle;
 }
 
+/** Asked for many places of each car: what does not change is calculated once. */
+function covering(v: Vehicle, atEnds: number, atSides: number) {
+  const f = forward(v.heading);
+  const { length, width } = sizeOf(v);
+  const [long, wide] = [length / 2, width / 2 + atSides];
+  return ({ x, z, heading }: Point & { heading: number }) => {
+    const [dx, dz] = [x - v.x, z - v.z];
+    if (Math.abs(dz * f.x - dx * f.z) >= wide) return false;
+    const ahead = Math.abs(dx * f.x + dz * f.z);
+    return ahead < long || (ahead < long + atEnds && ahead < long + atEnds * Math.abs(Math.sin(v.heading - heading)));
+  };
+}
+
 /** The first car on the way, up to `look` metres ahead. `way` gives the place after a number of metres from the middle of the own car. */
 export function obstacleAhead(
   way: (metres: number) => Point & { heading: number }, others: Vehicle[], own: Size = CAR, beside = BESIDE, look = LOOK_AHEAD,
@@ -21,7 +36,11 @@ export function obstacleAhead(
   const here = way(0);
   const near = others
     .filter((v) => Math.hypot(v.x - here.x, v.z - here.z) < look + sizeOf(v).length)
-    .map((v) => ({ vehicle: v, isBelow: area(v, 0, own.width / 2 + beside) }));
+    .map((v) => ({
+      vehicle: v,
+      // The more a car stands across the way, the more of the own width its ends touch.
+      isBelow: covering(v, own.width / 2 + AT_CORNER, own.width / 2 + beside),
+    }));
   if (!near.length) return null;
   for (let s = 1; s < look; s += STEP) {
     const p = way(s);
