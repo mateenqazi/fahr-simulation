@@ -270,6 +270,15 @@ The front page has only the important choices: what to drive, place and street, 
 One line says what traffic to expect. Everything else is under *Settings*; hints, English text and picture can also be
 changed in a pause.
 
+While the town loads, a film of four camera angles shows a drive over the Untermainbrücke towards the bank towers, by day, in the
+evening or at night, as chosen in the menu. The needle of the speedometer and the small car on the line show how far it is. The three films in `public/start` were recorded in the game itself, picture by picture, and
+only the one that fits is loaded. After visible changes of the city, they should be recorded again.
+
+The song of these pages is our own. `node tools/music.mjs song.wav` calculates it, and the first lines of that file say how it
+becomes `public/audio/frankfurt.m4a`. Browsers play it only after the first click or key. It fades out when the drive begins, and
+*Mute music* also switches off the sounds of the buttons. With a mouse, the town behind the menu turns a little after it. Who
+asks the system for less motion sees none of these movements.
+
 ## Three ways to drive
 
 - **Real test:** as with a real examiner. No hints, no map, no arrows, no counter, no view from outside, and no note when

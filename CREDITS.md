@@ -47,8 +47,11 @@ crowns locally. Business names, transport stops, street furniture and tram platf
 The simulator synthesizes engine, rain and signal sounds with Web Audio. Spoken instructions use the browser’s
 speech synthesis API and an available system voice.
 
-The origin and the licence of the menu music `public/audio/frankfurt.wav` and of the entry sound `public/audio/entry.wav`
-are not documented yet. The owner of the project has to supply them.
+The music of the loading page and the menu, `public/audio/frankfurt.m4a`, was composed for this project. `tools/music.mjs`
+calculates every sound of it, without samples or other recordings.
+
+The origin and the licence of the entry sound `public/audio/entry.wav` are not documented yet. The owner of the project has to
+supply them.
 
 ## Live weather
 
