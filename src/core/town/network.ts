@@ -32,7 +32,7 @@ export interface NodeDefinition extends Point {
   stops?: readonly number[];
   /** Incoming neighbour to permitted turns, starting with the driver's rightmost lane. */
   turnLanes?: Record<number, Turn[][]>;
-  /** For `light`: the neighbours that get green first, and the seconds by which the lights are shifted. */
+  /** For `light`: neighbours whose phase comes first, and the shift of the lights, in seconds of a cycle of 24. signals.ts finds out who can drive together. */
   first?: readonly number[];
   shift?: number;
   /** A real roundabout: metres from its middle to the middle of the lane around the island. It needs three roads or more. */
@@ -76,7 +76,10 @@ export interface Arrival {
   heading: number;
   control: Control;
   turnLanes?: readonly (readonly Turn[])[];
-  light: { shift: number; second: boolean } | null;
+  /** The shift of the map, and whether the phase of this approach comes first; signals.ts makes the program from it. Null without a light. */
+  light: { shift: number; first: boolean } | null;
+  /** 1 or 2 where two streets cross on a bridge; see levels.ts */
+  level?: 1 | 2;
 }
 
 export interface Road {
@@ -275,7 +278,7 @@ export class Network {
         heading: link.path.pose(link.path.length).heading,
         control: control(),
         turnLanes: node.round ? undefined : definition.turnLanes?.[neighbour],
-        light: definition.control === 'light' && !node.round ? { shift: definition.shift ?? 0, second: !definition.first?.includes(neighbour) } : null,
+        light: control() === 'light' ? { shift: definition.shift ?? 0, first: !!definition.first?.includes(neighbour) } : null,
       };
     }
   }

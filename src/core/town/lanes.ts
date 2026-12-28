@@ -30,6 +30,9 @@ export function mappedExits(link: Link, lanes: readonly (readonly Turn[])[], exi
   if (directions.size !== exits.length) return; // A single arrow cannot distinguish two forks on the same side.
   if (lanes.some(lane => !lane.length || lane.some(turn => !directions.has(turn)))) return;
   if (exits.some(exit => !lanes.some(lane => lane.includes(turnInto(link, exit))))) return;
+  // The right lane only to the left and the left one only to the right: such a mapping is a mistake.
+  const toLeft = (turn: Turn) => ['right', 'straight', 'left', 'back'].indexOf(turn);
+  if (lanes.some((lane, k) => k > 0 && Math.max(...lane.map(toLeft)) < Math.max(...lanes[k - 1].map(toLeft)))) return;
   return lanes.map(lane => exits.filter(exit => lane.includes(turnInto(link, exit))));
 }
 
@@ -74,6 +77,12 @@ export function exitsByLane(link: Link, inBusLane = false): Link[][] {
   known.set(link, lists);
   return lists;
 }
+
+/**
+ * Does the map say which lane leads where? Otherwise `exitsByLane` is only an estimate: enough for the traffic, but no arrow
+ * is painted, and nobody makes a fault in the wrong lane.
+ */
+export const knowsLanes = (link: Link) => link.lanes.length < 2 || !!(link.arrival.turnLanes && mappedExits(link, link.arrival.turnLanes));
 
 /** The lane in which a car arrives behind the junction */
 export function laneInto(link: Link, lane: LaneNumber, exit: Link, inBusLane = false): LaneNumber {
