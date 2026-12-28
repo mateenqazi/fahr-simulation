@@ -4,6 +4,7 @@ import { matt } from '../materials';
 import { instanced } from '../geometry';
 import { once, onceShape } from '../once';
 import { eachApproach } from './approaches';
+import { addParkingBays } from './parkingBays';
 import type { Part } from './part';
 
 const STRIPE = 0.5;
@@ -13,8 +14,9 @@ const LONG = 6;
 
 export const paintMaterial = () => once('paint', () => matt('#dcdad2', { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 
-/** Centre lines, stop lines and zebra crossings. */
+/** Centre lines, stop lines, zebra crossings and the places for parking. */
 export function addMarkings(scene: THREE.Object3D, part: Part) {
+  addParkingBays(scene, part);
   const places: THREE.Matrix4[] = [];
   /** `wide` goes over the road, `long` in the direction of the heading. */
   const paint = ({ x, z }: Point, heading: number, wide: number, long: number) =>
@@ -55,7 +57,7 @@ export function addMarkings(scene: THREE.Object3D, part: Part) {
       continue;
     }
     if (road.oneway || road.plain) continue;
-    const zebras = [...part.town.crossingsNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
+    const zebras = [...part.town.walkwaysNear(path.pose(path.length / 2), path.length / 2 + 10)].filter((c) => c.road === road);
     const end = path.length - links[0].to.reach - 1;
     for (let s = links[0].from.reach + 2; s < end; s += 2 * DASH) {
       const middle = s + DASH / 2;
