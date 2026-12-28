@@ -1,5 +1,5 @@
 import { CAR, carPoint, corners, overlap, type CarState } from '../../car';
-import { busLaneOf, mayStopAtKerb, type Network, type Town } from '../../town';
+import { busLaneOf, mayStopAtKerb, PARKING_FLAGS, type Link, type Network, type Town } from '../../town';
 import { approachOf, obstacleAhead, type TrafficCar } from '../../traffic';
 import type { ReportFault } from '../faults';
 import type { Driver } from '../types';
@@ -9,6 +9,30 @@ const STILL_FOR = 1.5;
 /** Metres to the car in front, or to a junction, in which a stop is a wait and not the end of the drive */
 const BEHIND = 10;
 const BEFORE_JUNCTION = 5;
+
+/** Does a real sign (Zeichen 283) forbid stopping at the right kerb of this place? */
+export const isNoStopping = (town: Town, link: Link, along: number) => !!((town.tags?.flagsAt(link, along) ?? 0) & PARKING_FLAGS.NO_STOPPING);
+
+/** Metres that a driver needs to look, signal and brake, and metres without a ban that are easy to hit */
+const PLACE_TO_STOP = { after: 25, long: 15 };
+/** Can a driver who is `along` metres on this road still find a legal place to stop on it? */
+export function hasPlaceToStop(town: Town, link: Link, along: number) {
+  if (!mayStopAtKerb(link)) return false;
+  const clearance = BEFORE_JUNCTION + CAR.length / 2;
+  const [first, last] = [Math.max(link.from.reach + clearance, along + PLACE_TO_STOP.after), link.path.length - link.to.reach - clearance];
+  const places = Array.from({ length: Math.floor(link.path.length / 3) + 1 }, (_, k) => k * 3);
+  // Without a sign, the next road is as good as this one.
+  if (!places.some((s) => isNoStopping(town, link, s))) return true;
+  const zebras = [...town.walkwaysNear(link.path.pose(link.path.length / 2), link.path.length / 2 + 10)].filter((c) => c.road === link.road);
+  let free = 0;
+  for (const s of places) {
+    const p = link.path.pose(s);
+    const isFree = s >= first && s <= last && !isNoStopping(town, link, s) && !zebras.some((z) => Math.hypot(z.x - p.x, z.z - p.z) < clearance + 5);
+    free = isFree ? free + 3 : 0;
+    if (free >= PLACE_TO_STOP.long) return true;
+  }
+  return false;
+}
 
 /** Does the car stand because of the car in front or because of the next junction? */
 export function standsInTraffic(car: CarState, driver: Driver, cars: readonly TrafficCar[], network: Network) {
@@ -69,6 +93,7 @@ export class PullOverCheck {
     if (bus) {
       if (here.along > bus.from && here.along < bus.to) this.report('busLane');
     } else if (here && !mayStopAtKerb(here.link)) this.report('pullOverCycle');
+    else if (here && isNoStopping(this.town, here.link, here.along)) this.report('pullOverSign');
     return true;
   }
 }

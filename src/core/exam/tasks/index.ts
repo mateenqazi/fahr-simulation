@@ -41,11 +41,7 @@ export function siteOn(town: Town, id: TaskId, link: Link, after = 0): Site | nu
     // How far a car brakes is measured for asphalt.
     if (id === 'emergency' && [-20, 0, 20].some((d) => surfaceUnder(path.pose(s + d), town))) continue;
     // A real sign may forbid what the examiner asks for.
-    if (id === 'parallel' || id === 'bay') {
-      const isFirst = link === road.links[0];
-      const flags = town.tags?.parkingAt(road, isFirst ? 1 : -1, isFirst ? s : path.length - s)?.flags ?? 0;
-      if (flags & (PARKING_FLAGS.NO_STOPPING | PARKING_FLAGS.NO_PARKING)) continue;
-    }
+    if ((id === 'parallel' || id === 'bay') && (town.tags?.flagsAt(link, s) ?? 0) & (PARKING_FLAGS.NO_STOPPING | PARKING_FLAGS.NO_PARKING)) continue;
     const site = { link, along: s };
     if (id === 'bay' && !hasRoomForBay(town, site)) continue;
     return site;

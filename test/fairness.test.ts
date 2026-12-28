@@ -130,7 +130,8 @@ describe('a car that stands on a zebra', () => {
       const people = new Pedestrians(seeded(seed));
       const here = people.people.filter((p) => p.crossing.x === 100 && p.crossing.z === 150);
       const middle = () => here.some((p) => p.phase === 'cross' && Math.abs(p.x - 98) < 1);
-      for (let t = 0; t < 120 && !middle(); t += DT) people.update(DT, []);
+      // The car appears from nowhere, so nobody may stand at its place.
+      for (let t = 0; t < 120 && !(middle() && !people.hit(parked)); t += DT) people.update(DT, []);
       for (let t = 0; t < 60; t += DT) {
         people.update(DT, [parked]);
         expect(people.hit(parked)).toBeUndefined();

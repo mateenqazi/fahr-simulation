@@ -4,7 +4,7 @@ import type { Hazards } from '../hazards';
 import type { Pedestrians } from '../pedestrians';
 import { findRoute, generateRoute, isFast, RandomGuide, RouteGuide, type Guide, type Requirement } from '../routing';
 import type { TrafficCar } from '../traffic';
-import { laneAt, mayStopAtKerb, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
+import { laneAt, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
 import { assess, type Situation } from './assess';
 import { BusLaneCheck } from './checks/busLane';
@@ -15,7 +15,7 @@ import { HazardCheck } from './checks/hazards';
 import { JunctionCheck, type Exit } from './checks/junction';
 import { LaneCheck } from './checks/lane';
 import { LaneChangeCheck } from './checks/laneChange';
-import { PullOverCheck, standsInTraffic } from './checks/pullOver';
+import { hasPlaceToStop, PullOverCheck, standsInTraffic } from './checks/pullOver';
 import { SpeedCheck } from './checks/speed';
 import { TrafficCheck } from './checks/traffic';
 import { ZebraCheck } from './checks/zebra';
@@ -193,7 +193,7 @@ export class Exam {
     this.lane = new LaneCheck(this.report, network);
     this.cycleLane = new CycleLaneCheck(this.report, network);
     this.busLane = new BusLaneCheck(this.report, network);
-    this.junction = new JunctionCheck(this.report, network);
+    this.junction = new JunctionCheck(this.report, network, gripOf(conditions));
     this.laneChange = new LaneChangeCheck(this.report, network);
     this.zebra = new ZebraCheck(this.report, town);
     this.ford = new FordCheck(this.report, town);
@@ -303,7 +303,7 @@ export class Exam {
     if (this.options.guide && this.guide.advance && !this.pullOver && !this.junction.arrived && car.speed > 0) {
       const { link, along, right } = this.town.network.linkOf(car, car.heading);
       if (Math.abs(right) <= link.road.half && this.guide.advance(link, along) && this.options.atEnd !== 'repeat') {
-        this.endOn(link, laneAt(link, right));
+        this.endOn(link, laneAt(link, right), along);
       }
     }
     this.announce(car);
@@ -421,9 +421,9 @@ export class Exam {
     if (!this.plan && this.guide.isDone && this.options.atEnd !== 'repeat') this.endOn(link, lane);
   }
 
-  /** The examiner does not ask for a stop where a cycle lane forbids it. The drive goes on to a street without one. */
-  private endOn(link: Link, lane: number) {
-    if (mayStopAtKerb(link)) return this.endAtKerb();
+  /** The examiner does not ask for a stop where a cycle lane or a sign forbids it. The drive goes on to a street with a legal place. */
+  private endOn(link: Link, lane: number, along = link.from.reach) {
+    if (hasPlaceToStop(this.town, link, along)) return this.endAtKerb();
     this.guide = new RandomGuide(this.random);
     this.isEnding = true;
     this.plan = this.guide.next(link, lane);

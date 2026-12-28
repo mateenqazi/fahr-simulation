@@ -8,6 +8,7 @@ const FAULTS = {
   speed: { serious: false, de: 'Zu schnell gefahren', en: 'Drove over the speed limit' },
   speedHigh: { serious: true, de: 'Mehr als 20 km/h zu schnell', en: 'More than 20 km/h over the limit' },
   red: { serious: true, de: 'Rote Ampel überfahren', en: 'Drove through a red light' },
+  yellow: { serious: false, de: 'Bei Gelb weitergefahren, obwohl Anhalten möglich war', en: 'Drove on at a yellow light although stopping was possible' },
   stop: { serious: true, de: 'Am Stoppschild nicht angehalten', en: 'Did not stop at the stop sign' },
   signal: { serious: false, de: 'Beim Abbiegen nicht geblinkt', en: 'Did not signal before turning' },
   signalWrong: { serious: false, de: 'Falsch geblinkt', en: 'Signalled the wrong way' },
@@ -48,6 +49,7 @@ const FAULTS = {
   pullOverMirror: { serious: false, de: 'Vor dem Anhalten nicht in den Spiegel geschaut', en: 'Did not check the mirror before pulling over' },
   pullOver: { serious: false, de: 'Beim Anhalten nicht rechts geblinkt', en: 'Did not signal right when pulling over' },
   pullOverCycle: { serious: false, de: 'Auf einem Radfahr- oder Schutzstreifen angehalten', en: 'Stopped on a cycle lane' },
+  pullOverSign: { serious: false, de: 'Im Haltverbot angehalten', en: 'Stopped where stopping is not allowed' },
   crashCyclist: { serious: true, de: 'Zusammenstoß mit einem Radfahrer', en: 'Hit a cyclist' },
   cyclistGap: { serious: false, de: 'Radfahrer mit zu wenig Abstand überholt', en: 'Passed a cyclist too closely' },
   cyclistCut: { serious: true, de: 'Radfahrer beim Rechtsabbiegen gefährdet', en: 'Turned right across the way of a cyclist' },
@@ -69,7 +71,7 @@ export type FaultId = keyof typeof FAULTS;
 
 /** They are only noticed behind the junction, but they belong to the place where the car came in. */
 export const BEFORE_TURN: ReadonlySet<FaultId> = new Set<FaultId>([
-  'signal', 'signalWrong', 'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'forbiddenTurn', 'turnLane',
+  'signal', 'signalWrong', 'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'forbiddenTurn', 'turnLane', 'yellow',
 ]);
 
 /** Where and when a fault happened */

@@ -1,7 +1,7 @@
 import { CAR, forward, sizeOf, type CarState, type Vehicle } from '../../car';
 import type { Hazards } from '../../hazards';
 import type { Pedestrians } from '../../pedestrians';
-import { angleBetween, paintedBand, type Link, type Network, type Town } from '../../town';
+import { angleBetween, isCycleStreet, paintedBand, type Link, type Network, type Town } from '../../town';
 import type { TrafficCar } from '../../traffic';
 import type { ReportFault } from '../faults';
 
@@ -51,7 +51,7 @@ export class HazardCheck {
     for (const other of cars) {
       if (Math.abs(other.x - car.x) > 40 || Math.abs(other.z - car.z) > 40) continue;
       if (other.model === 'cyclist') this.besideCyclist(car, other, limit, arrived);
-      if (other.hasHazardLights) this.besideBus(car, other);
+      if (other.isAtStop && other.hasHazardLights) this.besideBus(car, other);
     }
     if (!arrived) this.wasCut = false;
     this.atObstacle(dt, car, cars, arrived);
@@ -75,7 +75,8 @@ export class HazardCheck {
     if (!isSameWay || Math.abs(ahead) > (CAR.length + cyclist.size.length) / 2 || car.speed < Math.max(4, cyclist.speed + 1)) return;
     const gap = Math.abs(right) - (CAR.width + cyclist.size.width) / 2;
     const band = paintedBand(this.network.linkOf(cyclist, cyclist.heading).link);
-    const least = band?.isSolid ? OWN_LANE : limit > 50 ? CYCLIST.outside : CYCLIST.town;
+    // In a cycle street, cyclists use the whole road, so there is no part of their own.
+    const least = band?.isSolid && !isCycleStreet(band.link.road) ? OWN_LANE : limit > 50 ? CYCLIST.outside : CYCLIST.town;
     if (right > 0 && gap < least - CYCLIST.tolerance) this.report('cyclistGap', 8, { car: cyclist });
   }
 

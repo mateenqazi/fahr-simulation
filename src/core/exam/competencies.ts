@@ -13,7 +13,7 @@ export type Competency = keyof typeof COMPETENCIES;
 
 export const AREA_OF: Record<FaultId, Competency> = {
   speed: 'speed', speedHigh: 'speed', distance: 'speed', busPass: 'speed', doorZone: 'speed',
-  red: 'observation', stop: 'observation', forbiddenTurn: 'observation', noEntry: 'observation',
+  red: 'observation', yellow: 'observation', stop: 'observation', forbiddenTurn: 'observation', noEntry: 'observation',
   shoulder: 'observation', shoulderEarly: 'observation', shoulderLate: 'observation', shoulderWrong: 'observation',
   mirror: 'observation', mirrorEarly: 'observation', mirrorLate: 'observation',
   laneMirror: 'observation', laneShoulder: 'observation', pullOverMirror: 'observation', taskLook: 'observation',
@@ -21,7 +21,7 @@ export const AREA_OF: Record<FaultId, Competency> = {
   giveWay: 'communication', turnPerson: 'communication', zebra: 'communication', cyclistCut: 'communication', oncoming: 'communication',
   pedestrianClose: 'communication', emergencyBlocked: 'communication', laneCut: 'communication',
   kerb: 'positioning', offRoad: 'positioning', wrongSide: 'positioning', betweenLanes: 'positioning', turnLane: 'positioning', cyclistGap: 'positioning',
-  cycleLane: 'positioning', busLane: 'positioning', pullOverCycle: 'positioning',
+  cycleLane: 'positioning', busLane: 'positioning', pullOverCycle: 'positioning', pullOverSign: 'positioning',
   lights: 'control', wipers: 'control', wipersDry: 'control', handbrake: 'control', belt: 'control', seat: 'control', mirrorsSet: 'control',
   vehicleCheck: 'control', taskFailed: 'control', rollBack: 'control',
   crashTree: 'control', crashSignal: 'control', crashPost: 'control', crash: 'control', crashCar: 'control', crashCyclist: 'communication', crashPerson: 'communication',

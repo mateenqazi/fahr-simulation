@@ -1,5 +1,5 @@
 import type { CarState } from '../car';
-import { busLaneOf, curve, exitNumber, exitsByLane, exitsOf, laneAt, laneInto, lanePoint, lanesFor, ringWay, turnInto, type Link, type Network, type Point, type Turn } from '../town';
+import { busLaneOf, curve, exitNumber, exitsByLane, exitsOf, laneAt, laneInto, lanePoint, lanesFor, publicExits, ringWay, turnInto, type Link, type Network, type Point, type Turn } from '../town';
 import type { Side } from './types';
 
 /** The next junction and what to do there. */
@@ -31,7 +31,7 @@ export function planRoute(link: Link, random: () => number, lane = 0): Plan | nu
       continue;
     }
     const isShort = link.lanes.length > 1 && !hasRoomForLane(link);
-    const choice = isShort ? exitsByLane(link)[Math.min(lane, link.lanes.length - 1)] : open;
+    const choice = publicExits(link, isShort ? exitsByLane(link)[Math.min(lane, link.lanes.length - 1)] : open);
     const exit = choice[Math.floor(random() * choice.length)];
     return { link, exit, turn: turnInto(link, exit), announced: false, ...(link.to.round && { ringExit: exitNumber(link, exit) }) };
   }
