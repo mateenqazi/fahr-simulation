@@ -81,13 +81,13 @@ export interface RingWay {
   leave: number;
 }
 const ringWays = new WeakMap<Link, Map<string, RingWay>>();
-export function ringWay(link: Link, exit: Link, lane = 0): RingWay {
+export function ringWay(link: Link, exit: Link, lane = 0, into = laneInto(link, lane, exit)): RingWay {
   let list = ringWays.get(link);
   if (!list) ringWays.set(link, (list = new Map()));
-  const key = `${exit.id}.${lane}`;
+  const key = `${exit.id}.${lane}.${into}`;
   let found = list.get(key);
   if (!found) {
-    const way = new Path(curve(link, exit, lane));
+    const way = new Path(curve(link, exit, lane, into));
     list.set(key, (found = { way, ...stepsInRing(link, exit, way) }));
   }
   return found;

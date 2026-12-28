@@ -1,3 +1,4 @@
+import { isBusOnly } from './busLanes';
 import type { Point, Pose } from './geometry';
 import { laneAt, lanePoint } from './lanes';
 import type { Link } from './network';
@@ -25,6 +26,7 @@ export function spotAt(town: Town, p: Point, heading?: number): StartSpot | null
   const along = link === road.links[0] ? there : road.path.length - there;
   const [first, last] = [link.from.reach + SPACE, link.path.length - link.to.reach - SPACE];
   const at = last < first ? (first + last) / 2 : Math.min(last, Math.max(first, along));
-  const lane = laneAt(link, link === road.links[0] ? right : -right);
+  // Nobody begins in a bus lane.
+  const lane = Math.max(laneAt(link, link === road.links[0] ? right : -right), isBusOnly(link, at) ? 1 : 0);
   return { ...lanePoint(link, at, lane), link };
 }
