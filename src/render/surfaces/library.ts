@@ -18,7 +18,7 @@ function asphalt() {
     const stone = step(0.55, 0.85, stones);
     // Bright stones would flicker under a moving car.
     const grain = layers(noise, u, v, 14, 3);
-    const c = 84 + (wide - 0.5) * 36 + (grain - 0.5) * 21 + stone * 18 + (fine - 0.5) * 17;
+    const c = 95 + (wide - 0.5) * 36 + (grain - 0.5) * 21 + stone * 18 + (fine - 0.5) * 17;
     // Procedural wear only. Periodic fields keep opposite tile edges continuous.
     const patch = step(0.69, 0.73, wide);
     const seam = (1 - step(0.002, 0.009, Math.abs(wide - 0.69))) * step(0.35, 0.6, grain);
@@ -43,7 +43,7 @@ function paving() {
     const tint = noise(column * 3.7 + 0.5, row * 5.3 + 0.5, 64);
     const wide = layers(noise, u, v, 6, 4);
     const fine = noise(u * 400, v * 400, 400);
-    const c = 170 + (tint - 0.5) * 23 + (wide - 0.5) * 24 + (fine - 0.5) * 22 - joint * 51;
+    const c = 153 + (tint - 0.5) * 23 + (wide - 0.5) * 24 + (fine - 0.5) * 22 - joint * 51;
     return { height: -joint * 5 + fine * 0.5 + tint * 0.8, color: grey(c, 3, 0, -7), rough: 0.9 };
   });
 }

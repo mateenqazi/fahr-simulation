@@ -1,15 +1,19 @@
 import * as THREE from 'three/webgpu';
-import { float, normalMap, positionWorld, smoothstep, texture, uv, vec3 } from 'three/tsl';
+import { float, mix, normalMap, normalWorldGeometry, positionWorld, smoothstep, texture, uv, vec3, vertexColor } from 'three/tsl';
 import { LIVE } from '../conditions';
 import type { Surface } from './surface';
 
 /** A material for walls, roofs and trunks. The geometry gives the texture place in metres and, as vertex colour, the paint. */
 export function wallMaterial(surface: Surface, options: { bumps?: number; side?: THREE.Side; facade?: boolean } = {}) {
-  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: options.side ?? THREE.FrontSide });
+  // The paint of the points is used below: snow has to lie on top of it.
+  const material = new THREE.MeshStandardNodeMaterial({ side: options.side ?? THREE.FrontSide });
   const at = uv().div(surface.metres);
   const shape = texture(surface.shape, at);
   const strength = options.bumps ?? 1;
-  material.colorNode = texture(surface.color, at).rgb.mul(float(1).sub(LIVE.wet.mul(0.22)));
+  const painted = texture(surface.color, at).rgb.mul(vertexColor().rgb).mul(float(1).sub(LIVE.wet.mul(0.22)));
+  // Roofs up to about 50 degrees, and everything flat; walls and gables stay free.
+  const snow = smoothstep(0.55, 0.8, normalWorldGeometry.y).mul(smoothstep(0.1, 0.7, LIVE.snow)).mul(0.92);
+  material.colorNode = mix(painted, vec3(0.8, 0.84, 0.88), snow);
   material.roughnessNode = shape.a.mul(float(1).sub(LIVE.wet.mul(0.35)));
   material.normalNode = normalMap(vec3(shape.r, shape.g, shape.b), float(strength) as never);
   // Soft contact darkening where the wall meets the pavement, even beyond the shadow map.

@@ -15,6 +15,8 @@ export interface Surface {
   shape: THREE.Texture;
   /** Metres that one picture covers */
   metres: number;
+  /** The usual green of the picture as the shader reads it: 0 to 1, in linear light */
+  mean: number;
 }
 
 function toTexture(data: Uint8ClampedArray, size: number, srgb: boolean) {
@@ -29,6 +31,8 @@ function toTexture(data: Uint8ClampedArray, size: number, srgb: boolean) {
   return texture;
 }
 
+const LINEAR = Float32Array.from({ length: 256 }, (_, n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+
 /** Calculates the pictures of a material: colour, bumps and roughness. */
 export function makeSurface(size: number, metres: number, sample: (u: number, v: number) => Sample): Surface {
   const heights = new Float32Array(size * size);
@@ -41,6 +45,9 @@ export function makeSurface(size: number, metres: number, sample: (u: number, v:
       color.set([s.color[0], s.color[1], s.color[2], 255], n * 4);
       shape[n * 4 + 3] = s.rough * 255;
     }
+  let mean = 0;
+  for (let n = 1; n < color.length; n += 4) mean += LINEAR[color[n]];
+  mean /= size * size;
   const pixel = (metres * 1000) / size;
   const at = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)];
   for (let y = 0, n = 0; y < size; y++)
@@ -52,5 +59,5 @@ export function makeSurface(size: number, metres: number, sample: (u: number, v:
       shape[n * 4 + 1] = (dy / long) * 127.5 + 127.5;
       shape[n * 4 + 2] = (1 / long) * 127.5 + 127.5;
     }
-  return { color: toTexture(color, size, true), shape: toTexture(shape, size, false), metres };
+  return { color: toTexture(color, size, true), shape: toTexture(shape, size, false), metres, mean };
 }
