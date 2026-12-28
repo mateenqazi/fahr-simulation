@@ -1,3 +1,4 @@
+import { nameOn, namesOf } from './streetNames';
 import type { Point } from './geometry';
 import type { Link, Network } from './network';
 
@@ -17,12 +18,13 @@ export const looseName = (name: string) => plainName(name).replaceAll('ä', 'ae'
 /** The real name of a street in this town, however somebody writes it; null when there is no such street. */
 export function findStreet(network: Network, written: string): string | null {
   const [wanted, loose] = [plainName(written), looseName(written)];
-  return (wanted && (network.roads.find((r) => plainName(r.name) === wanted) ?? network.roads.find((r) => looseName(r.name) === loose))?.name) || null;
+  const all = network.roads.flatMap((r) => namesOf(r).map((s) => s.name));
+  return (wanted && (all.find((name) => plainName(name) === wanted) ?? all.find((name) => looseName(name) === loose))) || null;
 }
 
 /** All streets in which a drive can begin, by the alphabet */
 export const streetNames = (network: Network) =>
-  [...new Set(network.links.filter((l) => l.road.name && canStart(l, ROOM[1])).map((l) => l.road.name))].sort((a, b) => a.localeCompare(b, 'de'));
+  [...new Set(network.links.filter((l) => canStart(l, ROOM[1])).map((l) => nameOn(l, l.from.reach + BEHIND)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
 
 const canStart = (l: Link, room: number) => !l.closed && l.from.arms.length > 1 && l.path.length - l.from.reach - l.to.reach > room + BEHIND;
 
@@ -31,7 +33,7 @@ export function startIn(network: Network, street: string, near: Point, crossings
   const far = ({ from, to }: Link) => Math.hypot((from.x + to.x) / 2 - near.x, (from.z + to.z) / 2 - near.z);
   const isFree = (l: Link) =>
     crossings.every((c) => l.road !== network.roads[c.road] || Math.abs((l === l.road.links[0] ? c.along : l.path.length - c.along) - l.from.reach - BEHIND) > ZEBRA);
-  const links = network.links.filter((l) => l.road.name === street).sort((a, b) => far(a) - far(b));
+  const links = network.links.filter((l) => nameOn(l, l.from.reach + BEHIND) === street).sort((a, b) => far(a) - far(b));
   for (const room of ROOM) {
     const link = links.find((l) => canStart(l, room) && l.arrival.control !== 'bend' && isFree(l)) ?? links.find((l) => canStart(l, room) && isFree(l));
     if (link) return { from: link.from.id, to: link.to.id, along: link.from.reach + BEHIND };
@@ -67,7 +69,7 @@ export function startAt(network: Network, house: Point & { street: string }, cro
   const search = (radius: number, fits: (name: string) => boolean) => {
     let best: (HouseStart & { cost: number }) | null = null;
     for (const road of network.roadsNear(house, radius)) {
-      if (!road.name || !fits(road.name)) continue;
+      if (!namesOf(road).some(({ name }) => name && fits(name))) continue;
       const zebras = crossings.filter((c) => c.road === road.id);
       for (const link of road.links) {
         // The end of a dead end is a good place to begin; the edge of the map is not. Two roads between the same junctions cannot be told apart.
@@ -79,10 +81,12 @@ export function startAt(network: Network, house: Point & { street: string }, cro
         const wanted = Math.min(last, Math.max(first, along - BEFORE));
         for (const s of [wanted, ...taken.flat()]) {
           if (s < first || s > last || taken.some(([a, b]) => s > a && s < b)) continue;
+          const street = nameOn(link, s);
+          if (!street || !fits(street)) continue;
           const at = link.path.beside(s, link.lanes[0]);
           const far = Math.hypot(at.x - house.x, at.z - house.z);
           const cost = far + (right < 0 ? OTHER_SIDE : 0) + PASSED * Math.max(0, s - along);
-          if (far < radius && (!best || cost < best.cost)) best = { from: link.from.id, to: link.to.id, along: s, street: road.name, far, cost };
+          if (far < radius && (!best || cost < best.cost)) best = { from: link.from.id, to: link.to.id, along: s, street, far, cost };
         }
       }
     }

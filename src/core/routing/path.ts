@@ -1,13 +1,18 @@
-import { exitsOf, type Link } from '../town';
+import { entersResidents, exitsOf, type Link } from '../town';
 
 /** Seconds that a junction costs on average, so that a route does not zigzag through side streets */
 const JUNCTION = 9;
+/** The same at a traffic light: the usual wait for green with a cycle of 60 to 80 seconds, and slowing down */
+const LIGHT = 18;
+
+/** Seconds that a way into a street for residents may be longer around it. Whoever has a goal there may drive in. */
+const RESIDENTS = 120;
 
 /** Seconds for a road at its usual speed */
 export const secondsOn = (link: Link) => link.limits.reduce((seconds, [from, limit], i) => {
   const end = link.limits[i + 1]?.[0] ?? link.path.length;
   return seconds + (end - from) / ((limit / 3.6) * 0.75);
-}, link.arrival.control === 'bend' ? 0 : JUNCTION);
+}, link.arrival.control === 'bend' ? 0 : link.arrival.control === 'light' ? LIGHT : JUNCTION);
 
 interface Step {
   link: Link;
@@ -72,7 +77,7 @@ export function findRoute(from: Link, isGoal: (link: Link) => boolean, { most = 
       return way;
     }
     for (const exit of exitsOf(link)) {
-      const next = cost + secondsOn(exit) + (avoid?.(exit) ?? 0);
+      const next = cost + secondsOn(exit) + (avoid?.(exit) ?? 0) + (entersResidents(link, exit) ? RESIDENTS : 0);
       if (next >= (costs.get(exit) ?? Infinity)) continue;
       costs.set(exit, next);
       before.set(exit, link);

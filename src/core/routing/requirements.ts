@@ -1,4 +1,4 @@
-import { exitsOf, turnInto, type Link, type Town } from '../town';
+import { exitsOf, publicExits, turnInto, type Link, type Town } from '../town';
 import type { Text } from '../exam/types';
 import { findRoute, metresOf } from './path';
 
@@ -106,7 +106,7 @@ export function generateRoute(town: Town, from: Link, wanted: readonly Requireme
       return findRoute(last(), isGoal, { most, avoid: (l) => (used.get(l) ?? 0) * 40 + chance(l) });
     };
     const goals = some.length ? some : [...left];
-    const here = exitsOf(last()).filter((exit) => goals.some((what) => fulfils(town, what, exit, last())));
+    const here = publicExits(last(), exitsOf(last())).filter((exit) => goals.some((what) => fulfils(town, what, exit, last())));
     if (here.length) {
       add([last(), here[Math.floor(random() * here.length)]]);
       continue;
@@ -120,7 +120,7 @@ export function generateRoute(town: Town, from: Link, wanted: readonly Requireme
   }
   // The rest of the way is free, but prefers roads that are new.
   for (let guard = 0; metresOf(links) < metres && guard < 2000; guard++) {
-    const exits = exitsOf(last());
+    const exits = publicExits(last(), exitsOf(last()));
     if (!exits.length) break;
     const least = Math.min(...exits.map((e) => used.get(e) ?? 0));
     const fresh = exits.filter((e) => (used.get(e) ?? 0) === least);
