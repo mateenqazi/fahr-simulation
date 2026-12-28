@@ -118,7 +118,7 @@ The other drivers look as far ahead as they need to stop, pass cyclists when nob
 
 Choose a starting road in any of Frankfurt's 46 districts, including Flughafen and both parts of Sachsenhausen.
 The importer checks each starting point against the district boundary and keeps it away from zebra crossings.
-The simplified map includes about 1,000 km of drivable streets and 122,000 buildings. The streets, their
+The simplified map includes 1,187 km of streets and 123,000 buildings. The streets, their
 names, one-way directions and speed limits, the traffic lights, the zebra crossings, the ground plans of the houses, the
 river, forests and parks come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap
 contributors, licence ODbL).
@@ -211,6 +211,9 @@ Crossings between broken lines ("Fußgängerfurten") come from OpenStreetMap, to
 with lights, people cross while the cars on that road have red. Whoever turns into the road has to let them cross, although the car has green: the examiner
 watches this. Crossings along a road have their own light. Where the crossings and islands are is mapped; how long the lights show green is estimated.
 
+Each junction with lights has its own estimated program (`src/core/town/signals.ts`): 60 seconds, 80 with an avenue, yellow for 3, 4 or 5 seconds at 50, 60 or
+70 km/h, and red for all until the junction is clear. Ways that cross are never green together. The real programs are not public.
+
 Ten directions of real streets have a bus lane from OpenStreetMap, where the simulated road has two lanes (`tools/importBusLanes.mjs`,
 `public/maps/frankfurt/buslanes.json`). Cars may cross it only on the last 40 metres before a right turn. Trams have their own signals at 101 junctions, which show
 exactly the program that the trams obey. The small lights for bicycles are estimated and follow the lights for cars; the green arrow for bicycles is drawn only where it is mapped.
@@ -218,6 +221,8 @@ exactly the program that the trams obey. The small lights for bicycles are estim
 ```sh
 node tools/importFords.mjs data/city public/maps/frankfurt
 node tools/importBusLanes.mjs data/city public/maps/frankfurt
+node tools/importAccess.mjs data/city public/maps/frankfurt      # closed, residents' and cycle streets
+node tools/roadNames.mjs data/city public/maps/frankfurt         # streets that have two names on one road
 ```
 
 ### Shops and street life
@@ -377,6 +382,17 @@ The base detail layer includes 7,119 named businesses and 275 tram platform reco
 To inspect the station scene locally, run `npm run dev` and open `/frankfurt-visual-qa.html?webgl#Tram`. For a drive nearby, select Frankfurt, enter Münchener Straße and use normal traffic with hazards on. Active trams need a connected track and space to start safely. They do not follow a live timetable.
 
 To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Save the output of `tools/frontages.overpassql` as `frontages.json`. Save `tools/streetscape.overpassql` results as `streetscape.json`. Run `node tools/streetDetails.mjs details.json points.json frontages.json streetscape.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.
+
+### Accuracy and completeness
+
+`tools/accuracy.mjs` measures scale, distances, roads and buildings against OpenStreetMap ([docs/ACCURACY.md](docs/ACCURACY.md)), and `tools/coverage.mjs` counts
+for each square of 400 metres what is missing, misplaced or invented ([docs/coverage](docs/coverage/coverage.md)). OpenStreetMap is the reference, not reality.
+The state of all 50 points is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+```bash
+node tools/accuracy.mjs data/city public/maps/frankfurt docs/ACCURACY.md
+node tools/coverage.mjs data/city public/maps/frankfurt docs/coverage
+```
 
 ### Citywide coverage checks
 

@@ -3,6 +3,8 @@
 The app runs in a browser with three.js. This page says what is there, what comes next, and which data it needs.
 **Mapped** means taken from a source, **estimated** means derived by a rule, **invented** means made up. Mapped data was not checked on site.
 
+**The audit of all 50 points, with evidence and what is open, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).** Where a line below says something else, that page is newer.
+
 ## Data sources
 
 | Source | Provider and terms | Use here | State |
