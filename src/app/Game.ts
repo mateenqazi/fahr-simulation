@@ -16,6 +16,7 @@ import type { OnStep, View } from '../render/View';
 import { SIGNAL_VIEW } from '../render/ViewCamera';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
+import { pointer } from './menuMotion';
 import { Drive } from './Drive';
 import { FullScreen } from './fullscreen';
 import { Hud } from './Hud';
@@ -403,7 +404,7 @@ export class Game {
     const { shown: car, behind, indicator, traffic, pedestrians } = this.drive;
     const damage = this.drive.damage;
     const others = { damage, playerDents: damage.get(this.drive.car), cars: traffic.cars, people: [...pedestrians.people, ...this.drive.strollers.people], behind: this.inMenu ? 0 : behind, scenery: { hazards: this.drive.hazards, task: this.drive.exam.task } };
-    if (this.inMenu) return this.view.drawMenu(dt, seconds, others);
+    if (this.inMenu) return this.view.drawMenu(dt, seconds, others, pointer);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;
     const lights = { braking: (car.motion?.brake ?? this.controls.pedals.brake) > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights, main: this.drive.mainBeam || (this.screen === 'drive' && this.controls.flash) };

@@ -9,12 +9,14 @@ import { Game } from './app/Game';
 import { $ } from './app/dom';
 import { openLoading, showFailure, showStep } from './app/loading';
 import { fillPlaces, loadSettings } from './app/settings';
+import { connectMenuMotion } from './app/menuMotion';
 import { loadDistricts, loadTown, lostRules } from './app/towns';
 
 async function start() {
   const settings = loadSettings();
   openLoading(settings);
   openingMusic();
+  connectMenuMotion();
   // The picture part is large; the page shows its first text without waiting for it.
   const [{ View }, town, districts] = await Promise.all([import('./render/View'), loadTown(settings.place, settings.street), loadDistricts()]);
   fillPlaces(districts);
