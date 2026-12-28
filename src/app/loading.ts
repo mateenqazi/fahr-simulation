@@ -52,11 +52,25 @@ function openFilm(daytime: Daytime) {
 }
 
 export function openLoading({ place, street, daytime }: Pick<Settings, 'place' | 'street' | 'daytime'>) {
-  $('loadingPlace').textContent = place === PRACTICE ? 'Practice town' : `Frankfurt ${street || place}`;
+  const isPractice = place === PRACTICE;
+  const city = isPractice ? 'Practice town' : 'Frankfurt';
+  const where = isPractice ? '' : street || place;
+  // One element for each letter, so that they can come one after the other; a screen reader still gets whole words.
+  $('loadingCity').replaceChildren(...[...city].map((letter, n) => {
+    const part = document.createElement('span');
+    part.textContent = letter;
+    part.style.setProperty('--n', String(n));
+    return part;
+  }));
+  $('loadingPlace').textContent = where;
+  $('loadingCity').parentElement!.ariaLabel = `${city} ${where}`.trim();
   $('loading').dataset.daytime = daytime;
   openFilm(daytime);
   void showStep('map');
 }
+
+/** The needle of the speedometer in degrees: with the town complete, it stands at 50 km/h, the limit in towns. Its scale has 4 degrees for 1 km/h. */
+export const needleAt = (share: number) => -120 + 4 * 50 * share;
 
 /** Shows what happens now. The bar moves on by itself during the step, also while the page is busy. */
 export function showStep(name: LoadingStep) {
@@ -68,6 +82,9 @@ export function showStep(name: LoadingStep) {
   const { style } = bar.firstElementChild as HTMLElement;
   style.transitionDuration = `${seconds}s`;
   style.transform = `translateX(${(until - 1) * 100}%)`;
+  const needle = $('loadingNeedle').style;
+  needle.transitionDuration = `${seconds}s`;
+  needle.transform = `rotate(${needleAt(until)}deg)`;
   return drawn();
 }
 
