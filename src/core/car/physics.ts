@@ -1,4 +1,5 @@
 import { PRACTICE_TOWN, type Town } from '../town';
+import { gripOn, surfaceUnder } from '../town/roadSurface';
 import { atRest, integrate } from './dynamics';
 import { CAR, corners, forward, type CarState } from './geometry';
 
@@ -56,8 +57,10 @@ function speedOnHill(car: CarState, throttle: number, brake: number, grade: numb
   return Math.abs(v) <= hold ? 0 : v - Math.sign(v) * hold;
 }
 
-/** Moves the car. Returns true when it has hit a house. `grip` is 1 on a dry road; `grade` is the slope, 0.1 is 10 % uphill. */
+/** Moves the car. Returns true when it has hit a house. `grip` is 1 on dry asphalt; `grade` is the slope, 0.1 is 10 % uphill. */
 export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, town: Town = PRACTICE_TOWN, grade = 0) {
+  // Stones hold less than asphalt, above all when they are wet.
+  grip = gripOn(surfaceUnder(car, town), grip);
   if (pedals.simulation) {
     // Limit the integration interval even when a caller runs at display frequency.
     const steps = Math.ceil(dt * 120);
