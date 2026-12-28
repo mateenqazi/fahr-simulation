@@ -1,3 +1,4 @@
+import { nameOn } from '../core/town';
 import { COMPETENCIES, explain, GRADES, judge, MAX_MINOR, STAGES, TASKS, type Exam, type Fault } from '../core/exam';
 import { $, element, h } from './dom';
 import { FaultMap } from './FaultMap';
@@ -111,7 +112,7 @@ export class Report {
     const { happened, right } = explain(fault);
     const { link, speed, time } = fault.place;
     $('explainTitle').textContent = fault.en;
-    $('explainPlace').textContent = [link.road.name, `${clock(time)} min`, `${Math.round(Math.abs(speed) * 3.6)} km/h`].filter(Boolean).join(' · ');
+    $('explainPlace').textContent = [nameOn(link, link.path.project(fault.place).along), `${clock(time)} min`, `${Math.round(Math.abs(speed) * 3.6)} km/h`].filter(Boolean).join(' · ');
     $('explainHappened').textContent = happened;
     $('explainRight').textContent = right;
     // In a narrow window, the map is below the list.

@@ -1,6 +1,6 @@
 import type { Site } from './amenities';
 import * as THREE from 'three/webgpu';
-import { isInside, type Block, type Landmark, type Point } from '../../core/town';
+import { nameAtEnd, nameAtStart, isInside, type Block, type Landmark, type Point } from '../../core/town';
 import { sidesOf, type Side } from './blocks/plan';
 import { instanced } from '../geometry';
 import { canvasTexture, matt } from '../materials';
@@ -40,10 +40,10 @@ function streetPlates(part: Part) {
   eachApproach(part, (link, at) => {
     const { arms, reach } = link.to;
     if (arms.length < 3 || !hasRoom(link, reach + 1)) return;
-    const own = link.road.name;
+    const own = nameAtEnd(link);
     const here = arms.findIndex((arm) => arm.in === link);
     // First the street on the right: the sign stands there.
-    const others = arms.map((_, k) => arms[(here + arms.length - k) % arms.length].out.road.name).filter((name) => name && name !== own);
+    const others = arms.map((_, k) => arms[(here + arms.length - k) % arms.length].out).map(nameAtStart).filter((name) => name && name !== own);
     const cross = others[0];
     if (!cross) return;
     const corner = at(-reach + 0.2, link.road.half + 2.3);

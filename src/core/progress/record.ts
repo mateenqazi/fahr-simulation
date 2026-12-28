@@ -1,3 +1,4 @@
+import { nameOn } from '../town';
 import type { Conditions } from '../conditions';
 import { AREA_OF, COMPETENCIES, judge, type Competency, type Grade } from '../exam/competencies';
 import type { Exam } from '../exam/Exam';
@@ -71,7 +72,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
       const { place, id, de, en, serious, weight, reason, time } = fault;
       const { exit, link } = place;
       return {
-        ...flat(place), id, de, en, serious, weight, time: round(time), street: link.road.name, kmh: Math.round(Math.abs(place.speed) * 3.6), limit: place.limit,
+        ...flat(place), id, de, en, serious, weight, time: round(time), street: nameOn(link, link.path.project(place).along), kmh: Math.round(Math.abs(place.speed) * 3.6), limit: place.limit,
         ...explain(fault), ...(reason ? { reason } : {}), ...(exit ? { exit: flat(exit.path.beside(exit.path.length / 2, exit.lanes[0])) } : {}),
       };
     }),
