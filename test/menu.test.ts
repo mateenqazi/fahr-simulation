@@ -93,7 +93,7 @@ describe('saved choices', () => {
 describe('the line about the traffic', () => {
   it.each([
     ['morning', 'workday', 'Rush hour: many cars at junctions'],
-    ['evening', 'workday', 'Workday, evening: only a few cars'],
+    ['evening', 'workday', 'Workday, evening: a lot of traffic'],
     ['noon', 'free', 'Busiest time of the day: many cars at junctions'],
     ['night', 'free', 'Free day, night: the streets are almost empty'],
   ] as const)('fits a %s on a %s', (daytime, week, text) => {

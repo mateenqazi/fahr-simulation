@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { CarState } from '../core/car';
 import { lookingInMirror } from '../core/exam/types';
+import type { SignalAhead } from '../core/signalAhead';
 import type { Point } from '../core/town';
 import { EYE } from './car';
 import { REAR_CENTRE } from './car/mirrors';
 import type { Sight } from './menu/shots';
+import { LAYER } from './layers';
 import { Suspension } from './Suspension';
 
 const SHOULDER_ANGLE = 1.75;
@@ -23,6 +25,66 @@ export interface Eyes {
   /** Over the left (-1) or right (1) shoulder */
   look: number;
   mirror: boolean;
+  /** Looks far ahead: the view gets narrow, so that a sign is as large as for a real eye */
+  far?: boolean;
+}
+
+/**
+ * The view while the driver looks far ahead, in degrees from top to bottom. A usual screen shows the wide view about half as
+ * large as an eye sees it. How large exactly depends on the size and distance of the screen, which nobody knows here.
+ */
+const FAR = { fov: 35, pitch: -0.04 };
+
+/**
+ * At the stop line, the edge of the roof hides the lamps. A driver then leans forward and down to look up below it.
+ * Metres from the usual eye, by how far the pole stands to the right of the car: the shortest ways after which all three lamps
+ * are free, found with rays against the real cabin (test/signalView.test.ts).
+ */
+const LEAN: [right: number, x: number, y: number, z: number][] = [
+  [2.9, 0.12, -0.2, -0.22], [3.6, 0.02, -0.2, -0.23], [4.8, -0.06, -0.15, -0.33], [6, 0.1, -0.2, -0.04], [7.1, 0.05, -0.16, -0.03],
+];
+/** Height of the red lamp, and metres from the pole at which it hangs */
+const RED = { up: 3.07, near: 0.235 };
+/** From this distance to the line and below this speed in m/s, the driver looks for the light; the second numbers end it. */
+const WAIT = { metres: [10, 11], speed: [0.4, 1.1] };
+export const SIGNAL_VIEW = WAIT.metres[1];
+/** How quickly the body follows. It takes about a second and a half, without a jump. */
+const CALM = 3.4;
+
+/** Leaning forward, in the axes of the car, and turning the head */
+class Lean {
+  readonly eye = new THREE.Vector3();
+  yaw = 0;
+  pitch = 0;
+  private readonly speeds = [0, 0, 0, 0, 0];
+
+  reset() {
+    this.eye.set(0, 0, 0);
+    this.yaw = this.pitch = 0;
+    this.speeds.fill(0);
+  }
+
+  /** Moves on like a damped spring that never swings over. */
+  update(dt: number, to: readonly number[]) {
+    const from = [this.eye.x, this.eye.y, this.eye.z, this.yaw, this.pitch];
+    const fade = Math.exp(-CALM * dt);
+    const [x, y, z, yaw, pitch] = from.map((value, n) => {
+      const off = value - to[n], push = (this.speeds[n] + CALM * off) * dt;
+      this.speeds[n] = (this.speeds[n] - CALM * push) * fade;
+      return to[n] + (off + push) * fade;
+    });
+    this.eye.set(x, y, z);
+    [this.yaw, this.pitch] = [yaw, pitch];
+  }
+}
+const UPRIGHT = [0, 0, 0, 0, 0];
+
+function poseFor(right: number) {
+  const k = LEAN.findIndex(([at]) => at >= right);
+  if (k <= 0) return LEAN[k ? LEAN.length - 1 : 0].slice(1);
+  const [a, b] = [LEAN[k - 1], LEAN[k]];
+  const share = (right - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3].map((n) => a[n] + (b[n] - a[n]) * share);
 }
 
 /** In the film, a narrow window still shows at least so many degrees from left to right. */
@@ -42,6 +104,10 @@ export class ViewCamera {
   private glance = 0;
   /** On a hill, the bonnet points up. */
   private grade = 0;
+  private readonly lean = new Lean();
+  private isWaiting = false;
+  /** 1 while the driver looks far ahead */
+  private far = 0;
   private wide = 62;
   private shoulder = 62;
   private chase: THREE.Vector3 | null = null;
@@ -50,6 +116,7 @@ export class ViewCamera {
 
   constructor() {
     this.camera.rotation.order = 'YXZ';
+    this.camera.layers.enable(LAYER.small);
   }
 
   resize(width: number, height: number) {
@@ -73,6 +140,9 @@ export class ViewCamera {
     this.grade = 0;
     this.yaw = 0;
     this.glance = 0;
+    this.far = 0;
+    this.isWaiting = false;
+    this.lean.reset();
     this.chase = null;
     this.camera.clearViewOffset();
     this.suspension.reset();
@@ -93,12 +163,14 @@ export class ViewCamera {
     else camera.lookAt(aim.x, aim.y, aim.z);
   }
 
-  follow(dt: number, car: CarState, { look, mirror }: Eyes, grade = 0) {
+  follow(dt: number, car: CarState, { look, mirror, far }: Eyes, grade = 0, signal: SignalAhead | null = null) {
     this.grade += (Math.atan(grade) * 0.6 - this.grade) * Math.min(1, dt * 2);
     this.glance += (Number(lookingInMirror(look, mirror) && this.inside) - this.glance) * Math.min(1, dt * 11);
     this.yaw += (-look * SHOULDER_ANGLE - this.yaw) * Math.min(1, dt * 9);
+    this.far += (Number(!!far && !look && !mirror && this.inside) - this.far) * Math.min(1, dt * 8);
     const right = this.inside ? Math.max(0, -this.yaw / SHOULDER_ANGLE) : 0;
-    this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right);
+    this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right + (Math.min(1, FAR.fov / this.wide) - 1) * this.far);
+    this.lookForLight(dt, car, signal);
     this.suspension.update(dt, car);
     if (this.inside) this.sit(car);
     else this.followBehind(dt, car);
@@ -113,6 +185,28 @@ export class ViewCamera {
     this.setAngle(1 - down * 0.16);
   }
 
+  /** Near a traffic light, the driver who waits leans forward until the lamps are free, and turns the head until they are in the picture. */
+  private lookForLight(dt: number, car: CarState, signal: SignalAhead | null) {
+    if (!this.inside) return this.lean.reset();
+    const n = Number(this.isWaiting);
+    this.isWaiting = !!signal && signal.metres < WAIT.metres[n] && Math.abs(car.speed) < WAIT.speed[n] && !car.reverse;
+    if (!signal || !this.isWaiting) return this.lean.update(dt, UPRIGHT);
+    const [sin, cos] = [Math.sin(car.heading), Math.cos(car.heading)];
+    const [dx, dz] = [signal.x - car.x, signal.z - car.z];
+    const right = dx * cos + dz * sin, ahead = dx * sin - dz * cos - RED.near;
+    const [x, y, z] = poseFor(right);
+    const away = { right: right - EYE.x - x, ahead: ahead + EYE.z + z, up: RED.up - EYE.y - y };
+    // Half of the picture, with some space beside and above the lamps
+    const up = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const half = [Math.atan(up * this.camera.aspect * 0.8), Math.atan(up * 0.8)];
+    const side = Math.atan2(away.right, away.ahead);
+    const turn = Math.sign(side) * Math.min(0.9, Math.max(0, Math.abs(side) - half[0]));
+    const forward = Math.hypot(away.right, away.ahead) * Math.cos(side - turn);
+    const pitch = Math.min(0.6, Math.max(0, Math.atan2(away.up, forward) - half[1] - PITCH));
+    // The place of the head is the same for every seat.
+    this.lean.update(dt, [x, y - this.seat * 0.02, z + this.seat * 0.16, -turn, pitch]);
+  }
+
   private sit(car: CarState) {
     const { pitch, roll, bounce } = this.suspension;
     // Lean a little towards the side window when looking over the shoulder.
@@ -121,6 +215,9 @@ export class ViewCamera {
     eye.y += bounce;
     eye.z += pitch * 0.6 - this.seat * 0.16;
     eye.y += this.seat * 0.02;
+    // Whoever looks into a mirror or over the shoulder sits up again.
+    const lean = Math.max(0, 1 - this.glance - Math.abs(this.yaw / SHOULDER_ANGLE));
+    eye.addScaledVector(this.lean.eye, lean);
     eye.applyEuler(new THREE.Euler(0, -car.heading, 0));
     this.camera.position.set(car.x + eye.x, eye.y, car.z + eye.z);
     // The driver looks a little into the curve.
@@ -128,8 +225,8 @@ export class ViewCamera {
       ? -Math.max(-0.12, Math.min(0.12, car.motion.yawRate * 0.18))
       : -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
     this.camera.rotation.set(
-      PITCH + this.grade + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance,
-      -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance,
+      PITCH + this.grade + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance + (FAR.pitch - PITCH) * this.far + this.lean.pitch * lean,
+      -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance + this.lean.yaw * lean,
       roll * 0.45,
     );
   }

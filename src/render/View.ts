@@ -4,13 +4,15 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { buildEntryScene } from './EntryScene';
 import type { Damage, Dent } from '../core/car/damage';
 import type { CarState } from '../core/car';
-import type { Pedestrian } from '../core/pedestrians';
+import type { SignalAhead } from '../core/signalAhead';
+import type { Walker } from '../core/pedestrians';
 import { PRACTICE_TOWN, type Town } from '../core/town';
 import type { TrafficCar } from '../core/traffic';
 import type { Preparation } from '../core/vehicle/preparation';
 import { buildPlayerCar, type CarLights, type DashInfo, type MirrorChoice } from './car';
 import type { Conditions } from '../core/conditions';
 import { LIVE } from './conditions';
+import { seeNight } from './layers';
 import { loadCars, type CarLevels } from './models/carModel';
 import { Film, type FilmFrame } from './menu/Film';
 import { modelLoader } from './models/load';
@@ -23,7 +25,9 @@ import { Realism } from './realism';
 import { Suspension } from './Suspension';
 import { Sky } from './sky';
 import { addTown, type TownView } from './town';
+import { SKYLINE_FAR } from './town/blocks/skyline';
 import { addParkedCars } from './town/parkedCars';
+import { usePhotoTone } from './tone';
 import { buildTraffic } from './traffic';
 import { ViewCamera, type Eyes } from './ViewCamera';
 
@@ -40,7 +44,7 @@ export interface Others {
   damage?: Damage;
   playerDents?: readonly Dent[];
   cars: readonly TrafficCar[];
-  people: readonly Pedestrian[];
+  people: readonly Walker[];
   /** Obstacles and the place of an exercise */
   scenery?: Scenery | null;
   /** The picture shows them this many seconds before their present place. */
@@ -76,6 +80,7 @@ export class View {
   private isPreparing = false;
   private isReady = false;
   private frame = 0;
+  private readonly looks = new THREE.Vector3();
   /** Does the car of the player drive? */
   private isMoving = false;
   /** The picture before took too long. What can wait does so once, so that the drive stays smooth. */
@@ -90,7 +95,7 @@ export class View {
   private isFilming = false;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
-    if (town.squares?.skyline?.length) this.camera.camera.far = 3200;
+    if (town.squares?.skyline?.length) this.camera.camera.far = SKYLINE_FAR;
     this.streets = addTown(this.scene, town);
     this.showParked = addParkedCars(this.scene, town, cars);
     this.hazards = new HazardView(this.scene, town, cars);
@@ -102,12 +107,12 @@ export class View {
     this.people = buildPedestrians(this.scene, people);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.NeutralToneMapping;
+    usePhotoTone(renderer);
     this.scene.add(this.player.group, this.player.mirrorView.group);
     this.picture = pass(this.scene, this.camera.camera);
     const color = this.picture.getTextureNode('output');
     // The soft edges of leaves and signs must not make the picture transparent.
-    this.glowing = new THREE.RenderPipeline(renderer, vec4(color.add(bloom(color, 0.32, 0.5, 1.05)).rgb, 1));
+    this.glowing = new THREE.RenderPipeline(renderer, vec4(color.add(bloom(color, 0.32, 0.5, 1.2)).rgb, 1));
     this.plain = new THREE.RenderPipeline(renderer, vec4(color.rgb, 1));
     this.film = new Film(town, matchMedia('(prefers-reduced-motion: reduce)').matches);
     addEventListener('resize', () => this.resize());
@@ -117,7 +122,7 @@ export class View {
   /** Uses WebGPU where the browser has it, otherwise WebGL 2. */
   static async create(canvas: HTMLCanvasElement, forceWebGL = false, town: Town = PRACTICE_TOWN, onStep: OnStep = () => {}) {
     await onStep('cars');
-    // From 5 centimetres to 900 metres: only the reversed depth is exact enough, so that far walls and roofs do not flicker.
+    // From 5 centimetres to 12 kilometres: only the reversed depth is exact enough, so that far walls and roofs do not flicker.
     const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, reversedDepthBuffer: true });
     await renderer.init();
     const load = modelLoader(renderer);
@@ -166,6 +171,7 @@ export class View {
       }
     });
     this.entry.group.visible = true;
+    seeNight(this.camera.camera, true);
     await this.picture.compileAsync(this.renderer);
     // The setting may be saved from the last visit.
     if (this.quality.level.realism) await this.wantRealism();
@@ -265,7 +271,7 @@ export class View {
     this.player.lean(0, 0, 0);
   }
 
-  drawDrive(dt: number, car: CarState, eyes: Eyes, lights: CarLights, info: DashInfo, others: Others) {
+  drawDrive(dt: number, car: CarState, eyes: Eyes, lights: CarLights, info: DashInfo, others: Others, signal: SignalAhead | null = null) {
     if (this.isFilming) this.endFilm();
     const entry = info.entry;
     this.entry.group.visible = !!entry && !entry.cabin;
@@ -274,7 +280,7 @@ export class View {
       this.player.group.visible = this.player.mirrorView.group.visible = false;
       return this.draw(dt, info.time, others, false);
     }
-    this.camera.follow(dt, car, eyes, info.grade);
+    this.camera.follow(dt, car, eyes, info.grade, signal);
     this.isMoving = Math.abs(car.speed) > 0.3;
     // The same time for every picture, so that the road does not get sharp and soft in turns.
     LIVE.motion.value.set(Math.sin(car.heading), -Math.cos(car.heading)).multiplyScalar(Math.min(1, Math.abs(car.speed) * EXPOSURE));
@@ -294,9 +300,10 @@ export class View {
     const { level } = this.quality;
     this.showTraffic(others.cars, time, dt, others.behind, film?.star, others.damage);
     this.hazards.update(others.scenery ?? null, camera.position, time, others.damage);
-    this.people.update(others.people, dt, camera.position, others.behind);
+    this.people.update(others.people, dt, camera.position, others.behind, camera.getWorldDirection(this.looks));
     this.streets.update(time, camera.position.x, camera.position.z, this.isLate);
     this.showParked(camera.position.x, camera.position.z, others.damage);
+    seeNight(camera);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, film?.wide, FILM_SHADOWS);
     // A resized render target is blank. Fill all three before showing the cockpit.
@@ -321,6 +328,7 @@ export class View {
     try {
       const realism = new Realism(this.renderer, this.scene, this.camera.camera);
       realism.scale = 0.4;
+      seeNight(this.camera.camera, true);
       await realism.prepare(this.renderer);
       this.realism = realism;
     } catch (error) {
@@ -334,8 +342,7 @@ export class View {
     const { level } = this.quality;
     if (level.realism && this.isReady) void this.wantRealism();
     this.renderer.setPixelRatio(level.pixels < 1 ? level.pixels : Math.min(devicePixelRatio, level.pixels));
-    // The mirrors and the large picture share the shadows. A new size later would leave one of them without a picture.
-    if (!this.isReady) this.sky.shadowSize = level.shadowSize;
+    this.sky.shadowSize = level.shadowSize;
     if (this.player.mirrors.resize(level.mirrorSize)) this.refreshMirrors = true;
     this.resize();
   }
