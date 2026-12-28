@@ -32,6 +32,8 @@ export class Doors {
       const [ahead, right] = [dx * f.x + dz * f.z, dz * f.x - dx * f.z];
       if (ahead < DOOR.from || ahead > DOOR.to || Math.abs(right) > 5 || this.asked.has(car)) continue;
       this.asked.add(car);
+      // The doors of cars in diagonal places do not reach the road.
+      if (Math.abs(Math.cos(car.heading - player.heading)) < 0.9) continue;
       if (seeded(this.seed + Math.round(car.x * 13 + car.z * 29))() > this.share) continue;
       // The side of the car that looks to the road
       const g = forward(car.heading);
