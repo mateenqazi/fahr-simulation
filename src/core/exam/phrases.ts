@@ -1,4 +1,4 @@
-import { exitsOf, type Turn } from '../town';
+import { nameAtEnd, nameAtStart, exitsOf, type Turn } from '../town';
 import type { Plan } from './route';
 import type { Text } from './types';
 
@@ -55,7 +55,7 @@ export function directionText(plan: Plan): Text {
     const side = SIDE[turn];
     return { de: `Ordnen Sie sich bitte ${side.de} ein. ${place.de} ${WAY[turn].de}.`, en: `Please get into the ${side.en} lane. ${place.en}, ${WAY[turn].en}.` };
   }
-  if (turn === 'straight' && link.arrival.control === 'priority' && exit.road.name && exit.road.name === link.road.name)
+  if (turn === 'straight' && link.arrival.control === 'priority' && nameAtStart(exit) && nameAtStart(exit) === nameAtEnd(link))
     return { de: 'Folgen Sie bitte weiter der Vorfahrtstraße.', en: 'Please keep to the priority road.' };
   return { de: `${place.de} ${WAY[turn].de}.`, en: `${place.en}, ${WAY[turn].en}.` };
 }

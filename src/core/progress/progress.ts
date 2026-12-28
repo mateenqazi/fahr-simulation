@@ -73,7 +73,7 @@ export type Recommendation = { title: string; why: string } & (
 /** What helps against each fault */
 const ROUTES: { title: string; faults: FaultId[]; requirements: Requirement[] }[] = [
   { title: 'Right of way and signs', faults: ['giveWay', 'stop'], requirements: ['rightFirst', 'stop', 'yield'] },
-  { title: 'Traffic lights', faults: ['red'], requirements: ['light', 'left', 'right'] },
+  { title: 'Traffic lights', faults: ['red', 'yellow'], requirements: ['light', 'left', 'right'] },
   { title: 'Turning: mirror, signal, shoulder', faults: ['signal', 'signalWrong', 'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'cyclistCut'], requirements: ['left', 'right', 'light'] },
   { title: 'Several lanes', faults: ['laneSignal', 'laneMirror', 'laneShoulder', 'laneCut', 'betweenLanes', 'turnLane', 'busLane'], requirements: ['lanes', 'left', 'light'] },
   { title: '30 km/h zones and speed', faults: ['speed', 'speedHigh', 'doorZone', 'busPass'], requirements: ['zone30', 'rightFirst', 'oneway'] },
@@ -82,7 +82,7 @@ const ROUTES: { title: string; faults: FaultId[]; requirements: Requirement[] }[
 ];
 const EXERCISES: { task: TaskId; title: string; faults: FaultId[] }[] = [
   { task: 'emergency', title: 'Emergency braking', faults: ['distance', 'crashCar', 'crash', 'crashTree', 'crashSignal', 'crashPost', 'crashPerson', 'crashCyclist'] },
-  { task: 'parallel', title: 'Parallel parking', faults: ['kerb', 'pullOver', 'pullOverMirror'] },
+  { task: 'parallel', title: 'Parallel parking', faults: ['kerb', 'pullOver', 'pullOverMirror', 'pullOverSign'] },
   { task: 'turnAround', title: 'Turning around', faults: ['offRoad', 'taskLook'] },
   { task: 'hill', title: 'Hill start', faults: ['rollBack', 'handbrake'] },
 ];

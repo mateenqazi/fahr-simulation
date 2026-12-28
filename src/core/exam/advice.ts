@@ -4,6 +4,7 @@ import type { Pedestrians } from '../pedestrians';
 import { busLaneOf, lanesFor, lightState, ringWay, mayStopAtKerb, lightAhead, metresOnRoad } from '../town';
 import { hears, laneIsFree, TrafficCar } from '../traffic';
 import { laneOf } from './checks/laneChange';
+import { isNoStopping } from './checks/pullOver';
 import { isSpeeding } from './checks/speed';
 import type { Exam } from './Exam';
 import { TURN_SIDE } from './route';
@@ -94,9 +95,9 @@ function forLane(exam: Exam, car: CarState, driver: Driver, cars: readonly Vehic
 function forTurn(exam: Exam, car: CarState, driver: Driver): Advice | null {
   const { plan, pullOver, junction, time, town } = exam;
   if (pullOver) {
-    // On a street with a cycle lane, one drives on.
+    // On a street with a cycle lane, and where a sign forbids stopping, one drives on.
     const here = laneOf(car, town.network);
-    if (here && !mayStopAtKerb(here.link)) return null;
+    if (here && (!mayStopAtKerb(here.link) || isNoStopping(town, here.link, here.along))) return null;
     if (!pullOver.mirrored) return 'mirror';
     return pullOver.signalled ? 'pullOver' : 'signalRight';
   }

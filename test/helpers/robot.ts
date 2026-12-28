@@ -1,6 +1,7 @@
 import { CAR, stepCar, type CarState, type Pedals } from '../../src/core/car';
 import { CLEAR_DAY, gripOf, needsLights, needsWipers } from '../../src/core/conditions';
 import { startIn, TURN_SIDE, type Driver, type Exam, type Side } from '../../src/core/exam';
+import { isNoStopping } from '../../src/core/exam/checks/pullOver';
 import { busLaneOf, curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, mayStopAtKerb, Path, PRACTICE_TOWN, ringWay, type RingWay, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn, lightAhead, metresOnRoad,
 } from '../../src/core/town';
 import type { Pedestrians } from '../../src/core/pedestrians';
@@ -168,6 +169,7 @@ class Robot {
         if (this.town.crossings.some((c) => Math.hypot(c.x - spot.x, c.z - spot.z) < 12)) continue;
         if (parked.some((p) => p.along > s - 19 && p.along < s + 6)) continue;
         if (link.path.bends.some((b) => b.at > s - 17 && b.at < s + 6 && b.radius < 60)) continue;
+        if (isNoStopping(this.town, link, s)) continue;
         this.stopAt = s;
         break;
       }

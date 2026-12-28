@@ -78,7 +78,7 @@ describe('special traffic', () => {
         traffic.update(1 / 30, time, null);
         if (Math.round(time * 30) % 10) continue;
         for (const [i, a] of traffic.cars.entries()) {
-          if (a.model === 'bus' && a.hasHazardLights) stops++;
+          if (a.isAtStop) stops++;
           if (a.model === 'cyclist') expect(a.speed).toBeLessThan(5.3);
           for (const b of traffic.cars.slice(i + 1)) if (!a.isInJunction && !b.isInJunction && a.here.link === b.here.link && overlap(a, b)) hits.add(`${a.model}-${b.model}`);
           for (const { body } of hazards.bodiesNear(a, 14)) if (overlap(a, body)) hits.add(`${a.model} obstacle`);

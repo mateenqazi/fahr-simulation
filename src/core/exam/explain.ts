@@ -27,6 +27,7 @@ const RIGHT: Record<FaultId, Sentence> = {
   speed: ({ place }) => `Drive no faster than ${place.limit} km/h here. Look at the speed now and then, above all after a sign.`,
   speedHigh: ({ place }) => `Drive no faster than ${place.limit} km/h here. Slow down before the sign, not after it.`,
   red: 'Stop before the line when the light is red, or red and yellow together. Drive on only when it is green.',
+  yellow: 'Yellow means: wait before the line, if you can still stop with normal braking. Drive on only when you are too close for that.',
   stop: 'Stop completely at the line, even if nobody comes. Then look and drive on.',
   signal: ({ place }) => (isTooShort(place.link, 'signal')
     ? 'This road is short: signal directly behind the last junction or bend, after the look into the mirror and before the shoulder check.'
@@ -69,6 +70,7 @@ const RIGHT: Record<FaultId, Sentence> = {
   pullOverMirror: 'Look into the mirror before you slow down and drive to the edge of the road.',
   pullOver: 'Signal right before you stop, and keep the signal on until the car stands.',
   pullOverCycle: 'Stopping on a cycle lane is not allowed, with a solid or a broken line. Drive on to a street without one.',
+  pullOverSign: 'A round blue sign with a red cross forbids stopping. Drive on until it does not count any more, and stop there.',
   crashCyclist: 'Cyclists are small and quick. Keep 1.5 metres to the side, and look over your right shoulder before you turn right.',
   cyclistGap: 'Keep at least 1.5 metres to the side when you pass a cyclist in town, and 2 metres out of town. If there is no room, stay behind.',
   cyclistCut: 'Look over your right shoulder directly before you turn right. Let cyclists who go straight on pass first.',
@@ -97,6 +99,7 @@ const HAPPENED: Record<FaultId, Sentence> = {
   speed: tooFast,
   speedHigh: tooFast,
   red: (f) => `You drove into the junction at ${kmh(f)} km/h while the light was red.`,
+  yellow: 'The light changed to yellow when you still had enough room to stop, and you drove into the junction.',
   stop: (f) => `You drove past the stop sign at ${kmh(f)} km/h.`,
   signal: 'Your signal was off when you came into the junction, and then you turned.',
   signalWrong: 'Your signal showed another direction than the one in which you went.',
@@ -137,6 +140,7 @@ const HAPPENED: Record<FaultId, Sentence> = {
   pullOverMirror: 'You stopped at the side without a look into the mirror in the 10 seconds before.',
   pullOver: 'You stopped at the side without a signal to the right in the 5 seconds before.',
   pullOverCycle: 'There was a cycle lane at the kerb where you stopped.',
+  pullOverSign: 'You stopped at a kerb where a sign forbids stopping.',
   crashCyclist: (f) => `You hit a cyclist at ${kmh(f)} km/h.`,
   cyclistGap: 'You passed a cyclist with too little room to the side.',
   cyclistCut: 'You turned right while a cyclist was beside or just behind your car.',
