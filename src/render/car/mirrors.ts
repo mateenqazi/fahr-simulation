@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { MirrorAngle, MirrorName } from '../../core/vehicle/preparation';
 import { roundedShape } from '../geometry';
+import { seeNight } from '../layers';
 import { matt } from '../materials';
 
 export type MirrorChoice = 'auto' | 'always' | 'off';
@@ -10,6 +11,13 @@ export type MirrorChoice = 'auto' | 'always' | 'off';
 export const SIDE = { w: 0.188, h: 0.112 };
 export const REAR = { w: 0.254, h: 0.072 };
 export const REAR_CENTRE = new THREE.Vector3(-0.035, 1.348, -0.404);
+/**
+ * Degrees from top to bottom, and the usual direction in radians. The side mirrors are slightly curved: 28 degrees from left
+ * to right, so a car in the next lane leaves them before one sees it beside. The flat mirror in the cabin makes things hardly smaller.
+ */
+export const FIELD = { rear: { fov: 7, pitch: -0.02, yaw: 0 }, side: { fov: 17, pitch: -0.062, yaw: 0.194 } };
+/** The farthest that one can turn a mirror in the preparation, in radians: about the whole height and width of its picture */
+const TURN = { inside: { yaw: 0.2, pitch: 0.1 }, left: { yaw: 0.27, pitch: 0.14 }, right: { yaw: 0.27, pitch: 0.14 } };
 type Side = -1 | 0 | 1;
 
 function outline(side: Side, extra = 0) {
@@ -87,11 +95,12 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
     const glass = new THREE.Mesh(mirrorGlass(side), new THREE.MeshBasicMaterial({ map: texture, color: '#edf5fa', fog: false }));
     if (side) glass.position.set(side * 1.006, 1.058, -0.53);
     else glass.position.copy(REAR_CENTRE);
-    const camera = new THREE.PerspectiveCamera(side ? 27 : 15, shape, 0.18, 320);
+    const camera = new THREE.PerspectiveCamera(FIELD[side ? 'side' : 'rear'].fov, shape, 0.18, 320);
     camera.position.copy(glass.position);
     // The rear view starts at the back window, clear of the headrests and tailgate.
     if (!side) camera.position.set(0, 1.32, 2.11);
-    const usual = { pitch: side ? -0.098 : -0.043, yaw: Math.PI + side * 0.273 };
+    const { pitch, yaw } = FIELD[side ? 'side' : 'rear'];
+    const usual = { pitch, yaw: Math.PI + side * yaw };
     camera.rotation.set(usual.pitch, usual.yaw, 0, 'YXZ');
     const normal = eye.clone().sub(glass.position).normalize().add(camera.getWorldDirection(new THREE.Vector3())).normalize();
     glass.lookAt(normal.add(glass.position));
@@ -114,13 +123,14 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
       (['inside', 'left', 'right'] as const).forEach((name, n) => {
         const { camera, usual } = mirrors[n];
         const { yaw, pitch } = angles?.[name] ?? { yaw: 0, pitch: 0 };
-        camera.rotation.set(usual.pitch + pitch * 0.22, usual.yaw - yaw * 0.42, 0, 'YXZ');
+        camera.rotation.set(usual.pitch + pitch * TURN[name].pitch, usual.yaw - yaw * TURN[name].yaw, 0, 'YXZ');
       });
     },
     async prepare(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
       inside.visible = false;
       try {
         for (const m of mirrors) {
+          seeNight(m.camera, true);
           renderer.setRenderTarget(m.target);
           await renderer.compileAsync(scene, m.camera);
           renderer.render(scene, m.camera);
@@ -134,6 +144,7 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
       try {
         for (let n = 0; n < (all ? mirrors.length : 1); n++) {
           const m = mirrors[turn++ % mirrors.length];
+          seeNight(m.camera);
           renderer.setRenderTarget(m.target);
           renderer.render(scene, m.camera);
         }

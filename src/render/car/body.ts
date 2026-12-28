@@ -5,6 +5,7 @@ import type { Suspension } from '../Suspension';
 import * as THREE from 'three/webgpu';
 import { color, float, positionLocal, smoothstep } from 'three/tsl';
 import { LIVE } from '../conditions';
+import { LAYER } from '../layers';
 import type { CarLevel, CarPart } from '../models/carModel';
 import { platesFor } from './plates';
 import { CAR_DETAILS, CAR_GLASS, carPaint, FAR_GLASS, lampMaterial, repaint } from './materials';
@@ -17,6 +18,8 @@ export interface CarLights {
   blink: boolean;
   /** Is the low beam on? */
   head: boolean;
+  /** Is the main beam on, or does the driver flash it? */
+  main?: boolean;
   /** Both sides blink */
   hazard?: boolean;
 }
@@ -34,6 +37,7 @@ function beam(front: number) {
   material.colorNode = color('#ffe9c4').mul(shine).mul(smoothstep(float(0.5), float(1), LIVE.lamps)).mul(0.2);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(12, 20, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.04, -10), material);
   mesh.position.z = -front;
+  mesh.layers.set(LAYER.night);
   mesh.renderOrder = 3;
   return mesh;
 }
@@ -109,7 +113,7 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
       }
     },
     /** `rolled` is the way of the car in metres. */
-    update(steer: number, rolled: number, { braking, signal, blink, head: on, hazard }: CarLights, suspension?: Suspension) {
+    update(steer: number, rolled: number, { braking, signal, blink, head: on, main, hazard }: CarLights, suspension?: Suspension) {
       // Only the sprung body pitches and rolls. The tyres stay on the ground.
       if (suspension) this.lean(suspension.pitch, suspension.roll, suspension.bounce);
       for (const w of steering) {
@@ -118,9 +122,9 @@ export function buildBody(levels: CarLevel[], paint: string, withBeam = true,
         w.rotation.y = suspension ? -Math.atan2(CAR.wheelbase * curvature, 1 - w.position.x * curvature) : -steer;
       }
       rolling.forEach((w) => (w.rotation.x = -rolled / WHEEL_RADIUS));
-      head.level.value = on ? Math.max(1.5, LIVE.lamps.value * 5) : 0;
-      tail.level.value = braking ? 2.2 : on ? 0.5 : 0;
-      amber.forEach((a, k) => (a.level.value = blink && (hazard || signal === (k ? 1 : -1)) ? 5 : 0));
+      head.level.value = main ? 7 : on ? Math.max(1.5, LIVE.lamps.value * 5) : 0;
+      tail.level.value = braking ? 1.6 : on ? 0.4 : 0;
+      amber.forEach((a, k) => (a.level.value = blink && (hazard || signal === (k ? 1 : -1)) ? 2 : 0));
     },
   };
 }

@@ -44,6 +44,31 @@ describe('mirror fit and sightlines', () => {
     }
   });
 
+  it('has the field of real mirrors: a blind spot beside the car, and little reduction inside', () => {
+    const cameras = mirrors.cameras.children as THREE.PerspectiveCamera[];
+    const wide = (c: THREE.PerspectiveCamera) => 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(c.fov / 2)) * c.aspect);
+    for (const c of cameras) {
+      const side = Math.sign(c.position.x);
+      const { h } = side ? SIDE : REAR;
+      const eye = (side ? c.position : REAR_CENTRE).distanceTo(EYE);
+      const smaller = Math.tan(THREE.MathUtils.degToRad(c.fov / 2)) / (h / 2 / eye);
+      if (!side) {
+        expect(smaller).toBeLessThan(1.7);
+        continue;
+      }
+      expect(THREE.MathUtils.radToDeg(wide(c))).toBeCloseTo(28.2, 0);
+      expect(smaller).toBeLessThan(4.7);
+      // The near front corner of a car in the next lane: 3.5 m between the middles, half of it 0.9 m
+      const isSeen = (behind: number) => Math.abs(new THREE.Vector3(side * 2.6, 1, c.position.z + behind).project(c).x) < 1;
+      expect(isSeen(2.8)).toBe(false);
+      expect(isSeen(4)).toBe(true);
+      // The rear corner of our own car stays as a narrow strip at the inner edge.
+      const own = new THREE.Vector3(side * 0.9, 1, 2).project(c).x;
+      expect(Math.abs(own)).toBeLessThan(1);
+      expect(Math.abs(own)).toBeGreaterThan(0.8);
+    }
+  });
+
   it.each([[1280, 720], [1024, 768]])('frames the mirrors at %i by %i', (width, height) => {
     const view = new ViewCamera(), inset = new MirrorView(mirrors.right);
     view.resize(width, height);

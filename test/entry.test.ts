@@ -39,7 +39,7 @@ async function setup(reducedMotion = false) {
   const camera = { inside: false, reset() {} };
   const [setConditions, setQuality] = [vi.fn(), vi.fn()];
   const game = new Game({
-    camera, prepare() {}, setConditions, setQuality, setMirrorView() {}, setPreparation() {}, goTo: async () => {}, onFrame(fn: typeof frame) { frame = fn; },
+    camera, quality: { level: { quality: 'low' } }, prepare() {}, setConditions, setQuality, setMirrorView() {}, setPreparation() {}, goTo: async () => {}, onFrame(fn: typeof frame) { frame = fn; },
     drawDrive(...args: unknown[]) { info = args[4] as DashInfo; },
   } as unknown as View, PRACTICE_TOWN);
   await game.open();
