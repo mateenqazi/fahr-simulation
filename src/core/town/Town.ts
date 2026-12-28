@@ -1,3 +1,4 @@
+import { isInside } from './buildings';
 import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
 import { isNear, wallsOf, type Block, type Building, type Tower } from './buildings';
@@ -19,6 +20,9 @@ export type ParkedCar = Vehicle & {
 };
 
 /** Water, a forest or a park. The first line is the border, the others are islands. */
+/** Metres of pavement on both sides of a bridge */
+const BRIDGE_PAVEMENT = 4;
+
 export interface Land {
   kind: 'water' | 'forest' | 'park';
   rings: Point[][];
@@ -173,6 +177,16 @@ export class Town {
   walkwaysNear(p: Point, radius: number): Iterable<Crossing> {
     const zebras = this.crossingsNear(p, radius);
     return this.fords ? [...zebras, ...this.fords.near(p, radius)] : zebras;
+  }
+
+  /** Is this point in a river or lake, and not on a bridge with its pavements? */
+  isInWater(p: Point) {
+    for (const { kind, rings: [outline, ...islands] } of this.landGrid.near(p, 1)) {
+      if (kind !== 'water' || !isInside(p, outline) || islands.some((ring) => isInside(p, ring))) continue;
+      const { road, far } = this.network.locate(p);
+      return far > road.half + BRIDGE_PAVEMENT;
+    }
+    return false;
   }
 
   /** Water, forests and parks near a place */
