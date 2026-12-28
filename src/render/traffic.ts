@@ -46,7 +46,7 @@ function taxiSign(model: CarModel) {
   return mesh;
 }
 
-type Body = Pick<ReturnType<typeof buildBody>, 'group' | 'update'> & Partial<Pick<ReturnType<typeof buildBody>, 'damage' | 'paint'>>;
+type Body = Pick<ReturnType<typeof buildBody>, 'group' | 'update'> & Partial<Pick<ReturnType<typeof buildBody>, 'damage' | 'paint'>> & Pick<ReturnType<typeof buildSpecial>, 'bend'>;
 interface Shown { body: Body; key: string; rolled: number; plate: string | null }
 
 /** Draws the other cars. The bodies stay and are used again: for the next car of the same kind, and for the next drive. */
@@ -110,11 +110,12 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
       group.visible = car !== star;
       group.position.set(x, 0, z);
       group.rotation.y = -heading;
+      if (car.isOnRails) known.body.bend?.({ x, z, heading }, car.partsAt(-car.speed * behind));
       known.rolled += car.speed * dt;
       if (known.plate && car !== star && Math.hypot(x - eye.x, z - eye.z) < PLATES.far) plates.put(known.plate, car.model, { x, z, heading }, known.body.damage && dents, eye);
       // Each car blinks at its own moment.
       const blink = (time + (lookOf(car).seed % 100) / 100) % BLINK_PERIOD < BLINK_PERIOD / 2;
-      update(car.steer, known.rolled, { braking: car.braking, signal: car.signal, blink, head: LIVE.lamps.value > 0, hazard: car.hasHazardLights });
+      update(car.steer, known.rolled, { braking: car.braking, signal: car.signal, blink, head: LIVE.lamps.value > 0, hazard: car.hasHazardLights || car.boardsFromRoad });
     }
     plates.end();
   };
