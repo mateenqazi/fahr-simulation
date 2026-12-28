@@ -1,4 +1,4 @@
-import type { Node, Road } from './network';
+import type { Link, Node, Road } from './network';
 
 /** The order of these lists is the same in the file; asphalt is the usual case and not in it. */
 export const ROAD_SURFACES = ['asphalt', 'sett', 'cobble', 'paving', 'concrete', 'loose'] as const;
@@ -113,6 +113,11 @@ export class RoadTags {
   /** The known parking on one side: 1 is the right one, -1 the left one, seen from the start of the centre line */
   parkingOf(road: Road, side: number): readonly ParkingSection[] {
     return this.parking.get(road.id)?.[side > 0 ? 0 : 1] ?? UNKNOWN;
+  }
+
+  /** The flags of the right kerb for a driver, `along` metres after the start of the link; 0 where nobody has mapped it */
+  flagsAt({ road, path }: Link, along: number) {
+    return (path === road.links[0].path ? this.parkingAt(road, 1, along) : this.parkingAt(road, -1, path.length - along))?.flags ?? 0;
   }
 
   parkingAt(road: Road, side: number, along: number): ParkingSection | undefined {
