@@ -11,6 +11,7 @@ import { contactShadows } from './cockpit/InteriorMaterials';
 import { carPaint } from './materials';
 import { buildMirrors, type MirrorChoice } from './mirrors';
 import { MirrorView } from './MirrorView';
+import { plateOf } from './plates';
 
 export type { CarLights, DashInfo, MirrorChoice };
 
@@ -18,6 +19,8 @@ export type { CarLights, DashInfo, MirrorChoice };
 export const EYE = new THREE.Vector3(-0.37, 1.24, 0.415);
 
 export const PAINT = '#2d5f8b';
+/** The car of the driving school is always the same one. */
+export const PLATE_TEXT = plateOf(5);
 /** From the seat, the body is only drawn up to the lower edge of the windows. */
 const WINDOW_EDGE = 0.97;
 
@@ -25,7 +28,7 @@ const WINDOW_EDGE = 0.97;
 export function buildPlayerCar(levels: CarLevel[]) {
   const group = new THREE.Group();
   const cockpit = buildCockpit();
-  const body = buildBody(levels.slice(0, 1), PAINT, false);
+  const body = buildBody(levels.slice(0, 1), PAINT, false, undefined, PLATE_TEXT);
   const mirrors = buildMirrors(EYE, carPaint(PAINT));
   const bonnet = new THREE.Mesh(levels[0].parts.paint, carPaint(PAINT, levels[0].shade, WINDOW_EDGE));
   const dentBonnet = panelDamage([bonnet]);

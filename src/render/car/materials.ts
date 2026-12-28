@@ -12,6 +12,16 @@ export function carPaint(paint: string, shade: THREE.Texture | null = null, belo
   return material;
 }
 
+const DUST = new THREE.Color('#77705f');
+/** The colour of a car that has not been washed for a while; `dirt` goes from 0 to 1. */
+export const dusty = (paint: THREE.Color, dirt: number) => paint.lerp(DUST, dirt * 0.22);
+/** Gives a painted body another colour. Dirt also takes the shine away. */
+export function repaint(material: THREE.MeshPhysicalNodeMaterial, paint: string, dirt: number) {
+  dusty(material.color.set(paint), dirt);
+  material.roughness = 0.42 + 0.3 * dirt;
+  material.clearcoat = 1 - 0.6 * dirt;
+}
+
 /** From near, the seats are visible through the windows. */
 export const CAR_GLASS = new THREE.MeshStandardMaterial({ color: '#1a2329', roughness: 0.03, metalness: 0.7, transparent: true, opacity: 0.74, depthWrite: false });
 export const FAR_GLASS = new THREE.MeshStandardMaterial({ color: '#33404a', roughness: 0.03, metalness: 0.85 });
