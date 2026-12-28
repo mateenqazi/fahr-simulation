@@ -26,7 +26,8 @@ describe('other drivers', () => {
     car.speed = 18;
     const slow = { ...link.path.beside(link.from.reach + 110, link.lanes[0]), speed: 3 };
     let hardest = 0;
-    for (let t = 0; t < 12; t += DT) {
+    // Others close the last metres slowly, as people do.
+    for (let t = 0; t < 20; t += DT) {
       const before = car.speed;
       car.update(DT, [slow], () => 'go', Infinity, false);
       hardest = Math.max(hardest, (before - car.speed) / DT);

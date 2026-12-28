@@ -1,6 +1,6 @@
 import { CAR, carPoint, type CarState } from '../car';
 import {
-  angleBetween, curve, curveBetween, exitsByLane, exitsInRing, firstLane, laneAt, laneInto, lanePoint, lightState, turnBetween, turnInto,
+  angleBetween, areApart, comesFromAhead, curve, curveBetween, exitsByLane, exitsInRing, firstLane, laneAt, laneInto, lanePoint, lightState, turnBetween, turnInto,
   seenFrom, type Arrival, type LaneNumber, type Link, type Network, type Node, type Point, type Pose, type Turn,
 } from '../town';
 
@@ -21,6 +21,8 @@ export interface Approach {
   speed: number;
   /** Length of the car */
   length: number;
+  /** Of its tyres; 1 on a dry road */
+  grip?: number;
   /** Inside the junction, or so close that it will not stop any more. */
   entered: boolean;
   /** Metres along `way` at which the front of a car inside the junction can still come to a stop */
@@ -122,7 +124,7 @@ export const stillWaits = (inside: Approach, me: Approach) => inside.halt !== un
 export function holdingPoint(me: Approach) {
   let least = Infinity;
   for (const { in: link } of me.arrival.node.arms) {
-    if (link.closed || turnBetween(me.arrival.heading, link.arrival.heading) !== 'back') continue;
+    if (link.closed || !comesFromAhead(me.arrival, link.arrival)) continue;
     exitsByLane(link).forEach((exits, lane) => {
       for (const exit of exits) if (turnInto(link, exit) !== 'left') least = Math.min(least, meetsAt(me.way, wayThrough(link, exit, lane)));
     });
@@ -138,17 +140,19 @@ export const sameSide = (a: Approach, b: Approach) => Math.abs(angleBetween(a.ar
 
 /** Does the law say that `me` has to wait for `other`? It assumes that their ways meet. */
 export function mustGiveWay(me: Approach, other: Approach) {
+  if (areApart(me.arrival, other.arrival)) return me.arrival.level === 2;
   const mine = me.arrival.control;
   const theirs = other.arrival.control;
   if (mine === 'bend') return false;
   const isMinor = (control: string) => control === 'stop' || control === 'yield';
   if (isMinor(mine) && theirs === 'priority') return true;
   if (mine === 'priority' && isMinor(theirs)) return false;
-  const side = turnBetween(me.arrival.heading, other.arrival.heading);
-  if (side === 'back') return me.turn === 'left' && other.turn !== 'left';
+  if (comesFromAhead(me.arrival, other.arrival)) return me.turn === 'left' && other.turn !== 'left';
   // Who comes from the right drives to the left, seen from here.
   // STOP adds a duty to halt, but gives the other minor road no extra priority.
-  return (mine === 'right' || (isMinor(mine) && isMinor(theirs))) && side === 'left';
+  // Two arms with priority that meet from the side have no other rule either.
+  const isEqual = mine === 'right' || (isMinor(mine) && isMinor(theirs)) || (mine === 'priority' && theirs === 'priority');
+  return isEqual && turnBetween(me.arrival.heading, other.arrival.heading) === 'left';
 }
 
 /** Red, with or without yellow: driving on is forbidden in any case. */

@@ -17,7 +17,11 @@ export interface Obstacle {
 }
 
 /** Asked for many places of each car: what does not change is calculated once. */
-function covering(v: Vehicle, atEnds: number, atSides: number) {
+function covering(v: Vehicle, atEnds: number, atSides: number): (p: Point & { heading: number }) => boolean {
+  if (v.parts) {
+    const all = v.parts.map((part) => covering(part, atEnds, atSides));
+    return (p) => all.some((isBelow) => isBelow(p));
+  }
   const f = forward(v.heading);
   const { length, width } = sizeOf(v);
   const [long, wide] = [length / 2, width / 2 + atSides];
@@ -50,7 +54,7 @@ export function obstacleAhead(
     const { vehicle, isBelow } = found;
     // The exact place between two steps: a gap that jumps would make the car behind brake in jerks.
     let [free, taken] = [Math.max(0, s - STEP), s];
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 12; k++) {
       const middle = (free + taken) / 2;
       if (isBelow(way(middle))) taken = middle;
       else free = middle;
