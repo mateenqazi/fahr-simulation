@@ -8,9 +8,10 @@ import { canvasTexture, matt } from '../../materials';
 import { once, onceShape } from '../../once';
 import { surface } from '../../surfaces/library';
 import { wallMaterial } from '../../surfaces/wallMaterial';
-import { balcony, door, doorFrame, shutters, WINDOW, windowFrame } from '../houses/parts';
+import { balcony, door, doorFrame, glassBalcony, plainFrame, shutters, WINDOW, windowFrame } from '../houses/parts';
 import { addLandmarks, replacesBlock } from '../landmarks';
 import type { Part } from '../part';
+import { ERAS, type EraLook } from './eras';
 import { FLOORS, sidesOf, type Side } from './plan';
 import { drawRoof, pigment, roofPlan } from './roofs';
 import { shopfrontsOf, shopsByBlock, type Shopfront } from './shopPlan';
@@ -43,9 +44,11 @@ class Square {
   readonly shell = new Surfaces();
   constructor(readonly brick: Surfaces) {}
   readonly trims: THREE.BufferGeometry[] = [];
-  readonly windows: THREE.Matrix4[] = [];
+  /** Windows by the kind of their frame */
+  readonly windows: Record<EraLook['frame'], THREE.Matrix4[]> = { stone: [], plain: [], dark: [] };
   readonly panes: THREE.Matrix4[] = [];
   readonly balconies: THREE.Matrix4[] = [];
+  readonly glassBalconies: THREE.Matrix4[] = [];
   readonly shutters: THREE.Matrix4[] = [];
   readonly shutterColors: string[] = [];
   readonly shops = new Storefronts();
@@ -61,7 +64,7 @@ function onSide({ from, along, out }: Side, s: number, y: number, more = 0, wide
     .setPosition(from.x + along.x * s + out.x * more, y, from.z + along.z * s + out.z * more);
 }
 
-function addWalls(square: Square, { height, kind, brick }: Block, sides: Side[], paint: THREE.Color) {
+function addWalls(square: Square, { height, kind, brick, era, style }: Block, sides: Side[], paint: THREE.Color) {
   let start = 0;
   for (const { from, to, out, width } of sides) {
     if (!width) continue;
@@ -74,13 +77,25 @@ function addWalls(square: Square, { height, kind, brick }: Block, sides: Side[],
   if (kind === 'shed') return;
   const band = (side: Side, y: number, high: number, deep: number, color: string) =>
     square.trims.push(painted(boxInMetres(side.width + deep, high, deep).applyMatrix4(onSide(side, side.width / 2, y, deep / 2 - 0.02)), color));
+  const look = era && ERAS[era];
+  const stone = look?.ledge ? pick(look.ledge, style / 3) : null;
+  const floors = Math.max(1, Math.round((height - 0.35) / FLOORS[kind]));
   for (const side of sides) {
     // A wall against the next house needs no ledges.
     if (!side.bays.length) continue;
-    band(side, 0.35, 0.7, 0.1, kind === 'old' ? '#a99c8b' : '#7f8588');
-    band(side, height - 0.15, 0.34, kind === 'old' ? 0.34 : 0.14, kind === 'old' ? '#e2dac9' : '#8b9194');
-    if (kind === 'old' && height > 5) band(side, 3.55, 0.18, 0.13, '#ddd4c2');
+    if (look && !stone) {
+      // Since the war, a wall has only a grey base and the edge of the roof.
+      band(side, 0.25, 0.5, 0.05, '#8f8d86');
+      band(side, height - 0.1, 0.2, look.roof === 'flat' ? 0.08 : 0.3, look.roof === 'flat' ? '#8b9194' : '#e6e3da');
+      continue;
+    }
+    band(side, 0.35, 0.7, 0.1, stone ?? (kind === 'old' ? '#a99c8b' : '#7f8588'));
+    band(side, height - 0.15, 0.34, kind === 'old' ? 0.34 : 0.14, stone ?? (kind === 'old' ? '#e2dac9' : '#8b9194'));
+    if (kind === 'old' && height > 5) band(side, 3.55, 0.18, 0.13, stone ?? '#ddd4c2');
+    // The houses of the founders' years show each storey.
+    if (stone && side.isFront) for (let floor = 2; floor < floors; floor++) band(side, (height / floors) * floor, 0.11, 0.08, stone);
   }
+
 }
 
 /** Dormers sit on the steep, inset face of a mansard. */
@@ -94,17 +109,23 @@ function dormers(square: Square, { style, height }: Block, sides: Side[]) {
         painted(boxInMetres(1.5, 2, 1.3).translate(0, 1, 0).applyMatrix4(place), '#e6ddcb'),
         painted(boxInMetres(1.8, 0.12, 1.6).translate(0, 2.05, 0.06).applyMatrix4(place), '#4b5056'),
       );
-      square.windows.push(onSide(side, s, height + 1.05, -0.09, 0.92, 0.95));
+      square.windows.plain.push(onSide(side, s, height + 1.05, -0.09, 0.92, 0.95));
     });
   }
 }
 
-function addOpenings(square: Square, { height, kind, style, shop, tower, grand }: Block, sides: Side[], fronts: readonly Shopfront[], isMapped: boolean) {
+function addOpenings(square: Square, { height, kind, style, shop, tower, grand, era }: Block, sides: Side[], fronts: readonly Shopfront[], isMapped: boolean) {
   const floors = Math.max(1, Math.round((height - 0.35) / (grand ? GRAND.floor : FLOORS[kind])));
   const storey = (height - 0.25) / floors;
+  const look = era && ERAS[era];
+  const oneIn = (count: number) => count > 0 && style % count === 0;
+  const hasBalcony = oneIn(look ? look.balconies : 3);
+  const hasShutters = look ? oneIn(look.shutters) : style % 5 === 1;
   for (const side of sides) {
     if (!side.bays.length || height < 2.55) continue;
     const bays = side.bays;
+    // A wide window must not touch the next one.
+    const wide = Math.min(1, (bays.length > 1 ? bays[1] - bays[0] : side.width) / (WINDOW.w * (look?.window[0] ?? 1) + 0.55));
     // Keep an entrance beside the shop and never span a gap against a neighbouring building.
     const spacing = bays[1] - bays[0];
     const retail = !isMapped && !tower && !grand && side.isFront && height >= 4 && storey >= 2.95 && bays.length >= 3 &&
@@ -125,12 +146,18 @@ function addOpenings(square: Square, { height, kind, style, shop, tower, grand }
           square.panes.push(onSide(side, s, y, 0.05, Math.min(2.64, side.width * 0.88) / WINDOW.w, Math.min(1.55, storey * 0.45)));
           continue;
         }
-        const place = grand ? onSide(side, s, y, 0.045, GRAND.wide, storey * GRAND.high) : onSide(side, s, y, 0.045, 1, Math.min(1.16, storey * 0.37));
-        square.windows.push(place);
+        const place = grand ? onSide(side, s, y, 0.045, GRAND.wide, storey * GRAND.high) : onSide(side, s, y, 0.045, wide * (look?.window[0] ?? 1), Math.min(1.16, storey * 0.37) * (look?.window[1] ?? 1));
+        square.windows[look?.frame ?? 'stone'].push(place);
         if (grand || !side.isFront) continue;
-        if (floor > 0 && floor < 6 && style % 3 === 0 && s === bays[bays.length >> 1] && side.width > 5)
-          square.balconies.push(onSide(side, s, y - 0.98));
-        else if (style % 5 === 1 && floors <= 5 && s > 1.25 && side.width - s > 1.25) {
+        const isDark = look?.frame === 'dark';
+        // Glass balconies are 3 metres wide: only every third window has one, and none reaches over the corner.
+        const hasOne = isDark ? bays.indexOf(s) % 3 === 1 && s > 1.5 && side.width - s > 1.5 : s === bays[bays.length >> 1];
+        // Wide windows have wide shutters. They need the space up to the next ones, and on the ground floor that of the house number.
+        const stretch = look?.window[0] ?? 1;
+        const shutter = 1.25 * stretch;
+        if (floor > 0 && floor < 6 && hasBalcony && hasOne && side.width > 5)
+          (isDark ? square.glassBalconies : square.balconies).push(onSide(side, s, y - 0.98));
+        else if (hasShutters && floors <= 5 && s > shutter && side.width - s > shutter && (stretch <= 1 || (spacing >= 2 * shutter && floor > 0))) {
           square.shutters.push(place);
           square.shutterColors.push(pick(['#405d54', '#53616c', '#773f34', '#6b7965'], style / 5));
         }
@@ -191,11 +218,13 @@ function rooms(x: THREE.Node<'float'>, y: THREE.Node<'float'>) {
 }
 
 /** Windows as a picture: a frame, bars and glass. The rooms are the same as in the fine windows. */
-function farWindows() {
+/** Stone and frame. Darker ones than these would count as glass, which is found by its darkness. */
+const FAR_FRAMES: Record<EraLook['frame'], [stone: string, frame: string]> = { stone: ['#cfcac0', '#f4f2ec'], plain: ['#eeece5', '#f4f2ec'], dark: ['#8a9095', '#868c91'] };
+function farWindows([stone, frame]: [string, string] = FAR_FRAMES.stone) {
   const picture = canvasTexture(64, 88, (c) => {
-    c.fillStyle = '#cfcac0';
+    c.fillStyle = stone;
     c.fillRect(0, 0, 64, 88);
-    c.fillStyle = '#f4f2ec';
+    c.fillStyle = frame;
     c.fillRect(7, 9, 50, 70);
     c.fillStyle = '#222b32';
     for (const [x, y, w, h] of [[11, 13, 19, 14], [34, 13, 19, 14], [11, 31, 19, 44], [34, 31, 19, 44]]) c.fillRect(x, y, w, h);
@@ -270,9 +299,10 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
       continue;
     }
     const plan = roofPlan(block);
-    const brick = block.brick || (!block.grand && !block.wallColor && block.kind === 'old' && block.style % 11 === 0);
+    const look = block.era && ERAS[block.era];
+    const brick = block.brick || (look ? look.brick > 0 && !block.wallColor && block.style % look.brick === 0 : !block.grand && !block.wallColor && block.kind === 'old' && block.style % 11 === 0);
     const building = { ...block, height: plan.eaves, brick };
-    const base = block.grand ? pick(SANDSTONE, block.style) : brick ? '#fff4e8' : block.kind === 'modern' ? pick(STONE, block.style) : block.kind === 'shed' ? '#c9c5bc' : pick(PLASTER, block.style);
+    const base = block.grand ? pick(SANDSTONE, block.style) : brick ? '#fff4e8' : look ? pick(look.walls, block.style) : block.kind === 'modern' ? pick(STONE, block.style) : block.kind === 'shed' ? '#c9c5bc' : pick(PLASTER, block.style);
     const tint = pigment(block.wallColor, base);
     addWalls(square, building, sides, tint);
     if (drawRoof(tiles, square.shell, block, plan, tint)) dormers(square, building, sides);
@@ -314,14 +344,18 @@ export function* addBlocks(scene: THREE.Object3D, part: Part): Generator<void, (
     const doors = instanced(onceShape('door', door), paint, square.doors, false);
     square.doorColors.forEach((c, n) => doors.setColorAt(n, new THREE.Color(c)));
     fine.add(
-      instanced(onceShape('window frame', windowFrame), wood, square.windows, false),
-      instanced(glass, once('apartment glass', apartmentGlass), square.windows, false),
+      instanced(onceShape('window frame', windowFrame), wood, square.windows.stone, false),
+      instanced(onceShape('plain window frame', plainFrame), wood, square.windows.plain, false),
+      instanced(onceShape('dark window frame', () => plainFrame('#3b4045')), wood, square.windows.dark, false),
+      // One for each kind, as in the picture from far away: the number of a window decides about its curtains and light.
+      ...Object.values(square.windows).map((places) => instanced(glass, once('apartment glass', apartmentGlass), places, false)),
       instanced(onceShape('balcony', balcony), wood, square.balconies),
+      instanced(onceShape('glass balcony', glassBalcony), wood, square.glassBalconies),
       instanced(onceShape('door frame', doorFrame), wood, square.doors, false),
       doors,
     );
-    const rough = instanced(picture, once('far windows', farWindows), square.windows, false);
-    const far = new THREE.Group().add(rough);
+    const far = new THREE.Group();
+    for (const [frame, places] of Object.entries(square.windows)) if (places.length) far.add(instanced(picture, once(`far windows ${frame}`, () => farWindows(FAR_FRAMES[frame as EraLook['frame']])), places, false));
     scene.add(fine, far);
     levels.push({ x, z, fine, rough: far, shops: square.shops });
   }
