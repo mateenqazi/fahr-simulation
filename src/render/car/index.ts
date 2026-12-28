@@ -8,6 +8,7 @@ import type { CarLevel } from '../models/carModel';
 import { buildBody, type CarLights } from './body';
 import { buildCockpit, type DashInfo } from './cockpit';
 import { contactShadows } from './cockpit/InteriorMaterials';
+import { buildHeadlight } from './headlight';
 import { carPaint } from './materials';
 import { buildMirrors, type MirrorChoice } from './mirrors';
 import { MirrorView } from './MirrorView';
@@ -42,10 +43,8 @@ export function buildPlayerCar(levels: CarLevel[]) {
   below.position.y = 0.045;
   group.add(below);
 
-  const headlight = new THREE.SpotLight('#fff0d4', 0, 60, 0.62, 0.75, 1.25);
-  headlight.position.set(0, 0.8, -1.9);
-  headlight.target.position.set(0, -0.6, -16);
-  group.add(headlight, headlight.target);
+  const headlight = buildHeadlight();
+  group.add(headlight.light, headlight.light.target);
   const mirrorView = new MirrorView(mirrors.right);
   let rolled = 0;
 
@@ -66,7 +65,7 @@ export function buildPlayerCar(levels: CarLevel[]) {
       if (inside && info) cockpit.update(info, car.steer, dt);
       body.update(car.steer, rolled, lights, suspension);
       // The light is made for the eyes of the driver. A camera low in front of the car would see a white spot.
-      headlight.intensity = lights.head ? (info ? 210 : 55) * Math.max(0.15, LIVE.lamps.value) : 0;
+      headlight.update(car, lights.head, !!lights.main, (info ? 1 : 0.26) * Math.max(0.15, LIVE.lamps.value));
     },
     /** Swings the body on its springs, for a camera outside */
     lean: body.lean,
