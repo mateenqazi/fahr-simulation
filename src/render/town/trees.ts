@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float, positionLocal, positionWorld, sin, texture, uv, vec3, vertexColor } from 'three/tsl';
 import { seeded } from '../../core/random';
-import { hasCycleTrack, isInside, type Land } from '../../core/town';
+import { hasCycleTrack, isInside, type Land, type Point } from '../../core/town';
 import { LIVE } from '../conditions';
 import { instanced, painted } from '../geometry';
 import { canvasTexture, matt } from '../materials';
@@ -158,24 +158,42 @@ function leafMaterial(kind: Species['leaf']) {
 const WOODS = { forest: 9, park: 17 };
 const SEEN_FROM_ROAD = 75;
 
-/** Places for trees in the forests and parks of a square */
-function woods({ town, land, seed }: Part, x0: number, z0: number, size: number) {
+type Edge = readonly [a: Point, b: Point];
+/**
+ * The lines of an outline that can matter for a place in this box. The outline of a forest is kilometres long; the lines
+ * above, below and to the left of the box never count for `isWithin`.
+ */
+export const edgesFor = (ring: readonly Point[], left: number, top: number, bottom: number): Edge[] =>
+  ring.map((a, k): Edge => [a, ring[(k || ring.length) - 1]])
+    .filter(([a, b]) => Math.max(a.z, b.z) > top - 1 && Math.min(a.z, b.z) < bottom + 1 && Math.max(a.x, b.x) > left - 1);
+/** The same answer as `isInside` for the whole outline */
+export function isWithin(p: Point, edges: readonly Edge[]) {
+  let inside = false;
+  for (const [a, b] of edges) if (a.z > p.z !== b.z > p.z && p.x < ((b.x - a.x) * (p.z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+  return inside;
+}
+
+/** Places for trees in the forests and parks of a square, one row in each step */
+function* woods({ town, land, seed }: Part, x0: number, z0: number, size: number): Generator<void, Point[]> {
   const random = seeded(500 + seed);
-  const found: { x: number; z: number }[] = [];
+  const found: Point[] = [];
   for (const { kind, rings } of land as Land[]) {
     if (kind === 'water') continue;
     const step = WOODS[kind];
-    const [border, ...islands] = rings;
-    const [xs, zs] = [border.map((p) => p.x), border.map((p) => p.z)];
+    const [xs, zs] = [rings[0].map((p) => p.x), rings[0].map((p) => p.z)];
     const [left, right] = [Math.max(x0, Math.min(...xs)), Math.min(x0 + size, Math.max(...xs))];
     const [top, bottom] = [Math.max(z0, Math.min(...zs)), Math.min(z0 + size, Math.max(...zs))];
-    for (let x = left; x < right; x += step)
+    if (left >= right || top >= bottom) continue;
+    const [border, ...islands] = rings.map((ring) => edgesFor(ring, left, top, bottom + step)).filter((edges, n) => !n || edges.length);
+    for (let x = left; x < right; x += step) {
+      yield;
       for (let z = top; z < bottom; z += step) {
         const p = { x: x + random() * step, z: z + random() * step };
-        if (!isInside(p, border) || islands.some((r) => isInside(p, r))) continue;
+        if (!isWithin(p, border) || islands.some((r) => isWithin(p, r))) continue;
         const { far, road } = town.network.locate(p);
         if (far > road.half + 4.5 && far < SEEN_FROM_ROAD && !town.network.roundNear(p, 4.5) && !isTight(town, { ...p, heading: 0 }, 2)) found.push(p);
       }
+    }
   }
   return found;
 }
@@ -209,7 +227,8 @@ function distantTree() {
   return mergeGeometries([trunk, crown(-0.56, 4.55, 1.72, '#3e5e2e'), crown(0.58, 4.7, 1.66, '#547839'), crown(0, 5.95, 1.35, '#6c8841')])!;
 }
 
-export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Group) {
+/** Trees along the streets, in courtyards and in the woods. A forest is much work, so it comes in small steps. */
+export function* addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Group): Generator<void> {
   const { town } = part;
   const random = seeded(21 + part.seed);
   const places: THREE.Matrix4[][] = SPECIES.flatMap(() => Array.from({ length: SHAPES_EACH }, () => []));
@@ -229,10 +248,11 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
   });
   const { squares } = town;
   const corner = part.square;
+  yield;
   let trees = [...part.trees, ...courtyardTrees(part)];
   if (squares && corner) {
     const size = squares.size;
-    const forest = woods(part, corner.x, corner.z, size);
+    const forest = yield* woods(part, corner.x, corner.z, size);
     if (town.details) {
       const centre = { x: corner.x + size / 2, z: corner.z + size / 2 };
       const mapped = [...town.details.trees.near(centre, size / 2)].filter(p => {
@@ -245,6 +265,7 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
       trees = [...mapped, ...forest.filter(p => ![...town.details!.trees.near(p, 5)].some(t => Math.hypot(p.x - t.x, p.z - t.z) < 5))];
     } else trees.push(...forest);
   }
+  yield;
   for (const { x, z } of trees) {
     const size = 0.85 + random() * 0.55;
     places[Math.floor(random() * places.length)].push(new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(x, 0.1, z));
@@ -255,9 +276,10 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
     distant.add(instanced(tree, paint, places.flat(), false));
   }
   const wood = once('bark', () => wallMaterial(surface('bark'), { bumps: 1.4 }));
-  SPECIES.forEach((s, n) => {
+  for (const [n, s] of SPECIES.entries()) {
     const leaf = once(`leaf ${n}`, () => leafMaterial(s.leaf));
     for (let shape = 0; shape < SHAPES_EACH; shape++) {
+      yield;
       const tree = once(`tree ${n} ${shape}`, () => growTree(s, n * 10 + shape + 1));
       const list = places[n * SHAPES_EACH + shape];
       const trunk = instanced(onceShape(`wood ${n} ${shape}`, () => tree.wood), wood, list);
@@ -265,5 +287,5 @@ export function addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Grou
       scene.add(trunk, foliage);
       if (part.objects) roadsideInstances(part.objects, 'tree', list, [[trunk, list], [foliage, list]]);
     }
-  });
+  }
 }
