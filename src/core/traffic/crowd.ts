@@ -1,5 +1,5 @@
 import type { Density } from '../hazards';
-import type { Control, Link, Point } from '../town';
+import { firstLane, type Control, type Link, type Point } from '../town';
 
 /** How the traffic of one time of the day gathers around the driver */
 export interface Crowd {
@@ -39,7 +39,7 @@ const CLOSE = 90;
 export const drawOf = ({ road, lanes, arrival }: Link) => DRAW[arrival.control] * (road.limit > 30 ? 1.8 : 1) * (lanes.length > 1 ? 1.4 : 1);
 
 /** Where `on` cars are on this road already, fewer want to go there. */
-export const roomOn = (link: Link, on: number) => Math.max(0.04, 1 - (on * FULL) / (link.path.length * link.lanes.length));
+export const roomOn = (link: Link, on: number) => Math.max(0.04, 1 - (on * FULL) / (link.path.length * (link.lanes.length - firstLane(link))));
 
 /** Roads that lead closer to `p` are preferred to those that lead away. */
 export function towards(link: Link, p: Point) {
