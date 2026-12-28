@@ -1,4 +1,5 @@
 import { audioContext } from './context';
+import { outputOf } from './output';
 
 function beep(hz: number, length: number, volume: number) {
   const ctx = audioContext();
@@ -8,7 +9,7 @@ function beep(hz: number, length: number, volume: number) {
   o.frequency.value = hz;
   g.gain.setValueAtTime(volume, ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + length);
-  o.connect(g).connect(ctx.destination);
+  o.connect(g).connect(outputOf(ctx));
   o.start();
   o.stop(ctx.currentTime + length);
 }

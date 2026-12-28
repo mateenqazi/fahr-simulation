@@ -13,6 +13,8 @@ function mapDownload() {
   for (const key of ['districts', 'details', 'life', 'houses', 'fords', 'roads', 'buslanes', 'addresses', 'land', 'places', ...streets.squares]) {
     files[key + '.json'] = JSON.parse(read('frankfurt/' + key + '.json'));
   }
+  // The tram roads and markets come from the same map, but are built into the program.
+  files['transport.json'] = JSON.parse(readFileSync(new URL('./src/core/town/transport.json', import.meta.url), 'utf8'));
   return gzipSync(JSON.stringify({ notice: read('LICENSE.txt'), files }));
 }
 

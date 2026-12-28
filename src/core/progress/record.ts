@@ -48,6 +48,10 @@ export interface DriveRecord {
 const round = (v: number, digits = 1) => Math.round(v * 10 ** digits) / 10 ** digits + 0;
 const flat = ({ x, z, heading }: Pose): Pose => ({ x: round(x, 2), z: round(z, 2), heading: round(heading, 4) });
 
+/** All that the same drive needs again, without the other settings: also the day of the week, the sun of Frankfurt and live weather. */
+const conditionsOf = ({ daytime, weather, week, solarTime, snapshot }: Conditions): Conditions =>
+  ({ daytime, weather, ...(week && { week }), ...(solarTime !== undefined && { solarTime }), ...(snapshot && { snapshot }) });
+
 /** Writes down what happened in a drive. */
 export function recordOf(exam: Exam, session: Session, conditions: Conditions, date = new Date()): DriveRecord {
   const { track } = exam.recorder;
@@ -58,7 +62,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
   }, 0);
   const areas = Object.fromEntries(judge(exam.faults).map(({ area, grade, weight }) => [area, { grade, weight }])) as DriveRecord['areas'];
   return {
-    id: `${date.getTime()}-${session.seed}`, date: date.toISOString(), session: { ...session, conditions: { daytime: conditions.daytime, weather: conditions.weather } },
+    id: `${date.getTime()}-${session.seed}`, date: date.toISOString(), session: { ...session, conditions: conditionsOf(conditions) },
     conditions: { daytime: conditions.daytime, weather: conditions.weather },
     place: exam.town.name, result: exam.result, seconds: Math.round(exam.time), metres: Math.round(metres), junctions: exam.passed, areas,
     stages: exam.mode === 'exam' ? exam.stages.log.map((s) => ({ ...s, from: round(s.from), to: round(s.to) })) : [],

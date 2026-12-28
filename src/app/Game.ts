@@ -192,7 +192,7 @@ export class Game {
     engineSound(0, 0, false);
     streetSound();
     rainSound(false);
-    sirenSound(0);
+    sirenSound();
     quiet();
   }
 
@@ -341,7 +341,7 @@ export class Game {
       entrySound(this.entryTime);
       $('view').style.opacity = String(1 - shot.fade);
       engineSound(0, shot.sweep, shot.running);
-      rainSound(this.weather === 'rain');
+      rainSound(this.weather === 'rain', shot.cabin);
       if (shot.finished) this.beginDriving();
     } else if (this.screen === 'drive') this.advance(dt);
     if (this.inMenu) this.drive.moveOthers(dt, seconds, null);
@@ -359,12 +359,12 @@ export class Game {
     const hit = drive.car.impact;
     if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass, hit.surface);
     this.hud.update(dt, drive, drive.driver(controls), this.assistance.coach);
-    const { emergency } = drive.traffic;
-    sirenSound(emergency ? Math.max(0, 1 - Math.hypot(emergency.x - drive.car.x, emergency.z - drive.car.z) / 180) : 0);
+    const { inside } = this.view.camera;
+    sirenSound(drive.traffic.emergency, drive.car, inside, drive.town.hitsBuilding);
     for (const text of drive.exam.speech.splice(0)) speak(text);
-    streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, this.view.camera.inside, drive.town.hitsBuilding, drive.town, drive.exam.time);
-    engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain');
-    rainSound(this.weather === 'rain');
+    streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, inside, drive.town.hitsBuilding, drive.town, drive.exam.time);
+    engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain', inside);
+    rainSound(this.weather === 'rain', inside);
     if (drive.exam.finished) {
       // Keep the last impact visible briefly while the assessed drive stays frozen.
       if ((drive.car.glass || hit?.surface) && (this.impactTime += dt) < 1.4) return;

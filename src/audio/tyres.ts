@@ -1,6 +1,7 @@
 import type { Motion } from '../core/car/dynamics';
 import type { RoadSurface } from '../core/town';
 import { audioContext } from './context';
+import { outputOf } from './output';
 
 interface Rumble {
   /** Volume at 50 km/h */
@@ -54,7 +55,7 @@ function create(ctx: AudioContext) {
   wave.connect(depth).connect(beat.gain);
   const volume = ctx.createGain();
   volume.gain.value = 0;
-  source.connect(filter).connect(beat).connect(volume).connect(ctx.destination);
+  source.connect(filter).connect(beat).connect(volume).connect(outputOf(ctx));
   source.start();
   wave.start();
   return { filter: filter.frequency, volume: volume.gain, joints: wave.frequency, depth: depth.gain };

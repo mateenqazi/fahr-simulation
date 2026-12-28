@@ -6,3 +6,6 @@ declare module 'node:fs' {
   export function readdirSync(path: string): string[];
   export function statSync(path: string): { size: number };
 }
+declare module 'node:zlib' {
+  export function gunzipSync(data: Uint8Array): { toString(): string };
+}

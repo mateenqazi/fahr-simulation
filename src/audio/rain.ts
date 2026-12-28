@@ -1,4 +1,5 @@
 import { audioContext } from './context';
+import { outputOf } from './output';
 
 let volume: GainNode | null = null;
 
@@ -16,14 +17,15 @@ function createRain(ctx: AudioContext) {
   filter.Q.value = 0.4;
   const gain = ctx.createGain();
   gain.gain.value = 0;
-  source.connect(filter).connect(gain).connect(ctx.destination);
+  source.connect(filter).connect(gain).connect(outputOf(ctx));
   source.start();
   return gain;
 }
 
-export function rainSound(on: boolean) {
+/** Rain on the roof, or louder and without it from outside; both levels are estimated. */
+export function rainSound(on: boolean, inside = true) {
   const ctx = audioContext();
   if (!ctx || (!on && !volume)) return;
   volume ??= createRain(ctx);
-  volume.gain.setTargetAtTime(on ? 0.045 : 0, ctx.currentTime, 0.3);
+  volume.gain.setTargetAtTime(on ? (inside ? 0.045 : 0.065) : 0, ctx.currentTime, 0.3);
 }

@@ -9,13 +9,13 @@ The app runs in a browser with three.js. This page says what is there, what come
 |---|---|---|---|
 | OpenStreetMap (Overpass) | OSM contributors, ODbL 1.0, attribution and share-alike | streets, buildings, addresses, shops, stops, surfaces, parking, tracks | in use; extracts of 25 and 27 December 2026 |
 | Hessen INSPIRE 3D buildings, LoD2 | HVBG, Datenlizenz Deutschland Zero 2.0 | heights and roofs near the starts | in use for 8,360 buildings |
-| Hessen DGM1, 1 m terrain grid | HVBG; terms of the current download still to be confirmed | hills, bridges, ramps (11, 27) | `tools/dgm.py` is ready; no data downloaded |
-| Hessen DOP20 aerial pictures | HVBG; described as free of charge in 2022, to be confirmed | checking roofs, markings, trees (43, 50) | not used |
-| Frankfurt tree register | City of Frankfurt, open data portal; Datenlizenz Deutschland Namensnennung 2.0 according to the OSM wiki, to be confirmed | species, size and place of each tree (43) | not used |
+| Hessen DGM1, 1 m terrain grid | HVBG, Datenlizenz Deutschland Zero 2.0 (product sheet of 04/2026) | hills, bridges, ramps (11, 27) | `tools/dgm.py` is ready; no data downloaded |
+| Hessen DOP20 aerial pictures | HVBG, Datenlizenz Deutschland Zero 2.0 | checking roofs, markings, trees (43, 50) | not used |
+| Frankfurt tree register | City of Frankfurt, open data portal; Datenlizenz Deutschland Namensnennung 2.0, credit "Stadt Frankfurt a.M., Grünflächenamt"; to be kept in its own file, not merged with OSM trees | species, size and place of each tree (43) | not used |
 | RMV timetable API | RMV; needs a key, asks for its logo and name, gives no rights to the timetable data itself | lines and departures (39, 41) | not used: the terms do not allow a copy in this repository |
-| GTFS for Germany | terms differ by provider, to be confirmed | timetable without a key (37, 39, 41) | not used |
-| Roadworks of the region FrankfurtRheinMain (ivm) | Mobilithek; free use according to the catalogue, to be confirmed | roadworks (36) | not used |
-| Open-Meteo | CC BY 4.0 | current weather, only when switched on | in use |
+| GTFS for Germany | DELFI e.V., CC BY, registration needed; gtfs.de offers the same data under CC BY 4.0, whose licence link should be checked once more. Whether all Frankfurt lines are complete was not checked | timetable without a key (37, 39, 41) | not used |
+| Roadworks of the region FrankfurtRheinMain (ivm) | Mobilithek; free use according to the catalogue, read only as a search result. A record of 2023 names only Friedrichsdorf and Wiesbaden, so Frankfurt is doubtful | roadworks (36) | not used |
+| Open-Meteo | CC BY 4.0; the free service only for non-commercial use | current weather, only when switched on | in use |
 | Mapillary and other street pictures | CC BY-SA and own terms | comparison (50), facades (24) | not used |
 
 Nothing is downloaded without the owner's consent. Where two sources disagree, survey data comes before OpenStreetMap, and both before an estimate.
@@ -25,8 +25,8 @@ Nothing is downloaded without the owner's consent. Where two sources disagree, s
 1. **Data that is already here** (this branch): addresses, surfaces, parking, use of buildings, vehicles, sounds, demand.
 2. **Own signals, crossings with lights, refuges, bus lanes** from the existing OSM extract (30, 31, 32, 34, 37): done as far as the table says. Open: U-Bahn trains and level crossings (40).
 3. **Terrain**, because bridges, the river banks and underpasses depend on it (11, 26, 27).
-4. **Trees and roadworks** after their terms are confirmed (36, 43).
-5. **Timetables** when a source allows it (39, 41).
+4. **Trees** after the owner agrees to the download, **roadworks** when a source for Frankfurt is found (36, 43).
+5. **Timetables** after the owner agrees to the download of the national GTFS data (39, 41).
 6. **Comparison with real pictures** along the six areas of the request (50).
 
 ## Status
@@ -53,7 +53,7 @@ Nothing is downloaded without the owner's consent. Where two sources disagree, s
 | 38 | Public transport vehicles | partly | Generic bus and tram; not modelled on VGF vehicles |
 | 39 | Buses | partly | Buses stop at real stops, signal and use real bus lanes; no real lines |
 | 40 | Surface U-Bahn | partly | Tracks and entrances are drawn; no trains or level crossings |
-| 41 | Timetables | open | No source with clear terms yet |
+| 41 | Timetables | open | The national GTFS data has clear terms (CC BY); not downloaded, completeness for Frankfurt not checked |
 | 42 | Cars and trams | partly | Priority at lights and junctions; no rule for people who board at the road |
 | 43 | Trees | partly | 19,744 mapped trees; species and size mostly unknown |
 | 44 | Name and direction signs | partly | Real street names; no yellow or blue direction signs |

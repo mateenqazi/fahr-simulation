@@ -22,7 +22,8 @@ The suffix counts detail levels starting at 0. For the sedan, local levels 0 and
 ## Frankfurt map
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracts were obtained through
-Overpass on 25 December 2026. The derived Frankfurt database in [public/maps/frankfurt](public/maps/frankfurt)
+Overpass on 25 December 2026 (streets, road tags, bus lanes, crossings with lights, addresses) and 27 December 2026
+(street details, shops and uses in `details.json` and `life.json`). The derived Frankfurt database in [public/maps/frankfurt](public/maps/frankfurt)
 is distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 The [importer](tools/importCity.mjs) converts coordinates, simplifies roads and intersections, derives starting
@@ -45,6 +46,14 @@ crowns locally. Business names, transport stops, street furniture and tram platf
 
 The simulator synthesizes engine, rain and signal sounds with Web Audio. Spoken instructions use the browser’s
 speech synthesis API and an available system voice.
+
+The origin and the licence of the menu music `public/audio/frankfurt.wav` and of the entry sound `public/audio/entry.wav`
+are not documented yet. The owner of the project has to supply them.
+
+## Live weather
+
+[Open-Meteo](https://open-meteo.com/), data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), only when the
+player switches it on. The free service is for non-commercial use.
 
 ## Software distributed with the site
 
