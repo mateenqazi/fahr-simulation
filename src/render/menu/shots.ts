@@ -61,14 +61,17 @@ const beside = (p: Point, heading: number, [right, up, ahead]: readonly number[]
 export class Shot {
   time = 0;
   private heading: number;
+  /** The way of the camera was planned for this time. When the shot ends earlier, the camera must not hurry. */
+  private readonly planned: number;
 
   /** `spot` is the fixed place of the camera in the shots `kerb` and `street`; there, `pose` is the car or the direction of the street. */
   constructor(readonly kind: ShotKind, pose: Pose, public seconds: number, private readonly spot: Spot | null = null, private readonly goal: Spot | null = null) {
     this.heading = pose.heading;
+    this.planned = seconds;
   }
 
   get share() {
-    return Math.min(1, this.time / this.seconds);
+    return Math.min(1, this.time / this.planned);
   }
 
   /** A copy at the same moment, to try out what comes */

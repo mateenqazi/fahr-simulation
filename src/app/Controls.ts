@@ -12,6 +12,8 @@ const HELD = {
   lookLeft: ['KeyZ'],
   lookRight: ['KeyX'],
   mirror: ['KeyM'],
+  far: ['KeyF'],
+  flash: ['KeyG'],
 };
 
 const PRESSED = {
@@ -22,13 +24,14 @@ const PRESSED = {
   KeyC: 'camera',
   KeyI: 'repeat',
   KeyL: 'lights',
+  KeyB: 'mainBeam',
   KeyP: 'wipers',
 } as const;
 export type Action = (typeof PRESSED)[keyof typeof PRESSED];
 
 /** Buttons of a wheel, by their number: paddles for the signals, and the pad for looking around */
-const BUTTONS: Record<number, Action> = { 4: 'signalLeft', 5: 'signalRight', 0: 'handbrake', 1: 'reverse', 2: 'lights', 3: 'wipers', 8: 'repeat', 9: 'camera' };
-const PAD = { mirror: 12, left: 14, right: 15 };
+const BUTTONS: Record<number, Action> = { 4: 'signalLeft', 5: 'signalRight', 0: 'handbrake', 1: 'reverse', 2: 'lights', 3: 'wipers', 8: 'repeat', 9: 'camera', 10: 'mainBeam' };
+const PAD = { mirror: 12, far: 13, left: 14, right: 15, flash: 11 };
 
 const USED = new Set([...Object.values(HELD).flat(), ...Object.keys(PRESSED)]);
 
@@ -72,6 +75,16 @@ export class Controls {
 
   get mirror() {
     return this.held('mirror') || this.wheel.isHeld(PAD.mirror);
+  }
+
+  /** Looks far ahead, for signs and lights that are small on a screen */
+  get far() {
+    return this.held('far') || this.wheel.isHeld(PAD.far);
+  }
+
+  /** Flashes the main beam as long as the lever is pulled */
+  get flash() {
+    return this.held('flash') || this.wheel.isHeld(PAD.flash);
   }
 
   private held(name: keyof typeof HELD) {

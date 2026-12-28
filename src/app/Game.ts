@@ -1,15 +1,19 @@
+import type { Conditions } from '../core/conditions';
+import { berlinMinutes } from '../render/car/cockpit/info';
 import { isPlaceSettled } from './addresses';
 import { streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
 import { entrySound, prepareEntrySound, stopEntrySound } from '../audio/entry';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
-import { densityAt } from '../core/hazards';
+import { daytimeAt, densityAt } from '../core/hazards';
+import { signalAhead } from '../core/signalAhead';
 import { recordOf } from '../core/progress';
 import { mapOf } from '../core/routing';
 import { assistanceFor, modeOf, newSeed, type Assistance, type Session } from '../core/session';
 import type { CarLights, DashInfo } from '../render/car';
 import { exitsByLane, turnsOfLane, type Town } from '../core/town';
 import type { OnStep, View } from '../render/View';
+import { SIGNAL_VIEW } from '../render/ViewCamera';
 import { Controls, type Action } from './Controls';
 import { $ } from './dom';
 import { Drive } from './Drive';
@@ -39,6 +43,9 @@ type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'r
 const OTHER_WAYS = 8;
 /** Metres from the streets that are already built; farther away, a drive has to load first. */
 const BUILT = 150;
+
+/** The most people on the pavements around the driver, for each quality of the picture */
+const PEOPLE = { low: 24, medium: 40, high: 60, ultra: 60 };
 
 /** Connects everything: screens, keys, the drive, the picture and the sound. */
 export class Game {
@@ -103,7 +110,8 @@ export class Game {
   async open(onStep: OnStep = () => {}) {
     const { car, traffic, pedestrians } = this.drive;
     const info = this.dashInfo({ braking: false, signal: 0, blink: false, head: false });
-    await this.view.prepare(car, info, { cars: traffic.cars, people: pedestrians.people }, onStep);
+    this.fillPavements();
+    await this.view.prepare(car, info, { cars: traffic.cars, people: [...pedestrians.people, ...this.drive.strollers.people] }, onStep);
     this.show('menu');
     this.view.onFrame((seconds) => this.frame(seconds));
   }
@@ -165,6 +173,7 @@ export class Game {
   private leave() {
     this.view.roadside?.update(2);
     this.drive = new Drive('free', undefined, this.town);
+    this.fillPavements();
     this.built = this.town.start;
     // A repeated drive can have had another weather than the menu says.
     this.view.setConditions(this.settings);
@@ -205,7 +214,9 @@ export class Game {
     const snapshot = wanted.kind === 'free' && !wanted.seed ? this.snapshot : undefined;
     const weather = snapshot ? weatherOf(snapshot) : settings.weather;
     const { week } = settings;
-    const density = !settings.density || settings.density === 'auto' ? densityAt(daytime, week) : settings.density;
+    // The sun of December sets in the afternoon, but the traffic follows the clock.
+    const hour = solarTime ? daytimeAt(berlinMinutes(solarTime)) : daytime;
+    const density = !settings.density || settings.density === 'auto' ? densityAt(hour, week) : settings.density;
     const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
     return {
       map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week, solarTime, snapshot }, handling: settings.handling ?? 'realistic',
@@ -249,10 +260,19 @@ export class Game {
     });
   }
 
+  /** People walk on the pavements before anybody looks, as many as this computer can draw. */
+  private fillPavements() {
+    const { drive, view } = this;
+    drive.roadside ??= view.roadside;
+    drive.strollers.most = PEOPLE[view.quality.level.quality];
+    drive.strollers.fill(drive.car);
+  }
+
   private enter(drive: Drive, session: Session) {
     drive.roadside = this.view.roadside;
     drive.roadside?.update(2);
     this.drive = drive;
+    this.fillPavements();
     this.impactTime = 0;
     this.built = { x: drive.car.x, z: drive.car.z };
     this.assistance = assistanceFor(session.kind, this.settings.hints === 'on');
@@ -324,7 +344,8 @@ export class Game {
       view.camera.inside = !view.camera.inside;
       document.body.dataset.camera = view.camera.inside ? 'inside' : 'outside';
     }
-    if (action === 'lights') drive.lights = !drive.lights;
+    if (action === 'lights') drive.toggleLights();
+    if (action === 'mainBeam') drive.toggleMainBeam();
     if (action === 'wipers') drive.wipers = !drive.wipers;
     if (action === 'repeat') {
       speak(drive.exam.lastSpeech);
@@ -354,7 +375,8 @@ export class Game {
     const pedals = controls.pedals;
     const previous = drive.car.impact, glass = drive.car.glass;
     if (!drive.exam.finished) drive.update(dt, pedals, controls);
-    else for (const p of drive.pedestrians.people) p.fall?.update(dt, p);
+    else for (const p of [...drive.pedestrians.people, ...drive.strollers.people]) p.fall?.update(dt, p);
+    drive.strollers.most = PEOPLE[this.view.quality.level.quality];
     drive.roadside?.update(dt);
     const hit = drive.car.impact;
     if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass, hit.surface);
@@ -380,24 +402,24 @@ export class Game {
   private draw(dt: number, seconds: number) {
     const { shown: car, behind, indicator, traffic, pedestrians } = this.drive;
     const damage = this.drive.damage;
-    const others = { damage, playerDents: damage.get(this.drive.car), cars: traffic.cars, people: pedestrians.people, behind: this.inMenu ? 0 : behind, scenery: { hazards: this.drive.hazards, task: this.drive.exam.task } };
+    const others = { damage, playerDents: damage.get(this.drive.car), cars: traffic.cars, people: [...pedestrians.people, ...this.drive.strollers.people], behind: this.inMenu ? 0 : behind, scenery: { hazards: this.drive.hazards, task: this.drive.exam.task } };
     if (this.inMenu) return this.view.drawMenu(dt, seconds, others);
     // In a pause, the picture stands still.
     const moved = this.screen === 'drive' || this.screen === 'entry' ? dt : 0;
-    const lights = { braking: (car.motion?.brake ?? this.controls.pedals.brake) > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights };
+    const lights = { braking: (car.motion?.brake ?? this.controls.pedals.brake) > 0, signal: indicator.side, blink: indicator.lit, head: this.drive.lights, main: this.drive.mainBeam || (this.screen === 'drive' && this.controls.flash) };
     const info = this.dashInfo(lights);
     if (this.screen === 'entry' || (this.screen === 'pause' && this.pausedFrom === 'entry')) {
       info.entry = entryAt(this.entryTime);
     }
     const eyes = this.screen === 'prepare' && this.preparation ? this.preparation.eyes : this.controls;
-    this.view.drawDrive(this.screen === 'prepare' ? dt : moved, car, eyes, lights, info, others);
+    this.view.drawDrive(this.screen === 'prepare' ? dt : moved, car, eyes, lights, info, others, this.screen === 'drive' ? signalAhead(this.town, car, SIGNAL_VIEW) : null);
   }
 
   /** What the displays in the car show. */
-  private dashInfo({ signal, blink, head }: CarLights): DashInfo {
+  private dashInfo({ signal, blink, head, main }: CarLights): DashInfo {
     const { car, exam, town, wipers } = this.drive;
     const { plan } = exam;
-    const { daytime, weather } = this.drive.session?.conditions ?? this.settings;
+    const { daytime, weather, solarTime }: Conditions = this.drive.session?.conditions ?? this.settings;
     return {
       plan: this.assistance.map && plan?.announced ? plan : null,
       trams: this.assistance.map ? this.drive.traffic.cars.filter(c => c.model === 'tram') : [],
@@ -405,14 +427,14 @@ export class Game {
       route: this.assistance.map ? routeAhead(town.network, car, plan) : [],
       signal, blink, wipers,
       handbrake: !!car.handbrake,
-      lights: head,
+      lights: head, mainBeam: !!main,
       abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       motion: car.motion, glass: car.glass,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
       next: this.assistance.map && plan?.announced ? { turn: plan.turn, ring: ringOf(plan), metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,
-      daytime, weather,
+      daytime, weather, solarTime,
       time: exam.time,
     };
   }
