@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { isBusOnly, turnsOfLane, ZEBRA, type Turn } from '../../core/town';
+import { isBusOnly, knowsLanes, turnsOfLane, ZEBRA, type Turn } from '../../core/town';
 import { instanced } from '../geometry';
 import { canvasTexture, matt } from '../materials';
 import { once, onceShape } from '../once';
@@ -46,11 +46,11 @@ export function drawLaneArrow(c: CanvasRenderingContext2D, turns: readonly Turn[
   }
 }
 
-/** White arrows show mapped turns, restrictions and lane choices on wide streets. */
+/** White arrows show mapped turns, and the way that a mapped turn ban leaves on a street with one lane. Estimated lanes have none. */
 export function addLaneArrows(scene: THREE.Object3D, part: Part) {
   const byKind = new Map<string, { turns: Turn[]; places: THREE.Matrix4[] }>();
   eachApproach(part, (link, at) => {
-    if (link.closed || (link.lanes.length < 2 && !link.forbidden && !link.arrival.turnLanes) || link.arrival.control === 'bend') return;
+    if (link.closed || !knowsLanes(link) || (link.lanes.length < 2 && !link.forbidden && !link.arrival.turnLanes) || link.arrival.control === 'bend') return;
     // A short approach still needs a visible arrow before the stop line.
     const free = link.path.length - link.from.reach - link.to.reach;
     const short = link.arrival.turnLanes && free <= PLACES[0] + 8;

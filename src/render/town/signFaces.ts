@@ -185,6 +185,55 @@ export const signFaces = {
         c.fill();
       }
     }),
+  /** Zeichen 260: closed for motor vehicles, with a motorcycle above a car */
+  noMotor: () =>
+    canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
+      for (const [r, color] of [[126, '#ffffff'], [122, '#c1121c'], [92, '#ffffff']] as const) {
+        c.beginPath();
+        c.arc(128, 128, r, 0, 7);
+        c.fillStyle = color;
+        c.fill();
+      }
+      c.fillStyle = c.strokeStyle = '#111111';
+      c.lineWidth = 7;
+      const wheel = (x: number, y: number, r: number, isRing: boolean) => {
+        c.beginPath();
+        c.arc(x, y, r, 0, 7);
+        if (isRing) c.stroke();
+        else c.fill();
+      };
+      const shape = (...points: [number, number][]) => {
+        c.beginPath();
+        for (const [x, y] of points) c.lineTo(x, y);
+        c.fill();
+      };
+      for (const x of [98, 158]) wheel(x, 106, 13, true);
+      shape([98, 104], [104, 84], [128, 86], [144, 74], [148, 80], [158, 106], [150, 106], [142, 92], [134, 106], [112, 106]);
+      wheel(120, 56, 9, false);
+      shape([110, 84], [112, 66], [124, 66], [146, 78], [142, 84], [124, 80], [124, 88]);
+      shape([66, 176], [68, 158], [92, 154], [106, 138], [150, 138], [166, 154], [188, 158], [190, 176]);
+      for (const x of [94, 164]) wheel(x, 177, 12, false);
+    }),
+  /** Zeichen 244.1: the blue sign of a cycle lane in a white square */
+  cycleStreet: () =>
+    canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
+      c.fillStyle = '#111111';
+      c.fillRect(4, 4, 248, 248);
+      c.fillStyle = '#ffffff';
+      c.fillRect(8, 8, 240, 240);
+      c.beginPath();
+      c.arc(128, 104, 88, 0, 7);
+      c.fillStyle = '#14559c';
+      c.fill();
+      c.fillStyle = '#111111';
+      c.font = 'bold 36px Arial';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('Fahrradstraße', 128, 220, 224);
+      c.strokeStyle = '#ffffff';
+      c.translate(60, 54);
+      drawBicycle(c, 136, 106);
+    }),
   /** A white T with a red end: no way through */
   deadEnd: () =>
     canvasTexture(SIGN_SIZE, SIGN_SIZE, (c) => {
@@ -227,6 +276,24 @@ export const signFaces = {
   cycleFree: plate((c) => {
     c.fillText('frei', 178, 52, 110);
     c.translate(22, 12);
+    drawBicycle(c, 100, 78);
+  }),
+  residentsFree: plate((c) => c.fillText('Anlieger frei', 128, 52, 224)),
+  motorFree: plate((c) => c.fillText('Kfz frei', 128, 52, 216)),
+  /** Zusatzzeichen 1000-32: bicycles from both sides */
+  cycleBoth: plate((c) => {
+    for (const [tip, end] of [[18, 66], [238, 190]]) {
+      const back = tip + Math.sign(end - tip) * 20;
+      c.lineWidth = 8;
+      c.beginPath();
+      c.moveTo(back, 50);
+      c.lineTo(end, 50);
+      c.stroke();
+      c.beginPath();
+      for (const [x, y] of [[tip, 50], [back, 34], [back, 66]]) c.lineTo(x, y);
+      c.fill();
+    }
+    c.translate(78, 12);
     drawBicycle(c, 100, 78);
   }),
   busHours: plate((c) => c.fillText('Mo-Sa 6-10 h', 128, 52, 224)),

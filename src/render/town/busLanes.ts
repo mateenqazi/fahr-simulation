@@ -1,7 +1,9 @@
+import { texture } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { busLaneOf, laneLine, type Link } from '../../core/town';
+import { paintGlow } from '../car/headlight';
 import { instanced } from '../geometry';
-import { canvasTexture, matt } from '../materials';
+import { canvasTexture } from '../materials';
 import { once, onceShape } from '../once';
 import { paintMaterial } from './markings';
 import type { Part } from './part';
@@ -61,7 +63,9 @@ export function addBusLanes(scene: THREE.Object3D, part: Part) {
       c.scale(1, 3.6);
       c.fillText('BUS', 0, 6, 250);
     });
-    return matt('#ffffff', { map, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const material = new THREE.MeshStandardNodeMaterial({ map, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    material.emissiveNode = texture(map).rgb.mul(paintGlow());
+    return material;
   });
   scene.add(instanced(onceShape('bus word plane', () => new THREE.PlaneGeometry(WORD.w, WORD.h).rotateX(-Math.PI / 2)), material, words, false));
 }
