@@ -253,7 +253,7 @@ export function ambientSound(ctx: AudioContext, listener?: Vehicle, cars: readon
     }));
     state.plane = now + 80 + Math.random() * 140;
   }
-  ring(ctx, mix, listener, around.church, minutesOf({ daytime: conditions.daytime, time: driven }), now);
+  ring(ctx, mix, listener, around.church, minutesOf({ daytime: conditions.daytime, solarTime: conditions.solarTime, time: driven }), now);
   tramSound(ctx, mix, listener, cars, blocked, now);
 }
 

@@ -66,7 +66,7 @@ export function buildKeys(keys: Key[], height = 0.0028) {
 export function buildSteeringButtons(z: number) {
   const panels = new Parts(), keys: Key[] = [];
   for (const s of [-1, 1]) {
-    panels.add('gloss', '#0d1318', pad(0.08, 0.043, 0.009, 0.004).translate(s * 0.107, 0, z));
+    panels.add('gloss', '#111213', pad(0.08, 0.043, 0.009, 0.004).translate(s * 0.107, 0, z));
     panels.add('aluminium', BRONZE, new THREE.CylinderGeometry(0.0075, 0.0075, 0.024, 24)
       .rotateZ(Math.PI / 2).translate(s * 0.126, 0, z + 0.005));
     const labels = s < 0 ? ['SET', 'RES'] : ['+', '−'];

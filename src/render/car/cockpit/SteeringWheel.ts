@@ -5,8 +5,8 @@ import { Parts } from './InteriorMaterials';
 import { rimSections } from './WheelGrip';
 import { buildSteeringButtons } from './SteeringButtons';
 
-const LEATHER = '#9b542f';
-const SATIN = '#60696d';
+const LEATHER = '#333435';
+const SATIN = '#6b6d6f';
 
 /** One continuous leather grip. The centreline and cross section are in metres. */
 function rim() {
@@ -78,7 +78,7 @@ export function buildSteeringWheel() {
   parts.add('leather', LEATHER, rim(), hub([
     [0, 0.03], [0.034, 0.028], [0.047, 0.023], [0.052, 0.015], [0.053, 0.004],
   ]));
-  parts.add('rubber', '#101316', hub([[0.057, 0.004], [0.058, -0.008], [0.047, -0.034], [0, -0.034]]));
+  parts.add('rubber', '#121314', hub([[0.057, 0.004], [0.058, -0.008], [0.047, -0.034], [0, -0.034]]));
   parts.add('aluminium', SATIN, hub([[0.05, 0.01], [0.055, 0.009], [0.058, 0.004], [0.058, 0]]));
   for (const side of [-1, 1]) {
     parts.add('plastic', CHARCOAL, spoke(side));
