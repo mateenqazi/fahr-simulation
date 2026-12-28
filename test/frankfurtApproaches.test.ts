@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { expect, it, vi } from 'vitest';
-import { exitsByLane, exitsOf, isAllowed, limitSigns, turnInto, type Link, type Point } from '../src/core/town';
+import { isCycleStreet, exitsByLane, exitsOf, isAllowed, limitSigns, turnInto, type Link, type Point } from '../src/core/town';
 import { once } from '../src/render/once';
 import { addLaneArrows } from '../src/render/town/laneArrows';
 import { addMarkings } from '../src/render/town/markings';
@@ -90,6 +90,8 @@ it('stands the right sign at each STOP and give way, and the signs with limits w
     const place = before(link, 0.6, link.road.half + 0.7);
     for (const kind of ['stop', 'yield'] as const) expect(at(kind)(place).length, nameOf(link)).toBe(control === kind ? 1 : 0);
     for (const { kind, limit, along } of limitSigns(link)) {
+      // The sign of a cycle street says 30 km/h already.
+      if (kind === 'limit' && limit === 30 && isCycleStreet(link.road)) continue;
       const name = `${kind}${limit}` as SignKind;
       expect(signFaces[name], name).toBeDefined();
       expect(at(name)(link.path.beside(along, link.road.half + 0.7)).length, `${name} ${nameOf(link)}`).toBe(1);
