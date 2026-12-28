@@ -51,6 +51,23 @@ function sideForce(angle: number, stiffness: number, capacity: number, longitudi
   return remaining < 1 ? 0 : remaining * Math.tanh(stiffness * angle / remaining);
 }
 
+/** The tyres of a usual car hold a little better behind than in front: it pushes outwards in a bend instead of turning round. */
+const BALANCE = { front: 0.95, rear: 1.05 };
+/** Electronic stability control: from these angles and turning rates in radians on, up to the second one with its whole force. ESTIMATES. */
+const ESC = { slide: [0.07, 0.14], turn: [0.08, 0.2], force: 0.35, from: 5 } as const;
+
+/** -1 to 1: how hard the brakes of one side pull the car back, when it slides or turns more than the driver steers */
+function stability(last: Motion, v: number, steering: number, mu: number) {
+  if (v < ESC.from) return 0;
+  const most = (0.85 * mu * GRAVITY) / v;
+  const wish = clamp((v * Math.tan(steering)) / (CAR.wheelbase * (1 + (v * v) / 900)), -most, most);
+  const error = last.yawRate - wish, slide = Math.atan2(last.lateralSpeed, v);
+  const share = (value: number, [from, to]: readonly [number, number]) => clamp((Math.abs(value) - from) / (to - from)) * Math.sign(value);
+  // Too little turn is left to the driver: only too much of it makes a car spin.
+  const over = error * last.yawRate > 0 ? share(error, ESC.turn) : 0;
+  return -clamp(over - share(slide, ESC.slide), -1, 1) * ESC.force;
+}
+
 /** Dynamic bicycle at road speeds. Blend to rolling geometry for parking, where slip angles are ill-defined. */
 export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: number, grip: number, town: Town, grade: number) {
   const v = car.speed, speed = Math.abs(v);
@@ -63,8 +80,8 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const weight = MASS * g;
   const frontLoad = clamp((REAR - HEIGHT * last.longitudinal / g) / CAR.wheelbase, 0.28, 0.82);
   const mu = 0.9 * grip;
-  const frontGrip = weight * frontLoad * mu * (1 - 0.36 * surface.front);
-  const rearGrip = weight * (1 - frontLoad) * mu * (1 - 0.36 * surface.rear);
+  const frontGrip = weight * frontLoad * mu * (1 - 0.36 * surface.front) * BALANCE.front;
+  const rearGrip = weight * (1 - frontLoad) * mu * (1 - 0.36 * surface.rear) * BALANCE.rear;
 
   const brake = pedals.brake;
   const throttle = car.handbrake ? 0 : pedals.throttle * clamp(1 - brake * 5);
@@ -80,7 +97,8 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const rearBrake = Math.min(rearGrip, Math.max(car.handbrake ? 5600 : 0, Math.min(rearGrip * modulation, rearDemand)));
   const pull = car.handbrake ? 0 : clamp(motor.force, -frontGrip, frontGrip) * clamp(1 - brake * 8);
   const steering = car.steer;
-  const dynamic = clamp((v - 3) / 3);
+  // Also a car that slides sideways has speed. Without this, a spin would stop it like a wall.
+  const dynamic = v > 0 || Math.abs(last.lateralSpeed) > 3 ? clamp((Math.hypot(v, last.lateralSpeed) - 3) / 3) : 0;
   const frontSlip = steering - Math.atan2(last.lateralSpeed + FRONT * last.yawRate, Math.max(v, 3));
   const rearSlip = -Math.atan2(last.lateralSpeed - REAR * last.yawRate, Math.max(v, 3));
   const frontX = pull - Math.sign(v) * frontBrake;
@@ -89,12 +107,13 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const sin = Math.sin(steering), cos = Math.cos(steering);
   const across = frontY * cos + frontX * sin;
   const lateral = (across + rearY) / MASS;
-  const yawAcceleration = (FRONT * across - REAR * rearY) / INERTIA;
+  const esc = stability(last, v, steering, mu) * mu * weight;
+  const yawAcceleration = (FRONT * across - REAR * rearY + (esc * TRACK) / 2) / INERTIA;
   const drag = 0.5 * 1.225 * 0.66 * v * v;
   const rolling = weight * (0.012 + 0.04 * surface.roughness + 0.006 * surface.stones);
   const drive = pull * cos - dynamic * frontY * sin - weight * grade;
   const free = v + dt * (drive / MASS + dynamic * last.yawRate * last.lateralSpeed);
-  const resistance = (frontBrake * cos + rearBrake + rolling + drag) * dt / MASS;
+  const resistance = (frontBrake * cos + rearBrake + Math.abs(esc) + rolling + drag) * dt / MASS;
   // Passive forces can hold or stop the vehicle, never reverse it.
   const next = Math.sign(free) * Math.max(0, Math.abs(free) - resistance);
   const rollingYaw = next * Math.tan(steering) / CAR.wheelbase;
