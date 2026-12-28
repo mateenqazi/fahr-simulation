@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  cameraViewMatrix, color, dFdx, dFdy, float, mix, normalWorldGeometry, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4,
+  attribute, cameraViewMatrix, color, dFdx, dFdy, float, mix, normalWorldGeometry, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4,
 } from 'three/tsl';
 import { LIVE } from '../conditions';
 import type { LandMap } from '../town/LandMap';
@@ -13,25 +13,31 @@ interface Options {
   puddles?: number;
   /** What lies on the lawn: blue water, red forest, green park */
   land?: LandMap['node'];
+  /** The picture lies along the road: the geometry has `place`, metres to the right and along, and `across`, the direction to the right. */
+  isAlong?: boolean;
 }
 
 /**
  * The part of the ground that one pixel sees, made longer by the way that the ground goes by in one picture. The road
  * becomes smooth with the speed, as for the eye or a camera; sharp stones would flicker.
  */
-function moved(side: THREE.Node<'vec2'>) {
-  const share = side.dot(LIVE.motion).div(side.length().mul(LIVE.motion.length()).max(1e-9));
-  return side.add(LIVE.motion.mul(share));
+function moved(side: THREE.Node<'vec2'>, motion: THREE.Node<'vec2'> = LIVE.motion) {
+  const share = side.dot(motion).div(side.length().mul(motion.length()).max(1e-9));
+  return side.add(motion.mul(share));
 }
 
 /** A material for flat ground. The picture lies on the world, so neighbours always fit together. */
-export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0, land }: Options = {}) {
+export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0, land, isAlong = false }: Options = {}) {
   const material = new THREE.MeshStandardNodeMaterial();
-  const place = positionWorld.xz;
-  const blurred = (picture: THREE.Texture) => texture(picture, place.div(surface.metres)).grad(moved(dFdx(place)).div(surface.metres), moved(dFdy(place)).div(surface.metres));
+  const onEarth = positionWorld.xz;
+  const place = isAlong ? attribute<'vec2'>('place', 'vec2') : onEarth;
+  const across = attribute<'vec2'>('across', 'vec2');
+  const ahead = vec2(across.y, across.x.negate());
+  const motion = isAlong ? vec2(LIVE.motion.dot(across), LIVE.motion.dot(ahead)) : LIVE.motion;
+  const blurred = (picture: THREE.Texture) => texture(picture, place.div(surface.metres)).grad(moved(dFdx(place), motion).div(surface.metres), moved(dFdy(place), motion).div(surface.metres));
   const near = blurred(surface.color);
-  // The same picture, very large, hides the repetition.
-  const wide = texture(surface.color, place.div(surface.metres * 9.7)).g;
+  // The same picture, very large, hides the repetition. Large stones would be seen as such, so they take the one of asphalt.
+  const wide = isAlong ? texture(library('asphalt').color, onEarth.div(38.8)).g : texture(surface.color, place.div(surface.metres * 9.7)).g;
   const shape = blurred(surface.shape);
 
   // Blend a rotated field into lawns so the dry patches do not repeat in rows.
@@ -62,7 +68,8 @@ export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0
   // Small waves that run across the river
   const wave = (x: number, z: number, speed: number) => sin(positionWorld.x.mul(x).add(positionWorld.z.mul(z)).add(LIVE.time.mul(speed)));
   const waves = land ? vec2(wave(1.1, 0.5, 1.3).add(wave(-2.7, 1.9, 2.1).mul(0.7)), wave(0.4, 1.3, 1.1).add(wave(2.2, 2.9, -1.9).mul(0.7))).mul(river).mul(0.075) : vec2(0, 0);
-  const up = vec3(bumps.x.mul(strength).add(waves.x), bumps.z, bumps.y.mul(strength).add(waves.y)).normalize();
+  const slope = isAlong ? across.mul(bumps.x).add(ahead.mul(bumps.y)) : bumps.xy;
+  const up = vec3(slope.x.mul(strength).add(waves.x), bumps.z, slope.y.mul(strength).add(waves.y)).normalize();
   const world = mix(normalWorldGeometry, up, flat).normalize();
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
   return material;

@@ -48,6 +48,84 @@ function paving() {
   });
 }
 
+/** Grey granite, a little warmer or bluer from stone to stone */
+function granite(tint: number, warm: number, fine: number): Sample['color'] {
+  const c = 122 + (tint - 0.5) * 46 + (fine - 0.5) * 26;
+  return [c + warm * 9, c + warm * 2, c - warm * 7];
+}
+
+/** Kleinpflaster: cut granite stones of 9 to 10 cm in arcs, as in most paved streets. v runs along the road. */
+function sett() {
+  const noise = makeNoise(97);
+  const [arcs, rows, metres] = [2, 25, 2.5];
+  const [wide, size] = [metres / arcs, metres / rows];
+  // The arc is a part of a circle that rises by a quarter of its width.
+  const radius = wide * 0.625;
+  const half = Math.asin(wide / 2 / radius);
+  const across = Math.round((2 * half * radius) / size);
+  return makeSurface(1024, metres, (u, v) => {
+    const column = Math.floor(u * arcs);
+    const x = ((u * arcs) % 1 - 0.5) * wide;
+    const angle = Math.asin(x / radius);
+    // The stones are not exactly equal, so the joints are a little crooked.
+    const bend = (noise(u * 40, v * 40, 40) - 0.5) * 0.016;
+    const up = (v * metres - (Math.cos(angle) - Math.cos(half)) * radius + bend + metres) / size;
+    const row = Math.floor(up) % rows;
+    const shift = noise(row * 5.7 + 0.5, column * 9.1 + 0.5, 256) * 0.5 + (row % 2) * 0.5;
+    const over = ((angle + half) / (2 * half)) * across + shift + bend * 6;
+    const stone = Math.floor(over);
+    // Distance to the joint in millimetres
+    const edge = Math.min(over % 1, 1 - (over % 1), up % 1, 1 - (up % 1)) * size * 1000;
+    const top = step(3, 13, edge);
+    const id = row * 3.3 + column * 71 + 0.5;
+    const tint = noise(stone * 6.1 + 0.5, id, 512);
+    const warm = noise(stone * 4.3 + 0.5, id + 90, 512);
+    const fine = noise(u * 420, v * 420, 420);
+    const [r, g, b] = granite(tint, warm, fine);
+    const j = 62 + fine * 22;
+    return { height: top * 6 + tint * 2 + fine * 0.7, color: [mix(j, r, top), mix(j - 3, g, top), mix(j - 9, b, top)], rough: mix(0.95, 0.72 + fine * 0.12, top) };
+  });
+}
+
+/** Old round stones of about 16 by 20 cm in rows across the road */
+function cobble() {
+  const noise = makeNoise(103);
+  const [columns, rows, metres] = [12, 15, 2.4];
+  return makeSurface(512, metres, (u, v) => {
+    const bend = noise(u * 24, v * 24, 24) - 0.5;
+    const up = v * rows + bend * 0.22 + rows;
+    const row = Math.floor(up) % rows;
+    const over = u * columns + noise(row * 7.3 + 0.5, 3.5, 64) + bend * 0.2;
+    const stone = Math.floor(over) % columns;
+    const [x, y] = [Math.min(over % 1, 1 - (over % 1)) * 200, Math.min(up % 1, 1 - (up % 1)) * 160];
+    const round = step(4, 48, Math.min(x, y, Math.hypot(x, y) * 0.6));
+    const tint = noise(stone * 5.1 + 0.5, row * 3.7 + 0.5, 128);
+    const warm = noise(stone * 8.7 + 0.5, row * 2.9 + 40.5, 128);
+    const fine = noise(u * 380, v * 380, 380);
+    const [r, g, b] = granite(tint, warm, fine);
+    const top = step(0, 0.35, round);
+    return { height: round * 16 + tint * 4 + fine * 0.8, color: [mix(58, r, top), mix(53, g, top), mix(45, b, top)], rough: mix(0.95, 0.7, top) };
+  });
+}
+
+/** Grey concrete blocks of 20 by 10 cm in shifted rows, as on paved roads and parking places */
+function blocks() {
+  const noise = makeNoise(109);
+  const [columns, rows] = [10, 20];
+  return makeSurface(512, 2, (u, v) => {
+    const row = Math.floor(v * rows);
+    const over = u * columns + (row % 2) * 0.5;
+    const block = Math.floor(over) % columns;
+    const edge = Math.min(Math.min(over % 1, 1 - (over % 1)) * 200, Math.min((v * rows) % 1, 1 - ((v * rows) % 1)) * 100);
+    const top = step(1.5, 6, edge);
+    const tint = noise(block * 5.3 + 0.5, row * 4.1 + 0.5, 128);
+    const wide = layers(noise, u, v, 4, 3);
+    const fine = noise(u * 400, v * 400, 400);
+    const c = 134 + (tint - 0.5) * 26 + (wide - 0.5) * 24 + (fine - 0.5) * 24;
+    return { height: top * 4 + tint * 0.8 + fine * 0.6, color: grey(mix(78, c, top), 2, 0, -5), rough: 0.88 };
+  });
+}
+
 function grass() {
   const noise = makeNoise(37);
   return makeSurface(1024, 5, (u, v) => {
@@ -136,7 +214,7 @@ function hedge() {
 }
 
 /** Every surface is calculated once, when it is needed first. */
-const MAKERS = { asphalt, paving, grass, plaster, brick, roofTiles, bark, hedge };
+const MAKERS = { asphalt, paving, sett, cobble, blocks, grass, plaster, brick, roofTiles, bark, hedge };
 const made = new Map<string, ReturnType<typeof makeSurface>>();
 export function surface(name: keyof typeof MAKERS) {
   let s = made.get(name);
