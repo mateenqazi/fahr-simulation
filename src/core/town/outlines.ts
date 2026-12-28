@@ -13,10 +13,17 @@ export interface Face {
 }
 
 /** Where a road goes on when one keeps to the right side of it */
-function nextAlong(link: Link) {
+export function nextAlong(link: Link) {
   const { arms } = link.to;
   const k = arms.findIndex((arm) => arm.in === link);
   return arms[(k + arms.length - 1) % arms.length].out;
+}
+
+/** The road from which one comes on the same pavement */
+export function lastAlong(link: Link) {
+  const { arms } = link.from;
+  const k = arms.findIndex((arm) => arm.out === link);
+  return arms[(k + 1) % arms.length].in;
 }
 
 /** Twice the area; negative when the points go around against the clock, seen from above */

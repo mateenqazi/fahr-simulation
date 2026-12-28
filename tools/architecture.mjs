@@ -8,11 +8,15 @@ const landmarks = new Map([
   [23916129, 'messe'], [183060777, 'commerzbank'], [183069536, 'westend'],
   [11526963, 'main'], [673138931, 'europa'],
 ]);
+/** Metres of a storey, as in src/render/town/blocks/plan.ts */
+const FLOORS = { o: 3.3, m: 3.4 };
+/** The year in which a building was finished, where the map has one: "1905", "1905-06-01", "before 1905" */
+export const yearOf = (tags) => Number(/(?<!\d)(1[0-9]|20)\d\d(?!\d)/.exec(tags.start_date ?? '')?.[0]) || undefined;
 const colour = (s) => /^#[a-f0-9]{6}$/i.test(s) || /^[a-z]{3,20}$/i.test(s ?? '') ? s.toLowerCase() : undefined;
 
 // Match the original footprints, before the road importer moves any corners.
 // Reject partial buildings, neighbouring properties and ambiguous matches.
-function surveyIndex(path) {
+export function surveyIndex(path) {
   const cells = new Map();
   const cell = (x, z) => Math.floor(x / 20) + ',' + Math.floor(z / 20);
   if (existsSync(path)) {
@@ -69,6 +73,10 @@ export function architecture(source) {
       if (colour(tags['building:colour'])) entry.wallColor = colour(tags['building:colour']);
       if (colour(tags['roof:colour'])) entry.roofColor = colour(tags['roof:colour']);
       if (tags['building:material'] === 'brick') entry.brick = true;
+      // The wall alone would show another number of storeys where its height is measured, or where the storeys are low.
+      const floors = parseFloat(tags['building:levels']);
+      if (kind !== 's' && Number.isInteger(floors) && floors > 0 && (entry.total || Math.max(1, Math.round((height - 0.35) / FLOORS[kind])) !== floors)) entry.floors = floors;
+      if (kind !== 's' && yearOf(tags)) entry.year = yearOf(tags);
       if (tags.building === 'retail' || tags.building === 'supermarket' || tags.shop) entry.shop = true;
     }
     if (Object.keys(entry).length) (details[key] ??= {})[index] = entry;
