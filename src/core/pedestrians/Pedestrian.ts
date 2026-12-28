@@ -1,12 +1,21 @@
 import type { Vehicle } from '../car/geometry';
 import { Fall } from './Fall';
-import { placeOn, type Crossing, type Point } from '../town';
+import { seeded } from '../random';
+import { isFord, placeOn, type Crossing, type Point } from '../town';
+import { paceOf, WALK } from './pace';
 
-/** Metres per second */
-export const WALK = 1.35;
-/** Where people walk and where they wait, in metres from the edge of the road */
-const PAVEMENT = 2.8;
-const KERB = 0.5;
+/** Where people like to walk, in metres from the edge of the road, and where else when a house leaves less room */
+const PAVEMENTS = [2.8, 2.4, 2, 1.6, 1.2, 0.8] as const;
+/** Where they wait. At a round corner the kerb is farther back, up to the second figure. */
+const KERB = [0.5, 2] as const;
+
+/** What a person has to know about the ground */
+export interface Ground {
+  /** Is there room for a person: no house, and not on a road? The houses load later than the streets. */
+  isFree(p: Point): boolean;
+  isRoad(p: Point): boolean;
+}
+const OPEN: Ground = { isFree: () => true, isRoad: () => false };
 
 /** Seconds in front of a standing car before a person gives up */
 const TURN_BACK_AFTER = 2;
@@ -41,23 +50,50 @@ export class Pedestrian {
   private targets: Spot[] = [];
   private facing: Spot = { across: 0, along: 1 };
   private timer: number;
+  /** Metres per second */
+  readonly pace: number;
+  /** Metres from the kerb to the places where one waits on both sides */
+  private readonly kerbs: Record<1 | -1, number>;
 
   /**
    * With `isStray`, there is no zebra: cars have priority until the person is on the road. `room` is how many metres
    * the pavement is free to both sides of the crossing.
    */
-  constructor(readonly crossing: Crossing, private side: 1 | -1, private lane: number, private random: () => number, readonly isStray = false, private readonly rest = 10, private readonly room: readonly [back: number, front: number] = [Infinity, Infinity]) {
-    this.at = { across: side * this.pavement, along: this.farAway() };
+  constructor(readonly crossing: Crossing, private side: 1 | -1, private lane: number, private random: () => number, readonly isStray = false, private readonly rest = 10, private readonly room: readonly [back: number, front: number] = [Infinity, Infinity], private readonly ground = OPEN) {
+    this.pace = paceOf(seeded(Math.round(crossing.x * 73 + crossing.z * 179 + lane * 10 + side)));
+    const kerb = (s: 1 | -1) => {
+      for (let far: number = KERB[0]; far < KERB[1]; far += 0.25) if (!ground.isRoad(this.spot({ across: s * (crossing.road.half + far), along: lane }))) return far;
+      return KERB[0];
+    };
+    this.kerbs = { 1: kerb(1), [-1]: kerb(-1) } as Record<1 | -1, number>;
+    this.at = this.wayTo(this.farAway());
     this.timer = random() * (0.6 * rest);
     this.place();
   }
 
-  private get pavement() {
-    return this.crossing.road.half + PAVEMENT;
+  private get kerb() {
+    return this.crossing.road.half + this.kerbs[this.side];
   }
 
-  private get kerb() {
-    return this.crossing.road.half + KERB;
+  private spot({ across, along }: Spot): Point {
+    const { x, z, across: a } = placeOn(this.crossing.road, this.crossing.metres + along);
+    return { x: x + a.x * across, z: z + a.z * across };
+  }
+
+  /** The end of a walk along the pavement, at most as far as `along`: where a house stands in the way, nearer to the kerb or shorter. */
+  private wayTo(along: number): Spot {
+    const { crossing: { road: { half } }, side, lane, ground } = this;
+    const isFree = (far: number, at: number) => ground.isFree(this.spot({ across: side * (half + far), along: at }));
+    const [dir, long] = [Math.sign(along - lane), Math.abs(along - lane)];
+    let best = { far: this.kerbs[side], metres: 0 };
+    for (const far of PAVEMENTS) {
+      if (far < this.kerbs[side] || PAVEMENTS.some((f) => f <= far && f >= this.kerbs[side] && !isFree(f, lane))) continue;
+      let metres = 0;
+      while (metres < long && isFree(far, lane + dir * Math.min(long, metres + 0.5))) metres = Math.min(long, metres + 0.5);
+      if (metres > best.metres) best = { far, metres };
+      if (metres === long) break;
+    }
+    return { across: side * (half + best.far), along: lane + dir * best.metres };
   }
 
   /** The pavement follows the bends of the road. */
@@ -108,6 +144,8 @@ export class Pedestrian {
     this.walking = false;
     if (this.phase === 'rest' || this.phase === 'wait') {
       this.timer -= dt;
+      // The houses may have come after this person. Once in a second is enough.
+      if (this.phase === 'rest' && Math.floor(this.timer) !== Math.floor(this.timer + dt) && !this.ground.isFree(this)) this.settle();
       if (this.timer > 0) return;
       if (this.phase === 'rest') this.come();
       else if (mayCross()) this.cross();
@@ -132,10 +170,16 @@ export class Pedestrian {
     return Math.max(-Math.min(back, this.room[0]), Math.min(front, this.room[1], along));
   }
 
+  private settle() {
+    this.at = this.wayTo(this.at.along);
+    this.place();
+  }
+
   private come() {
+    this.settle();
     this.phase = 'come';
     this.targets = [
-      { across: this.side * this.pavement, along: this.lane },
+      { across: this.at.across, along: this.lane },
       { across: this.side * this.kerb, along: this.lane },
     ];
   }
@@ -159,10 +203,8 @@ export class Pedestrian {
     } else if (this.phase === 'cross') {
       this.side = this.side === 1 ? -1 : 1;
       this.phase = 'leave';
-      this.targets = [
-        { across: this.side * this.pavement, along: this.lane },
-        { across: this.side * this.pavement, along: this.farAway() },
-      ];
+      const end = this.wayTo(this.farAway());
+      this.targets = [{ across: end.across, along: this.lane }, end];
     } else {
       this.phase = 'rest';
       this.timer = 2 + this.random() * this.rest;
@@ -174,7 +216,8 @@ export class Pedestrian {
     const across = target.across - this.at.across;
     const along = target.along - this.at.along;
     const rest = Math.hypot(across, along);
-    const step = WALK * dt;
+    // Before the lights change, slow people hurry: the seconds of the program count on that.
+    const step = dt * (this.phase === 'cross' && isFord(this.crossing) ? Math.max(WALK, this.pace) : this.pace);
     this.walking = true;
     this.walked += step;
     if (rest <= step) {
