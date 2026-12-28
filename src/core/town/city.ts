@@ -1,3 +1,5 @@
+import { separateLevels } from './levels';
+import { setAccess, withAccess, type AccessFile } from './access';
 import { setBusLanes, type BusLaneFile } from './busLanes';
 import { StreetDetails, type DetailFile } from './details';
 import { describeHouses, type HouseFile } from './houses';
@@ -9,6 +11,7 @@ import { isInside, type Architecture, type Block, type Tower } from './buildings
 import type { Point } from './geometry';
 import { Network, type NodeDefinition, type RoadDefinition } from './network';
 import { addressLabel, type Address } from './addresses';
+import { setStreetNames, type StreetNameFile } from './streetNames';
 import { startAt, startIn } from './streetStart';
 import { Town, type Land, type Landmark, type Square } from './Town';
 
@@ -20,6 +23,8 @@ export interface CityFiles {
   fords?: FordFile;
   roads?: RoadTagFile;
   buslanes?: BusLaneFile;
+  access?: AccessFile;
+  names?: StreetNameFile;
   streets: {
     square: number;
     architecture?: Record<string, Record<number, Architecture>>;
@@ -44,10 +49,15 @@ const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
 /** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, in a `street`, or at a `house`. */
-export function createCity({ streets, land, places = [], square, details, life, houses, fords, roads, buslanes }: CityFiles, district: string, street = '', house?: Address | null) {
-  const network = new Network(streets.junctions, streets.roads, streets.restrictions);
+export function createCity({ streets, land, places = [], square, details, life, houses, fords, roads, buslanes, access, names }: CityFiles, district: string, street = '', house?: Address | null) {
+  const rules = access?.roads === streets.roads.length ? access : null;
+  const network = new Network(streets.junctions, rules ? withAccess(streets.roads, rules) : streets.roads, streets.restrictions);
+  if (rules) setAccess(rules, network.roads);
+  // Before the bus lanes, the crossings and the town ask for the turns and lights
+  separateLevels(network);
   // Before anybody asks which lane leads where
   if (buslanes && buslanes.roads === network.roads.length) setBusLanes(buslanes, network.roads);
+  if (names && names.roads === network.roads.length) setStreetNames(names, network.roads);
   const known = new Set(streets.squares);
   const name = districtName(district);
   const begin = streets.districts.find((d) => d.name === name) ?? streets.districts.find((d) => d.name === FIRST_PLACE) ?? streets.districts[0];

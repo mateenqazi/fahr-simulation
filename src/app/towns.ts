@@ -2,8 +2,16 @@ import { fileOfMap, houseOf, streetOf } from './addresses';
 import { createCity, PRACTICE_TOWN, type CityFiles, type Town } from '../core/town';
 
 const read = fileOfMap;
-/** What only makes the town richer: without such a file, the drive still begins. */
-const extra = <T>(name: string) => read<T>(name).catch(() => undefined);
+/** Files with rules of the road, and what is not there without them */
+const RULES: Record<string, string> = { fords: 'crossings with lights', roads: 'surfaces and parking rules', buslanes: 'bus lanes' };
+const lost: string[] = [];
+/** What only makes the town richer: without such a file, the drive still begins. A short break in the connection is no reason to do without it. */
+const extra = <T>(name: string) => read<T>(name).catch(() => read<T>(name)).catch(() => {
+  if (RULES[name]) lost.push(RULES[name]);
+  return undefined;
+});
+/** One sentence about rules that this drive does not know; empty when all are there */
+export const lostRules = () => (lost.length ? `Part of the map could not be loaded, so this drive has no ${new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(lost)}: reload the page to try again.` : '');
 
 /** The districts of Frankfurt in which a drive can begin */
 export const loadDistricts = () => read<string[]>('districts');
@@ -13,11 +21,12 @@ export const PRACTICE = 'practice';
 /** Loads a town only when it is needed. `place` is a district of Frankfurt, or the practice town. In Frankfurt, one can begin in any `street`, or at a house with its number. */
 export async function loadTown(place: string, street = ''): Promise<Town> {
   if (place === PRACTICE) return PRACTICE_TOWN;
+  lost.length = 0;
   const wanted = houseOf(street);
-  const [streets, land, places, details, life, houses, fords, roads, buslanes] = await Promise.all([read<CityFiles['streets']>('streets'), read<CityFiles['land']>('land'), extra<CityFiles['places']>('places'), extra<CityFiles['details']>('details'), extra<CityFiles['life']>('life'), extra<CityFiles['houses']>('houses'), extra<CityFiles['fords']>('fords'), extra<CityFiles['roads']>('roads'), extra<CityFiles['buslanes']>('buslanes')]);
+  const [streets, land, places, details, life, houses, fords, roads, buslanes, access, names] = await Promise.all([read<CityFiles['streets']>('streets'), read<CityFiles['land']>('land'), extra<CityFiles['places']>('places'), extra<CityFiles['details']>('details'), extra<CityFiles['life']>('life'), extra<CityFiles['houses']>('houses'), extra<CityFiles['fords']>('fords'), extra<CityFiles['roads']>('roads'), extra<CityFiles['buslanes']>('buslanes'), extra<CityFiles['access']>('access'), extra<CityFiles['names']>('names')]);
   // It is null for a street alone, and also when the list of the houses cannot be loaded.
   const house = await wanted;
-  const town = createCity({ streets, land, places, details, life, houses, fords, roads, buslanes, square: read }, place, streetOf(street), house);
+  const town = createCity({ streets, land, places, details, life, houses, fords, roads, buslanes, access, names, square: read }, place, streetOf(street), house);
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('terrain')) {
     town.profiles = await read('profiles');
   }
