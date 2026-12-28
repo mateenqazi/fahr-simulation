@@ -5,7 +5,7 @@ import { Obstructions, type Obstruction } from './obstructions';
 import { SHARE, type HazardSettings } from './settings';
 
 export { detourAt, isNarrowable, obstructionOn, RAMP, type Obstruction, type ObstructionKind } from './obstructions';
-export { carsFor, densityAt, SHARE, SPECIALS, WALKERS, type Density, type HazardSettings } from './settings';
+export { carsFor, daytimeAt, densityAt, SHARE, SPECIALS, WALKERS, type Density, type HazardSettings } from './settings';
 export { tramExit, tramLinks } from './tram';
 export type { Door } from './Doors';
 
