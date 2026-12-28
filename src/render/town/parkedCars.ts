@@ -2,15 +2,17 @@ import type { Damage } from '../../core/car/damage';
 import { buildBody } from '../car/body';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { CarModel } from '../../core/car';
+import { lookOf, type CarModel } from '../../core/car';
 import type { Town } from '../../core/town';
-import { CAR_DETAILS, carPaint, FAR_GLASS } from '../car/materials';
+import { CAR_DETAILS, carPaint, dusty, FAR_GLASS } from '../car/materials';
+import { plateOf, Plates } from '../car/plates';
 import type { CarLevel, CarLevels } from '../models/carModel';
 
-const COLORS = ['#1c2024', '#e4e4df', '#767d83', '#d5d8da', '#2b2f33', '#27466e', '#ecebe5', '#8f1f1b', '#4b5258', '#2f4a3a', '#a9adb0'];
 /** Cars are drawn up to this distance in metres; nearer than `FINE`, with a better model. */
 const VISIBLE = 190;
 const FINE = 40;
+/** Number plates are drawn up to here, on at most so many ends of cars. */
+const PLATES = { far: 48, most: 320 };
 /** The lists are made anew when the driver has moved this far. */
 const STEP = 5;
 
@@ -46,32 +48,38 @@ export function addParkedCars(scene: THREE.Scene, town: Town, models: CarLevels)
     return [model, { far, fine: levels.length > 2 ? buildPool(scene, levels[levels.length - 2], 40) : far }];
   })) as Record<CarModel, { far: Pool; fine: Pool }>;
   const all = [...new Set(Object.values(pools).flatMap((p) => [p.far, p.fine]))];
+  const plates = new Plates(PLATES.most);
+  scene.add(plates.mesh);
   const place = new THREE.Matrix4();
   const paint = new THREE.Color();
   let last = { x: Infinity, z: Infinity };
   // Keep the large undamaged fleet instanced. Only damaged cars need individual geometry.
   const individual = new Map<string, ReturnType<typeof buildBody>>();
-  let previous: Damage | undefined, revision = -1;
+  let previous: Damage | undefined, revision = -1, night = town.isNight;
   return (x: number, z: number, damage?: Damage) => {
-    if (previous === damage && revision === (damage?.revision ?? -1) && Math.hypot(x - last.x, z - last.z) < STEP) return;
+    if (previous === damage && night === town.isNight && revision === (damage?.revision ?? -1) && Math.hypot(x - last.x, z - last.z) < STEP) return;
     previous = damage;
+    night = town.isNight;
     revision = damage?.revision ?? -1;
     const visible = new Set<string>();
     last = { x, z };
     all.forEach((pool) => (pool.used = 0));
+    plates.begin();
     for (const car of town.parkedNear({ x, z }, VISIBLE)) {
       const far = Math.hypot(car.x - x, car.z - z);
       if (far > VISIBLE) continue;
-      const color = COLORS[Math.abs(Math.floor(car.x * 7 + car.z * 13)) % COLORS.length];
+      const { paint: color, dirt, seed } = lookOf(car, false);
       const dents = damage?.get(car);
+      if (far < PLATES.far) plates.put(plateOf(seed), car.model, car, dents);
       if (dents) {
         const key = car.x + '/' + car.z;
         visible.add(key);
         let body = individual.get(key);
         if (!body) {
           body = buildBody(models[car.model], color, false);
-          body.group.position.set(car.x, 0, car.z);
+          body.group.position.set(car.x, car.up ?? 0, car.z);
           body.group.rotation.y = -car.heading;
+          body.paint(color, dirt);
           individual.set(key, body);
           scene.add(body.group);
         }
@@ -80,9 +88,9 @@ export function addParkedCars(scene: THREE.Scene, town: Town, models: CarLevels)
       }
       const pool = pools[car.model][far < FINE ? 'fine' : 'far'];
       if (pool.used >= pool.paint.instanceMatrix.count) continue;
-      place.makeRotationY(-car.heading).setPosition(car.x, 0, car.z);
+      place.makeRotationY(-car.heading).setPosition(car.x, car.up ?? 0, car.z);
       for (const mesh of pool.meshes) mesh.setMatrixAt(pool.used, place);
-      pool.paint.setColorAt(pool.used++, paint.set(color));
+      pool.paint.setColorAt(pool.used++, dusty(paint.set(color), dirt));
     }
     for (const [key, body] of individual) {
       if (visible.has(key)) continue;
@@ -97,5 +105,6 @@ export function addParkedCars(scene: THREE.Scene, town: Town, models: CarLevels)
       }
       pool.paint.instanceColor!.needsUpdate = true;
     }
+    plates.end();
   };
 }
