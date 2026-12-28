@@ -32,17 +32,17 @@ describe('priority', () => {
     expect(mustGiveWay(at(1, 1, 0, 'left'), at(1, 1, 2, 'straight'))).toBe(true);
     expect(mustGiveWay(at(1, 1, 2, 'straight'), at(1, 1, 0, 'left'))).toBe(false);
   });
-  it('turns left at yellow after waiting, when the oncoming cars stop', () => {
+  it('never starts at yellow, but clears the junction then, when the oncoming cars stop', () => {
     const light = PRACTICE_TOWN.network.links.find((l) => l.arrival.control === 'light' && l.to.arms.length === 4)!;
     const across = light.to.arms.map((arm) => arm.in).find((l) => l !== light && Math.cos(l.arrival.heading - light.arrival.heading) < -0.9)!;
     const come = (link: typeof light, turn: Turn, more: Partial<Approach>): Approach => {
       const exit = exitOf(link, turn);
       return { arrival: link.arrival, exit, turn, lane: 0, into: 0, way: wayThrough(link, exit), distance: 1.2, speed: 0, length: 4.2, entered: false, ...more };
     };
-    const when = (state: string) => Array.from({ length: 48 }, (_, k) => k / 2).find((t) => lightState(light.arrival, t) === state)!;
-    const ask = (state: string, other: Partial<Approach>, stood = 5, turn: Turn = 'left') => mayEnter(come(light, turn, {}), [come(across, 'straight', other)], [], when(state), 0, stood);
+    const when = (state: string) => Array.from({ length: 200 }, (_, k) => k / 2).find((t) => lightState(light.arrival, t) === state)!;
+    const ask = (state: string, other: Partial<Approach>, turn: Turn = 'left') => mayEnter(come(light, turn, {}), [come(across, 'straight', other)], [], when(state), 0);
     const stops = { distance: 20, speed: 6 };
-    expect(ask('yellow', stops)).toBe('clear');
+    expect(ask('yellow', stops)).toBe('closed');
     expect(ask('green', stops)).toBe('hold');
     const inside = come(light, 'left', { entered: true });
     const resume = (state: string, other: Partial<Approach>) => mayClear(inside, [come(across, 'straight', other)], when(state), 0);
@@ -50,11 +50,7 @@ describe('priority', () => {
     expect(resume('yellow', stops)).toBe('go');
     expect(resume('yellow', { distance: 5, speed: 10 })).toBe('wait');
     expect(ask('red', stops)).toBe('closed');
-    // Too fast to stop, already inside, only just arrived, or not turning left
-    expect(ask('yellow', { distance: 5, speed: 10 })).toBe('closed');
-    expect(ask('yellow', { entered: true })).toBe('closed');
-    expect(ask('yellow', stops, 1)).toBe('closed');
-    expect(ask('yellow', stops, 5, 'straight')).toBe('closed');
+    expect(ask('yellow', stops, 'straight')).toBe('closed');
   });
   it('knows which ways meet', () => {
     expect(waysMeet(at(1, 1, 0, 'straight'), at(1, 1, 2, 'straight'))).toBe(false);

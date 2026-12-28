@@ -156,7 +156,8 @@ describe('the whole city of Frankfurt', () => {
           const where = `car ${n} at ${t.toFixed(1)} near ${car.x.toFixed()}, ${car.z.toFixed()}`;
           still[n] = car.speed < 0.1 && last[n] === car ? still[n] + DT : 0;
           way += car.speed * DT;
-          if (still[n] > 90) throw new Error(`jam: ${where}`);
+          // Lights take up to 80 seconds for one round: whoever misses one waits for the next.
+          if (still[n] > 130) throw new Error(`jam: ${where}`);
           if (!here.network.onRoad(car)) throw new Error(`off the road: ${where}`);
           if (people.hit(car)) throw new Error(`person hit: ${where}`);
           if (traffic.cars.some((o, m) => m > n && Math.abs(o.x - car.x) < 8 && overlap(car, o))) throw new Error(`crash: ${where}`);
