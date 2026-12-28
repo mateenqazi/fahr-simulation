@@ -2,7 +2,7 @@ import type { Vehicle } from '../car/geometry';
 import { crossingOn, type Crossing } from './crossings';
 import { angleBetween, type Point } from './geometry';
 import { Grid } from './Grid';
-import { lightState, type Light } from './junctions';
+import { blockersOf, clearing, PEOPLE, redTime, type Light } from './signals';
 import type { Arrival, Link, Network, Node, Road } from './network';
 
 /** The file that tools/importFords.mjs writes: road, tenths of a metre along it (or -1 and -2 for its two ends), and flags */
@@ -27,28 +27,29 @@ export interface Ford extends Crossing {
   node: Node | null;
   /** The light of the cars that cross it when they drive straight on; null where people have a light of their own or none */
   arrival: Arrival | null;
+  /** All whose cars drive over it without turning: people walk while every one of them has red. */
+  blockers: readonly Arrival[];
 }
 
 /** How long a ford is in the direction of the road, and the place of its middle before the edge of the junction */
 export const FORD = 3;
-const INSIDE = 2;
+/** The first one leaves one metre to the stop line. Where a street meets another at a sharp angle, that would be on the other road. */
+const INSIDE = [2.4, 2.2, 2];
 /** The line for cars, in metres before the middle of a crossing with lights along a road */
 export const FORD_LINE = FORD / 2 + 1.2;
-const WALK = 1.35;
-/** Seconds that the last person may still be on the road after the light has changed */
-const LATE = 0.6;
 
 /**
  * Lights along a road: the seconds at which green, yellow and red end. Most of the time, cars have green. The real programs
  * are not known, but the rule for yellow is: 3 seconds at 50 km/h, 4 at 60 and 5 at 70, so that everybody can stop.
+ * Red lasts as long as people need for the width of this road.
  */
 function programOf({ road }: Ford) {
   const green = 34;
   const yellow = green + (road.limit > 60 ? 5 : road.limit > 50 ? 4 : 3);
-  return { green, yellow, red: yellow + 15, all: yellow + 16 };
+  const all = yellow + PEOPLE.after + PEOPLE.green + clearing(road);
+  return { green, yellow, red: all - 1, all };
 }
 
-const secondsOver = ({ road }: Crossing) => (2 * road.half + 1) / WALK;
 /** Neighbours do not change at the same moment. */
 const shiftOf = ({ x, z }: Point) => Math.abs(Math.round(x * 7 + z * 13)) % 53;
 
@@ -63,16 +64,15 @@ export function lightAt(ford: Ford, time: number): Light {
 /** May people begin to cross now? They need the whole way before the cars get green. */
 export function mayWalk(ford: Ford, time: number) {
   if (!ford.hasLights) return false;
-  const seconds = secondsOver(ford) - LATE;
   if (!ford.node) {
-    const { yellow, red, all } = programOf(ford);
+    const { yellow, all } = programOf(ford);
     const t = (time + shiftOf(ford)) % all;
-    return t > yellow + 1.5 && t + seconds < red + 0.8;
+    return t >= yellow + PEOPLE.after && t + clearing(ford.road) <= all;
   }
-  const { arrival } = ford;
-  return !!arrival && lightState(arrival, time) === 'red' && lightState(arrival, time - 1) === 'red' && lightState(arrival, time + seconds) !== 'green' &&
-    // The whole way lies in the same red phase.
-    lightState(arrival, time + seconds / 2) !== 'green';
+  return ford.blockers.length > 0 && ford.blockers.every((arrival) => {
+    const red = redTime(arrival, time);
+    return !!red && red.since >= PEOPLE.after && red.until >= clearing(ford.road);
+  });
 }
 
 /** The light that stops the cars which would drive over this arm of a junction: its own, or that of the arm on the other side */
@@ -82,6 +82,16 @@ function lightOver(node: Node, road: Road): Arrival | null {
   if (arm.in.arrival.control === 'light' && !arm.in.closed) return arm.in.arrival;
   const opposite = node.arms.find(({ in: link }) => link.road !== road && !link.closed && link.arrival.control === 'light' && Math.abs(angleBetween(link.arrival.heading, arm.heading)) < 0.6);
   return opposite?.in.arrival ?? null;
+}
+
+/** Does a crossing there keep off the other roads of the junction? */
+function isClear(node: Node, road: Road, inside: number) {
+  const link = road.links.find((l) => l.from === node)!;
+  const edge = [-road.half, 0, road.half].map((right) => link.path.beside(node.reach - inside - FORD / 2, right));
+  return node.arms.every(({ out }) => out.road === road || edge.every((p) => {
+    const { along, far } = out.path.project(p);
+    return along <= 0 || far >= out.road.half - 0.01;
+  }));
 }
 
 export class Fords {
@@ -97,11 +107,12 @@ export class Fords {
       if (road.closed) continue;
       const isAtJunction = along < 0;
       const node = !isAtJunction ? null : along === -1 ? road.links[0].from : road.links[0].to;
-      const metres = !node ? along / 10 : along === -1 ? node.reach - INSIDE : road.path.length - node.reach + INSIDE;
       const arrival = node && lightOver(node, road);
       if (node && !arrival) continue;
+      const before = node && node.reach - (INSIDE.find((inside) => isClear(node, road, inside)) ?? INSIDE[INSIDE.length - 1]);
+      const metres = before === null ? along / 10 : along === -1 ? before : road.path.length - before;
       const ford: Ford = {
-        ...crossingOn(road, metres), hasLights: !!(flags & 1), hasIsland: !!(flags & 2) && !node && !road.oneway, isTactile: !!(flags & 4), forBicycles: !!(flags & 16), node, arrival,
+        ...crossingOn(road, metres), hasLights: !!(flags & 1), hasIsland: !!(flags & 2) && !node && !road.oneway, isTactile: !!(flags & 4), forBicycles: !!(flags & 16), node, arrival, blockers: node ? blockersOf(node, road).map((l) => l.arrival) : [],
       };
       this.all.push(ford);
       this.grid.add(ford, [ford]);

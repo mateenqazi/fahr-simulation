@@ -3,7 +3,7 @@ import { CAR, forward, type CarState } from '../src/core/car';
 import { Exam, startIn } from '../src/core/exam';
 import { Pedestrians } from '../src/core/pedestrians';
 import { seeded } from '../src/core/random';
-import { FORD_LINE, lightAt, lightState, mayWalk, type Ford } from '../src/core/town';
+import { clearing, FORD_LINE, lightAt, lightState, mayWalk, type Ford } from '../src/core/town';
 import { Traffic } from '../src/core/traffic';
 import { frankfurt } from './helpers/city';
 import { QUIET } from './helpers/robot';
@@ -30,8 +30,9 @@ describe('crossings between broken lines', () => {
     for (const f of fords.filter((_, n) => n % 9 === 0)) for (let t = 5; t < 110; t += 0.25) {
       if (!mayWalk(f, t)) continue;
       starts++;
-      const seconds = (2 * f.road.half + 1) / 1.35;
-      for (let s = 0; s < seconds - 0.8; s += 0.25) expect(f.arrival ? lightState(f.arrival, t + s) : lightAt(f, t + s)).not.toBe('green');
+      const seconds = clearing(f.road);
+      for (let s = 0; s < seconds - 0.8; s += 0.25)
+        for (const light of f.node ? f.blockers.map((a) => lightState(a, t + s)) : [lightAt(f, t + s)]) expect(light).not.toBe('green');
     }
     expect(starts).toBeGreaterThan(500);
   });

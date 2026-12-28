@@ -1,19 +1,7 @@
 import { laneInto, lanePoint } from './lanes';
-import type { Arrival, Link } from './network';
+import type { Link } from './network';
 import { angleBetween, Path, type Point, type Pose } from './geometry';
 import { aroundIsland, stepsInRing } from './roundabout';
-
-export type Light = 'red' | 'redyellow' | 'green' | 'yellow';
-
-const CYCLE = 24;
-/** The traffic light that a driver sees who arrives here */
-export function lightState({ light }: Arrival, time: number): Light {
-  const t = (time + (light?.shift ?? 0) + (light?.second ? CYCLE / 2 : 0)) % CYCLE;
-  if (t < 8) return 'green';
-  if (t < 11) return 'yellow';
-  if (t < 23) return 'red';
-  return 'redyellow';
-}
 
 const paths = new WeakMap<Link, Path[]>();
 /** A lane between the two junctions */
@@ -40,6 +28,36 @@ function longestPiece(turn: number) {
   return (2 * cut) / Math.sin(Math.abs(turn) / 2);
 }
 
+/** The smallest circle of the car has a radius of 4.02 metres. A bend that is tighter than `least` becomes a part of a circle, with this radius where there is room. */
+const CIRCLE = { least: 4.5, radius: 5.5 };
+
+/** The smallest radius on a line of points; its first and last pieces are longer straights. */
+function tightest(points: readonly Point[]) {
+  let least = Infinity;
+  for (let k = 1; k < points.length - 1; k++) {
+    const [p, q, r] = [points[k - 1], points[k], points[k + 1]];
+    const turn = Math.abs(angleBetween(Math.atan2(q.x - p.x, p.z - q.z), Math.atan2(r.x - q.x, q.z - r.z)));
+    if (turn > 1e-6) least = Math.min(least, (Math.hypot(q.x - p.x, q.z - p.z) + Math.hypot(r.x - q.x, r.z - q.z)) / 2 / turn);
+  }
+  return least;
+}
+
+/** The part of a circle that touches both lanes, `free` metres before and behind the point where they meet at most */
+function circle(a: Pose, b: Pose, corner: Point, free: number) {
+  const turn = angleBetween(a.heading, b.heading);
+  const wide = Math.tan(Math.abs(turn) / 2);
+  const radius = Math.min(CIRCLE.radius, free / wide);
+  const side = Math.sign(turn) * radius;
+  const [ax, az] = [Math.sin(a.heading), -Math.cos(a.heading)];
+  const start = { x: corner.x - ax * radius * wide, z: corner.z - az * radius * wide };
+  const middle = { x: start.x - az * side, z: start.z + ax * side };
+  const points = Array.from({ length: 21 }, (_, k) => {
+    const heading = a.heading + (turn * k) / 20;
+    return { x: middle.x - Math.cos(heading) * side, z: middle.z - Math.sin(heading) * side };
+  });
+  return { points, long: radius * wide };
+}
+
 /** A soft curve from one lane into another. Both ends keep their direction. */
 export function curveBetween(a: Pose, b: Pose): Point[] {
   const [ax, az] = [Math.sin(a.heading), -Math.cos(a.heading)];
@@ -57,11 +75,15 @@ export function curveBetween(a: Pose, b: Pose): Point[] {
   if (Math.abs(cross) < 0.05 || before < 0 || after < 0) return points(a, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, b);
   const corner = { x: a.x + ax * before, z: a.z + az * before };
   const longest = longestPiece(angleBetween(a.heading, b.heading));
-  const [first, second] = [Math.min(before, longest), Math.min(after, longest)];
-  const curved = points(
+  let [first, second] = [Math.min(before, longest), Math.min(after, longest)];
+  let curved = points(
     first < before ? { x: corner.x - ax * first, z: corner.z - az * first } : a, corner,
     second < after ? { x: corner.x + bx * second, z: corner.z + bz * second } : b,
   );
+  if (tightest(curved) < CIRCLE.least) {
+    const round = circle(a, b, corner, Math.min(before, after));
+    if (tightest(round.points) > tightest(curved)) [curved, first, second] = [round.points, round.long, round.long];
+  }
   if (before - first > 0.1) curved.unshift({ x: a.x, z: a.z });
   if (after - second > 0.1) curved.push({ x: b.x, z: b.z });
   return curved;
