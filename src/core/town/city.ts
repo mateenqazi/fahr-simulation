@@ -19,6 +19,7 @@ import { Town, type Land, type Landmark, type Square } from './Town';
 
 /** The files that tools/importCity.mjs writes */
 export interface CityFiles {
+  inventory?: (key: string) => Promise<import('./inventory').SurveyTree[]>;
   details?: DetailFile;
   life?: LifeFile;
   houses?: HouseFile;
@@ -53,7 +54,7 @@ const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
 /** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, in a `street`, or at a `house`. */
-export function createCity({ streets, land, places = [], square, details, life, houses, fords, roads, buslanes, access, names, objects, terrain }: CityFiles, district: string, street = '', house?: Address | null) {
+export function createCity({ streets, land, places = [], square, inventory, details, life, houses, fords, roads, buslanes, access, names, objects, terrain }: CityFiles, district: string, street = '', house?: Address | null) {
   const rules = access?.roads === streets.roads.length ? access : null;
   const network = new Network(streets.junctions, rules ? withAccess(streets.roads, rules) : streets.roads, streets.restrictions);
   if (rules) setAccess(rules, network.roads);
@@ -80,7 +81,7 @@ export function createCity({ streets, land, places = [], square, details, life, 
       skyline: streets.skyline?.map(([crown, height, style, ...outline]) => ({ crown, height, style, outline: pairs(outline, 10) })),
       has: (key) => known.has(key),
       load: async (key): Promise<Pick<Square, 'blocks' | 'trees'>> => {
-        const { blocks, trees } = await square(key);
+        const [{ blocks, trees }, surveyed] = await Promise.all([square(key), inventory?.(key)]);
         const list = blocks.map(([kind, height, style, ...outline], i) => {
             const block: Block = { kind: KINDS[kind], height, style, outline: pairs(outline, 10), ...streets.architecture?.[key]?.[i] };
             // Churches and historic buildings are neither offices nor flats.
@@ -90,7 +91,7 @@ export function createCity({ streets, land, places = [], square, details, life, 
         describeHouses(houses, key, list);
         return {
           blocks: list,
-          trees: pairs(trees, 10),
+          trees: surveyed?.length ? surveyed : pairs(trees, 10),
         };
       },
     },
