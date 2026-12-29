@@ -2,60 +2,20 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { painted } from '../../geometry';
 import { canvasTexture } from '../../materials';
-import { makeNoise } from '../../surfaces/noise';
-import { makeSurface, type Surface } from '../../surfaces/surface';
+import { surface, type SurfaceName } from '../../surfaces/library';
 
 /** Everything in the car is made of one of these. */
 export type Finish = 'leather' | 'plastic' | 'cloth' | 'chrome' | 'aluminium' | 'rubber' | 'gloss';
 
-const FINISHES: Record<Finish, { roughness: number; metalness: number; grain?: () => Surface; bumps?: number }> = {
-  leather: { roughness: 0.65, metalness: 0, grain: leather, bumps: 0.9 },
-  plastic: { roughness: 0.85, metalness: 0, grain: softPlastic, bumps: 0.55 },
-  cloth: { roughness: 0.95, metalness: 0, grain: cloth, bumps: 1 },
+const FINISHES: Record<Finish, { roughness: number; metalness: number; grain?: SurfaceName; bumps?: number }> = {
+  leather: { roughness: 0.65, metalness: 0, grain: 'leather', bumps: 0.9 },
+  plastic: { roughness: 0.85, metalness: 0, grain: 'softPlastic', bumps: 0.55 },
+  cloth: { roughness: 0.95, metalness: 0, grain: 'cloth', bumps: 1 },
   chrome: { roughness: 0.25, metalness: 0.85 },
-  aluminium: { roughness: 0.4, metalness: 0.75, grain: brushed, bumps: 0.35 },
+  aluminium: { roughness: 0.4, metalness: 0.75, grain: 'brushed', bumps: 0.35 },
   rubber: { roughness: 0.75, metalness: 0 },
   gloss: { roughness: 0.18, metalness: 0 },
 };
-
-const grey: [number, number, number] = [255, 255, 255];
-
-/** Small cushions with folds between them */
-function leather() {
-  const cells = 26;
-  const noise = makeNoise(71);
-  return makeSurface(384, 0.07, (u, v) => {
-    let [near, second] = [9, 9];
-    const [cx, cy] = [Math.floor(u * cells), Math.floor(v * cells)];
-    for (let i = cx - 1; i <= cx + 1; i++)
-      for (let j = cy - 1; j <= cy + 1; j++) {
-        const far = Math.hypot(i + 0.15 + 0.7 * noise(i, j, cells) - u * cells, j + 0.15 + 0.7 * noise(i + 9, j + 5, cells) - v * cells);
-        if (far < near) [near, second] = [far, near];
-        else if (far < second) second = far;
-      }
-    return { height: Math.min(1, (second - near) * 2.6) * 0.42, color: grey, rough: 0.65 };
-  });
-}
-
-/** Fine irregular grain, as on the top of a dashboard */
-function softPlastic() {
-  const noise = makeNoise(72);
-  return makeSurface(256, 0.06, (u, v) => ({ height: (noise(u * 46, v * 46, 46) + noise(u * 110, v * 110, 110) * 0.5) * 0.5, color: grey, rough: 0.85 }));
-}
-
-function cloth() {
-  return makeSurface(128, 0.03, (u, v) => {
-    const [x, y] = [u * 16, v * 16];
-    const over = (Math.floor(x) + Math.floor(y)) % 2 === 0;
-    return { height: Math.abs(Math.sin((over ? x : y) * Math.PI)) * 0.5, color: grey, rough: 0.95 };
-  });
-}
-
-/** Very fine lines from left to right */
-function brushed() {
-  const noise = makeNoise(73);
-  return makeSurface(256, 0.05, (u, v) => ({ height: noise(u * 4, v * 128, 128) * 0.12, color: grey, rough: 0.4 }));
-}
 
 const metres = (finish: Finish) => ({ leather: 0.07, plastic: 0.06, cloth: 0.03, aluminium: 0.05, chrome: 1, rubber: 1, gloss: 1 })[finish];
 
@@ -83,7 +43,7 @@ export function interiorMaterial(finish: Finish) {
     const { grain, bumps = 1, roughness, metalness } = FINISHES[finish];
     material = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness, metalness, side: THREE.DoubleSide,
-      ...(grain && { normalMap: grain().shape, normalScale: new THREE.Vector2(bumps, bumps) }),
+      ...(grain && { normalMap: surface(grain).shape, normalScale: new THREE.Vector2(bumps, bumps) }),
     });
     made.set(finish, material);
   }
