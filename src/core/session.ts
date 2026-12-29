@@ -26,6 +26,7 @@ export interface Session {
   repeat?: number;
   minutes?: number;
   withTask?: boolean;
+  firstDrive?: boolean;
   preparation?: boolean;
   hazards?: HazardSettings;
   handling?: HandlingChoice;
