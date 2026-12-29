@@ -170,6 +170,18 @@ export class Pedestrian {
     return Math.max(-Math.min(back, this.room[0]), Math.min(front, this.room[1], along));
   }
 
+  /** Seconds until somebody who stands on the pavement now could be at the kerb; Infinity for everybody else */
+  get secondsToKerb() {
+    return this.phase === 'rest' && !this.fall ? (Math.abs(this.at.along - this.lane) + Math.abs(Math.abs(this.at.across) - this.kerb)) / this.pace : Infinity;
+  }
+
+  /** Goes to the crossing now instead of a little later. */
+  call() {
+    if (this.phase !== 'rest' || this.fall || this.isStray) return false;
+    this.timer = 0;
+    return true;
+  }
+
   private settle() {
     this.at = this.wayTo(this.at.along);
     this.place();

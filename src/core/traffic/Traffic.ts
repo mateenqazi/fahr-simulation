@@ -641,6 +641,30 @@ export class Traffic {
     return true;
   }
 
+  /** Puts a car or a cyclist on a road for a situation of the test, if there is room. It then drives by itself like all others. */
+  send(model: 'car' | 'cyclist', link: Link, metres: number, goal?: Link): TrafficCar | null {
+    const isCar = model === 'car';
+    const kind = isCar ? this.kindOf(this.cars.length) : { model: 'cyclist' as const };
+    const car = this.make(kind.model, link, metres, this.care(), 0, goal ? new Set([goal]) : null, 'isTaxi' in kind ? kind.isTaxi : undefined);
+    if (!this.clearOfCrossings(car) || !this.isAlone(car, null) || this.isAtObstacle(link, metres + link.from.reach)) return null;
+    car.speed = Math.min(isCar ? 7 : 4, link.road.limit / 3.6);
+    // The special vehicles come after the normal ones, and a siren is always the last.
+    if (isCar) this.cars.splice(this.normal++, 0, car);
+    else {
+      this.cars.splice(this.normal + this.specials.length, 0, car);
+      this.specials.push('cyclist');
+    }
+    return car;
+  }
+
+  withdraw(car: TrafficCar) {
+    const n = this.cars.indexOf(car);
+    if (n < 0) return;
+    this.cars.splice(n, 1);
+    if (n < this.normal) this.normal--;
+    else this.specials.splice(n - this.normal, 1);
+  }
+
   /** Takes the cars away that stand where the player is put. In a small town, they begin somewhere else. */
   clearAround(p: Point) {
     const { network } = this.town;

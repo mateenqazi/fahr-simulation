@@ -55,6 +55,20 @@ export class Obstructions {
   private readonly known = new Map<Road, Obstruction[]>();
   /** Things that belong to an exercise */
   extra: Obstruction[] = [];
+  /** Things that a test has put on a road before the driver could see it. They stay for the whole drive. */
+  private readonly planned = new Map<Road, Obstruction>();
+
+  /** Puts an obstacle on a free road, if one can drive around it there. */
+  plan(link: Link, along: number, random: () => number): Obstruction | null {
+    const { road } = link;
+    if (!isNarrowable(this.town, road) || this.on(road).length || road.links.some((l) => tramLinks(this.town).has(l))) return null;
+    const kind: ObstructionKind = random() < 0.5 ? 'roadworks' : 'delivery';
+    const room = LENGTH[kind] / 2 + RAMP + CLEAR;
+    if (along < link.from.reach + room || along > link.path.length - link.to.reach - room) return null;
+    const o = obstructionOn(link, kind, along, random);
+    this.planned.set(road, o);
+    return o;
+  }
 
   constructor(private readonly town: Town, private readonly seed: number, private readonly share: number, private readonly free: Point) {}
 
@@ -62,8 +76,9 @@ export class Obstructions {
     let list = this.known.get(road);
     if (!list) this.known.set(road, (list = this.make(road)));
     const extra = this.extra.filter((o) => o.link.road === road);
+    const planned = this.planned.get(road);
     // An exercise needs the road for itself.
-    return extra.length ? extra : list;
+    return extra.length ? extra : planned ? [planned] : list;
   }
 
   /** The obstacles that a car sees in its own lane */

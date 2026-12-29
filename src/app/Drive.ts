@@ -11,6 +11,8 @@ import { seeded } from '../core/random';
 import { prepareSession, type Session } from '../core/session';
 import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
 import { Exam, startIn, type Driver, type ExamOptions, type Mode, type Side } from '../core/exam';
+import { DEFAULT_MINUTES } from '../core/exam/stages';
+import { SituationPlanner } from '../core/exam/situations';
 import { Pedestrians, Strollers } from '../core/pedestrians';
 import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
@@ -48,6 +50,8 @@ export class Drive {
   readonly passengers: Passengers;
   /** Where the driver looks, from keys, a wheel or a camera, on the clock of this drive */
   readonly observer = new Observer();
+  /** Brings important situations into a long test; null in all other drives */
+  readonly situations: SituationPlanner | null;
   /** Switches that the driver has to think of */
   lights = false;
   /** The lever for the main beam; it only lights together with the low beam. */
@@ -77,6 +81,10 @@ export class Drive {
     this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards, session ? conditions : undefined);
     this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car, settings?.density);
     this.strollers = new Strollers(town, (session?.seed ?? Math.floor(Math.random() * 2 ** 31)) + 11, conditions, (p, radius) => this.roadside?.near(p, radius) ?? []);
+    const isTest = session?.kind === 'exam' || session?.kind === 'practice';
+    this.situations = isTest && settings?.hazards ? new SituationPlanner(town, session!.minutes ?? DEFAULT_MINUTES, random(7), {
+      send: (...wanted) => this.traffic.send(...wanted), withdraw: (car) => this.traffic.withdraw(car), people: () => this.pedestrians.people,
+    }, this.grip, this.hazards) : null;
     this.passengers = new Passengers(town, (session?.seed ?? 0) + 13, this.strollers, ({ kind, link, along }) => {
       const { window } = this.traffic;
       if (!window || !town.timetable) return [];
@@ -147,6 +155,7 @@ export class Drive {
       this.move(this.handling.update(STEP, pedals, this.car));
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
       this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians, passengers: this.passengers });
+      this.situations?.update(STEP, this.exam, this.car, this.traffic.cars);
       this.indicator.update(STEP, this.car, this.exam.laneChange.changed || (this.exam.junction.leftRing ? 1 : 0));
       this.hazards?.update(STEP, this.car);
       this.showTask();

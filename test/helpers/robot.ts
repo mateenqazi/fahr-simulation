@@ -5,6 +5,7 @@ import { isNoStopping } from '../../src/core/exam/checks/pullOver';
 import { busLaneOf, curve, exitsByLane, exitsOf, laneAt, laneInto, lanePath, lanePoint, lanesFor, lightState, mayStopAtKerb, Path, PRACTICE_TOWN, ringWay, type RingWay, turnInto, type LaneNumber, type Link, type Point, type Town, type Turn, lightAhead, metresOnRoad,
 } from '../../src/core/town';
 import type { Pedestrians } from '../../src/core/pedestrians';
+import { detourAt, RAMP, type Hazards } from '../../src/core/hazards';
 import { approachOn, laneIsFree, mayEnter, obstacleAhead, wayThrough, type Traffic } from '../../src/core/traffic';
 
 export const DT = 1 / 60;
@@ -56,6 +57,8 @@ class Robot {
   constructor(
     private exam: Exam, private habits: Habits, private traffic?: Traffic, private pedestrians?: Pedestrians,
     private conditions = CLEAR_DAY, private town: Town = PRACTICE_TOWN,
+    /** With them, the robot drives around obstacles and stays behind cyclists. */
+    private hazards?: Hazards,
   ) {
     const start = exam.startSpot;
     this.car = startIn(town, start);
@@ -115,11 +118,46 @@ class Robot {
       go(link, this.lane);
     } else {
       const end = link.path.length - link.to.reach;
-      for (let s = link.path.project(this.car).along + 1; s < end; s += 2) points.push(link.path.beside(s, this.right));
+      for (let s = link.path.project(this.car).along + 1; s < end; s += 2) points.push(this.besideObstacles(s));
       points.push(...curve(link, exit, this.lane));
       go(exit, laneInto(link, this.lane, exit));
     }
     return new Path(points);
+  }
+
+  /** Metres to the left of the usual line, to get around an obstacle */
+  private detour(along: number) {
+    return Math.min(0, ...(this.hazards?.obstructions.of(this.link) ?? []).map((o) => detourAt(o, along, CAR.width)));
+  }
+
+  /** Waits before an obstacle in the own lane while somebody comes, and passes it slowly. */
+  private speedAtObstacle(inCurve: boolean) {
+    const { link, car } = this;
+    if (!this.hazards || inCurve) return Infinity;
+    const along = link.path.project(car).along;
+    const o = this.hazards.obstructions.of(link).find((x) => along < x.to + 4);
+    if (!o) return Infinity;
+    const before = o.from - RAMP - 6 - along;
+    const slow = Math.sqrt(36 + 5 * Math.max(0, before));
+    const comes = (this.traffic?.cars ?? []).some((c) => {
+      const at = link.path.project(c);
+      return c.model !== 'cyclist' && Math.abs(at.right) < link.road.half + 1 && Math.cos(c.heading - car.heading) < -0.5 && at.along > along && at.along < o.to + 90;
+    });
+    return comes && before > -2 ? Math.min(slow, Math.sqrt(5 * Math.max(0, before))) : slow;
+  }
+
+  /** The robot never overtakes a cyclist, because there is seldom room for one and a half metres. */
+  private speedBehindCyclist() {
+    if (!this.hazards) return Infinity;
+    const [sin, cos] = [Math.sin(this.car.heading), Math.cos(this.car.heading)];
+    let speed = Infinity;
+    for (const c of this.traffic?.cars ?? []) {
+      if (c.model !== 'cyclist' || Math.cos(c.heading - this.car.heading) < 0.7) continue;
+      const [dx, dz] = [c.x - this.car.x, c.z - this.car.z];
+      const [ahead, right] = [dx * sin - dz * cos, dx * cos + dz * sin];
+      if (ahead > 0 && ahead < 45 && right > -1 && right < 5) speed = Math.min(speed, Math.sqrt(c.speed ** 2 + 5 * Math.max(0, ahead - 9)), Math.max(0, ahead - 5));
+    }
+    return speed;
   }
 
   private speedBehind(exit: Link) {
@@ -232,7 +270,7 @@ class Robot {
     if (bus && this.change?.to === 0) slowTo(7, bus.open - link.path.project(this.car).along);
     // Behind a car that is in the way, there is a gap.
     if (this.change && this.change.time > 5 && this.change.to !== this.lane) speed = Math.min(speed, 6);
-    return Math.min(speed, this.speedBehind(exit));
+    return Math.min(speed, this.speedBehind(exit), this.speedAtObstacle(inCurve), this.speedBehindCyclist());
   }
 
   /** The road into which the car goes, and the metres to it: a careful driver looks at the crossing there before turning. */
@@ -282,7 +320,11 @@ class Robot {
     const { car, path, link } = this;
     const reach = 3 + car.speed * 0.35;
     while (path.length && Math.hypot(path[0].x - car.x, path[0].z - car.z) < reach) path.shift();
-    return path.length ? path[0] : link.path.beside(link.path.project(car).along + reach + 2, this.right);
+    return path.length ? path[0] : this.besideObstacles(link.path.project(car).along + reach + 2);
+  }
+
+  private besideObstacles(along: number) {
+    return this.link.path.beside(along, this.right + this.detour(along));
   }
 
   private steerTo(aim: Point) {
@@ -323,9 +365,9 @@ class Robot {
 /** Lets the robot drive until the exam ends. */
 export function driveExam(
   exam: Exam, habits: Partial<Habits> = {}, traffic?: Traffic, pedestrians?: Pedestrians, conditions = CLEAR_DAY, seconds = 600,
-  town: Town = PRACTICE_TOWN,
+  town: Town = PRACTICE_TOWN, hazards?: Hazards,
 ) {
-  const robot = new Robot(exam, { ...CAREFUL, ...habits }, traffic, pedestrians, conditions, town);
+  const robot = new Robot(exam, { ...CAREFUL, ...habits }, traffic, pedestrians, conditions, town, hazards);
   for (let t = 0; t < seconds && !exam.finished; t += DT) robot.step();
   return exam;
 }
