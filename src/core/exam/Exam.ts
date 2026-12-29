@@ -247,6 +247,11 @@ export class Exam {
     return this.guide instanceof RouteGuide ? this.guide.rest.map((l) => l.id).join('>') : '';
   }
 
+  /** Points of a given route that are still ahead */
+  get targetsLeft() {
+    return this.options.guide && this.guide instanceof RouteGuide ? this.guide.left : undefined;
+  }
+
   /** The weights of the minor faults together */
   get weight() {
     return this.faultList.weight;

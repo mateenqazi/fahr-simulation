@@ -13,6 +13,7 @@ import { learningPlan } from '../core/learning/plan';
 import { topics } from '../core/learning/topics';
 import { FirstDrive } from '../core/learning/firstDrive';
 import { nearby } from './training/topics';
+import { resume } from '../core/checkpoint';
 import { assistanceFor, modeOf, newSeed, type Assistance, type Session } from '../core/session';
 import type { CarLights, DashInfo } from '../render/car';
 import { exitsByLane, turnsOfLane, type Town } from '../core/town';
@@ -23,6 +24,7 @@ import { ObservationPanel } from './webcam/ObservationPanel';
 import type { Seen } from '../core/observation/gaze';
 import type { HeadSample } from '../core/observation/headPose';
 import { SURE, type Attention } from '../core/observation/Observer';
+import { checkpoints, easier, HEALTHY, MOST_TRIES, writeAttempt, type Attempt } from './recovery';
 import { $ } from './dom';
 import { pointer } from './menuMotion';
 import { Drive } from './Drive';
@@ -53,8 +55,10 @@ const GAZE_WORDS: Record<Seen, string> = {
   leftShoulder: 'You look over the left shoulder.', rightShoulder: 'You look over the right shoulder.', unknown: 'The camera is not sure.', unavailable: 'The camera gives no picture.',
 };
 
-type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report';
+type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report' | 'lost';
 
+/** Seconds between two savings of the place, in case the page is closed or the browser stops */
+const SAVE_EVERY = 5;
 /** How often a new test is chosen when it has the same way as the last one */
 const OTHER_WAYS = 8;
 /** Metres from the streets that are already built; farther away, a drive has to load first. */
@@ -74,6 +78,9 @@ export class Game {
   private impactTime = 0;
   private pausedFrom: 'entry' | 'drive' = 'drive';
   private last = performance.now() / 1000;
+  /** Seconds of a good picture since the page was opened, and when the drive was saved last */
+  private healthy = 0;
+  private savedAt = 0;
 
   private snapshot?: Snapshot;
   private readonly settings: Settings;
@@ -92,7 +99,7 @@ export class Game {
   private readonly looking = new ObservationPanel();
   private readonly sensors = new ParkingSensors();
 
-  constructor(private readonly view: View, private readonly town: Town) {
+  constructor(private readonly view: View, private readonly town: Town, private readonly attempt: Attempt = { tries: 0, resume: false }) {
     this.drive = new Drive('free', undefined, town);
     this.built = town.start;
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
@@ -103,10 +110,13 @@ export class Game {
       if (this.screen === 'drive' || this.screen === 'entry') this.togglePause();
     });
     let start: string | undefined;
+    let chosen: Settings['quality'] | undefined;
     this.settings = connectSettings(town, (s) => {
       start ??= s.place + s.street;
       if (s.place + s.street !== start) return location.reload();
-      view.setQuality(s.quality);
+      // After a problem with the graphics card, a simpler picture until somebody chooses another one
+      chosen ??= s.quality;
+      view.setQuality(easier(attempt.tries).low && s.quality === chosen ? 'low' : s.quality);
       view.setMirrorView(s.mirrorView);
       const mode = s.observation ?? 'keyboard';
       this.looking.setMode(mode);
@@ -137,7 +147,69 @@ export class Game {
     await this.view.prepare(car, info, { cars: traffic.cars, people: [...pedestrians.people, ...this.drive.strollers.people] }, onStep);
     this.show('menu');
     this.view.onFrame((seconds) => this.frame(seconds));
+    this.view.onLost((why) => this.lose(why));
+    this.offerToResume();
   }
+
+  /** The graphics card has given up. Everything stops at once, and the drive is kept. */
+  private lose(why: string) {
+    if (this.screen === 'lost') return;
+    console.warn('The picture was lost.', why);
+    const isDriving = this.screen === 'drive' || this.screen === 'prepare' || this.screen === 'entry' || this.screen === 'pause';
+    if (isDriving) checkpoints.save(this.drive);
+    const { session, exam } = this.drive;
+    const canGoOn = isDriving && !!session && !exam.finished;
+    const tries = this.attempt.tries + 1;
+    const isOver = tries > MOST_TRIES;
+    $('lostText').textContent = isOver
+      ? 'The graphics card has stopped several times, also with the simplest picture. Close other programs and tabs, update the browser, or try another device.'
+      : 'The graphics card has stopped working. This can happen when it has little memory or after an update.';
+    $('lostDrive').textContent = !canGoOn ? '' : modeOf(session.kind) === 'exam' ? 'Your test was interrupted and has no result. You can go on without a grade.' : 'Your place in the drive is saved in this browser.';
+    $('lostResume').hidden = !canGoOn || isOver;
+    $('lostRetry').hidden = isOver;
+    const again = (resume: boolean) => {
+      writeAttempt({ tries: Math.min(tries, MOST_TRIES), resume });
+      location.reload();
+    };
+    // Only a click loads the page again, so it can never go on by itself for ever.
+    $('lostResume').onclick = () => again(true);
+    $('lostRetry').onclick = () => again(false);
+    $('lostMenu').onclick = () => {
+      checkpoints.clear();
+      again(false);
+    };
+    this.show('lost');
+    $(canGoOn && !isOver ? 'lostResume' : isOver ? 'lostMenu' : 'lostRetry').focus();
+  }
+
+  /** After a lost picture or a closed page: the last drive can go on, as practice. */
+  private offerToResume() {
+    const saved = checkpoints.read();
+    const row = $('resumeDrive');
+    row.hidden = !saved;
+    if (!saved) return;
+    const minutes = Math.max(1, Math.round(saved.time / 60));
+    $('resumeText').textContent = `Your last drive was interrupted after about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+    const go = () => {
+      const again = resume(this.town, saved);
+      if (typeof again === 'string') return void ($('resumeText').textContent = again);
+      row.hidden = true;
+      this.resumed = again.notes;
+      this.start(again.session);
+    };
+    $('resumeStart').onclick = go;
+    $('resumeForget').onclick = () => {
+      checkpoints.clear();
+      row.hidden = true;
+      $('start').focus();
+    };
+    if (this.attempt.resume) {
+      writeAttempt({ ...this.attempt, resume: false });
+      $('resumeStart').focus();
+    }
+  }
+  /** What the driver has to know about a drive that goes on */
+  private resumed: string[] = [];
 
   private connectButtons() {
     const live = $<HTMLInputElement>('liveWeather');
@@ -335,7 +407,9 @@ export class Game {
     drive.observer.mode = this.settings.observation ?? 'keyboard';
     this.looking.begin();
     this.lesson = session.firstDrive ? new FirstDrive() : null;
-    $('lessonCoach').textContent = this.lesson?.message ?? '';
+    $('lessonCoach').textContent = this.lesson?.message ?? this.resumed.join(' ');
+    this.resumed = [];
+    $('resumeDrive').hidden = true;
     this.fillPavements();
     this.impactTime = 0;
     this.built = { x: drive.car.x, z: drive.car.z };
@@ -376,6 +450,7 @@ export class Game {
     const { exam, session } = this.drive;
     exam.endDrive();
     this.drive.situations?.close();
+    checkpoints.clear();
     const record = exam.continuing ? null : session && recordOf(exam, session, session.conditions ?? this.settings);
     // Whoever only looked for a moment has not driven.
     $('continuePractice').hidden = exam.result !== 'failed';
@@ -435,6 +510,15 @@ export class Game {
     this.looking.tick(this.screen === 'drive' || this.settingsPanel.isOpen);
     const dt = Math.min(0.1, Math.max(0, seconds - this.last));
     this.last = seconds;
+    if (this.screen === 'lost') return;
+    if (this.attempt.tries && (this.healthy += dt) > HEALTHY) {
+      this.attempt.tries = 0;
+      writeAttempt(null);
+    }
+    if (this.screen === 'drive' && seconds - this.savedAt > SAVE_EVERY) {
+      this.savedAt = seconds;
+      checkpoints.save(this.drive);
+    }
     if (this.screen === 'entry') {
       this.entryTime += dt;
       const shot = entryAt(this.entryTime);

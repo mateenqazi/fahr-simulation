@@ -58,8 +58,15 @@ export interface Others {
 }
 
 /** What does not depend on the town */
+/** Whether the graphics card has given up, and whom to tell */
+interface Loss {
+  why: string | null;
+  tell(why: string): void;
+}
+
 export interface Loaded {
   renderer: THREE.WebGPURenderer;
+  lost: Loss;
   cars: CarLevels;
   people: PersonModel[];
 }
@@ -146,17 +153,44 @@ export class View {
   static async load(canvas: HTMLCanvasElement, forceWebGL = false): Promise<Loaded> {
     // From 5 centimetres to 12 kilometres: only the reversed depth is exact enough, so that far walls and roofs do not flicker.
     const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, reversedDepthBuffer: true });
+    const lost: Loss = { why: null, tell: () => {} };
+    const usual = renderer.onDeviceLost.bind(renderer);
+    const gone = (why: string) => {
+      // One loss often brings more messages.
+      if (lost.why) return;
+      lost.why = why;
+      lost.tell(why);
+    };
+    renderer.onDeviceLost = (info) => {
+      usual(info);
+      gone(`${info.api}: ${info.reason || info.message || 'unknown'}`);
+    };
+    const report = renderer.onError.bind(renderer);
+    // The types of three.js say text, but it gives an object with the kind of the error.
+    renderer.onError = (info) => {
+      report(info);
+      if (/OutOfMemory/i.test((info as unknown as { type?: string }).type ?? '')) gone('out of memory');
+    };
     await renderer.init();
     const load = modelLoader(renderer);
     const [cars, people] = await Promise.all([loadCars(load), loadPeople(load), paintAhead()]);
-    return { renderer, cars, people };
+    return { renderer, cars, people, lost };
   }
 
   static async create(loading: Promise<Loaded>, town: Town = PRACTICE_TOWN, onStep: OnStep = () => {}) {
     await onStep('cars');
-    const { renderer, cars, people } = await loading;
+    const { renderer, cars, people, lost } = await loading;
     await onStep('streets');
-    return new View(renderer, cars, people, town);
+    const view = new View(renderer, cars, people, town);
+    view.loss = lost;
+    return view;
+  }
+
+  private loss: Loss = { why: null, tell: () => {} };
+  /** Calls once when the graphics card has given up; at once when that is already so. */
+  onLost(tell: (why: string) => void) {
+    this.loss.tell = tell;
+    if (this.loss.why) tell(this.loss.why);
   }
 
   get backend() {

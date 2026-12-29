@@ -88,8 +88,14 @@ export function showStep(name: LoadingStep) {
   return drawn();
 }
 
-export function showFailure(text: string) {
+/** Says what went wrong. With `again`, there is a button to try once more. */
+export function showFailure(text: string, again?: () => void) {
   $('loading').toggleAttribute('data-failed', true);
   $('loading').dataset.light = 'red';
   $('loadingStep').textContent = text;
+  if (!again) return;
+  const button = document.createElement('button');
+  button.textContent = 'Try again';
+  button.onclick = again;
+  $('loadingStep').after(button);
 }

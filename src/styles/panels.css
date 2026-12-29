@@ -1,6 +1,6 @@
 /* The body names the screen; each screen shows its own parts. */
 .panel, #hud { display: none; }
-[data-screen='menu'] #menu, [data-screen='pause'] #pause, [data-screen='report'] #report { display: grid; }
+[data-screen='menu'] #menu, [data-screen='pause'] #pause, [data-screen='report'] #report, [data-screen='lost'] #lost { display: grid; }
 [data-screen='drive'] #hud, [data-screen='pause']:not([data-entering]) #hud { display: block; }
 
 [data-entering] { background: #070b10; }

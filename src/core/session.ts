@@ -5,7 +5,7 @@ import type { ExamOptions } from './exam/Exam';
 import type { Mode } from './exam/types';
 import { Hazards, type HazardSettings } from './hazards';
 import { seeded } from './random';
-import { mapOf, resolveRoute, RouteGuide, type MapName, type SavedRoute } from './routing';
+import { mapOf, readRoute, resolveRoute, RouteGuide, type MapName, type SavedRoute } from './routing';
 import { exitsOf, spotAt, turnInto, type Link, type Pose, type Town } from './town';
 import { Preparation } from './vehicle/preparation';
 
@@ -35,6 +35,14 @@ export interface Session {
   /** Kept with the session, so that a repetition has the same weather */
   conditions?: Conditions;
   title?: string;
+}
+
+const KINDS: readonly string[] = ['exam', 'practice', 'free', 'route', 'junction', 'task'];
+/** Is this a session, as far as one can see from outside? Used for what a browser has kept. */
+export function isRecordOfSession(data: unknown): data is Session {
+  if (!data || typeof data !== 'object') return false;
+  const s = data as Partial<Session>;
+  return KINDS.includes(s.kind!) && Number.isFinite(s.seed) && (s.map === 'practice' || s.map === 'frankfurt') && (s.route === undefined || !!readRoute(s.route, 'storage'));
 }
 
 export const newSeed = () => Math.floor(Math.random() * 2 ** 31);

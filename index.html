@@ -91,6 +91,10 @@
       </div>
       <p id="trafficLine" role="status"></p>
       <small id="transitLine"></small>
+      <div id="resumeDrive" role="group" aria-label="Interrupted drive" hidden>
+        <p id="resumeText" role="status"></p>
+        <div class="pair"><button id="resumeStart">Resume as practice</button><button id="resumeForget" class="second">Forget it</button></div>
+      </div>
       <button id="firstDrive" class="second">First drive · guided introduction</button>
       <button id="start">Start the drive</button>
       <div class="pair">
@@ -189,6 +193,17 @@
     <section id="training" class="panel" aria-label="Training"></section>
     <section id="prepare" class="panel" aria-label="Prepare the car"></section>
     <p id="placeLoading" role="status">Loading the streets around the start …</p>
+
+    <section id="lost" class="panel" role="alertdialog" aria-labelledby="lostTitle" aria-describedby="lostText lostDrive">
+      <h2 id="lostTitle">The picture was lost</h2>
+      <p id="lostText"></p>
+      <p id="lostDrive"></p>
+      <div class="buttons">
+        <button id="lostResume">Resume as practice</button>
+        <button id="lostRetry" class="second">Retry</button>
+        <button id="lostMenu" class="second">Forget the drive and go to the menu</button>
+      </div>
+    </section>
 
     <section id="pause" class="panel glass">
       <h2>Paused</h2>
