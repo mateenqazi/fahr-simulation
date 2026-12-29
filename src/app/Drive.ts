@@ -20,6 +20,8 @@ import { Indicator } from './Indicator';
 const STEP = 1 / 120;
 /** Slower than this in m/s, a car leans against something, but does not crash into it. */
 const CRASH_FROM = 0.3;
+/** Up to this slope, an automatic gearbox holds the car that stands. */
+const HELD = 0.08;
 
 /** One drive from start to result: the car, its indicator, the others on the road and the exam. */
 export class Drive {
@@ -143,6 +145,17 @@ export class Drive {
     this.exam.afterRestart();
   }
 
+  /** The slope below the car; uphill is positive. The hill of an exercise counts more than the ground. */
+  private slope({ throttle }: Pedals) {
+    const { town, car, exam } = this;
+    if (this.mode === 'free' && town.profiles) return terrainGrade(town, car);
+    const exercise = exam.gradeFor(car);
+    if (exercise || !town.terrain) return exercise;
+    const { ahead } = town.terrain.slopeFor(car);
+    // A car with an automatic gearbox holds itself on a usual street: nobody rolls away at a red light.
+    return Math.abs(car.speed) < 0.1 && !throttle && Math.abs(ahead) < HELD ? 0 : ahead;
+  }
+
   /** Without a player, this is the town behind the menu. */
   moveOthers(dt: number, time: number, player: Player | null) {
     const { traffic, pedestrians } = this;
@@ -160,8 +173,7 @@ export class Drive {
 
   private move(pedals: Pedals) {
     const before = { ...this.car };
-    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.mode === 'free' && this.town.profiles
-      ? terrainGrade(this.town, this.car) : this.exam.gradeFor(this.car)) && Math.abs(before.speed) > CRASH_FROM) {
+    if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.slope(pedals)) && Math.abs(before.speed) > CRASH_FROM) {
       this.hit(impact(before));
       this.exam.crash();
       return;
