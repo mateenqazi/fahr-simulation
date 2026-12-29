@@ -250,12 +250,15 @@ export class Game {
     }
     this.fullScreen.begin();
     const { car } = drive;
-    if (Math.hypot(car.x - this.built.x, car.z - this.built.z) <= BUILT) return this.enter(drive, session);
+    const isBuilt = Math.hypot(car.x - this.built.x, car.z - this.built.z) <= BUILT;
+    // Whoever starts at once may be faster than the graphics card, which still prepares the cabin.
+    if (isBuilt && this.view.isDriveReady) return this.enter(drive, session);
     this.isLoading = true;
     document.body.dataset.loading = '';
-    this.view.goTo(car).catch(() => {
+    const streets = isBuilt ? Promise.resolve() : this.view.goTo(car).catch(() => {
       // Without connection, the streets are there and the houses are missing.
-    }).then(() => this.enter(drive, session)).finally(() => {
+    });
+    streets.then(() => this.view.whenDriveReady()).then(() => this.enter(drive, session)).finally(() => {
       this.isLoading = false;
       delete document.body.dataset.loading;
     });
