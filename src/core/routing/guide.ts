@@ -46,6 +46,11 @@ export class RouteGuide implements Guide {
     return !this.targets.length && this.at >= this.way.length - 1 && !this.fallback;
   }
 
+  /** Points that were not reached yet */
+  get left() {
+    return this.targets.length;
+  }
+
   get rest(): readonly Link[] {
     return this.way.slice(this.at);
   }

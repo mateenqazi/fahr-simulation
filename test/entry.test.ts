@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Game } from '../src/app/Game';
+import { checkpoints, MOST_TRIES, type Attempt } from '../src/app/recovery';
 import { ENTRY_DURATION, entryAt } from '../src/core/entry';
 import { PRACTICE_TOWN } from '../src/core/town';
 import type { View } from '../src/render/View';
@@ -9,7 +10,7 @@ import { engineSound, speak } from '../src/audio';
 vi.mock('../src/audio', () => ({
   streetSound: vi.fn(), impactSound: vi.fn(), startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), sirenSound: vi.fn(), parkingSound: vi.fn(), transitSound: vi.fn(), warn: vi.fn(),
 }));
-vi.mock('../src/app/report', () => ({ Report: class { close() {} } }));
+vi.mock('../src/app/report', () => ({ Report: class { close() {} show() {} } }));
 vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} repeat() {} setEnglish() {} } }));
 const menu = vi.hoisted(() => ({ settings: {} as Record<string, string>, change: (_: Record<string, string>) => {} }));
 vi.mock('../src/app/settings', () => ({
@@ -21,7 +22,7 @@ vi.mock('../src/app/settings', () => ({
 }));
 
 // Use real input handling and drive state, replacing the browser, audio and graphics.
-async function setup(reducedMotion = false, cabin?: Promise<void>) {
+async function setup(reducedMotion = false, cabin?: Promise<void>, attempt?: Attempt) {
   menu.settings = { place: 'practice', street: '', drive: 'exam', daytime: 'day', weather: 'clear', hints: 'on', english: 'on' };
   const events = new EventTarget();
   const elements = new Map<string, { onclick?: () => void; style: { removeProperty(): void } }>();
@@ -36,16 +37,18 @@ async function setup(reducedMotion = false, cabin?: Promise<void>) {
   vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
   let frame!: (time: number) => void;
   let info!: DashInfo;
+  let lose!: (why: string) => void;
   const camera = { inside: false, reset() {} };
   const [setConditions, setQuality] = [vi.fn(), vi.fn()];
   const game = new Game({
-    camera, quality: { level: { quality: 'low' } }, prepare() {}, setConditions, setQuality, setMirrorView() {}, setPreparation() {}, goTo: async () => {}, isDriveReady: !cabin, whenDriveReady: () => cabin, drawMenu() {}, onFrame(fn: typeof frame) { frame = fn; },
+    camera, quality: { level: { quality: 'low' } }, prepare() {}, setConditions, setQuality, setMirrorView() {}, setPreparation() {}, goTo: async () => {}, isDriveReady: !cabin, whenDriveReady: () => cabin, drawMenu() {}, onLost(tell: (why: string) => void) { lose = tell; }, onFrame(fn: typeof frame) { frame = fn; },
     drawDrive(...args: unknown[]) { info = args[4] as DashInfo; },
-  } as unknown as View, PRACTICE_TOWN);
+  } as unknown as View, PRACTICE_TOWN, attempt);
   await game.open();
   let time = performance.now() / 1000;
   const click = (id: string) => element(id).onclick!();
   return {
+    element, lose: (why: string) => lose(why),
     game, camera, setConditions, setQuality, dash: () => info,
     click,
     start(kind: string) {
@@ -223,5 +226,65 @@ describe('settings in a pause', () => {
     expect(game.screen).toBe('pause');
     key('Escape');
     expect(game.screen).toBe('drive');
+  });
+});
+
+describe('a lost picture', () => {
+  const storage = () => {
+    const data = new Map<string, string>();
+    return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+  };
+  async function lost(kind: string, attempt?: Attempt) {
+    const [local, tab, reload] = [storage(), storage(), vi.fn()];
+    vi.stubGlobal('localStorage', local);
+    vi.stubGlobal('sessionStorage', tab);
+    vi.stubGlobal('location', { reload });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const app = await setup(true, undefined, attempt);
+    app.start(kind);
+    app.run(1);
+    return { ...app, reload, tab: () => JSON.parse(tab.getItem('fahrsimulation-recovery') ?? 'null'), part: (id: string) => app.element(id) as unknown as { hidden: boolean; textContent: string } };
+  }
+
+  it('stops the drive and the sound at once and keeps the place, but never loads the page by itself', async () => {
+    const { game, lose, run, reload, click, tab, part } = await lost('exam');
+    expect(game.screen).toBe('drive');
+    game.drive.car.x += 3;
+    const { time } = game.drive.exam;
+    lose('WebGPU: unknown');
+    expect(game.screen).toBe('lost');
+    expect(engineSound).toHaveBeenLastCalledWith(0, 0, false);
+    run(5);
+    expect(game.drive.exam.time).toBe(time);
+    expect(checkpoints.read()!.pose.x).toBeCloseTo(game.drive.car.x);
+    expect(part('lostDrive').textContent).toContain('without a grade');
+    expect(reload).not.toHaveBeenCalled();
+    click('lostResume');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(tab()).toEqual({ tries: 1, resume: true });
+  });
+
+  it('offers no more tries after the last one', async () => {
+    const { lose, part, reload } = await lost('free', { tries: MOST_TRIES, resume: false });
+    lose('WebGL: unknown');
+    lose('WebGL: unknown');
+    expect(part('lostRetry').hidden).toBe(true);
+    expect(part('lostResume').hidden).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('goes on with the drive as practice, and forgets it at its end', async () => {
+    const { game, lose, element, click } = await lost('exam');
+    const { seed } = game.drive.session!;
+    lose('WebGPU: unknown');
+    const again = await setup(true, undefined, { tries: 1, resume: true });
+    expect((again.element('resumeDrive') as unknown as { hidden: boolean }).hidden).toBe(false);
+    again.click('resumeStart');
+    expect(again.game.screen).toBe('drive');
+    expect(again.game.drive.session).toMatchObject({ kind: 'free', seed });
+    expect(again.game.drive.exam.mode).toBe('free');
+    void element; void click;
+    again.click('end');
+    expect(checkpoints.read()).toBeNull();
   });
 });
