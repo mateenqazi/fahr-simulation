@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig } from 'vite';
 
@@ -16,6 +17,17 @@ function mapDownload() {
   // The tram roads and markets come from the same map, but are built into the program.
   files['transport.json'] = JSON.parse(readFileSync(new URL('./src/core/town/transport.json', import.meta.url), 'utf8'));
   return gzipSync(JSON.stringify({ notice: read('LICENSE.txt'), files }));
+}
+
+let outDir;
+/** Packs the map and the 3D models of the finished website. `loadPacked` in src/packed.ts unpacks them: nothing is lost. */
+function pack(folder, ending) {
+  for (const entry of readdirSync(folder, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(ending)) continue;
+    const file = join(entry.parentPath, entry.name);
+    writeFileSync(`${file}.gz`, gzipSync(readFileSync(file), { level: 9 }));
+    rmSync(file);
+  }
 }
 
 export default defineConfig({
@@ -36,6 +48,17 @@ export default defineConfig({
         response.setHeader('Content-Type', 'application/gzip');
         response.end(mapDownload());
       });
+    },
+  }, {
+    name: 'smaller-website',
+    apply: 'build',
+    config: () => ({ define: { 'import.meta.env.VITE_PACKED': 'true' } }),
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      pack(join(outDir, 'maps/frankfurt'), '.json');
+      pack(join(outDir, 'models'), '.glb');
     },
   }],
 });
