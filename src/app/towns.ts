@@ -3,6 +3,7 @@ import { createCity, PRACTICE_TOWN, type CityFiles, type Town } from '../core/to
 
 import { treeTiles } from '../core/town/inventory';
 import { applyCounts, type CountRow } from '../core/town/counts';
+import { Timetable, type TimetableFile } from '../core/transit/timetable';
 
 const read = fileOfMap;
 /** Files with rules of the road, and what is not there without them */
@@ -28,6 +29,7 @@ export async function loadTown(place: string, street = ''): Promise<Town> {
   const cover = extra<[number, number][]>('observations/cover');
   const inventory = extra<Record<string, number>>('observations/inventory');
   const counts = extra<CountRow[]>('observations/traffic');
+  const transit = extra<TimetableFile>('observations/transit');
   const wanted = houseOf(street);
   const [streets, land, places, details, life, houses, fords, roads, buslanes, access, names, objects, terrain] = await Promise.all([read<CityFiles['streets']>('streets'), read<CityFiles['land']>('land'), extra<CityFiles['places']>('places'), extra<CityFiles['details']>('details'), extra<CityFiles['life']>('life'), extra<CityFiles['houses']>('houses'), extra<CityFiles['fords']>('fords'), extra<CityFiles['roads']>('roads'), extra<CityFiles['buslanes']>('buslanes'), extra<CityFiles['access']>('access'), extra<CityFiles['names']>('names'), extra<CityFiles['objects']>('objects'), extra<CityFiles['terrain']>('terrain')]);
   // It is null for a street alone, and also when the list of the houses cannot be loaded.
@@ -38,6 +40,9 @@ export async function loadTown(place: string, street = ''): Promise<Town> {
   }
   town.cover = await cover ?? [];
   applyCounts(town.network.roads, await counts ?? []);
+  const times = await transit;
+  // Lines of another map would run on other streets.
+  if (times?.roads === town.network.roads.length) town.timetable = new Timetable(times, town);
   await town.loadAround(town.start, 720);
   return town;
 }

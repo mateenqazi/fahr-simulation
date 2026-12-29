@@ -8,7 +8,7 @@ import type { QualityChoice } from '../render/quality';
 import { connectStreet } from './addresses';
 import { $ } from './dom';
 import { PRACTICE } from './towns';
-import { trafficLine } from './trafficLine';
+import { trafficLine, transitLine } from './trafficLine';
 
 export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week'> {
   /** What the button on the main page starts */
@@ -94,6 +94,7 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   };
   const show = () => {
     $('trafficLine').textContent = trafficLine(settings);
+    $('transitLine').textContent = settings.hazards === 'off' ? 'Buses and trams: switched off in the settings' : transitLine(settings, town.timetable, Date.now());
     onChange(settings);
   };
   /** A list, a switch for on and off, or a group of radio buttons */
