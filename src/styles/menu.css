@@ -53,6 +53,7 @@
 .kinds span { padding: 0.5rem 0.3rem; align-content: start; font-size: 0.93rem; line-height: 1.25; }
 .kinds small { font-size: 0.75rem; font-weight: 400; }
 
+#menu #transitLine { display: block; margin-top: -0.35rem; opacity: 0.8; line-height: 1.35; }
 #menu #trafficLine { color: #ffd56a; font-weight: 600; font-size: 0.9rem; }
 #start { padding: 0.8rem; font-size: 1.1rem; }
 #menu footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; font-size: 0.72rem; color: var(--soft); }

@@ -10,6 +10,7 @@ import { windowFor } from '../src/core/transit/calendar';
 import { matchLine, type LineStop } from '../src/core/transit/match';
 import { stopsOn } from '../src/core/transit/Passengers';
 import { NO_DAYS, packHours, Timetable, type TimetableFile } from '../src/core/transit/timetable';
+import { transitLine } from '../src/app/trafficLine';
 import { fullFrankfurt } from './helpers/city';
 
 // The lines of this test are invented. Only the streets and stops are those of the map.
@@ -101,6 +102,18 @@ describe('the streets of a line', () => {
   it('keep trams on their rails', () => {
     const lines = tramLinks(town);
     for (const link of matchLine(town, 'tram', near(rails, 'tram', 3)).pieces[0].links) expect(lines.has(link)).toBe(true);
+  });
+});
+
+describe('what the menu says about it', () => {
+  const now = Date.parse('2027-01-20T10:00:00Z');
+  const settings = { daytime: 'morning', week: 'workday', weather: 'clear' } as const;
+  it('names the hour that is assumed, the dates, and that nothing is live', () => {
+    const table = new Timetable(file([lineOf('tram', '11', rails, 6)]), town);
+    expect(transitLine(settings, table, now)).toBe('Buses and trams: assumed time Monday to Friday, school day, 07:00 to 07:59. Usual frequency from the timetable from 1.1.2027 to 31.1.2027, not live');
+    expect(transitLine(settings, table, Date.parse('2027-06-01T10:00:00Z'))).toContain('an earlier or later timetable');
+    expect(transitLine({ ...settings, week: 'free' }, table, now)).toContain('does not cover this kind of day');
+    expect(transitLine(settings, undefined, now)).toBe('Buses and trams: estimated, without a timetable');
   });
 });
 
