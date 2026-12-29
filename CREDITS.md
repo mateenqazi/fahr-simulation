@@ -105,4 +105,4 @@ Run `node tools/transport.mjs rails.json locations.json` after rebuilding the st
 
 ## Street ambience
 
-The 20-second stereo loop in `public/audio/street.wav` was generated with OpenAI Sound, then crossfaded and level-adjusted for playback in the simulator. The simulator synthesizes nearby tyre noise and impact sounds in Web Audio.
+The 20-second stereo loop in `public/audio/street.flac` was generated with OpenAI Sound, then crossfaded and level-adjusted for playback in the simulator. The simulator synthesizes nearby tyre noise and impact sounds in Web Audio.
