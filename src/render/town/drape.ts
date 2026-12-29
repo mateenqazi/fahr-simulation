@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { DROP, KERB_WIDE, lengthOf, PAVEMENT_TOP, seenAlong, shareAt, type Kerb, type Point, type Raised, type Relief } from '../../core/town';
+import { DROP, KERB_WIDE, lengthOf, PAVEMENT_TOP, RAMP, seenAlong, type Kerb, type Point, type Raised, type RaisedJunction, type Relief } from '../../core/town';
 import { merged } from '../geometry';
 import { once } from '../once';
 import { groundMaterial } from '../surfaces/groundMaterial';
 import { surface } from '../surfaces/library';
+import { flatShape, junctionFaces } from './cobbles';
 import type { Part } from './part';
 
 /** Lower than this above the road, something lies on it: paint, tracks, stones. In metres. */
@@ -59,19 +60,15 @@ function turnUp(triangle: Corner[], normalAt: number) {
 const pointOf = (c: Corner): Point => ({ x: c[0], z: c[2] });
 const centreOf = (triangle: Corner[]): Point => ({ x: (triangle[0][0] + triangle[1][0] + triangle[2][0]) / 3, z: (triangle[0][2] + triangle[1][2] + triangle[2][2]) / 3 });
 
-/** The lines along which the ground bends, in the directions of the place: `s` along the road, `r` to the right */
+/** The lines along which the ground bends, in the directions of a place: `s` ahead, `r` to the right */
 interface Zone {
-  at: Raised | Kerb;
+  at: Point & { sin: number; cos: number };
   /** The box with everything that changes */
-  s: number;
+  s: [number, number];
   r: [number, number];
   cuts: { s: number[]; r: number[] };
-  /** Moves a corner of a triangle that lies in the zone */
-  move(corner: Corner): void;
   /** Heights of flat things to which this happens */
   level: [number, number];
-  /** Metres by which something that stands there goes up */
-  lift(p: Point): number;
 }
 
 const NONE: readonly Zone[] = [];
@@ -92,13 +89,13 @@ function touching(position: ArrayLike<number>, corners: readonly [number, number
       r0 = Math.min(r0, r);
       r1 = Math.max(r1, r);
     }
-    if (s1 > -zone.s && s0 < zone.s && r1 > zone.r[0] && r0 < zone.r[1]) found = [...found, zone];
+    if (s1 > zone.s[0] && s0 < zone.s[1] && r1 > zone.r[0] && r0 < zone.r[1]) found = [...found, zone];
   }
   return found;
 }
 
 /** The shape with its ground changed, or null where nothing changes. Only the triangles in a zone are taken apart. */
-function change(shape: THREE.BufferGeometry, zones: readonly Zone[], isLand = false) {
+function change(shape: THREE.BufferGeometry, zones: readonly Zone[], relief: Relief, isLand = false) {
   const list = attributesOf(shape);
   const { array: position, count: points } = list[0][1];
   const index = shape.index?.array;
@@ -124,16 +121,22 @@ function change(shape: THREE.BufferGeometry, zones: readonly Zone[], isLand = fa
     for (const zone of touched) {
       for (const at of zone.cuts.s) parts = parts.flatMap((t) => cut(t, (c) => seenAlong(zone.at, pointOf(c)).s - at));
       for (const at of zone.cuts.r) parts = parts.flatMap((t) => cut(t, (c) => seenAlong(zone.at, pointOf(c)).r - at));
-      // Neighbours share the corners of the source.
-      parts = parts.map((t) => t.map((c) => [...c]));
-      for (const t of parts) {
-        const { s, r } = seenAlong(zone.at, centreOf(t));
-        if (Math.abs(s) > zone.s || r < zone.r[0] || r > zone.r[1]) continue;
-        t.forEach((c) => zone.move(c));
-        if (normalAt >= 0) turnUp(t, normalAt);
-      }
     }
-    for (const t of parts) added.push(...t);
+    for (const part of parts) {
+      // Neighbours share the corners of the source.
+      const t = part.map((c) => [...c]);
+      const middle = centreOf(t);
+      let isMoved = false;
+      if (!isLand && Math.max(...t.map((c) => c[1])) < FLAT) {
+        isMoved = relief.roadAt(middle) > 0;
+        if (isMoved) for (const c of t) c[1] += relief.roadAt(pointOf(c));
+      } else {
+        isMoved = relief.kerbShare(middle) < 1;
+        if (isMoved) for (const c of t) c[1] = isLand ? c[1] * relief.kerbShare(pointOf(c)) : c[1] - PAVEMENT_TOP * (1 - relief.kerbShare(pointOf(c)));
+      }
+      if (isMoved && normalAt >= 0) turnUp(t, normalAt);
+      added.push(...t);
+    }
   }
   return added.length ? shapeFrom(list, kept.subarray(0, still), added) : null;
 }
@@ -141,26 +144,21 @@ function change(shape: THREE.BufferGeometry, zones: readonly Zone[], isLand = fa
 const both = (list: readonly number[]) => [...new Set(list.flatMap((v) => [v, -v]))];
 
 /** The road goes up here, from kerb to kerb. */
-const raising = (relief: Relief, at: Raised): Zone => ({
-  at, s: lengthOf(at), r: [-at.road.half, at.road.half],
-  cuts: { s: both(at.profile.map(([s]) => s)), r: [-at.road.half, at.road.half] },
-  move: (c) => void (c[1] += relief.roadAt(pointOf(c))),
-  level: [-1, FLAT],
-  lift: (p) => (Math.abs(seenAlong(at, p).r) < at.road.half ? relief.roadAt(p) : 0),
+const raising = (at: Raised): Zone => ({
+  at, s: [-lengthOf(at), lengthOf(at)], r: [-at.road.half, at.road.half],
+  cuts: { s: both(at.profile.map(([s]) => s)), r: [-at.road.half, at.road.half] }, level: [-1, FLAT],
 });
+/** A raised junction bends at the ramp of each street. */
+const raisingAll = ({ node, arms }: RaisedJunction): Zone[] => arms.map((arm) => ({
+  at: arm, s: [-2 * node.reach, RAMP.long], r: [-arm.half - node.reach, arm.half + node.reach],
+  cuts: { s: [0, RAMP.long], r: [-arm.half, arm.half] }, level: [-1, FLAT],
+}));
 
 /** Kerb and pavement go down here. Slopes that meet are bent, so they get some more lines. */
-const lowering = (at: Kerb): Zone => {
-  const { half } = at.road;
-  const behind = [0, KERB_WIDE, KERB_WIDE + DROP.deep / 2, KERB_WIDE + DROP.deep].map((r) => at.side * (half + r));
-  return {
-    at, s: DROP.half + DROP.flare, r: at.side > 0 ? [half - 0.4, half + KERB_WIDE + DROP.deep] : [-half - KERB_WIDE - DROP.deep, -half + 0.4],
-    cuts: { s: both([DROP.half, DROP.half + DROP.flare / 2, DROP.half + DROP.flare]), r: behind },
-    move: (c) => void (c[1] -= PAVEMENT_TOP * (1 - shareAt(at, pointOf(c)))),
-    level: [FLAT, 0.2],
-    lift: (p) => -PAVEMENT_TOP * (1 - shareAt(at, p)),
-  };
-};
+const lowering = (at: Kerb): Zone => ({
+  at, s: [-DROP.half - DROP.flare, DROP.half + DROP.flare], r: [-0.4, KERB_WIDE + DROP.deep],
+  cuts: { s: both([DROP.half, DROP.half + DROP.flare / 2, DROP.half + DROP.flare]), r: [0, KERB_WIDE, KERB_WIDE + DROP.deep / 2, KERB_WIDE + DROP.deep] }, level: [FLAT, 0.2],
+});
 
 const RADIUS = 6;
 /** What lies within the box of a shape */
@@ -175,11 +173,11 @@ function near<T extends Point>(shape: THREE.BufferGeometry, find: (p: Point, rad
 export function lowerKerbs(shape: THREE.BufferGeometry, relief: Relief | undefined) {
   if (!relief?.kerbs.length) return shape;
   const kerbs = near(shape, (p, radius) => relief.kerbsNear(p, radius));
-  return (kerbs.length && change(shape, kerbs.map((k): Zone => ({ ...lowering(k), move: (c) => void (c[1] *= shareAt(k, pointOf(c))) })), true)) || shape;
+  return (kerbs.length && change(shape, kerbs.map(lowering), relief, true)) || shape;
 }
 
 /** The surface of the raised parts themselves. ESTIMATE: the map does not say what they are made of. Most are paved with blocks, so that a driver sees them. */
-function addRaised(scene: THREE.Object3D, { owns }: Part, raised: readonly Raised[]) {
+function addRaised(scene: THREE.Object3D, { owns, nodes }: Part, raised: readonly Raised[], junctions: readonly RaisedJunction[]) {
   const shapes: THREE.BufferGeometry[] = [];
   for (const at of raised) {
     if (owns && !owns(at.road, at.metres)) continue;
@@ -207,10 +205,20 @@ function addRaised(scene: THREE.Object3D, { owns }: Part, raised: readonly Raise
     shape.setIndex(index);
     shapes.push(shape);
   }
-  if (!shapes.length) return;
-  const mesh = merged(shapes, once('raised road', () => groundMaterial(surface('blocks'), { puddles: 0.9, isAlong: true, tint: '#c9b5a8' })), false);
-  mesh.name = 'raised road';
-  scene.add(mesh);
+  const own = junctions.filter(({ node }) => nodes.includes(node));
+  const tops = own.flatMap(({ node, arms }) => [
+    flatShape(junctionFaces(node, RAMP.high)),
+    ...arms.map((arm) => {
+      const spot = (s: number, r: number, y: number) => ({ x: arm.x + s * arm.sin + r * arm.cos, z: arm.z - s * arm.cos + r * arm.sin, y, right: r, along: s, across: { x: arm.cos, z: arm.sin } });
+      return flatShape([[spot(0, -arm.half, RAMP.high), spot(0, arm.half, RAMP.high), spot(RAMP.long, arm.half, 0), spot(RAMP.long, -arm.half, 0)]]);
+    }),
+  ]);
+  for (const list of [shapes, tops]) {
+    if (!list.length) continue;
+    const mesh = merged(list, once('raised road', () => groundMaterial(surface('blocks'), { puddles: 0.9, isAlong: true, tint: '#c9b5a8' })), false);
+    mesh.name = 'raised road';
+    scene.add(mesh);
+  }
 }
 
 /** Lays everything on the ground as it is there: paint, tracks and stones bend with the ramps of a raised road, and plates and posts at a lowered kerb go down. */
@@ -218,7 +226,8 @@ export function* drape(root: THREE.Object3D, part: Part, centre: Point, radius: 
   const { relief } = part.town;
   if (!relief) return;
   const raised = [...relief.raisedNear(centre, radius)];
-  const zones = [...raised.map((r) => raising(relief, r)), ...[...relief.kerbsNear(centre, radius)].map(lowering)];
+  const junctions = [...relief.junctionsNear(centre, radius)];
+  const zones = [...raised.map(raising), ...junctions.flatMap(raisingAll), ...[...relief.kerbsNear(centre, radius)].map(lowering)];
   if (!zones.length) return;
   const found: THREE.Mesh[] = [];
   root.traverse((o) => {
@@ -229,7 +238,7 @@ export function* drape(root: THREE.Object3D, part: Part, centre: Point, radius: 
     // In small steps, so that the picture does not stop while driving
     yield;
     if (!(mesh instanceof THREE.InstancedMesh)) {
-      const shape = change(mesh.geometry, zones);
+      const shape = change(mesh.geometry, zones, relief);
       if (shape) mesh.geometry = shape;
       continue;
     }
@@ -240,17 +249,17 @@ export function* drape(root: THREE.Object3D, part: Part, centre: Point, radius: 
     for (let n = 0; n < mesh.count; n++) {
       mesh.getMatrixAt(n, place);
       const { x, z } = new THREE.Vector3().setFromMatrixPosition(place);
-      const close = zones.filter(({ at }) => Math.hypot(x - at.x, z - at.z) < at.road.half + 12);
+      const close = zones.filter(({ at }) => Math.hypot(x - at.x, z - at.z) < 24);
       if (!close.length) continue;
       box.copy(geometry.boundingBox!).applyMatrix4(place);
       if (box.max.y - box.min.y > FLAT) {
         // Something that stands there, or hangs on what stands there
-        const up = close.map((zone) => zone.lift({ x, z })).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
+        const up = relief.lift({ x, z });
         if (up) mesh.setMatrixAt(n, place.setPosition(x, place.elements[13] + up, z));
         isChanged ||= !!up;
         continue;
       }
-      const shape = change(geometry.clone().applyMatrix4(place), close);
+      const shape = change(geometry.clone().applyMatrix4(place), close, relief);
       if (!shape) continue;
       bent.push(shape);
       mesh.setMatrixAt(n, place.makeScale(0, 0, 0).setPosition(x, 0, z));
@@ -263,5 +272,5 @@ export function* drape(root: THREE.Object3D, part: Part, centre: Point, radius: 
     copy.layers.mask = mesh.layers.mask;
     mesh.parent!.add(copy);
   }
-  addRaised(root, part, raised);
+  addRaised(root, part, raised, junctions);
 }
