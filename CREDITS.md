@@ -65,6 +65,13 @@ supply them.
 [Open-Meteo](https://open-meteo.com/), data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), only when the
 player switches it on. The free service is for non-commercial use.
 
+## Head tracking
+
+`public/models/face/face_landmarker.task` is the [Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) model of Google (float16, version 1), under
+[Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). It was downloaded unchanged on 29 December 2026 from
+`https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task`: 3,758,596 bytes,
+SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`. It is loaded only when a player switches the camera on.
+
 ## Software distributed with the site
 
 | Component | License and notices |
@@ -75,6 +82,7 @@ player switches it on. The free service is for non-commercial use.
 | [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder in `public/basis` via three.js | [Apache 2.0](public/licenses/Apache-2.0.txt) and [NOTICE](public/licenses/basis-NOTICE.txt) |
 | [ktx-parse](https://github.com/donmccurdy/ktx-parse) via the KTX2 loader | [MIT](public/licenses/ktx-parse.txt) |
 | [zstddec](https://github.com/donmccurdy/zstddec) and Zstandard via the KTX2 loader | [MIT and BSD](public/licenses/zstddec.txt) |
+| [MediaPipe Tasks Vision 1.5.0](https://www.npmjs.com/package/@mediapipe/tasks-vision), **changed**: the sending of usage statistics to Google is taken out (`tools/quietVision.mjs`) | [Apache 2.0](public/licenses/Apache-2.0.txt); its notices are published as `licenses/mediapipe-NOTICE.txt` |
 | [Vite](https://vite.dev/) runtime helpers | [MIT](public/licenses/vite.txt) |
 
 These notices apply to their respective components. When updating dependencies or replacing models, check the

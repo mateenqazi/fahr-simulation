@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig } from 'vite';
+import { quietVision } from './tools/quietVision.mjs';
 
 const download = 'maps/frankfurt.json.gz';
 
@@ -38,7 +39,7 @@ function pack(folder, ending) {
 
 export default defineConfig({
   base: process.env.PAGES_BUILD === '1' ? '/fahr-simulation/' : '/',
-  plugins: [{
+  plugins: [quietVision(), {
     name: 'simulator-license',
     generateBundle() {
       const source = readFileSync(new URL('./LICENSE', import.meta.url), 'utf8');
