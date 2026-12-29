@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float, positionLocal, positionWorld, sin, texture, uv, vec3, vertexColor } from 'three/tsl';
+import { isSurveyTree } from '../../core/town/inventory';
+import { Grid } from '../../core/town/Grid';
 import { seeded } from '../../core/random';
 import { hasCycleTrack, isInside, type Land, type Point } from '../../core/town';
 import { LIVE } from '../conditions';
@@ -277,14 +279,19 @@ export function* addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Gro
     const forest = yield* woods(part, corner.x, corner.z, size);
     if (town.details) {
       const centre = { x: corner.x + size / 2, z: corner.z + size / 2 };
-      const mapped = [...town.details.trees.near(centre, size / 2)].filter(p => {
+      const survey = part.trees.filter(isSurveyTree);
+      const positions = new Grid<Point>(8);
+      for (const tree of survey) positions.add(tree, [tree]);
+      const nearSurvey = (p: Point, radius: number) => [...positions.near(p, radius)].some(t => Math.hypot(p.x-t.x, p.z-t.z) <= radius);
+      const osm = [...town.details.trees.near(centre, size / 2)].filter(p => !nearSurvey(p, 3));
+      const mapped = [...survey, ...osm].filter(p => {
         if (p.x < corner.x || p.x >= corner.x + size || p.z < corner.z || p.z >= corner.z + size) return false;
         const { road, far, right } = town.network.locate(p);
         const track = hasCycleTrack(road.links[right >= 0 ? 0 : 1]);
         return far > road.half + (track ? 2.5 : 0.55) && !town.network.junctionAt(p) && !town.hitsBuilding(p);
       });
       // Keep procedural woodland only away from individual mapped trees.
-      trees = [...mapped, ...forest.filter(p => ![...town.details!.trees.near(p, 5)].some(t => Math.hypot(p.x - t.x, p.z - t.z) < 5))];
+      trees = [...mapped, ...forest.filter(p => !nearSurvey(p, 5) && ![...town.details!.trees.near(p, 5)].some(t => Math.hypot(p.x - t.x, p.z - t.z) < 5))];
     } else trees.push(...forest);
   }
   yield;

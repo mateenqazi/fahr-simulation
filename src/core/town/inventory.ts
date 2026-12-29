@@ -5,6 +5,10 @@ export interface SurveyTree extends Point {
   inventoryId: string; species: string; height: number | null; width: number | null; diameter: number | null;
 }
 
+export function isSurveyTree(p: Point): p is SurveyTree {
+  return 'inventoryId' in p;
+}
+
 export function treeTiles(index: Record<string, number>, read: (name: string) => Promise<TreeRow[]>) {
   const tiles = new Map<string, Promise<Map<string, SurveyTree[]>>>();
   return async (key: string) => {
