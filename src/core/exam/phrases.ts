@@ -12,6 +12,7 @@ export const takeExit = (number: number): Text => ({
 
 /** What the examiner says besides directions */
 export const PHRASES = {
+  furtherOn: { de: 'Hier geht es nicht. Bitte fahren Sie noch ein Stück weiter und halten Sie dicht am rechten Rand, mit Abstand zu Kreuzungen und Überwegen.', en: 'Not here, please. Drive a little further and stop close to the right kerb, clear of junctions and crossings.' },
   start: { de: 'Guten Tag. Bitte fahren Sie los, wenn Sie so weit sind.', en: 'Hello. Please move off when you are ready.' },
   training: { de: 'Wir beginnen mit der Übung. Bitte fahren Sie los.', en: 'Let us begin the exercise. Please move off.' },
   free: { de: 'Freie Fahrt. Fahren Sie, wohin Sie möchten.', en: 'Free drive. Go where you like.' },
