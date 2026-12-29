@@ -1,3 +1,4 @@
+import { keys, type Evidence } from '../learning/topics';
 import { nameOn } from '../town';
 import type { Conditions } from '../conditions';
 import { AREA_OF, COMPETENCIES, judge, type Competency, type Grade } from '../exam/competencies';
@@ -29,6 +30,7 @@ export interface SavedFault extends Pose {
 
 /** One finished drive */
 export interface DriveRecord {
+  encounters?: Evidence;
   id: string;
   /** ISO date and time */
   date: string;
@@ -63,6 +65,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
   }, 0);
   const areas = Object.fromEntries(judge(exam.faults).map(({ area, grade, weight }) => [area, { grade, weight }])) as DriveRecord['areas'];
   return {
+    encounters: { ...exam.encounters.counts },
     id: `${date.getTime()}-${session.seed}`, date: date.toISOString(), session: { ...session, conditions: conditionsOf(conditions) },
     conditions: { daytime: conditions.daytime, weather: conditions.weather },
     place: exam.town.name, result: exam.result, seconds: Math.round(exam.time), metres: Math.round(metres), junctions: exam.passed, areas,
@@ -88,6 +91,8 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.is
 /** Is this a drive that this version of the program can show? The storage may hold something old or broken. */
 export function isRecord(data: unknown): data is DriveRecord {
   if (!isObject(data) || !isText(data.id) || !isText(data.date) || Number.isNaN(Date.parse(data.date)) || !isText(data.place)) return false;
+  if (data.encounters !== undefined && (!isObject(data.encounters) || Array.isArray(data.encounters)
+    || Object.entries(data.encounters).some(([k, v]) => !keys.some(key => key === k) || !isNumber(v) || !Number.isSafeInteger(v) || v < 0))) return false;
   if (!RESULTS.has(data.result as Exam['result']) || ![data.seconds, data.metres, data.junctions].every(isNumber)) return false;
   if (!isObject(data.session) || !isNumber(data.session.seed) || !isText(data.session.kind) || !isObject(data.conditions)) return false;
   if (!isObject(data.areas) || !AREAS.every((a) => isObject((data.areas as Record<string, unknown>)[a]))) return false;
