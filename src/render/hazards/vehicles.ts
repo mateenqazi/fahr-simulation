@@ -1,16 +1,22 @@
 import * as THREE from 'three/webgpu';
 import { SPECIAL_MODELS, TRAM_PARTS, type SpecialModel } from '../../core/car';
 import type { Pose } from '../../core/town';
+import { DOOR_WIDTH, DOORS, tramDoors } from '../../core/transit/doors';
 import type { CarLights } from '../car/body';
 import { buildBody } from '../car/body';
 import { lampMaterial } from '../car/materials';
 import { LIVE } from '../conditions';
 import { boxInMetres, merged, painted } from '../geometry';
-import { canvasTexture, matt } from '../materials';
+import { matt } from '../materials';
 import type { CarLevels } from '../models/carModel';
 import { once } from '../once';
 
-type Lights = CarLights;
+type Lights = CarLights & {
+  /** 0 shut, 1 open: the doors of a bus or tram */
+  doors?: number;
+  /** Line and destination */
+  sign?: string;
+};
 interface Shown {
   group: THREE.Group;
   update(steer: number, rolled: number, lights: Lights): void;
@@ -71,17 +77,64 @@ function wheels(group: THREE.Group, places: readonly (readonly [number, number, 
   };
 }
 
-const lineSign = (text: string) => canvasTexture(512, 96, (c) => {
-  c.fillStyle = '#0b0d0e';
-  c.fillRect(0, 0, 512, 96);
-  c.fillStyle = '#ffb52e';
-  c.font = '700 62px system-ui, sans-serif';
-  c.textBaseline = 'middle';
-  c.fillText(text, 18, 52, 476);
-});
+/** A sign with bright letters that can change, as one vehicle runs on several lines during a drive */
+function lineSign(wide: number, high: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = Math.round((512 * high) / wide);
+  const c = canvas.getContext('2d')!;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({ map: texture }));
+  let shown: string | null = null;
+  return {
+    mesh,
+    show(text: string) {
+      if (text === shown) return;
+      shown = text;
+      c.fillStyle = '#0b0d0e';
+      c.fillRect(0, 0, 512, canvas.height);
+      c.fillStyle = '#ffb52e';
+      c.font = `700 ${Math.round(canvas.height * 0.66)}px system-ui, sans-serif`;
+      c.textBaseline = 'middle';
+      c.fillText(text, 14, canvas.height * 0.54, 484);
+      texture.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * The doors on the right side of a stiff body: a dark opening, and in front of it two leaves that move out and to the sides. They belong to
+ * the body, so that they stay at their place when a tram stands in a bend.
+ */
+function sideDoors(group: THREE.Group, places: readonly number[], width: number, floor: number, high: number) {
+  const opening = once(`door opening ${high}`, () => new THREE.BoxGeometry(0.02, high, DOOR_WIDTH + 0.06));
+  const leaf = once(`door leaf ${high}`, () => new THREE.BoxGeometry(0.045, high, DOOR_WIDTH / 2 + 0.02));
+  const dark = once('door inside', () => matt('#0c1013', { roughness: 0.95 }));
+  const y = floor + high / 2 + 0.04;
+  const leaves = places.flatMap((z) => {
+    const back = new THREE.Mesh(opening, dark);
+    back.position.set(width / 2 + 0.014, y, z);
+    group.add(back);
+    return [-1, 1].map((side) => {
+      const mesh = new THREE.Mesh(leaf, windows());
+      group.add(mesh);
+      return { mesh, z, side };
+    });
+  });
+  let shown = -1;
+  return (open: number) => {
+    if (open === shown) return;
+    shown = open;
+    // First a little outwards, then along the wall
+    const out = Math.min(1, open * 5), along = Math.max(0, open - 0.2) / 0.8;
+    for (const { mesh, z, side } of leaves) mesh.position.set(width / 2 + 0.03 + out * 0.07, y, z + side * (DOOR_WIDTH / 4 + (along * DOOR_WIDTH) / 2));
+  };
+}
 
 /** A long body with a row of windows, from a front at -z to a back at +z */
-function coach(group: THREE.Group, w: number, l: number, h: number, floor: number, paint: string, trim: string, text: string) {
+function coach(group: THREE.Group, w: number, l: number, h: number, floor: number, paint: string, trim: string) {
   const parts = [
     box(w, h - floor, l, 0, floor + (h - floor) / 2, 0, paint), box(w + 0.02, 0.22, l + 0.02, 0, floor + 0.13, 0, trim),
     box(w * 0.7, 0.24, l * 0.6, 0, h + 0.1, 0.4, '#c9cdce'),
@@ -95,24 +148,27 @@ function coach(group: THREE.Group, w: number, l: number, h: number, floor: numbe
     glass.push(new THREE.BoxGeometry(0.03, to - from, l / count - 0.12).translate(s * (w / 2 + 0.006), (from + to) / 2, -l / 2 + (k + 0.5) * (l / count)));
   glass.push(new THREE.BoxGeometry(w - 0.2, h - floor - 1.05, 0.03).translate(0, floor + 0.55 + (h - floor - 1.05) / 2, -l / 2 - 0.006));
   glass.push(new THREE.BoxGeometry(w - 0.5, 0.8, 0.03).translate(0, h - 0.95, l / 2 + 0.006));
-  // Doors on the right side
-  for (const z of [-l / 2 + 1.1, 0.6]) glass.push(new THREE.BoxGeometry(0.035, h - floor - 0.5, 1.15).translate(w / 2 + 0.012, floor + 0.16 + (h - floor - 0.5) / 2, z));
   group.add(merged(parts, coloured()), merged(glass, windows(), false));
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.72, 0.27), once(`sign ${text}`, () => new THREE.MeshBasicMaterial({ map: lineSign(text) })));
-  sign.position.set(0, h - 0.2, -l / 2 - 0.03);
-  sign.rotation.y = Math.PI;
-  group.add(sign);
+  const doors = sideDoors(group, DOORS.bus.map((d) => d.z), w, floor, h - floor - 0.45);
+  const signs = [lineSign(w * 0.72, 0.27), lineSign(1.5, 0.2)];
+  signs[0].mesh.position.set(0, h - 0.2, -l / 2 - 0.03);
+  signs[0].mesh.rotation.y = Math.PI;
+  // Beside the front door, for those who wait
+  signs[1].mesh.position.set(w / 2 + 0.03, h - 0.24, -l / 2 + 2.9);
+  signs[1].mesh.rotation.y = Math.PI / 2;
+  group.add(...signs.map((s) => s.mesh));
+  return { doors, sign: (text: string) => signs.forEach((s) => s.show(text)) };
 }
 
-/** No line and no destination: the map data of this project has no routes. */
+/** Our own simple shape. Without a timetable, it shows no line. */
 function bus(): Shown {
   const group = new THREE.Group();
   const { width: w, length: l, wheelbase } = SPECIAL_MODELS.bus;
-  coach(group, w, l, 2.98, 0.33, '#e9e7e0', '#1c6e67', 'Stadtbus');
+  const { doors, sign } = coach(group, w, l, 2.98, 0.33, '#e9e7e0', '#1c6e67');
   const front = -wheelbase / 2 - 0.25;
   const roll = wheels(group, [[-w / 2 + 0.16, front, true], [w / 2 - 0.16, front, true], [-w / 2 + 0.2, front + wheelbase], [w / 2 - 0.2, front + wheelbase]], 0.48, 0.3);
   const light = lamps(group, w, l, 0.78);
-  return { group, update: (steer, rolled, lights) => (roll(steer, rolled), light(lights)) };
+  return { group, update: (steer, rolled, lights) => (roll(steer, rolled), light(lights), doors(lights.doors ?? 0), sign(lights.sign ?? 'Stadtbus')) };
 }
 
 /** Turquoise like the trams of Frankfurt. The operator names its colour, but no value for it: this one is estimated. */
@@ -147,14 +203,12 @@ function tramPart(long: number, nose: -1 | 0 | 1) {
   // The bellows belong to the middle part.
   if (!nose) for (const end of ends) parts.push(box(w - 0.25, top - 0.55, 0.62, 0, floor + (top - 0.4) / 2, end + Math.sign(end) * 0.22, '#22262a'));
   const glass: THREE.BufferGeometry[] = [];
-  const doors = nose ? [from + (to - from) * 0.2, from + (to - from) * 0.75] : [middle];
+  const doors = tramDoors(long, nose);
   const count = Math.round((to - from) / 1.4);
   for (const s of [-1, 1]) for (let k = 0; k < count; k++) {
     const z = from + ((k + 0.5) * (to - from)) / count;
     if (s < 0 || doors.every((d) => Math.abs(d - z) > 1.2)) glass.push(new THREE.BoxGeometry(0.03, 1.25, (to - from) / count - 0.08).translate(s * (w / 2 + 0.006), 2.05, z));
   }
-  // Double doors, only on the right side: there the platforms are.
-  for (const z of doors) for (const leaf of [-1, 1]) glass.push(new THREE.BoxGeometry(0.05, 2.2, 0.62).translate(w / 2 + 0.012, floor + 1.25, z + leaf * 0.33));
   if (nose) {
     const [a, b] = [low + 0.12, high - 0.1];
     const pane = new THREE.BoxGeometry(w - 0.24, Math.hypot(b - a, (lean * (b - a)) / (high - low)), 0.03);
@@ -167,20 +221,26 @@ function tramPart(long: number, nose: -1 | 0 | 1) {
     bar([0, top + 0.25, 0.9], [0, 4.4, 0.1], 0.03, '#3a3f43'), bar([0, 4.4, 0.1], [0, 5, 0.8], 0.03, '#3a3f43'), box(1.5, 0.05, 0.24, 0, 5.02, 0.8, '#3a3f43'),
   );
   group.add(merged(parts, coloured()), merged(glass, windows(), false));
+  // Double doors, only on the right side: there the platforms are.
+  const move = sideDoors(group, doors, w, floor, 2.2);
+  const sign = nose ? lineSign(w * 0.62, 0.23) : lineSign(1.8, 0.2);
   if (nose) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.62, 0.23), once('sign tram', () => new THREE.MeshBasicMaterial({ map: lineSign('Straßenbahn') })));
-    sign.position.set(0, top - 0.13, at(nose < 0 ? 0 : 1, high) + nose * 0.02);
-    if (nose < 0) sign.rotation.y = Math.PI;
-    group.add(sign);
+    sign.mesh.position.set(0, top - 0.13, at(nose < 0 ? 0 : 1, high) + nose * 0.02);
+    if (nose < 0) sign.mesh.rotation.y = Math.PI;
+  } else {
+    sign.mesh.position.set(w / 2 + 0.03, 2.9, middle);
+    sign.mesh.rotation.y = Math.PI / 2;
   }
-  return group;
+  group.add(sign.mesh);
+  return { group, doors: move, sign: sign.show };
 }
 
 function tram(): Shown {
   const group = new THREE.Group();
   const { width: w } = SPECIAL_MODELS.tram;
   const last = TRAM_PARTS.length - 1;
-  const parts = TRAM_PARTS.map((long, k) => tramPart(long, k === 0 ? -1 : k === last ? 1 : 0));
+  const built = TRAM_PARTS.map((long, k) => tramPart(long, k === 0 ? -1 : k === last ? 1 : 0));
+  const parts = built.map((b) => b.group);
   // Until somebody bends it, it stands on a straight track.
   let z = -SPECIAL_MODELS.tram.length / 2;
   parts.forEach((part, k) => {
@@ -192,7 +252,13 @@ function tram(): Shown {
   const light = lamps(parts[0], w, TRAM_PARTS[0], 0.75, parts[last]);
   return {
     group,
-    update: (_steer, _rolled, lights) => light(lights),
+    update(_steer, _rolled, lights) {
+      light(lights);
+      for (const { doors, sign } of built) {
+        doors(lights.doors ?? 0);
+        sign(lights.sign ?? 'Straßenbahn');
+      }
+    },
     bend(whole, places) {
       const [cos, sin] = [Math.cos(whole.heading), Math.sin(whole.heading)];
       places.forEach((p, k) => {
