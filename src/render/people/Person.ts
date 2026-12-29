@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Walker } from '../../core/pedestrians';
+import { restWhileHidden } from '../matrices';
 import type { PersonModel } from '../models/personModel';
 import { dress, OUTFITS } from './clothes';
 
@@ -66,6 +67,8 @@ export class Person {
       });
       // The files look to +z, the game to -z.
       root.rotation.y = Math.PI;
+      // Two of the three figures are always hidden, and each has more than fifty bones.
+      restWhileHidden(root);
       this.group.add(root);
       const mixer = new THREE.AnimationMixer(root);
       const play = (name: string) => mixer.clipAction(THREE.AnimationClip.findByName(animations, name)!).play();

@@ -6,7 +6,11 @@ export function painted(geometry: THREE.BufferGeometry, color: THREE.ColorRepres
   const { r, g, b } = new THREE.Color(color);
   const count = geometry.attributes.position.count;
   const colors = new Float32Array(count * 3);
-  for (let k = 0; k < count; k++) colors.set([r, g, b], k * 3);
+  for (let k = 0; k < colors.length; k += 3) {
+    colors[k] = r;
+    colors[k + 1] = g;
+    colors[k + 2] = b;
+  }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geometry;
 }
