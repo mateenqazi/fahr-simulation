@@ -2,6 +2,7 @@ import { nameOn } from '../core/town';
 import { roadStudy } from '../core/roadStudy';
 import { adviceFor, isSpeeding, STAGES, TASKS, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
 import type { Turn } from '../core/town';
+import { language, t } from '../i18n';
 import { $, element } from './dom';
 import type { Drive } from './Drive';
 import { HINTS } from './hints';
@@ -89,12 +90,12 @@ export class Hud {
     this.saidFor += dt;
     $('say').classList.toggle('over', (!this.help || quietDrive) && this.saidFor > WORDS_SECONDS);
     $('sayDe').textContent = exam.lastSpeech.de;
-    $('sayEn').textContent = this.english ? exam.lastSpeech.en : '';
+    $('sayEn').textContent = this.english && language() !== 'de' ? exam.lastSpeech.en : '';
     $('arrow').textContent = this.help && exam.plan?.announced ? (exam.plan.ringExit ? `↺${exam.plan.ringExit}` : ARROWS[exam.plan.turn]) : '';
     $('progress').textContent =
-      !this.help ? '' : exam.isPullingOver ? 'Final stop' : exam.mode === 'exam' ? `${STAGES[exam.stages.current].en} · ${minutes(exam.drivingTime)} of ${minutes(exam.stages.seconds)} min`
-        : exam.mode === 'training' ? (exam.totalRounds > 1 ? `Round ${Math.min(exam.rounds + 1, exam.totalRounds)} of ${exam.totalRounds}` : 'Training') : 'Free drive';
-    $('taskHelp').textContent = this.help && exam.task && exam.task.state !== 'coming' ? TASKS[exam.task.id].help : '';
+      !this.help ? '' : exam.isPullingOver ? t('Final stop') : exam.mode === 'exam' ? t('{stage} · {now} of {all} min', { stage: STAGES[exam.stages.current][language()], now: minutes(exam.drivingTime), all: minutes(exam.stages.seconds) })
+        : exam.mode === 'training' ? (exam.totalRounds > 1 ? t('Round {n} of {all}', { n: Math.min(exam.rounds + 1, exam.totalRounds), all: exam.totalRounds }) : t('Training')) : t('Free drive');
+    $('taskHelp').textContent = this.help && exam.task && exam.task.state !== 'coming' ? t(TASKS[exam.task.id].help) : '';
   }
 
   private showHint(advice: Advice | null) {
@@ -105,15 +106,18 @@ export class Hud {
     if (!advice) return;
     const { key = '', text } = HINTS[advice];
     $('hintKey').textContent = key;
-    $('hintText').textContent = text;
+    $('hintText').textContent = t(text);
   }
 
   private showFaults(dt: number, faults: readonly Fault[]) {
     for (const fault of faults.slice(this.shownFaults)) {
       const item = element('li', '');
       item.classList.toggle('serious', fault.serious);
-      item.append(element('small', fault.serious ? 'Serious fault' : fault.weight > 1 ? 'Minor fault, counts more' : 'Minor fault'), element('b', fault.en), element('span', fault.de));
-      item.lastElementChild!.setAttribute('lang', 'de');
+      item.append(element('small', fault.serious ? 'Serious fault' : fault.weight > 1 ? 'Minor fault, counts more' : 'Minor fault'), element('b', fault[language()]));
+      if (language() !== 'de') {
+        item.append(element('span', fault.de));
+        item.lastElementChild!.setAttribute('lang', 'de');
+      }
       $('notes').append(item);
       this.notes.push({ item, left: NOTE_SECONDS });
       this.onFault();

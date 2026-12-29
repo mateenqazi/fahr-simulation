@@ -1,6 +1,7 @@
 import { densityAt, type Density } from '../core/hazards';
 import { inBerlin, windowFor } from '../core/transit/calendar';
 import type { Timetable } from '../core/transit/timetable';
+import { t } from '../i18n';
 import type { Settings } from './settings';
 
 const TIMES: Record<Settings['daytime'], string> = { morning: 'morning', noon: 'noon', day: 'afternoon', evening: 'evening', night: 'night' };
@@ -14,11 +15,11 @@ const AMOUNTS: Record<Density, string> = {
 
 /** Says in the menu what traffic to expect. */
 export function trafficLine({ daytime, week, density }: Pick<Settings, 'daytime' | 'week' | 'density'>) {
-  if (density !== 'auto') return `Chosen in the settings: ${AMOUNTS[density]}`;
+  if (density !== 'auto') return t('Chosen in the settings: {amount}', { amount: t(AMOUNTS[density]) });
   const expected = densityAt(daytime, week);
   const isFree = week === 'free';
-  const when = expected === 'rush' ? (isFree ? 'Busiest time of the day' : 'Rush hour') : `${isFree ? 'Free day' : 'Workday'}, ${TIMES[daytime]}`;
-  return `${when}: ${AMOUNTS[expected]}`;
+  const when = expected === 'rush' ? (isFree ? t('Busiest time of the day') : t('Rush hour')) : `${t(isFree ? 'Free day' : 'Workday')}, ${t(TIMES[daytime])}`;
+  return `${when}: ${t(AMOUNTS[expected])}`;
 }
 
 const dated = (day: number) => `${day % 100}.${Math.floor(day / 100) % 100}.${Math.floor(day / 10000)}`;

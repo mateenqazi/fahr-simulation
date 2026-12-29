@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { CAR, sizeOf, type Size } from '../core/car';
 import { BEFORE_TURN, frameAt, stepsOn, type Exam, type Fault, type Frame } from '../core/exam';
 import { exitsInRing, ringWay, isAllowed, laneAt, laneLine, lanePoint, lightState, paintedBand, type Barrier, type Block, type Link, type Point, type Pose, type Town } from '../core/town';
@@ -414,6 +415,7 @@ export class FaultMap {
 
   /** Words on a coloured plate, with their middle at this place */
   private label(c: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {
+    text = t(text);
     c.font = `600 12px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -534,7 +536,6 @@ export class FaultMap {
 
   /** What the driver does at this moment, in the lower left corner */
   private drawActions(c: CanvasRenderingContext2D, { time, speed, signal }: Frame) {
-    const side = (s: number) => (s < 0 ? 'left' : 'right');
     const looks = [
       ['Mirror', this.lastLook(time, (f) => f.mirror)],
       ['Shoulder left', this.lastLook(time, (f) => f.look < 0)],
@@ -542,8 +543,8 @@ export class FaultMap {
     ] as const;
     const actions = [
       { text: `${Math.round(Math.abs(speed) * 3.6)} km/h`, color: INK, share: 1 },
-      ...(signal ? [{ text: `Signal ${side(signal)}`, color: '#a85f00', share: 1 }] : []),
-      ...looks.flatMap(([text, share]) => (share > 0 ? [{ text, color: BLUE, share }] : [])),
+      ...(signal ? [{ text: t(signal < 0 ? 'Signal left' : 'Signal right'), color: '#a85f00', share: 1 }] : []),
+      ...looks.flatMap(([text, share]) => (share > 0 ? [{ text: t(text), color: BLUE, share }] : [])),
     ];
     c.font = `600 12px ${FONT}`;
     let x = 10;

@@ -1,3 +1,4 @@
+import { language, t } from '../../i18n';
 import { learningPlan } from '../../core/learning/plan';
 import { topics, type Topic } from '../../core/learning/topics';
 import type { Town } from '../../core/town';
@@ -37,14 +38,14 @@ export class LearnPanel {
     const plan = learningPlan(store.drives());
     const launch = (topic: Topic, error: HTMLElement) => {
       try { this.start(topicSession(this.town, topic)); }
-      catch (e) { error.textContent = (e as Error).message; }
+      catch (e) { error.textContent = t((e as Error).message); }
     };
     const cards = plan.map(({ topic, status, sessions, streak, setbacks, count }) => {
       const error = h('small', { role: 'status' });
       return h('article', { class: 'tile' }, h('small', {}, status), h('b', {}, topics[topic]),
         h('p', {}, tips[topic]), h('small', {}, sessions
           ? `${count} encounters · ${setbacks} of ${sessions} drives flagged · ${streak} recent unflagged` : 'No recorded attempts'),
-        h('button', { class: 'second', onclick: () => launch(topic, error) }, 'Practise ' + topics[topic].toLowerCase()), error);
+        h('button', { class: 'second', onclick: () => launch(topic, error) }, t('Practise {topic}', { topic: language() === 'en' ? topics[topic].toLowerCase() : t(topics[topic]) })), error);
     });
     this.root.replaceChildren(h('h3', {}, 'Your next three'), h('p', {}, 'Recent mistakes come first, then new topics. Based on your last 30 drives on this device.'),
       h('div', { class: 'cards' }, ...cards.slice(0, 3)), h('h3', {}, 'More practice'),

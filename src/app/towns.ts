@@ -1,3 +1,5 @@
+import { locale, t } from '../i18n';
+import { PRACTICE } from './practice';
 import { fileOfMap, houseOf, streetOf } from './addresses';
 import { createCity, PRACTICE_TOWN, type CityFiles, type Town } from '../core/town';
 
@@ -15,12 +17,11 @@ const extra = <T>(name: string) => read<T>(name).catch(() => read<T>(name)).catc
   return undefined;
 });
 /** One sentence about rules that this drive does not know; empty when all are there */
-export const lostRules = () => (lost.length ? `Part of the map could not be loaded, so this drive has no ${new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(lost)}: reload the page to try again.` : '');
+export const lostRules = () => (lost.length ? t('Part of the map could not be loaded, so this drive has no {list}: reload the page to try again.', { list: new Intl.ListFormat(locale(), { type: 'disjunction' }).format(lost.map((l) => t(l))) }) : '');
 
 /** The districts of Frankfurt in which a drive can begin */
 export const loadDistricts = () => read<string[]>('districts');
 
-export const PRACTICE = 'practice';
 
 /** Loads a town only when it is needed. `place` is a district of Frankfurt, or the practice town. In Frankfurt, one can begin in any `street`, or at a house with its number. */
 export async function loadTown(place: string, street = ''): Promise<Town> {

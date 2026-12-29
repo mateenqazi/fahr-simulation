@@ -40,6 +40,17 @@ function pack(folder, ending) {
 export default defineConfig({
   base: process.env.PAGES_BUILD === '1' ? '/fahr-simulation/' : '/',
   plugins: [quietVision(), {
+    // Search engines and link previews need whole addresses. Only the owner knows them: SITE_URL=https://example.org/folder/
+    name: 'site-address',
+    transformIndexHtml() {
+      if (!process.env.SITE_URL) return [];
+      const site = new URL(process.env.SITE_URL.replace(/\/*$/, '/')).href;
+      const link = (attrs) => ({ tag: 'link', attrs, injectTo: 'head' });
+      const meta = (property, content) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' });
+      return [link({ rel: 'canonical', href: site }), link({ rel: 'alternate', hreflang: 'en', href: `${site}?lang=en` }), link({ rel: 'alternate', hreflang: 'de', href: `${site}?lang=de` }),
+        link({ rel: 'alternate', hreflang: 'x-default', href: site }), meta('og:url', site), meta('og:image', `${site}start/day.webp`)];
+    },
+  }, {
     name: 'simulator-license',
     generateBundle() {
       const source = readFileSync(new URL('./LICENSE', import.meta.url), 'utf8');

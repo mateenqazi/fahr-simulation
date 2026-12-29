@@ -1,3 +1,4 @@
+import { locale, language, t } from '../../i18n';
 import { COMPETENCIES, GRADES, type Competency } from '../../core/exam';
 import { clock, mistakesOf, progressOf, recommend, reportPage, RESULT_TEXT, titleOf, weakestArea, type DriveRecord, type Mistake, type Recommendation, type SavedFault } from '../../core/progress';
 import { mapOf } from '../../core/routing';
@@ -9,7 +10,7 @@ import { download, store } from './store';
 
 const AREAS = Object.keys(COMPETENCIES) as Competency[];
 const MOST_MISTAKES = 12;
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The drive to the place of an old fault; null when nobody can drive there on the present map */
 export function sessionFor(town: Town, fault: SavedFault): Session | null {
@@ -18,7 +19,7 @@ export function sessionFor(town: Town, fault: SavedFault): Session | null {
   return spot && junctionSession(town, spot.link, exit, `Again: ${fault.street || 'difficult place'}`);
 }
 
-export const saveReport = (record: DriveRecord) => download(`driving-report-${record.date.slice(0, 16).replace(/[:T]/g, '-')}.html`, reportPage(record), 'text/html');
+export const saveReport = (record: DriveRecord) => download(`driving-report-${record.date.slice(0, 16).replace(/[:T]/g, '-')}.html`, reportPage(record, { t, locale: locale(), language: language() }), 'text/html');
 
 /** History, course, mistakes and what to practise next */
 export class ProgressPanel {
@@ -43,7 +44,7 @@ export class ProgressPanel {
       h('section', {}, h('h3', {}, 'Saved mistakes'), this.mistakes(mistakesOf(records))),
       h('section', {}, h('h3', {}, 'All drives'), h('ul', { class: 'history' }, ...records.map((d) => this.row(d))),
         h('button', { class: 'second', onclick: () => {
-          if (!confirm(`Delete all ${records.length} drives, mistakes and results in this browser? This cannot be undone.`)) return;
+          if (!confirm(t('Delete all {n} drives, mistakes and results in this browser? This cannot be undone.', { n: records.length }))) return;
           store.clearDrives();
           this.shown();
         } }, 'Delete all drives')),
@@ -65,7 +66,7 @@ export class ProgressPanel {
   private repeat(fault: SavedFault) {
     const session = sessionFor(this.town, fault);
     if (session) this.drive(session);
-    else alert('This place does not exist on the present map any more.');
+    else alert(t('This place does not exist on the present map any more.'));
   }
 
   private mistakes(list: Mistake[]) {
@@ -92,9 +93,9 @@ export class ProgressPanel {
     if (!last.length) return h('p', {}, 'Drives of at least one minute appear here.');
     const grade = (points: number) => Object.values(GRADES).find((g) => g.points === points)!;
     return h('div', { class: 'tableFrame' }, h('table', { class: 'course' },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Area'), ...last.map((c) => h('th', { scope: 'col' }, new Date(c.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'numeric' }))))),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Area'), ...last.map((c) => h('th', { scope: 'col' }, new Date(c.date).toLocaleDateString(locale(), { day: 'numeric', month: 'numeric' }))))),
       h('tbody', {}, ...AREAS.map((a) => h('tr', {}, h('th', { scope: 'row' }, COMPETENCIES[a].en),
-        ...last.map((c) => !c.points[a] ? h('td', { title: 'Not assessed' }, '—') : h('td', { class: `points${c.points[a]}`, title: `${COMPETENCIES[a].en}: ${grade(c.points[a]).en}` }, String(c.points[a])))))),
+        ...last.map((c) => !c.points[a] ? h('td', { title: 'Not assessed' }, '—') : h('td', { class: `points${c.points[a]}`, title: `${COMPETENCIES[a][language()]}: ${grade(c.points[a])[language()]}` }, String(c.points[a])))))),
     ), h('small', {}, '4 very good · 3 good · 2 sufficient · 1 not sufficient · — not assessed'));
   }
 }

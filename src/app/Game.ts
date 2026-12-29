@@ -24,7 +24,10 @@ import { ObservationPanel } from './webcam/ObservationPanel';
 import type { Seen } from '../core/observation/gaze';
 import type { HeadSample } from '../core/observation/headPose';
 import { SURE, type Attention } from '../core/observation/Observer';
+import type { Wish } from '../landing';
+import { topicSession } from './training/topics';
 import { checkpoints, easier, HEALTHY, MOST_TRIES, writeAttempt, type Attempt } from './recovery';
+import { chooseLanguage, count, language, t, type Language } from '../i18n';
 import { $ } from './dom';
 import { pointer } from './menuMotion';
 import { Drive } from './Drive';
@@ -57,6 +60,12 @@ const GAZE_WORDS: Record<Seen, string> = {
 
 type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report' | 'lost';
 
+/** The number stays; the sentence comes in the language of the page. */
+const lessonText = ({ message }: FirstDrive) => {
+  const [step, text] = message.split(' · ');
+  return `${step} · ${t(text)}`;
+};
+const RULE = 'The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least {minutes} minutes. One serious fault, or minor faults that weigh more than {weight} together, end the test. No test has a map in the car: listen to the examiner. In the real test, there are also no hints, and you see your faults only at the end.';
 /** Seconds between two savings of the place, in case the page is closed or the browser stops */
 const SAVE_EVERY = 5;
 /** How often a new test is chosen when it has the same way as the last one */
@@ -103,7 +112,7 @@ export class Game {
     this.drive = new Drive('free', undefined, town);
     this.built = town.start;
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
-    $('rule').textContent = `The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least ${OFFICIAL_MINUTES} minutes. One serious fault, or minor faults that weigh more than ${MAX_MINOR} together, end the test. No test has a map in the car: listen to the examiner. In the real test, there are also no hints, and you see your faults only at the end.`;
+    $('rule').textContent = t(RULE, { minutes: OFFICIAL_MINUTES, weight: MAX_MINOR });
     this.looking.onSample = (sample) => this.hearHead(sample);
     this.connectButtons();
     this.fullScreen = new FullScreen([$('fullScreen'), $('pauseFullScreen'), $('settingsFullScreen')], () => {
@@ -162,9 +171,9 @@ export class Game {
     const tries = this.attempt.tries + 1;
     const isOver = tries > MOST_TRIES;
     $('lostText').textContent = isOver
-      ? 'The graphics card has stopped several times, also with the simplest picture. Close other programs and tabs, update the browser, or try another device.'
-      : 'The graphics card has stopped working. This can happen when it has little memory or after an update.';
-    $('lostDrive').textContent = !canGoOn ? '' : modeOf(session.kind) === 'exam' ? 'Your test was interrupted and has no result. You can go on without a grade.' : 'Your place in the drive is saved in this browser.';
+      ? t('The graphics card has stopped several times, also with the simplest picture. Close other programs and tabs, update the browser, or try another device.')
+      : t('The graphics card has stopped working. This can happen when it has little memory or after an update.');
+    $('lostDrive').textContent = !canGoOn ? '' : modeOf(session.kind) === 'exam' ? t('Your test was interrupted and has no result. You can go on without a grade.') : t('Your place in the drive is saved in this browser.');
     $('lostResume').hidden = !canGoOn || isOver;
     $('lostRetry').hidden = isOver;
     const again = (resume: boolean) => {
@@ -189,12 +198,12 @@ export class Game {
     row.hidden = !saved;
     if (!saved) return;
     const minutes = Math.max(1, Math.round(saved.time / 60));
-    $('resumeText').textContent = `Your last drive was interrupted after about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+    $('resumeText').textContent = count(minutes, 'Your last drive was interrupted after about one minute.', 'Your last drive was interrupted after about {n} minutes.');
     const go = () => {
       const again = resume(this.town, saved);
-      if (typeof again === 'string') return void ($('resumeText').textContent = again);
+      if (typeof again === 'string') return void ($('resumeText').textContent = t(again));
       row.hidden = true;
-      this.resumed = again.notes;
+      this.resumed = again.notes.map((note) => t(note));
       this.start(again.session);
     };
     $('resumeStart').onclick = go;
@@ -211,14 +220,33 @@ export class Game {
   /** What the driver has to know about a drive that goes on */
   private resumed: string[] = [];
 
+  /** What the visitor has chosen on the first page */
+  begin(wish: Wish) {
+    if (wish === 'menu') return;
+    if (wish === 'first') return $('firstDrive').click();
+    try {
+      this.start(topicSession(this.town, wish));
+    } catch (error) {
+      alert(t((error as Error).message));
+    }
+  }
+
   private connectButtons() {
+    const words = $<HTMLSelectElement>('language');
+    words.value = language();
+    words.onchange = () => {
+      chooseLanguage(words.value as Language);
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      location.replace(url);
+    };
     const live = $<HTMLInputElement>('liveWeather');
     let request = 0;
     live.onchange = async () => {
       const current = ++request;
       this.snapshot = undefined;
       const status = $('weatherStatus');
-      status.textContent = live.checked ? 'Fetching Frankfurt weather… Manual weather applies until ready.' : '';
+      status.textContent = live.checked ? t('Fetching Frankfurt weather… Manual weather applies until ready.') : '';
       if (!live.checked) return;
       try {
         const sample = await frankfurtWeather();
@@ -228,15 +256,15 @@ export class Game {
       } catch {
         if (request !== current) return;
         live.checked = false;
-        status.textContent = 'Weather unavailable. Using manual settings.';
+        status.textContent = t('Weather unavailable. Using manual settings.');
       }
     };
-    const replay = () => $('firstDrive').textContent = 'Replay first drive';
+    const replay = () => $('firstDrive').textContent = t('Replay first drive');
     try { if (localStorage.getItem('firstDriveDone')) replay(); } catch { /* Optional history */ }
     $('firstDrive').onclick = () => {
       const begin = () => {
         const target = nearby(this.town, 'right', true);
-        if (!target?.start) return alert('No suitable right turn here. Choose another district.');
+        if (!target?.start) return alert(t('No suitable right turn here. Choose another district.'));
         this.start({ kind: 'free', firstDrive: true, preparation: true, start: target.start,
           title: 'First drive', conditions: { daytime: 'day', weather: 'clear' },
           hazards: { density: 'light', hazards: false } });
@@ -273,7 +301,7 @@ export class Game {
       if (!this.drive.exam.continuePractice()) return;
       this.assistance = assistanceFor('route');
       this.hud.reset(true, this.settings.english === 'on');
-      $('lessonCoach').textContent = 'Ungraded practice · exam result kept';
+      $('lessonCoach').textContent = t('Ungraded practice · exam result kept');
       this.show('drive');
     };
     $('again').onclick = () => {
@@ -322,7 +350,7 @@ export class Game {
     document.body.toggleAttribute('data-entering', entering);
     if (!entering) $('view').style.removeProperty('opacity');
     $('skipLesson').hidden = screen !== 'pause' || !this.lesson || entering;
-    if (screen === 'pause') $('end').textContent = entering ? 'Back to menu' : 'End the drive';
+    if (screen === 'pause') $('end').textContent = t(entering ? 'Back to menu' : 'End the drive');
     this.controls.release();
     if (screen !== 'report') this.report.close();
     if (screen === 'drive') return;
@@ -374,7 +402,7 @@ export class Game {
         store.setLastTest(drive.exam.route);
       }
     } catch (error) {
-      return alert((error as Error).message);
+      return alert(t((error as Error).message));
     }
     this.fullScreen.begin();
     const { car } = drive;
@@ -407,7 +435,7 @@ export class Game {
     drive.observer.mode = this.settings.observation ?? 'keyboard';
     this.looking.begin();
     this.lesson = session.firstDrive ? new FirstDrive() : null;
-    $('lessonCoach').textContent = this.lesson?.message ?? this.resumed.join(' ');
+    $('lessonCoach').textContent = (this.lesson && lessonText(this.lesson)) ?? this.resumed.join(' ');
     this.resumed = [];
     $('resumeDrive').hidden = true;
     this.fillPavements();
@@ -457,7 +485,7 @@ export class Game {
     if (record && (record.metres > 30 || exam.result === 'failed' || record.tasks.length)) store.addDrive(record);
     // The map needs the size of the visible page.
     const next = learningPlan(store.drives())[0];
-    $('learnNext').textContent = 'Practice plan · ' + topics[next.topic];
+    $('learnNext').textContent = `${t('Practice plan')} · ${t(topics[next.topic])}`;
     this.show('report');
     this.report.show(exam, record && {
       save: () => saveReport(record),
@@ -467,8 +495,8 @@ export class Game {
       },
     }, this.drive.situations?.list);
     if (this.lesson) {
-      $('verdict').textContent = this.lesson.done ? 'First drive complete' : 'First drive ended early';
-      $('verdictEn').textContent = this.lesson.done ? 'You practised lane control, observation, turning and stopping.' : 'Try again · ' + this.lesson.message;
+      $('verdict').textContent = t(this.lesson.done ? 'First drive complete' : 'First drive ended early');
+      $('verdictEn').textContent = this.lesson.done ? t('You practised lane control, observation, turning and stopping.') : t('Try again · {text}', { text: lessonText(this.lesson) });
     }
   }
 
@@ -551,10 +579,10 @@ export class Game {
         clear: along > link.from.reach + 5 && along < link.path.length - link.to.reach });
       if (this.lesson.done) {
         try { localStorage.setItem('firstDriveDone', '1'); } catch { /* Optional history */ }
-        $('firstDrive').textContent = 'Replay first drive';
+        $('firstDrive').textContent = t('Replay first drive');
         return this.finish();
       }
-      if (step !== this.lesson.step) $('lessonCoach').textContent = this.lesson.message;
+      if (step !== this.lesson.step) $('lessonCoach').textContent = lessonText(this.lesson);
     }
     drive.strollers.most = PEOPLE[this.view.quality.level.quality];
     drive.roadside?.update(dt);

@@ -8,7 +8,7 @@ import type { MirrorChoice } from '../render/car';
 import type { QualityChoice } from '../render/quality';
 import { connectStreet } from './addresses';
 import { $ } from './dom';
-import { PRACTICE } from './towns';
+import { PRACTICE } from './practice';
 import { trafficLine, transitLine } from './trafficLine';
 
 export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week'> {

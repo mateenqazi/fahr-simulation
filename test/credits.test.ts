@@ -8,7 +8,7 @@ it('keeps credits available in both towns and links the map to its source', () =
   const menu = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
   expect(menu).toContain('href="%BASE_URL%credits.html"');
   expect(menu).not.toMatch(/<[^>]*class="credit"[^>]*>[^<]*<a href="%BASE_URL%credits.html"/);
-  expect(page.match(/href="https:\/\/www\.openstreetmap\.org\/copyright"/g)).toHaveLength(4);
+  expect(page.match(/href="https:\/\/www\.openstreetmap\.org\/copyright"/g)).toHaveLength(5);
 });
 
 it('ships the notices for the renderer, decoders and runtime', () => {

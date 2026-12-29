@@ -72,6 +72,7 @@ const FAULTS = {
 } satisfies Record<string, Text & { serious: boolean }>;
 
 export type FaultId = keyof typeof FAULTS;
+export const FAULT_NAMES: readonly Text[] = Object.values(FAULTS);
 
 /** They are only noticed behind the junction, but they belong to the place where the car came in. */
 export const BEFORE_TURN: ReadonlySet<FaultId> = new Set<FaultId>([

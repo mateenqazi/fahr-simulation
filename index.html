@@ -4,9 +4,61 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Fahrschule Simulation Frankfurt</title>
+    <meta name="description" content="Practise for the German driving test in the streets of Frankfurt: a free driving simulator in the browser, with a quiz and explained faults. Fahrsimulator für die Führerscheinprüfung." />
+    <meta name="theme-color" content="#144e8c" />
+    <meta property="og:title" content="Fahrschule Simulation Frankfurt" />
+    <meta property="og:description" content="Learn to drive in the streets of Frankfurt, in your browser." />
+    <meta property="og:type" content="website" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23144e8c'/><path d='M16 6v5m0 4v4m0 4v4' stroke='white' stroke-width='3'/></svg>" />
   </head>
   <body data-screen="loading">
+    <script>
+      // Before the first picture: new visitors see the first page, everybody else and each direct link goes to the simulator.
+      try {
+        const asked = new URLSearchParams(location.search);
+        const known = ['fahrsimulation-visited', 'fahrsimulation', 'fahrsimulation-drives', 'fahrsimulation-routes'].some((key) => localStorage.getItem(key)) || sessionStorage.getItem('fahrsimulation-recovery');
+        asked.delete('lang');
+        if (asked.has('about') || (!known && !asked.size && !location.hash)) document.body.dataset.screen = 'landing';
+      } catch { /* No storage: the simulator opens. */ }
+    </script>
+
+    <section id="landing" aria-label="About the simulator">
+      <header class="top">
+        <b translate="no">Fahrschule Simulation</b>
+        <div id="landingLanguages" role="group" aria-label="Language"></div>
+      </header>
+      <div class="hero">
+        <div>
+          <h1>Learn to drive in the streets of Frankfurt</h1>
+          <p>Practise for the German driving test in your browser: real streets, traffic, trams and an examiner who tells you afterwards what went wrong and why.</p>
+          <label>Where do you want to start? <select id="landingPlace"><option value="">Usual place</option></select></label>
+          <div class="buttons"><button id="landingStart">Start driving</button><button id="landingFirst" class="second">Try first drive</button></div>
+          <small>Free, without an account. The simulator then loads its 3D town. A computer with a keyboard or steering wheel is best.</small>
+        </div>
+        <img src="%BASE_URL%start/day.webp" alt="A blue car on a street in the simulator, with the towers of Frankfurt behind it" width="1280" height="720" fetchpriority="high" />
+      </div>
+      <div class="boxes">
+        <article><h2>Practise without driving</h2><p>Also on a phone, without the 3D town.</p>
+          <div class="buttons"><button id="landingQuiz" class="second">Quiz: who goes first?</button><button id="landingLooks" class="second">Mirror, signal, shoulder</button></div></article>
+        <article><h2>What the examiner says afterwards</h2>
+          <blockquote><b>Forgot the shoulder check before turning</b><br />You turned without a look over the shoulder on that side.</blockquote>
+          <p>An example. After a drive, you see each fault again on a map, with the reason and what was right.</p></article>
+        <article><h2>Keys</h2>
+          <dl><div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div><div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div><div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div><div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div><div><dt><kbd>H</kbd></dt><dd>Parking brake</dd></div></dl></article>
+        <article><h2>On a phone?</h2><p>Driving needs a keyboard, a steering wheel or a gamepad. The quiz works everywhere. Send the link to your computer:</p>
+          <div class="buttons"><button id="landingShare" class="second">Share the link</button></div><p id="landingShared" role="status"></p></article>
+        <article><h2>For everybody</h2><p>Keyboard, screen reader and large text work on these pages and in the menus. The drive itself is a moving picture and cannot be used without seeing it. Animations follow the setting of your device.</p></article>
+        <article><h2>Your data</h2><p>Drives, routes and answers stay in this browser. There is no account, no advertising and no measuring of visitors. Only when you switch on live weather does your browser ask Open-Meteo.</p></article>
+        <article><h2>What it cannot do</h2><p>It does not replace driving lessons and is not an official test. Streets come from a map and are simplified: signs on the spot always count. There are no motorways, and most ground is flat.</p></article>
+      </div>
+      <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> <a href="%BASE_URL%credits.html" target="_blank" rel="noopener">Credits and licenses</a></footer>
+    </section>
+
+    <dialog id="learnDialog" aria-labelledby="learnTitle">
+      <header><h2 id="learnTitle">Quiz</h2><button id="learnClose" type="button" class="second">Close</button></header>
+      <div id="learnPlace"></div>
+    </dialog>
+
     <canvas id="view"></canvas>
 
     <section id="loading" aria-label="Loading">
@@ -141,6 +193,7 @@
           <label class="row"><span>Rear camera<small>In reverse, on the screen of the car, with the way of the car</small></span><input type="checkbox" role="switch" id="rearCamera" /></label>
           <label class="row"><span>Parking tones<small>Faster when something behind the car gets closer</small></span><input type="checkbox" role="switch" id="parkingTones" /></label>
           <label class="row"><span>Driving hints<small>Tell you what to do next. The real test never has them</small></span><input type="checkbox" role="switch" id="hints" /></label>
+          <label class="row"><span>Language of the page<small>The examiner always speaks German</small></span><select id="language" translate="no"><option value="en">English</option><option value="de">Deutsch</option></select></label>
           <label class="row"><span>English text<small>Shows the words of the examiner also in English</small></span><input type="checkbox" role="switch" id="english" /></label>
         </div>
         <div role="tabpanel" id="groupLooking" aria-labelledby="tabLooking" hidden>
