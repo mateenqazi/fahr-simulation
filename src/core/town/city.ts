@@ -13,6 +13,7 @@ import type { Point } from './geometry';
 import { Network, type NodeDefinition, type RoadDefinition } from './network';
 import { addressLabel, type Address } from './addresses';
 import { setStreetNames, type StreetNameFile } from './streetNames';
+import { withMarkingPatches } from './markingPatches';
 import { startAt, startIn } from './streetStart';
 import { Terrain, type TerrainFile } from './terrain';
 import { Town, type Land, type Landmark, type Square } from './Town';
@@ -54,7 +55,9 @@ const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
 /** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, in a `street`, or at a `house`. */
-export function createCity({ streets, land, places = [], square, inventory, details, life, houses, fords, roads, buslanes, access, names, objects, terrain }: CityFiles, district: string, street = '', house?: Address | null) {
+export function createCity({ streets: mapped, land, places = [], square, inventory, details, life, houses, fords, roads, buslanes, access, names, objects, terrain }: CityFiles, district: string, street = '', house?: Address | null) {
+  // What somebody has checked on a picture or in the street goes before the map.
+  const { streets } = withMarkingPatches(mapped);
   const rules = access?.roads === streets.roads.length ? access : null;
   const network = new Network(streets.junctions, rules ? withAccess(streets.roads, rules) : streets.roads, streets.restrictions);
   if (rules) setAccess(rules, network.roads);
