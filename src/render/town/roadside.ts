@@ -8,10 +8,10 @@ export function addSolids(objects: RoadObject[] | undefined, places: readonly { 
 
 /** Register the exact matrices used for rendering. Move the trunk and crown, or pole and all three lenses, as a unit. */
 export function roadsideInstances(objects: RoadObject[], kind: RoadObject['kind'], places: THREE.Matrix4[],
-  parts: [THREE.InstancedMesh, THREE.Matrix4[]][]) {
+  parts: [THREE.InstancedMesh, THREE.Matrix4[]][], radii?: ReadonlyMap<THREE.Matrix4, number>) {
   places.forEach((place, i) => {
     const base = new THREE.Vector3().setFromMatrixPosition(place);
-    const radius = kind !== 'tree' ? 0.06 : 0.19 * place.getMaxScaleOnAxis();
+    const radius = kind !== 'tree' ? 0.06 : radii?.get(place) ?? 0.19 * place.getMaxScaleOnAxis();
     objects.push({
       kind, x: base.x, z: base.z, radius,
       tilt(direction, angle) {
