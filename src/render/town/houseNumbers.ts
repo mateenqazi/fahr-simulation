@@ -1,10 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { texture, uv } from 'three/tsl';
 import { addressesOf, isInside, type Address, type AddressBook, type Block, type Point, type Shop, type Town } from '../../core/town';
-import { LIVE } from '../conditions';
 import { canvasTexture } from '../materials';
 import { once } from '../once';
 import { sidesOf, type Side } from './blocks/plan';
+import { glowing } from './glow';
 import { shopfrontsOf, shopsByBlock, type Shopfront } from './blocks/shopPlan';
 import { replacesBlock } from './landmarks';
 import type { Part } from './part';
@@ -131,12 +130,7 @@ const letters = () => {
 };
 
 /** Enamel shines a little; near the lamps of the street, the number stays readable. */
-const enamel = () => {
-  const map = letters();
-  const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.35 });
-  material.emissiveNode = texture(map, uv()).rgb.mul(LIVE.lamps.mul(0.22).add(0.06));
-  return material;
-};
+export const enamel = () => once('house numbers', () => glowing(letters(), 0.06, 0.22, 0.35));
 
 /** All plates of a cell in one shape: each has two ends and its letters between them. */
 export function plateShape(plates: readonly NumberPlate[]) {
@@ -210,7 +204,7 @@ export function addHouseNumbers(group: THREE.Object3D, { town, blocks, square }:
       yield;
     }
     if (!plates.length) return;
-    cell.mesh = new THREE.Mesh(plateShape(plates), once('house numbers', enamel));
+    cell.mesh = new THREE.Mesh(plateShape(plates), enamel());
     cell.mesh.name = 'house numbers';
     cell.mesh.matrixAutoUpdate = false;
     cell.mesh.receiveShadow = true;

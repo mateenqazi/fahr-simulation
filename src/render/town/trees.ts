@@ -27,7 +27,7 @@ interface Species {
 }
 
 /** Lime, maple and birch */
-const SPECIES: Species[] = [
+export const SPECIES: Species[] = [
   { height: 7.4, crown: [2, 2.7], clear: 2.7, leaf: 'round', leafSize: 0.95, color: '#7fa04c', bark: '#8d8274', cards: 330 },
   { height: 6.6, crown: [2.2, 2.2], clear: 2.6, leaf: 'lobed', leafSize: 1.05, color: '#6f9440', bark: '#7c7266', cards: 310 },
   { height: 8, crown: [1.55, 3.1], clear: 2.6, leaf: 'slim', leafSize: 0.85, color: '#93ad58', bark: '#dedbd2', cards: 330 },
@@ -97,7 +97,7 @@ function stick(a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, sides
 }
 
 /** Trunk, branches and leaves of one tree. */
-function growTree(s: Species, seed: number) {
+export function growTree(s: Species, seed: number) {
   const random = seeded(seed);
   const wood: THREE.BufferGeometry[] = [];
   const middle = new THREE.Vector3(0, s.height - s.crown[1], 0);
@@ -118,24 +118,46 @@ function growTree(s: Species, seed: number) {
     ends.push(to);
   }
 
-  const leaves: THREE.BufferGeometry[] = [];
+  // All leaves go straight into one geometry: hundreds of small ones that are joined later take seconds.
+  const [positions, normals, places, colors] = [3, 3, 2, 3].map((size) => new Float32Array(s.cards * 4 * size));
+  const index = new Uint16Array(s.cards * 6);
+  const card = new THREE.PlaneGeometry(1, 1);
+  const { position: corners, uv: cardPlaces } = card.attributes;
+  const cardIndex = card.index!.array;
+  const crown = new THREE.Vector3(s.crown[0], s.crown[1], s.crown[0]);
   const paint = new THREE.Color();
   for (let k = 0; k < s.cards; k++) {
     // Most leaves grow near the outside of the crown and around the branches.
     const dir = new THREE.Vector3(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1).normalize();
-    const p = dir.clone().multiplyScalar(0.62 + random() * 0.4).multiply(new THREE.Vector3(s.crown[0], s.crown[1], s.crown[0])).add(middle);
+    const p = dir.multiplyScalar(0.62 + random() * 0.4).multiply(crown).add(middle);
     if (k % 3 === 0) p.lerp(ends[k % ends.length], 0.7);
-    const size = s.leafSize * (0.75 + random() * 0.5);
-    const card = new THREE.PlaneGeometry(size, size);
+    const half = (s.leafSize * (0.75 + random() * 0.5)) / 2;
+    corners.setXYZ(0, -half, half, 0).setXYZ(1, half, half, 0).setXYZ(2, -half, -half, 0).setXYZ(3, half, -half, 0);
     card.rotateX(random() * Math.PI).rotateY(random() * Math.PI).translate(p.x, p.y, p.z);
     // Light falls on the crown as on one round body, not on each flat card.
-    const normal = p.clone().sub(middle).divide(new THREE.Vector3(s.crown[0], s.crown[1], s.crown[0])).normalize();
-    for (let v = 0; v < 4; v++) card.attributes.normal.setXYZ(v, normal.x, normal.y * 0.8 + 0.25, normal.z);
-    const inside = p.clone().sub(middle).divide(new THREE.Vector3(s.crown[0], s.crown[1], s.crown[0])).length();
+    const out = p.clone().sub(middle).divide(crown);
+    const inside = out.length();
+    const normal = out.normalize();
     paint.set(s.color).multiplyScalar((0.42 + 0.62 * Math.min(1, inside)) * (0.85 + random() * 0.3));
-    leaves.push(painted(card, paint));
+    positions.set(corners.array, k * 12);
+    places.set(cardPlaces.array, k * 8);
+    for (let v = 0; v < 4; v++) {
+      const at = (k * 4 + v) * 3;
+      normals[at] = normal.x;
+      normals[at + 1] = normal.y * 0.8 + 0.25;
+      normals[at + 2] = normal.z;
+      colors[at] = paint.r;
+      colors[at + 1] = paint.g;
+      colors[at + 2] = paint.b;
+    }
+    for (let i = 0; i < 6; i++) index[k * 6 + i] = cardIndex[i] + k * 4;
   }
-  return { wood: mergeGeometries(wood)!, leaves: mergeGeometries(leaves)! };
+  const leaves = new THREE.BufferGeometry();
+  for (const [name, data, size] of [['position', positions, 3], ['normal', normals, 3], ['uv', places, 2], ['color', colors, 3]] as const) {
+    leaves.setAttribute(name, new THREE.BufferAttribute(data, size));
+  }
+  leaves.setIndex(new THREE.BufferAttribute(index, 1));
+  return { wood: mergeGeometries(wood)!, leaves };
 }
 
 function leafMaterial(kind: Species['leaf']) {
