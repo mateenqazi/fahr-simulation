@@ -1,7 +1,7 @@
 import type { Conditions } from '../core/conditions';
 import { berlinMinutes } from '../render/car/cockpit/info';
 import { isPlaceSettled } from './addresses';
-import { streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, warn } from '../audio';
+import { streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, transitSound, warn } from '../audio';
 import { entrySound, prepareEntrySound, stopEntrySound } from '../audio/entry';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
@@ -240,6 +240,7 @@ export class Game {
     streetSound();
     rainSound(false);
     sirenSound();
+    transitSound();
     quiet();
   }
 
@@ -451,6 +452,7 @@ export class Game {
     sirenSound(drive.traffic.emergency, drive.car, inside, drive.town.hitsBuilding);
     for (const text of drive.exam.speech.splice(0)) speak(text);
     streetSound(drive.car, drive.traffic.cars, drive.session?.conditions ?? this.settings, inside, drive.town.hitsBuilding, drive.town, drive.exam.time);
+    transitSound(drive.car, drive.traffic.cars, inside, drive.town.hitsBuilding, drive.passengers.people);
     engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain', inside);
     rainSound(this.weather === 'rain', inside);
     if (drive.exam.finished) {
