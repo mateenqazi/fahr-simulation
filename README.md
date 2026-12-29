@@ -157,7 +157,8 @@ on a large street. The other cars change the lane too: for their next turn, or t
 signal for two seconds first, wait for a gap, and let you go first when you signal to the same side.
 When you signal into their lane, the calmer drivers (more than half) slow down and make room for some seconds.
 Everything is flat. The importer fitted 26 single-lane roundabouts. Unmatched rings remain simplified junctions. Motorways and a few
-narrow corners are omitted. Zebra crossings come only from explicit tags; other marked crossings are described below.
+narrow corners are omitted. Six streets that the simplification had dropped, although OpenStreetMap has a kerb on them, are put back at the end
+of the import (`tools/lostStreets.mjs`): only where the game's own checks find room and the street stays within 5 m of its real line. All other roads keep their numbers. Zebra crossings come only from explicit tags; other marked crossings are described below.
 
 ### Frankfurt road rules
 
@@ -220,7 +221,7 @@ node tools/importRoadTags.mjs data/city public/maps/frankfurt
 ```
 
 Raised crossings and lowered kerbs are real shapes: the car goes up the ramp, the driver feels it, and people walk on it (`core/town/relief.ts`,
-`render/town/drape.ts`). Their places come from OpenStreetMap. **Their heights, ramps and paving are estimates**: 8 cm with ramps of 1:10, and 3 cm
+`render/town/drape.ts`). Their places come from OpenStreetMap; at the mouth of a street, the importer looks for the kerb around the corner and measures its direction. Where the map has a raised crossing in the middle of a junction, or where the simplified junction leaves no room beside it, the whole junction is raised. **Their heights, ramps and paving are estimates**: 8 cm with ramps of 1:10, and 3 cm
 that are left of a lowered kerb. `docs/inventory/street-objects.json` lists every raised crossing, bump and kerb of the source with its place,
 how far it had to be moved, and the reason when it is not in the game. Manhole covers, drains and repairs of the asphalt are made up by a rule.
 Something that is not in the list may still exist in reality. Not known at all: ramps of driveways, and the slope of the streets.
