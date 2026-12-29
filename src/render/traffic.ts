@@ -8,6 +8,7 @@ import { plateOf, Plates } from './car/plates';
 import { buildSpecial } from './hazards/vehicles';
 import { LIVE } from './conditions';
 import { canvasTexture } from './materials';
+import { restWhileHidden } from './matrices';
 import type { CarLevels } from './models/carModel';
 import { once, onceShape } from './once';
 
@@ -72,7 +73,10 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
     const variant = car.model === 'cyclist' ? seed % CYCLISTS : 0;
     const key = `${car.model} ${isTaxi} ${variant}`;
     let body = free.get(key)?.pop();
-    if (!body) scene.add((body = build(car.model, isTaxi, variant)).group);
+    if (!body) {
+      scene.add((body = build(car.model, isTaxi, variant)).group);
+      restWhileHidden(body.group);
+    }
     body.paint?.(paint, dirt);
     // Bicycles and trams have no plates.
     known = { body, key, rolled: 0, plate: car.model === 'cyclist' || car.model === 'tram' ? null : plateOf(seed) };
