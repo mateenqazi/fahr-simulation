@@ -314,9 +314,9 @@ The front page has only the important choices: what to drive, place and street, 
 One line says what traffic to expect. Everything else is under *Settings*; hints, English text and picture can also be
 changed in a pause.
 
-While the town loads, a film of four camera angles shows a drive over the Untermainbrücke towards the bank towers, by day, in the
-evening or at night, as chosen in the menu. The needle of the speedometer and the small car on the line show how far it is. The three films in `public/start` were recorded in the game itself, picture by picture, and
-only the one that fits is loaded. After visible changes of the city, they should be recorded again.
+While the town loads, three places in Frankfurt follow each other with a slow camera move: Eschenheimer Turm, Römer and Paulskirche, by day, in the
+evening or at night, as chosen in the menu. The pictures in `public/start` were taken in the game itself with *Very high* graphics, 1920 × 1080, and made small with
+`cwebp -q 80 -m 6 -sharp_yuv`. The needle of the speedometer and the small car on the line show how far it is.
 
 The song of these pages is our own. `node tools/music.mjs song.wav` calculates it, and the first lines of that file say how it
 becomes `public/audio/frankfurt.m4a`. Browsers play it only after the first click or key. It fades out when the drive begins, and
@@ -365,8 +365,7 @@ the time (morning, noon, afternoon, evening, night), the weather (clear, rain, f
 lowers or raises the quality by itself; it raises it only while the car stands. In rain, the tyres hold less:
 braking takes about 60% longer, and ABS works earlier.
 
-While the town is built, a short film of a drive through Frankfurt plays, for day, evening or night. It was recorded in the
-game itself (`public/start`). A small card shows the progress and tips about German traffic rules (`src/app/loading.ts`,
+While the town is built, pictures of three places in Frankfurt are shown, for day, evening or night (`src/app/loading.ts`,
 `src/styles/loading`). Behind the menu, a live film follows a car through the traffic near the start (`src/render/menu`).
 It stands still for people who prefer reduced motion.
 
