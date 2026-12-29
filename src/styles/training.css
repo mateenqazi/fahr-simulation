@@ -9,6 +9,11 @@ body[data-screen="drive"] #lessonCoach:not(:empty) {
   width: max-content; max-width: 80vw; padding: 10px 18px; border-radius: 12px;
   background: #102738ed; color: white; border-left: 4px solid #65dfc2; pointer-events: none;
 }
+.riskLayout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; margin-top: 1rem; }
+.riskLayout canvas { width: 100%; border-radius: .8rem; cursor: pointer; }
+.riskLayout select, .riskLayout input { width: 100%; padding: .5rem; margin-bottom: .6rem; font: inherit; }
+.riskLayout option { padding: .25rem; }
+@media (max-width: 760px) { .riskLayout { grid-template-columns: minmax(0, 1fr); } }
 .learning { display: grid; gap: .8rem; }
 .learning .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .learning article > small:first-child { font-weight: 700; color: var(--blue); }
