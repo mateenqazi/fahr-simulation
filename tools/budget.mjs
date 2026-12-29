@@ -34,6 +34,9 @@ const all = [
   { name: 'Map before the first drive', files: map, most: 3000 * KB },
 ].map((b) => ({ ...b, size: b.files.reduce((sum, f) => sum + sent(f), 0), lost: b.files.filter((f) => !existsSync(join(dist, f))) }));
 
+const whole = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).reduce((sum, f) => sum + statSync(join(f.parentPath, f.name)).size, 0);
+all.push({ name: 'The whole website on disk', files: ['.'], size: whole, most: 54_000 * KB });
+
 let failed = false;
 for (const { name, size, most, files } of all) {
   const isOver = size > most || !files.length;
