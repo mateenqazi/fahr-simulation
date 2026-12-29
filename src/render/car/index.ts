@@ -69,17 +69,18 @@ export function buildPlayerCar(levels: CarLevel[]) {
     },
     /** Swings the body on its springs, for a camera outside */
     lean: body.lean,
-    /** Cockpit and body at the same time, only for preparing the materials. */
-    showAll() {
-      cockpit.group.visible = body.group.visible = below.visible = mirrorView.group.visible = true;
+    /** The body without the cabin, for preparing the materials */
+    showOutside() {
+      cockpit.group.visible = false;
+      body.group.visible = below.visible = true;
     },
     /** Keep a sliver of our own body in the side mirrors as a distance reference. */
-    renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all = false) {
+    renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all = false, before?: (camera: THREE.PerspectiveCamera) => void) {
       const { visible } = mirrorView.group;
       cockpit.group.visible = mirrorView.group.visible = false;
       body.group.visible = true;
       try {
-        mirrors.renderNext(renderer, scene, all);
+        mirrors.renderNext(renderer, scene, all, before);
       } finally {
         body.group.visible = false;
         cockpit.group.visible = true;
