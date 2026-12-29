@@ -11,6 +11,7 @@ import type { TrafficCar } from '../core/traffic';
 import type { Preparation } from '../core/vehicle/preparation';
 import { buildPlayerCar, type CarLights, type DashInfo, type MirrorChoice } from './car';
 import type { Conditions } from '../core/conditions';
+import { bendWorld } from './bend';
 import { nextPicture, withoutPauses } from './compile';
 import { LIVE } from './conditions';
 import { seeNight } from './layers';
@@ -110,6 +111,11 @@ export class View {
     // The view places everything itself, once for each picture. Otherwise it would happen again for each mirror.
     this.scene.matrixAutoUpdate = this.scene.matrixWorldAutoUpdate = false;
     if (town.squares?.skyline?.length) this.camera.camera.far = SKYLINE_FAR;
+    if (town.terrain) {
+      const { terrain } = town;
+      bendWorld(renderer, terrain);
+      this.camera.heightAt = (p) => terrain.heightAt(p);
+    }
     this.streets = addTown(this.scene, town);
     this.showParked = addParkedCars(this.scene, town, cars);
     this.hazards = new HazardView(this.scene, town, cars);
@@ -406,6 +412,12 @@ export class View {
       return this.draw(dt, info.time, others, false);
     }
     this.rest(dt, car);
+    if (this.town.terrain) {
+      const { ahead, right } = this.town.terrain.slopeFor(car);
+      const [pitch, roll] = [Math.atan(ahead), Math.atan(right)];
+      this.camera.hill = { pitch, roll };
+      this.player.mirrors.lean(pitch, roll);
+    }
     this.camera.follow(dt, car, eyes, info.grade, signal, this.stand);
     this.isMoving = Math.abs(car.speed) > 0.3;
     // The same time for every picture, so that the road does not get sharp and soft in turns.

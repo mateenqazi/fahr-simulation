@@ -108,6 +108,10 @@ export class ViewCamera {
   private glance = 0;
   /** On a hill, the bonnet points up. */
   private grade = 0;
+  /** The height of the hill at a place; the world itself is flat, see bend.ts. */
+  heightAt: (p: Point) => number = () => 0;
+  /** How the car leans on the hill, in radians: nose up, right side up */
+  hill = { pitch: 0, roll: 0 };
   private readonly lean = new Lean();
   private isWaiting = false;
   /** 1 while the driver looks far ahead */
@@ -172,8 +176,8 @@ export class ViewCamera {
     camera.setViewOffset(aspect, 1, (-aside * this.free.right * aspect) / 2, this.free.up / 2, aspect, 1);
     camera.position.set(eye.x, eye.y, eye.z);
     // Above the menu there is only a strip: the car has to be in its middle, not below it.
-    if (this.free.up && star) camera.lookAt(star.x, 0.8, star.z);
-    else camera.lookAt(aim.x, aim.y, aim.z);
+    if (this.free.up && star) camera.lookAt(star.x, 0.8 + this.above(star), star.z);
+    else camera.lookAt(aim.x, aim.y + this.above(aim), aim.z);
     camera.rotation.y -= this.sway.x * SWAY.side;
     camera.rotation.x -= this.sway.y * SWAY.up;
   }
@@ -240,10 +244,15 @@ export class ViewCamera {
       ? -Math.max(-0.12, Math.min(0.12, car.motion.yawRate * 0.18))
       : -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
     this.camera.rotation.set(
-      PITCH + this.grade + stand.pitch + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance + (FAR.pitch - PITCH) * this.far + this.lean.pitch * lean,
+      PITCH + this.grade + this.hill.pitch + stand.pitch + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance + (FAR.pitch - PITCH) * this.far + this.lean.pitch * lean,
       -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance + this.lean.yaw * lean,
-      stand.roll + roll * 0.45,
+      this.hill.roll + stand.roll + roll * 0.45,
     );
+  }
+
+  /** How much higher the hill is there than below the camera */
+  private above(p: Point) {
+    return this.heightAt(p) - this.heightAt(this.camera.position);
   }
 
   private followBehind(dt: number, car: CarState) {
@@ -252,6 +261,6 @@ export class ViewCamera {
     this.chase ??= want.clone();
     this.chase.lerp(want, Math.min(1, dt * 6));
     this.camera.position.copy(this.chase);
-    this.camera.lookAt(car.x, 1.05, car.z);
+    this.camera.lookAt(car.x, 1.05 + this.above(car), car.z);
   }
 }

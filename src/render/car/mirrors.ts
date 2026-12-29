@@ -137,6 +137,7 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
     const top = 'isWebGLBackend' in renderer.backend ? easel.height - height : 0;
     renderer.copyTextureToTexture(easel.texture, texture, new THREE.Box2(new THREE.Vector2(0, top), new THREE.Vector2(width, top + height)));
   };
+  const set = mirrors.map(({ usual }) => ({ ...usual }));
   let turn = 0;
   return {
     inside, cameras, right: mirrors[2].glass,
@@ -152,8 +153,13 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
       (['inside', 'left', 'right'] as const).forEach((name, n) => {
         const { camera, usual } = mirrors[n];
         const { yaw, pitch } = angles?.[name] ?? { yaw: 0, pitch: 0 };
-        camera.rotation.set(usual.pitch + pitch * TURN[name].pitch, usual.yaw - yaw * TURN[name].yaw, 0, 'YXZ');
+        set[n] = { pitch: usual.pitch + pitch * TURN[name].pitch, yaw: usual.yaw - yaw * TURN[name].yaw };
+        camera.rotation.set(set[n].pitch, set[n].yaw, 0, 'YXZ');
       });
+    },
+    /** The mirrors lean with the car on a hill: uphill, they look down behind it. */
+    lean(pitch: number, roll: number) {
+      mirrors.forEach(({ camera }, n) => camera.rotation.set(set[n].pitch + pitch * Math.cos(set[n].yaw), set[n].yaw, roll * Math.cos(set[n].yaw), 'YXZ'));
     },
     /** Prepares what the mirrors show. Other pictures may be drawn in between. `seeAll` also counts what lies outside of the view. */
     async prepare(renderer: THREE.WebGPURenderer, scene: THREE.Scene, seeAll: <T>(work: () => T) => T) {
