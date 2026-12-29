@@ -143,7 +143,7 @@ export class HazardView {
     }
     this.showTarget(scenery?.task ?? null);
     this.showDoors(hazards?.doors.doors ?? []);
-    const extra = hazards?.obstructions.extra.length ?? 0;
+    const extra = hazards?.obstructions.added ?? 0;
     if (Math.hypot(camera.x - this.last.x, camera.z - this.last.z) >= STEP || extra !== this.extra) {
       this.refresh(hazards, camera, extra);
     }

@@ -149,7 +149,7 @@ export class SituationPlanner {
       case 'rightFirst': return this.fromRight(exam, car, link, rest);
       case 'pedestrian': return this.atCrossing(car);
       case 'cyclist': return this.cyclistAhead(exam, car, link, rest);
-      case 'obstacle': return this.atObstacle(exam, car, link, along, rest);
+      case 'obstacle': return this.atObstacle(exam, car, link, along, rest, cars);
       case 'leftTurn': return this.turningLeft(exam, link, rest, cars);
     }
   }
@@ -207,9 +207,9 @@ export class SituationPlanner {
   }
 
   /** The obstacle stands there already; a car comes from the other side at the same time. */
-  private atObstacle(exam: Exam, car: CarState, link: Link, along: number, rest: number) {
+  private atObstacle(exam: Exam, car: CarState, link: Link, along: number, rest: number, cars: readonly TrafficCar[]) {
     const found = this.hazards?.obstructions.of(link).find((o) => this.isFair(o.from - along - 15, car.speed) && o.from - along < 170);
-    if (!found) return this.putObstacle(exam, car, link, rest);
+    if (!found) return this.putObstacle(exam, car, link, rest, cars);
     const back = link.road.links.find((l) => l !== link)!;
     const seconds = (found.from - along) / Math.max(car.speed, 5);
     const wanted = seconds * 8 - (back.path.length - (link.path.length - found.to));
@@ -225,9 +225,11 @@ export class SituationPlanner {
   }
 
   /** Around the next corner, where nobody can see yet that something is put there */
-  private putObstacle({ plan }: Exam, car: CarState, link: Link, rest: number) {
+  private putObstacle({ plan }: Exam, car: CarState, link: Link, rest: number, cars: readonly TrafficCar[]) {
     if (!plan || plan.link !== link || link.to.round || rest < 20 || rest > 160) return null;
     const { exit } = plan;
+    // Nothing may appear on or right in front of somebody who drives there.
+    if (cars.some((c) => c.here.link.road === exit.road || c.onto.link.road === exit.road)) return null;
     const middle = Math.min(exit.path.length / 2 + 10, exit.from.reach + 75);
     if (![-8, 0, 8].every((m) => isHidden(this.town, car, exit.path.beside(middle + m, exit.lanes[0])))) return null;
     const o = this.hazards?.obstructions.plan(exit, middle, this.random);
