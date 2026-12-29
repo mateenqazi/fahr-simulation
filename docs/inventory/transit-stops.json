@@ -3,13 +3,13 @@
  "note": "Made by tools/transit/audit.mjs from OpenStreetMap data (ODbL) and the simplified roads. Boarding sides are derived from the map and were not checked on site.",
  "tram": {
   "links": 550,
-  "kilometres": 81.6,
-  "endsOfTrack": 100,
+  "kilometres": 81.5,
+  "endsOfTrack": 102,
   "stops": 117,
   "names": 72,
   "boarding": { "carriageway": 2, "island": 39, "pavement": 76
  },
-  "evidence": { "kerb": 8, "platform": 107, "unknown": 2
+  "evidence": { "kerb": 8, "lane": 2, "platform": 107
  },
   "withPavement": 113,
   "inBends": 15,
@@ -20,11 +20,11 @@
 },
  "bus": {
   "poles": 1627,
-  "places": 691,
-  "withPavement": 677,
+  "places": 690,
+  "withPavement": 676,
   "besideCycleTrack": 163,
   "bays": "not in the source data",
-  "poleStates": { "crossingInTheWay": 30, "roadTooShort": 238, "served": 691, "tooCloseToJunction": 285, "closedRoad": 48, "middleOfRoad": 36, "noRoadBeside": 299
+  "poleStates": { "crossingInTheWay": 30, "roadTooShort": 239, "served": 690, "tooCloseToJunction": 285, "closedRoad": 48, "middleOfRoad": 36, "noRoadBeside": 299
  }
 },
  "tramStops": [
@@ -176,9 +176,9 @@
  },
   { "road": 7657, "link": 15315, "street": "Friedberger Landstraße", "name": "Friedberger Warte", "x": 2537.7, "z": -2367.5, "along": 89, "lanes": 2, "pavement": 177, "bend": null, "cycle": "track", "boarding": "island", "evidence": "platform"
  },
-  { "road": 7664, "link": 15328, "street": "Hanauer Landstraße", "name": "Daimlerstraße", "x": 5554.3, "z": -465.7, "along": 309.2, "lanes": 2, "pavement": 331, "bend": null, "cycle": "track", "boarding": "carriageway", "evidence": "unknown"
+  { "road": 7664, "link": 15328, "street": "Hanauer Landstraße", "name": "Daimlerstraße", "x": 5554.3, "z": -465.7, "along": 309.2, "lanes": 2, "pavement": 331, "bend": null, "cycle": "track", "boarding": "carriageway", "evidence": "lane"
  },
-  { "road": 7664, "link": 15329, "street": "Hanauer Landstraße", "name": "Daimlerstraße", "x": 5554.3, "z": -465.7, "along": 69.5, "lanes": 2, "pavement": 353, "bend": null, "cycle": "track", "boarding": "carriageway", "evidence": "unknown"
+  { "road": 7664, "link": 15329, "street": "Hanauer Landstraße", "name": "Daimlerstraße", "x": 5554.3, "z": -465.7, "along": 69.5, "lanes": 2, "pavement": 353, "bend": null, "cycle": "track", "boarding": "carriageway", "evidence": "lane"
  },
   { "road": 7668, "link": 15336, "street": "Hanauer Landstraße", "name": "Dieselstraße", "x": 5850.2, "z": -656.2, "along": 47.9, "lanes": 2, "pavement": 334, "bend": 63, "cycle": "track", "boarding": "island", "evidence": "platform"
  },
@@ -1753,8 +1753,6 @@
   { "road": 8239, "link": 16479, "street": "Berner Straße", "name": "Gewerbegebiet Nieder-Eschbach", "x": -504.2, "z": -8468.2, "along": 257.5, "lanes": 1, "pavement": 330, "bend": 40, "boarding": "pavement"
  },
   { "road": 8247, "link": 16494, "street": "Europa-Allee", "name": "Dubliner Straße", "x": -1283.5, "z": 1120.7, "along": 87.4, "lanes": 2, "pavement": 351, "bend": null, "cycle": "lane", "boarding": "pavement"
- },
-  { "road": 8250, "link": 16501, "street": "Düsseldorfer Straße", "name": "Platz der Republik", "x": -63.6, "z": 1079, "along": 68.7, "lanes": 2, "pavement": 163, "bend": null, "boarding": "pavement"
  },
   { "road": 8255, "link": 16511, "street": "Am Hessen-Center", "name": "Am Hessen-Center", "x": 6500.9, "z": -2513.6, "along": 145.8, "lanes": 1, "pavement": 197, "bend": null, "boarding": "pavement"
  },
