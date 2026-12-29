@@ -1,4 +1,4 @@
-import { texture } from 'three/tsl';
+import { materialEmissive, texture } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { busLaneOf, cycleStreetPlate, entersCycleStreet, entersResidentsBan, isBanned, isBothWaysForCycles, isCycleStreet, limitSigns, residentsBan, ZEBRA, type Pose } from '../../core/town';
 import { signGlow } from '../car/headlight';
@@ -24,8 +24,8 @@ const face = (kind: SignKind) =>
   once(`sign ${kind}`, () => {
     const map = signFaces[kind]();
     // Signs throw light back, so they are readable at night in our own headlights.
-    const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.5, alphaTest: 0.5, alphaToCoverage: true });
-    material.emissiveNode = texture(map).rgb.mul(signGlow());
+    const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.5, alphaTest: 0.5, alphaToCoverage: true, emissiveMap: map, emissive: '#ffffff' });
+    material.emissiveNode = once('sign glow', () => materialEmissive.mul(signGlow()));
     return material;
   });
 

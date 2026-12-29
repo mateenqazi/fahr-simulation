@@ -6,6 +6,7 @@ import { LIVE } from '../../conditions';
 import { canvasTexture } from '../../materials';
 import { EDGE, edgeShare, hazeShare } from '../../sky/haze';
 import { once } from '../../once';
+import { onlySharedChanges } from '../../sharedChanges';
 import { domTower, langerFranz } from '../landmarks/towers';
 import { HEIGHTS, HIGHRISES } from './highrises';
 import { Surfaces } from './surfaces';
@@ -414,7 +415,9 @@ function towerMaterial(windows: boolean, shine = 0) {
 export function addSkyline(scene: THREE.Scene, towers: Tower[]) {
   if (!towers.length) return;
   const add = (geometry: THREE.BufferGeometry, name: string, make: () => THREE.Material, shadow = true) => {
-    const mesh = new THREE.Mesh(geometry, once(name, make));
+    const material = once(name, make);
+    onlySharedChanges(material);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = mesh.receiveShadow = shadow;
     scene.add(mesh);
   };

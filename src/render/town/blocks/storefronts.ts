@@ -1,12 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { texture, uv } from 'three/tsl';
 import { seeded } from '../../../core/random';
 import type { ShopKind } from '../../../core/town';
-import { LIVE } from '../../conditions';
 import { instanced, painted } from '../../geometry';
 import { canvasTexture, matt } from '../../materials';
 import { once, onceShape } from '../../once';
+import { glowing } from '../glow';
 import { shopFrame } from '../houses/shops';
 
 /** What is behind the glass */
@@ -167,12 +166,8 @@ const flagPicture = () =>
     });
   });
 
-/** Glows a little in the dark, as a sign or a lit room does */
-function lit(map: THREE.Texture, day: number, night: number, roughness: number) {
-  const material = new THREE.MeshStandardNodeMaterial({ map, roughness });
-  material.emissiveNode = texture(map, uv()).rgb.mul(LIVE.lamps.mul(night).add(day));
-  return material;
-}
+/** Real names on the boards. They are made near the driver; `prepareAhead` in CityView.ts has the material ready before. */
+export const nameBoard = (map: THREE.Texture) => glowing(map, 0.1, 0.55, 0.5);
 
 /** A flat piece with a cut-out of a larger picture; u, v, w and h go from 0 to 1 and begin at the lower left. */
 function piece(width: number, height: number, [u, v, w, h]: readonly [number, number, number, number]) {
@@ -229,7 +224,7 @@ export class Storefronts {
       const k = ROOMS.indexOf(LOOKS[kind].room);
       return piece(GLASS.w, GLASS.h, [(k % 2) / 2, 1 - (Math.floor(k / 2) + 1) / 3, 1 / 2, 1 / 3]).translate(0, GLASS.y, 0.045).applyMatrix4(wide[n]);
     });
-    group.add(new THREE.Mesh(mergeGeometries(rooms)!, once('shop rooms', () => lit(roomPicture(), 0.25, 0.75, 0.18))));
+    group.add(new THREE.Mesh(mergeGeometries(rooms)!, once('shop rooms', () => glowing(roomPicture(), 0.25, 0.75, 0.18))));
 
     const flags = entries.flatMap(({ kind, place, width }) => {
       const k = WORDS.indexOf(LOOKS[kind].word);
@@ -238,7 +233,7 @@ export class Storefronts {
       const x = width / 2 - 0.1;
       return [1, -1].map((s) => piece(FLAG.w, FLAG.h, cut).rotateY((s * Math.PI) / 2).translate(x + s * 0.03, FLAG.y, FLAG.out).applyMatrix4(place));
     });
-    if (flags.length) group.add(new THREE.Mesh(mergeGeometries(flags)!, once('shop flags', () => lit(flagPicture(), 0.12, 0.6, 0.5))));
+    if (flags.length) group.add(new THREE.Mesh(mergeGeometries(flags)!, once('shop flags', () => glowing(flagPicture(), 0.12, 0.6, 0.5))));
     group.visible = false;
     scene.add(group);
   }
@@ -278,7 +273,7 @@ export class Storefronts {
     map.anisotropy = 16;
     const boards = named.map(({ place, width }, n) =>
       piece(width, BOARD.h, [(n % CELL.columns) / CELL.columns, 1 - (Math.floor(n / CELL.columns) + 1) / rows, 1 / CELL.columns, 1 / rows]).translate(0, BOARD.y, 0.13).applyMatrix4(place));
-    const material = lit(map, 0.1, 0.55, 0.5);
+    const material = nameBoard(map);
     this.names = new THREE.Mesh(mergeGeometries(boards)!, material);
     this.names.userData.own = [map, material];
     this.names.matrixAutoUpdate = false;
