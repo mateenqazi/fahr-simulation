@@ -322,6 +322,16 @@ game itself (`public/start`). A small card shows the progress and tips about Ger
 `src/styles/loading`). Behind the menu, a live film follows a car through the traffic near the start (`src/render/menu`).
 It stands still for people who prefer reduced motion.
 
+### Keeping it fast
+
+- **Start:** the map, the models and the surfaces (`surfaces/ahead.ts`, in workers) come at the same time, and the graphics card prepares its
+  shaders while the streets are built. The cabin and the mirrors follow behind the menu; a drive waits for them.
+- **Few shaders:** each one takes a graphics card about 0.2 seconds on the first visit. A number or colour that differs between similar
+  materials is therefore a `uniform`, and equal materials are shared.
+- **Things that stand still:** the town is placed once (`matrices.ts`). Its materials may change only through `LIVE` and `BEAM`; one with
+  values of its own must set `userData.hasOwnChanges`, or its picture stays old (`sharedChanges.ts`).
+- **New streets:** what looks like nothing before is prepared before it is shown (`town/Looks.ts`).
+
 ## Not in it yet
 
 Additional roundabout shapes, streets with more than two lanes for each direction, motorways, bridges and hills with a height, scheduled tram services, cycle paths away from roads, and force feedback for steering wheels.
@@ -352,7 +362,8 @@ src/
   render/        the picture (three.js)
     View.ts      puts everything together
     conditions.ts, quality.ts   time, weather and graphics levels
-    surfaces/    asphalt, bricks, plaster, grass: calculated, not loaded
+    surfaces/    asphalt, bricks, plaster, grass: calculated, not loaded; recipes.ts has all of them
+    compile.ts, matrices.ts, sharedChanges.ts   keep the start and the drive fast
     sky/         sky, sun, fog, shadows
     town/        ground, road details, markings, cycle lanes, signs, lamps, houses, gardens, trees, parked cars;
                  blocks/ draws real buildings from their ground plans, CityView.ts what is around the car
