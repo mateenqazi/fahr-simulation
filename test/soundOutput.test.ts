@@ -12,6 +12,8 @@ function param() {
   const p = { value: 0, setTargetAtTime: (v: number) => void (p.value = v), setValueAtTime: (v: number) => void (p.value = v), linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} };
   return p;
 }
+/** Silence with everything that a real buffer has, at 100 samples a second */
+const sound = (numberOfChannels: number, length: number) => ({ duration: length / 100, sampleRate: 100, numberOfChannels, length, getChannelData: () => new Float32Array(length) });
 /** A sound card whose nodes remember where they lead to */
 function fakeContext() {
   const nodes: Node[] = [];
@@ -29,7 +31,7 @@ function fakeContext() {
     currentTime: 0, sampleRate: 100, destination, resume: async () => {},
     createGain: () => make('gain'), createBiquadFilter: () => make('filter'), createStereoPanner: () => make('pan'), createDynamicsCompressor: () => make('limiter'),
     createBufferSource: () => make('source'), createOscillator: () => make('source'),
-    createBuffer: (_: number, n: number) => ({ duration: n / 100, getChannelData: () => new Float32Array(n) }), decodeAudioData: async () => ({ duration: 7 }),
+    createBuffer: (channels: number, n: number) => sound(channels, n), decodeAudioData: async () => sound(1, 700),
   };
   return { ctx, nodes, destination };
 }
@@ -59,7 +61,11 @@ describe('the way out', () => {
     const tram = at(10, -5, { speed: 0, model: 'tram' });
     const drive = () => audio.streetSound(CAR, [tram], DAY, true, undefined, PRACTICE_TOWN, 0);
     drive();
-    await vi.waitFor(() => { entrySound(0); expect(nodes.filter((n) => n.buffer && n.buffer.duration === 7).length).toBe(2); });
+    await vi.waitFor(() => { entrySound(0); 
+      // The door as it is in its file, and the street, whose end was laid over its beginning
+      expect(nodes.filter((n) => n.buffer?.duration === 7)).toHaveLength(1);
+      expect(nodes.filter((n) => n.buffer?.duration === 6.6)).toHaveLength(1);
+    });
     ctx.currentTime = 20;
     tram.speed = 3;
     drive();
