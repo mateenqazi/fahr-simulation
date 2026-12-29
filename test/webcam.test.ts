@@ -87,6 +87,7 @@ describe('the camera of the player', () => {
       const before = tracks[0].onended;
       if (end === 'stop') camera.stop();
       if (end === 'unplug') before!();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
       if (end === 'crash') say({ kind: 'failed', reason: 'device lost' });
       expect(camera.state).toBe(state);
       expect(tracks[0].stop).toHaveBeenCalled();
@@ -148,9 +149,18 @@ describe('the camera of the player', () => {
     const { camera, clock, say } = pretend();
     await camera.start();
     say({ kind: 'ready', delegate: 'GPU' });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     camera.tick();
     await settle();
+    // The first picture may take long.
+    clock.now += 15;
+    camera.tick();
+    expect(camera.state).toBe('on');
+    say({ kind: 'sample', ms: 900, sample: { at: 1, faces: 1, yaw: 0, pitch: 0, confidence: 1 } });
     clock.now += 5;
+    camera.tick();
+    await settle();
+    clock.now += 7;
     camera.tick();
     expect(camera.state).toBe('failed');
   });
