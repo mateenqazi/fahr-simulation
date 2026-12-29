@@ -86,6 +86,14 @@ Giving way is judged in the moment from which you cannot stop any more: rolling 
 
 **Help.** The real test has none: no hints, no map, no faults on the screen. The practice test, routes and exercises have a coach; no test has a map in the car. The setting for hints can switch the coach off, but never on in the real test.
 
+## First page, languages and recovery
+
+New visitors see a light page with a quiz and an exercise for mirror, signal and shoulder; the 3D town loads when they start. Everybody who was here before goes to the menu; `?about` shows the page again. The page is in German or English, after the browser or the choice in *Settings → Driving*. The examiner always speaks German.
+
+When the graphics card stops or the page is closed during a drive, the menu offers to go on. A test never goes on as a test. What the browser keeps is in [docs/PRIVACY.md](docs/PRIVACY.md).
+
+For a public address, build with `SITE_URL=https://example.org/folder/ npm run build`: search engines and link previews need it. `node tools/budget.mjs` checks the sizes and `node tools/checkSite.mjs` the files of the build. Longer drives through all districts are in `test/nightly`.
+
 ## Training
 
 - **Routes.** Choose an exact start and points on a map, or let the simulator find a route that contains, for example, right before left, a stop sign and a fast road. Whoever leaves the
