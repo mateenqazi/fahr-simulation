@@ -3,6 +3,12 @@
 [data-loading] #placeLoading { display: grid; }
 
 #training { width: min(74rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); grid-template-rows: auto auto minmax(0, 1fr); align-content: start; }
+#lessonCoach { display: none; }
+body[data-screen="drive"] #lessonCoach:not(:empty) {
+  display: block; position: fixed; z-index: 20; bottom: 21%; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 80vw; padding: 10px 18px; border-radius: 12px;
+  background: #102738ed; color: white; border-left: 4px solid #65dfc2; pointer-events: none;
+}
 .learning { display: grid; gap: .8rem; }
 .learning .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .learning article > small:first-child { font-weight: 700; color: var(--blue); }

@@ -9,6 +9,8 @@ import { daytimeAt, densityAt } from '../core/hazards';
 import { signalAhead } from '../core/signalAhead';
 import { recordOf } from '../core/progress';
 import { mapOf } from '../core/routing';
+import { FirstDrive } from '../core/learning/firstDrive';
+import { nearby } from './training/topics';
 import { assistanceFor, modeOf, newSeed, type Assistance, type Session } from '../core/session';
 import type { CarLights, DashInfo } from '../render/car';
 import { exitsByLane, turnsOfLane, type Town } from '../core/town';
@@ -63,6 +65,7 @@ export class Game {
   private snapshot?: Snapshot;
   private readonly settings: Settings;
   /** Hints, notes about faults, directions on the screen and the map. The real test has none of them. */
+  private lesson: FirstDrive | null = null;
   private assistance: Assistance = assistanceFor('free');
   /** The page for training is only made when somebody opens it. */
   private training: Training | null = null;
@@ -136,6 +139,20 @@ export class Game {
         live.checked = false;
         status.textContent = 'Weather unavailable. Using manual settings.';
       }
+    };
+    const replay = () => $('firstDrive').textContent = 'Replay first drive';
+    try { if (localStorage.getItem('firstDriveDone')) replay(); } catch { /* Optional history */ }
+    $('firstDrive').onclick = () => {
+      const begin = () => {
+        const target = nearby(this.town, 'right', true);
+        if (!target?.start) return alert('No suitable right turn here. Choose another district.');
+        this.start({ kind: 'free', firstDrive: true, preparation: true, start: target.start,
+          title: 'First drive', conditions: { daytime: 'day', weather: 'clear' },
+          hazards: { density: 'light', hazards: false } });
+      };
+      const settled = isPlaceSettled();
+      if (settled === true) begin();
+      else void settled.then(ok => ok && begin());
     };
     $('start').onclick = () => {
       const begin = () => this.start({ kind: this.settings.drive });
@@ -276,6 +293,8 @@ export class Game {
     drive.roadside = this.view.roadside;
     drive.roadside?.update(2);
     this.drive = drive;
+    this.lesson = session.firstDrive ? new FirstDrive() : null;
+    $('lessonCoach').textContent = this.lesson?.message ?? '';
     this.fillPavements();
     this.impactTime = 0;
     this.built = { x: drive.car.x, z: drive.car.z };
@@ -326,6 +345,10 @@ export class Game {
         if (again) this.start(again);
       },
     });
+    if (this.lesson) {
+      $('verdict').textContent = this.lesson.done ? 'First drive complete' : 'First drive paused early';
+      $('verdictEn').textContent = this.lesson.done ? 'You practised lane control, observation, turning and stopping.' : 'Try again · ' + this.lesson.message;
+    }
   }
 
   private togglePause() {
@@ -380,6 +403,22 @@ export class Game {
     const previous = drive.car.impact, glass = drive.car.glass;
     if (!drive.exam.finished) drive.update(dt, pedals, controls);
     else for (const p of [...drive.pedestrians.people, ...drive.strollers.people]) p.fall?.update(dt, p);
+    if (this.lesson) {
+      const { car } = drive;
+      const { link, along, right } = drive.town.network.linkOf(car, car.heading);
+      const step = this.lesson.step;
+      this.lesson.update(dt, { parked: !!car.handbrake, speed: car.speed,
+        centred: Math.abs(right - link.lanes[0]) < 1, mirror: controls.mirror,
+        signal: drive.indicator.side === 1, shoulder: controls.look === 1,
+        turns: drive.exam.encounters.counts.right ?? 0, braking: pedals.brake > 0,
+        clear: along > link.from.reach + 5 && along < link.path.length - link.to.reach });
+      if (this.lesson.done) {
+        try { localStorage.setItem('firstDriveDone', '1'); } catch { /* Optional history */ }
+        $('firstDrive').textContent = 'Replay first drive';
+        return this.finish();
+      }
+      if (step !== this.lesson.step) $('lessonCoach').textContent = this.lesson.message;
+    }
     drive.strollers.most = PEOPLE[this.view.quality.level.quality];
     drive.roadside?.update(dt);
     const hit = drive.car.impact;
