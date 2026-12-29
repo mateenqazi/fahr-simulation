@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float, positionLocal, positionWorld, sin, texture, uv, vec3, vertexColor } from 'three/tsl';
+import { isSurveyTree } from '../../core/town/inventory';
+import { Grid } from '../../core/town/Grid';
 import { seeded } from '../../core/random';
 import { hasCycleTrack, isInside, type Land, type Point } from '../../core/town';
 import { LIVE } from '../conditions';
@@ -277,20 +279,35 @@ export function* addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Gro
     const forest = yield* woods(part, corner.x, corner.z, size);
     if (town.details) {
       const centre = { x: corner.x + size / 2, z: corner.z + size / 2 };
-      const mapped = [...town.details.trees.near(centre, size / 2)].filter(p => {
+      const survey = part.trees.filter(isSurveyTree);
+      const positions = new Grid<Point>(8);
+      for (const tree of survey) positions.add(tree, [tree]);
+      const nearSurvey = (p: Point, radius: number) => [...positions.near(p, radius)].some(t => Math.hypot(p.x-t.x, p.z-t.z) <= radius);
+      const osm = [...town.details.trees.near(centre, size / 2)].filter(p => !nearSurvey(p, 3));
+      const mapped = [...survey, ...osm].filter(p => {
         if (p.x < corner.x || p.x >= corner.x + size || p.z < corner.z || p.z >= corner.z + size) return false;
         const { road, far, right } = town.network.locate(p);
         const track = hasCycleTrack(road.links[right >= 0 ? 0 : 1]);
         return far > road.half + (track ? 2.5 : 0.55) && !town.network.junctionAt(p) && !town.hitsBuilding(p);
       });
       // Keep procedural woodland only away from individual mapped trees.
-      trees = [...mapped, ...forest.filter(p => ![...town.details!.trees.near(p, 5)].some(t => Math.hypot(p.x - t.x, p.z - t.z) < 5))];
+      trees = [...mapped, ...forest.filter(p => !nearSurvey(p, 5) && ![...town.details!.trees.near(p, 5)].some(t => Math.hypot(p.x - t.x, p.z - t.z) < 5))];
     } else trees.push(...forest);
   }
   yield;
-  for (const { x, z } of trees) {
+  const radii = new Map<THREE.Matrix4, number>();
+  for (const p of trees) {
+    const tree = isSurveyTree(p) ? p : null;
     const size = 0.85 + random() * 0.55;
-    places[Math.floor(random() * places.length)].push(new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(size, size, size)).setPosition(x, 0.1, z));
+    const genus = tree?.species.split(' ')[0];
+    const n = genus === 'Betula' ? 2 : genus === 'Acer' || genus === 'Platanus' ? 1 :
+      genus ? 0 : Math.floor(random() * SPECIES.length);
+    const model = SPECIES[n];
+    const width = tree?.width ? tree.width / (2 * model.crown[0]) : size;
+    const height = tree?.height ? tree.height / model.height : size;
+    const matrix = new THREE.Matrix4().makeRotationY(random() * 6).scale(new THREE.Vector3(width, height, width)).setPosition(p.x, 0.1, p.z);
+    if (tree?.diameter) radii.set(matrix, tree.diameter / 200);
+    places[n * SHAPES_EACH + Math.floor(random() * SHAPES_EACH)].push(matrix);
   }
   if (distant) {
     const tree = onceShape('distant tree', distantTree);
@@ -307,7 +324,7 @@ export function* addTrees(scene: THREE.Object3D, part: Part, distant?: THREE.Gro
       const trunk = instanced(onceShape(`wood ${n} ${shape}`, () => tree.wood), wood, list);
       const foliage = instanced(onceShape(`leaves ${n} ${shape}`, () => tree.leaves), leaf, list);
       scene.add(trunk, foliage);
-      if (part.objects) roadsideInstances(part.objects, 'tree', list, [[trunk, list], [foliage, list]]);
+      if (part.objects) roadsideInstances(part.objects, 'tree', list, [[trunk, list], [foliage, list]], radii);
     }
   }
 }

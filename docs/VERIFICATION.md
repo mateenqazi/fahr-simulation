@@ -24,7 +24,7 @@ States: **verified** (a test or a measurement named here proves it), **unverifie
 | 11 | Terrain | placeholder | partly | Real heights (DGM1) within 500 m of the Nibelungenplatz: 923 places on roads, median 0.06 m from the measured height, 95 % within 0.21 m (`tools/importTerrain.mjs`, `test/terrain.test.ts`). From 500 to 980 m the slopes are made up, everything else is flat; houses lean with the hill |
 | 12 | Day and night | wrong | verified | The sun stood in the south-east in the afternoon; now within the tolerance of an own calculation. Clock, bells and traffic use Berlin time with real sunlight |
 | 13 | Weather | partly | partly | Snow looks and drives like snow, fog limits the speed of others. No slow changes during a drive |
-| 14 | Vegetation, seasons | partly | partly | 19,744 mapped trees, species mostly unknown; no hedges in the data |
+| 14 | Vegetation, seasons | partly | partly | 160,010 municipal records in mapped squares, 19,744 OSM points before overlap filtering, approximate crown models, no hedges in the data |
 | 15 | View of the driver | partly | partly | Eye at 1.24 m; the own light is visible at the line, mirrors have real angles (`test/signalView.test.ts`, `test/mirrors.test.ts`) |
 | 16 | Vehicle physics | partly | verified | `test/carFigures.test.ts`: 0-100 km/h in about 10 s (ADAC, VW Golf 8 with 116 PS: 9.9 s), stability control, grip in rain and snow. Braking from 100 km/h is longer than on a test track |
 | 17 | Traffic | partly | partly | No jumps and no deadlocks measured; passes standing cars, brakes evenly, never starts at yellow. All drivers are much alike |
@@ -53,7 +53,7 @@ States: **verified** (a test or a measurement named here proves it), **unverifie
 | 40 | Surface U-Bahn | partly | partly | Tracks without trains |
 | 41 | Timetable | open | blocked | Needs a source with clear terms |
 | 42 | Cars and trams | partly | partly | Trams do not stop at a zebra (StVO section 26); walking pace beside people who board from the road |
-| 43 | Trees | partly | blocked | Needs the tree register of the city |
+| 43 | Trees | partly | partly | Municipal register integrated. Placement conflicts and species models still need field verification |
 | 44 | Name and direction signs | partly | partly | Names are right; no yellow direction signs |
 | 45 | Street furniture | partly | partly | Poles of signs are solid. Open: 151 objects inside parked cars, lamps on unlit roads |
 | 46 | Vehicles | unverified | unverified | No motorcycles |

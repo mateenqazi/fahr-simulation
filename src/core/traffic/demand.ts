@@ -1,3 +1,4 @@
+import { demandFactor } from '../town/counts';
 import type { Conditions, Daytime, Week } from '../conditions';
 import type { CarModel } from '../car';
 import type { Link, Point, Town } from '../town';
@@ -119,6 +120,7 @@ const STEP = 40;
 
 /** Follows the driver through the city and says how much traffic belongs there, of which kind, and where it goes. */
 export class Demand {
+  private volume = 1;
   private place!: Place;
   private at: Point = { x: Infinity, z: Infinity };
   private readonly shopsAt = new Map<Link, number>();
@@ -130,12 +132,14 @@ export class Demand {
   look(p: Point) {
     if (far(p, this.at) < STEP) return;
     this.at = { x: p.x, z: p.z };
+    this.volume = demandFactor(this.town.network.locate(p).road);
     this.place = placeAt(this.town, p);
   }
 
   /** The number of cars that belong around here; the traffic comes closer to it one by one. */
   get count() {
-    return countAt(this.place, this.conditions, this.usual);
+    const usual = countAt(this.place, this.conditions, this.usual);
+    return Math.max(2, Math.min(Math.max(MOST, this.usual), Math.round(usual * this.volume)));
   }
 
   kind(random: () => number) {
@@ -149,7 +153,7 @@ export class Demand {
     const [before, after] = [far(link.from, CENTRE), far(link.to, CENTRE)];
     // In the centre itself, there is no way in or out.
     if (commute && Math.min(before, after) > 700 && Math.abs(after - before) > 15) pull *= (after < before) === commute > 0 ? 1.6 : 0.7;
-    return pull;
+    return pull * demandFactor(link.road);
   }
 
   private shopsOn(link: Link) {
