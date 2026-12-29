@@ -66,7 +66,9 @@ const RIGHT: Record<FaultId, Sentence> = {
   giveWay: whoGoesFirst,
   turnPerson: 'Whoever turns lets people cross the road into which they turn, also when the car has green. Turn slowly, look at the crossing beside you, and wait before it.',
   zebra: 'Slow down before a zebra crossing. When somebody wants to cross, stop, and wait until nobody is on the crossing any more.',
-  distance: 'In a town, keep at least one second behind the car in front: about 15 metres at 50 km/h. On a wet road, keep more.',
+  distance: (f) => (f.place.limit > 50
+    ? `Out of town and on fast roads, keep half of your speed in metres: about ${Math.round(Math.max(50, kmh(f)) / 2)} metres at ${Math.max(50, kmh(f))} km/h, or two seconds. On a wet road, keep more.`
+    : 'In a town, keep at least one second behind the car in front: about 15 metres at 50 km/h. On a wet road, keep more.'),
   pullOverMirror: 'Look into the mirror before you slow down and drive to the edge of the road.',
   pullOver: 'Signal right before you stop, and keep the signal on until the car stands.',
   pullOverCycle: 'Stopping on a cycle lane is not allowed, with a solid or a broken line. Drive on to a street without one.',
@@ -140,7 +142,10 @@ const HAPPENED: Record<FaultId, Sentence> = {
   giveWay: 'You drove into the junction although a car with priority was close.',
   turnPerson: 'Somebody was crossing the road into which you turned, and you drove onto the crossing in front of them.',
   zebra: 'Somebody was on the zebra crossing, or wanted to cross, and you did not let them cross first.',
-  distance: 'For more than 2 seconds, you were much too close to the car in front.',
+  distance: ({ gap }) => {
+    const usual = 'For more than 2 seconds, you were much too close to the car in front.';
+    return gap ? `${usual} The smallest gap was about ${Math.round(gap.metres)} metres, or ${gap.seconds.toFixed(1)} seconds.` : usual;
+  },
   pullOverMirror: 'You stopped at the side without a look into the mirror in the 10 seconds before.',
   pullOver: 'You stopped at the side without a signal to the right in the 5 seconds before.',
   pullOverCycle: 'There was a cycle lane at the kerb where you stopped.',

@@ -1,4 +1,4 @@
-import { CAR, carPoint, type CarState } from '../../car';
+import { CAR, carPoint, type CarState, type Vehicle } from '../../car';
 import {
   alongWay, approachOn, arrivesWithin, hasRed, isCutOff, isRed, meetsAt, meetsRest, metresToStop, mustGiveWay, obstacleAhead, sameNode, sameSide, waysMeet,
   type Approach, type TrafficCar,
@@ -13,8 +13,14 @@ const TOO_CLOSE_SECONDS = 2.5;
 const LEAST_SECONDS = 1;
 /** A car needs at least this long from the line to the way of another one. */
 const TO_REACH_SECONDS = 1;
-/** Less than this many seconds behind another car is too close. */
-const FOLLOW_SECONDS = 0.5;
+/**
+ * Less than this many seconds behind another car is too close. In a town, it is half of the second that one should keep. On fast roads, it is half
+ * of the distance in metres that is half of the speed in km/h (0.9 seconds): that is what the simulator calls much too close, not an official limit.
+ */
+const FOLLOW = { town: 0.5, fast: 0.9, from: 50 / 3.6, to: 80 / 3.6 };
+export const followSeconds = (speed: number) => FOLLOW.town + (FOLLOW.fast - FOLLOW.town) * Math.min(1, Math.max(0, (speed - FOLLOW.from) / (FOLLOW.to - FOLLOW.from)));
+/** Seconds of being too close until it counts. After somebody else has moved in front, there is time to fall back. */
+const CLOSE = { usual: 2, movedIn: 5 };
 
 /** Watches giving way and the distance to the car in front. */
 export class TrafficCheck {
@@ -26,6 +32,8 @@ export class TrafficCheck {
   /** Since when the driver goes on without standing in the junction */
   private since = 0;
   private closeTime = 0;
+  /** The car in front, whether it came there too close, and the smallest gap to it in metres */
+  private front: { car: Vehicle; movedIn: boolean; gap: number; speed: number } | null = null;
 
   /** On a wet road, the way to stop is longer, so the distance has to be larger. */
   constructor(private report: ReportFault, private grip = 1) {}
@@ -83,8 +91,18 @@ export class TrafficCheck {
   private checkDistance(dt: number, car: CarState, others: readonly TrafficCar[]) {
     const ahead = car.speed > 20 / 3.6 && obstacleAhead((s) => ({ ...carPoint(car, s), heading: car.heading }), [...others]);
     const sameWay = ahead && Math.cos(ahead.vehicle.heading - car.heading) > 0.7;
-    const close = sameWay && ahead.gap < (car.speed * FOLLOW_SECONDS) / this.grip;
+    const close = sameWay && ahead.gap < (car.speed * followSeconds(car.speed)) / this.grip;
+    if (!sameWay) this.front = null;
+    else if (this.front?.car !== ahead.vehicle) {
+      this.front = { car: ahead.vehicle, movedIn: !!close, gap: Infinity, speed: car.speed };
+      this.closeTime = 0;
+    }
     this.closeTime = close ? this.closeTime + dt : 0;
-    if (this.closeTime > 2) this.report('distance', 10);
+    if (!this.front) return;
+    if (!close) Object.assign(this.front, { movedIn: false, gap: Infinity });
+    else if (ahead.gap < this.front.gap) Object.assign(this.front, { gap: Math.max(0, ahead.gap), speed: car.speed });
+    if (this.closeTime <= (this.front.movedIn ? CLOSE.movedIn : CLOSE.usual)) return;
+    const { gap, speed } = this.front;
+    this.report('distance', 10, { car: this.front.car as TrafficCar, gap: { metres: gap, seconds: gap / speed } });
   }
 }
