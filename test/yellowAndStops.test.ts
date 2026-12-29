@@ -11,6 +11,7 @@ import { seeded } from '../src/core/random';
 import { RouteGuide } from '../src/core/routing';
 import { exitsOf, laneInto, lanePoint, lanesFor, lightState, mayStopAtKerb, PARKING_FLAGS, PRACTICE_TOWN, turnInto, type Link } from '../src/core/town';
 import { TrafficCar } from '../src/core/traffic';
+import { StopVisit } from '../src/core/transit/StopVisit';
 import { frankfurt } from './helpers/city';
 import { driveExam, DT, QUIET } from './helpers/robot';
 
@@ -150,7 +151,7 @@ describe('hazard lights', () => {
       expect(other.hasHazardLights).toBe(true);
       return found.filter((id) => id === 'busPass');
     };
-    const waits = (car: TrafficCar) => Object.assign(car, { stopFor: 5 });
+    const waits = (car: TrafficCar) => Object.assign(car, { visit: new StopVisit({ off: 1, on: 1, slow: false }, 2) });
     const crashed = (car: TrafficCar) => Object.assign(car, { impactBrake: 2 });
     expect(faults('bus', waits)).toEqual(['busPass']);
     expect(faults('bus', crashed)).toEqual([]);
