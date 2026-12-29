@@ -28,8 +28,12 @@ export interface ReportActions {
 
 function summary(exam: Exam) {
   const count = exam.faults.length;
-  return `${exam.passed} junctions · ${clock(exam.time)} min · ${count} ${count === 1 ? 'fault' : 'faults'}`;
+  const gaps = gapsIn(exam);
+  return `${exam.passed} junctions · ${clock(exam.time)} min · ${count} ${count === 1 ? 'fault' : 'faults'}${gaps ? ` · ${gaps} ${gaps === 1 ? 'look' : 'looks'} not judged, because the camera was not sure` : ''}`;
 }
+
+/** Looks that seemed to be missing while the camera of the player gave no reliable picture */
+export const gapsIn = (exam: Pick<Exam, 'unproven'>) => Object.values(exam.unproven).reduce((sum, n) => sum + n, 0);
 
 const clock = (time: number) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
 
@@ -87,7 +91,7 @@ export class Report {
       ...rows.filter(r => r.count).map(r => h('div', {}, r.name + ' · ' + r.count)),
       h('p', {}, 'Not assessed — ' + (rows.filter(r => !r.count).map(r => r.name).join(', ') || 'none')));
     const areas = exam.time < 20 ? [] : judge(exam.faults).map(({ area, grade, weight }) =>
-      h('li', { class: grade }, h('span', {}, COMPETENCIES[area].en, h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, assessed(area, weight, counts) ? GRADES[grade].en : 'Not assessed')));
+      h('li', { class: grade }, h('span', {}, COMPETENCIES[area].en, h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, assessed(area, weight, counts) && !(area === 'observation' && !weight && gapsIn(exam)) ? GRADES[grade].en : 'Not assessed')));
     $('areas').replaceChildren(...areas);
     const stages = exam.mode !== 'exam' ? [] : exam.stages.log.filter((s) => s.to > s.from).map((s) => {
       const count = exam.faults.filter((f) => f.time >= s.from && f.time < s.to).length;

@@ -4,6 +4,7 @@ import { gazeOf, isMirror, sideOf, type Reading, type Seen } from '../src/core/o
 import { anglesOf, HeadTracker, readCalibration, USUAL, type HeadSample } from '../src/core/observation/headPose';
 import { Observer } from '../src/core/observation/Observer';
 import { seeded } from '../src/core/random';
+import { Drive } from '../src/app/Drive';
 
 // All movements here are calculated. No camera and no picture of a person is used.
 const face = (at: number, yaw: number, pitch = 0, more: Partial<HeadSample> = {}): HeadSample => ({ at, yaw, pitch, faces: 1, confidence: 0.95, ...more });
@@ -198,6 +199,25 @@ describe('the looks of all sources together', () => {
     }
     expect(o.isProof(21)).toBe(false);
     expect(o.isProof(22.5)).toBe(true);
+  });
+
+  it('reach the examiner as the same looks as keys, at the moment when the picture was taken', () => {
+    const drive = new Drive('free');
+    drive.observer.mode = 'webcam';
+    const rest = { look: 0 as const, mirror: false };
+    const pedals = { throttle: 0, brake: 1, steer: 0 };
+    const seen: string[] = [];
+    for (let t = 0; t < 4; t += 1 / 60) {
+      const { time } = drive.exam;
+      if (Math.round(t * 60) % 4 === 0) drive.observer.add(cam(Math.max(0, time - 0.08), t < 1 ? 'forward' : t < 2 ? 'leftMirror' : t < 3 ? 'rightShoulder' : 'forward'), time);
+      drive.update(1 / 60, pedals, rest);
+      const { look, mirror, unproven } = drive.driver(rest);
+      const now = `${look} ${mirror}${unproven ? ' ?' : ''}`;
+      if (seen.at(-1) !== now) seen.push(now);
+    }
+    expect(seen).toEqual(['0 false', '0 true', '1 false', '0 false']);
+    // A key wins at once.
+    expect(drive.driver({ look: -1, mirror: false }).look).toBe(-1);
   });
 
   it('never needs the camera in the other modes, and keys work in every mode', () => {

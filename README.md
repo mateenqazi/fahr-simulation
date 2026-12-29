@@ -313,6 +313,10 @@ becomes `public/audio/frankfurt.m4a`. Browsers play it only after the first clic
 *Mute music* also switches off the sounds of the buttons. With a mouse, the town behind the menu turns a little after it. Who
 asks the system for less motion sees none of these movements.
 
+## Looking around and reversing
+
+Look around with keys, the buttons of a wheel, or an optional webcam whose pictures never leave your computer (*Settings → Looking*). In reverse, the screen of the car shows a rear camera with the way of the car. How both work, and what they cannot do: [looking around and parking](docs/OBSERVATION_AND_PARKING.md).
+
 ## Three ways to drive
 
 - **Real test:** as with a real examiner. No hints, no map, no arrows, no counter, no view from outside, and no note when
