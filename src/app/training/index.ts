@@ -3,6 +3,7 @@ import type { Session } from '../../core/session';
 import type { Town } from '../../core/town';
 import { h } from '../dom';
 import type { Wheel } from '../wheel';
+import { LearnPanel } from './LearnPanel';
 import { ProgressPanel } from './ProgressPanel';
 import { RoutePanel } from './RoutePanel';
 import { WheelPanel } from './WheelPanel';
@@ -25,14 +26,14 @@ function exercises(start: StartSession): Panel {
 /** The training page with its tabs */
 export class Training {
   private readonly panels: Record<string, Panel>;
-  private open = 'Progress';
+  private open = 'Learn';
   private readonly tabs = new Map<string, HTMLButtonElement>();
   private readonly place = h('div', { class: 'tabPlace' });
   readonly routes: RoutePanel;
 
   constructor(root: HTMLElement, town: Town, wheel: Wheel, start: StartSession, onClose: () => void) {
     this.routes = new RoutePanel(town, start);
-    this.panels = { Progress: new ProgressPanel(town, start), Routes: this.routes, Exercises: exercises(start), 'Steering wheel': new WheelPanel(wheel) };
+    this.panels = { Learn: new LearnPanel(town, start), Progress: new ProgressPanel(town, start), Routes: this.routes, Exercises: exercises(start), 'Steering wheel': new WheelPanel(wheel) };
     const bar = h('div', { class: 'tabs', role: 'tablist' }, ...Object.keys(this.panels).map((name) => {
       const tab = h('button', { role: 'tab', onclick: () => this.choose(name) }, name);
       this.tabs.set(name, tab);

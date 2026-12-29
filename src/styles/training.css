@@ -3,6 +3,11 @@
 [data-loading] #placeLoading { display: grid; }
 
 #training { width: min(74rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); grid-template-rows: auto auto minmax(0, 1fr); align-content: start; }
+.learning { display: grid; gap: .8rem; }
+.learning .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.learning article > small:first-child { font-weight: 700; color: var(--blue); }
+.learning article button { margin-top: auto; }
+.learning small:empty { display: none; }
 #training header { display: flex; align-items: baseline; gap: 0.8rem; }
 #training header button { margin-left: auto; padding: 0.45rem 0.9rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; border-bottom: 1px solid #d4d9da; padding-bottom: 0.6rem; }
