@@ -51,7 +51,7 @@ crowns locally. Business names, transport stops, street furniture and tram platf
 
 ## Sound
 
-The simulator synthesizes engine, rain and signal sounds with Web Audio. Spoken instructions use the browser’s
+The simulator synthesizes engine, rain, signal, door and bus motor sounds with Web Audio, also the voices of people at stops. Spoken instructions use the browser’s
 speech synthesis API and an available system voice.
 
 The music of the loading page and the menu, `public/audio/frankfurt.m4a`, was composed for this project. `tools/music.mjs`

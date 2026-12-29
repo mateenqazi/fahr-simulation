@@ -48,11 +48,11 @@ States: **verified** (a test or a measurement named here proves it), **unverifie
 | 35 | Restricted zones | open | partly | Residents' and cycle streets; the environmental zone is not in the data |
 | 36 | Roadworks | invented | invented | Needs a source |
 | 37 | Trams | partly | partly | 30 m, jointed, turns along mapped track |
-| 38 | Vehicles of the VGF | placeholder | partly | Own simple shape; colour estimated |
-| 39 | Buses | partly | partly | No invented line any more; real lines need a download |
+| 38 | Vehicles of the VGF | placeholder | partly | Own simple shape with sliding doors; colour estimated |
+| 39 | Buses | partly | partly | Stops with doors and passengers, hazard lights estimated, no bays in the data (`docs/TRANSIT.md`) |
 | 40 | Surface U-Bahn | partly | partly | Tracks without trains |
 | 41 | Timetable | open | blocked | Needs a source with clear terms |
-| 42 | Cars and trams | partly | partly | Trams do not stop at a zebra (StVO section 26); walking pace beside people who board from the road |
+| 42 | Cars and trams | partly | partly | Trams do not stop at a zebra (StVO section 26). Passing stops is assessed after section 20 (`test/transitRules.test.ts`); platforms in the middle of the road show no people |
 | 43 | Trees | partly | partly | Municipal register integrated. Placement conflicts and species models still need field verification |
 | 44 | Name and direction signs | partly | partly | Names are right; no yellow direction signs |
 | 45 | Street furniture | partly | partly | Poles of signs are solid. Open: 151 objects inside parked cars, lamps on unlit roads |
