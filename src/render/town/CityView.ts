@@ -14,9 +14,11 @@ import { addCycleways } from './cycleways';
 import { addFurniture } from './furniture';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
+import { nameBoard } from './blocks/storefronts';
 import { addStreets, freeze, type TownView } from './index';
-import { addHouseNumbers } from './houseNumbers';
+import { addHouseNumbers, enamel } from './houseNumbers';
 import { LandMap } from './LandMap';
+import { Looks } from './Looks';
 import type { Part } from './part';
 import { addLampLight, addStreetLamps } from './streetLamps';
 import { addBusLanes } from './busLanes';
@@ -26,6 +28,7 @@ import { addFords } from './fords';
 import { addTrafficLights } from './trafficLights';
 import { addTramSignals } from './tramSignals';
 import { addTrees } from './trees';
+import { nextTurn } from '../compile';
 
 /** Houses are loaded and drawn up to this distance in metres. Behind it, haze hides everything. */
 const VISIBLE = 720;
@@ -37,6 +40,8 @@ const AGAIN = 5000;
 const STEP = 40;
 /** Milliseconds in each picture for building new squares */
 const BUDGET = 2;
+/** Milliseconds of building behind the loading page before other work has its turn */
+const STRETCH = 30;
 /** Farther away than this, the small things of a square are not drawn. */
 const SMALL = 470;
 /**
@@ -44,6 +49,10 @@ const SMALL = 470;
  * (a picture of 305 pixels for 27 degrees), so the mirrors leave it out.
  */
 const MIRROR = { from: 200, width: 0.8 };
+/** Squares nearer than this are drawn for every camera: their shadows can reach into the picture. More than the length of the shadow area. */
+const NEARBY = 190;
+/** Metres around a square for what moves a little or comes later, such as leaves in the wind and numbers on the walls */
+const MARGIN = 4;
 /** Land that is wider than this does not belong to one square. */
 const WIDE = 450;
 
@@ -65,6 +74,25 @@ function narrowThings(group: THREE.Object3D) {
   return found;
 }
 
+/** A box around all parts, also the hidden ones. The balls that three.js has for each part are enough. */
+function boxAround(root: THREE.Object3D) {
+  const all = new THREE.Box3(), one = new THREE.Box3(), ball = new THREE.Sphere();
+  root.updateMatrixWorld();
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    if (o instanceof THREE.InstancedMesh) {
+      if (!o.count) return;
+      if (!o.boundingSphere) o.computeBoundingSphere();
+      ball.copy(o.boundingSphere!);
+    } else {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      ball.copy(o.geometry.boundingSphere!);
+    }
+    all.union(ball.applyMatrix4(o.matrixWorld).getBoundingBox(one));
+  });
+  return all.expandByScalar(MARGIN);
+}
+
 type Items = Pick<Part, 'nodes' | 'roads' | 'crossings' | 'barriers'> & { faces: readonly Face[] };
 
 /** What is drawn of one square */
@@ -78,6 +106,8 @@ interface Piece {
   /** Signs, markings, lamps and other things that nobody sees from far away */
   small: THREE.Group;
   distant: THREE.Group;
+  /** Around everything that is drawn of it */
+  box: THREE.Box3;
   /** What the mirrors leave out from far away, and whether they do so now */
   narrow: { things: THREE.Object3D[]; isOut: boolean };
   /** Steps that are still to do */
@@ -107,6 +137,10 @@ export class CityView implements TownView {
   /** When the houses were asked for the last time */
   private asked = 0;
   private lateFrames = 0;
+  prepareNew?: (part: THREE.Object3D) => Promise<void> | void;
+  /** Built, but not shown yet: the graphics card still prepares something that is new in them. */
+  private readonly waiting = new Set<Piece>();
+  private readonly looks = new Looks();
 
   constructor(private readonly scene: THREE.Scene, private readonly town: Town) {
     const { network, crossings, barriers } = town;
@@ -194,6 +228,23 @@ export class CityView implements TownView {
   finish() {
     this.choose();
     this.work(Infinity);
+    for (const piece of [...this.waiting]) this.show(piece);
+  }
+
+  lateThings() {
+    const shape = new THREE.PlaneGeometry(0.01, 0.01);
+    const things = [nameBoard(new THREE.DataTexture(new Uint8Array(4), 1, 1)), enamel()].map((material) => new THREE.Mesh(shape, material));
+    // As the real ones: a number is on a wall in the sun.
+    things[1].receiveShadow = true;
+    return things;
+  }
+
+  async finishInSteps() {
+    this.choose();
+    while (this.queue.length) {
+      this.work(STRETCH);
+      await nextTurn();
+    }
   }
 
   /** Begins new pieces and throws away those that are far behind. */
@@ -218,7 +269,7 @@ export class CityView implements TownView {
     const half = this.town.squares!.size / 2;
     const piece: Piece = {
       square, before, objects: [],
-      middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), distant: new THREE.Group(), narrow: { things: [], isOut: false }, work: null, lights: () => {}, heads: [], windows: () => {},
+      middle: { x: square.x + half, z: square.z + half }, group: new THREE.Group(), small: new THREE.Group(), distant: new THREE.Group(), box: new THREE.Box3(), narrow: { things: [], isOut: false }, work: null, lights: () => {}, heads: [], windows: () => {},
     };
     piece.distant.visible = false;
     piece.group.add(piece.small, piece.distant);
@@ -231,6 +282,7 @@ export class CityView implements TownView {
     if (piece.before) this.end(piece.before);
     piece.before = undefined;
     piece.work = null;
+    this.waiting.delete(piece);
     this.queue = this.queue.filter((p) => p !== piece);
     this.roadside.remove(piece.objects);
     discard(piece.group);
@@ -245,12 +297,40 @@ export class CityView implements TownView {
       piece.work = null;
       freeze(piece.group);
       piece.narrow.things = narrowThings(piece.small);
-      this.scene.add(piece.group);
-      this.roadside.add(piece.objects);
       this.queue.shift();
-      if (piece.before) this.end(piece.before);
-      piece.before = undefined;
+      this.waiting.add(piece);
+      const isNew = this.looks.onlyNew(piece.group, (part) => (budget === Infinity ? undefined : this.prepareNew?.(part) || undefined));
+      if (isNew) void isNew.catch(() => {}).then(() => this.show(piece));
+      else this.show(piece);
     }
+  }
+
+  lookFrom(camera: THREE.PerspectiveCamera | null) {
+    const { frustum, matrix } = this;
+    if (camera) {
+      matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth);
+      this.eye.setFromMatrixPosition(camera.matrixWorld);
+    }
+    for (const { group, before, box } of this.pieces.values()) {
+      group.visible = !camera || box.distanceToPoint(this.eye) < NEARBY || frustum.intersectsBox(box);
+      // The version without houses has a smaller box and does not stay for long.
+      if (before) before.group.visible = true;
+    }
+  }
+
+  private readonly frustum = new THREE.Frustum();
+  private readonly matrix = new THREE.Matrix4();
+  private readonly eye = new THREE.Vector3();
+
+  private show(piece: Piece) {
+    // It may have been thrown away or shown in the meantime.
+    if (!this.waiting.delete(piece)) return;
+    piece.box = boxAround(piece.group);
+    this.scene.add(piece.group);
+    this.roadside.add(piece.objects);
+    if (piece.before) this.end(piece.before);
+    piece.before = undefined;
   }
 
   private *build(square: Square, piece: Piece): Generator<void> {
