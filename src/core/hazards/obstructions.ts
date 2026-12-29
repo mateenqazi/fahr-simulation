@@ -65,9 +65,20 @@ export class Obstructions {
     const kind: ObstructionKind = random() < 0.5 ? 'roadworks' : 'delivery';
     const room = LENGTH[kind] / 2 + RAMP + CLEAR;
     if (along < link.from.reach + room || along > link.path.length - link.to.reach - room) return null;
+    // Not on top of a parked car
+    const isTaken = this.town.parkedOn(road).some((p) => {
+      const at = link.path.project(p);
+      return Math.abs(at.along - along) < LENGTH[kind] / 2 + 3 && at.right > 0 && at.right < road.half + 0.5;
+    });
+    if (isTaken) return null;
     const o = obstructionOn(link, kind, along, random);
     this.planned.set(road, o);
     return o;
+  }
+
+  /** Changes whenever something is put on a road or taken away during a drive */
+  get added() {
+    return this.extra.length + this.planned.size;
   }
 
   constructor(private readonly town: Town, private readonly seed: number, private readonly share: number, private readonly free: Point) {}
