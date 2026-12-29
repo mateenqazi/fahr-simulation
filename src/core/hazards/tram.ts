@@ -1,15 +1,20 @@
 import { SPECIAL_MODELS } from '../car/models';
 import { exitsByLane, exitsOf, isFord, turnInto, type Link, type Town } from '../town';
 import { ZEBRA } from '../town/crossings';
+import { sideAtTrack, type StopSide } from '../transit/boarding';
 import turned from '../town/tramTurns.json';
 import { tracks } from '../town/transport.json';
 
 const lines = new WeakMap<Town, Set<Link>>();
 const mapped = new Map(tracks.map(track => [track.id, track]));
 const exits = new WeakMap<Link, Link>();
-/** With `fromRoad`, no platform is mapped near the stop: people get on and off from the road. */
-const stops = new WeakMap<Link, { name: string; along: number; fromRoad: boolean }>();
+/** Without a map of the platforms, nobody knows how people get on: then `side` is missing. */
+export interface TramStop { name: string; along: number; side?: StopSide }
+const stops = new WeakMap<Link, TramStop>();
+/** Stops of the map that no tram of this direction serves, with the reason */
+const skipped = new WeakMap<Link, { name: string; why: 'otherSide' | 'noRoom' }>();
 export const tramStop = (link: Link) => stops.get(link);
+export const skippedTramStop = (link: Link) => skipped.get(link);
 
 /** The next road of a tram. It never leaves the rails: at the end of a corridor there is none. */
 export const tramExit = (link: Link): Link | null => exits.get(link) ?? null;
@@ -44,9 +49,6 @@ function stopPlace(town: Town, link: Link, wanted: number) {
   return null;
 }
 
-/** So close to a stop in metres, a mapped platform belongs to it, also under another name. */
-const PLATFORM = 25;
-
 /** OSM track corridors snapped to the simplified road network, not scheduled services. */
 export function tramLinks(town: Town) {
   const known = lines.get(town);
@@ -60,10 +62,14 @@ export function tramLinks(town: Town) {
     for (const link of road.links) {
       if (link.closed || link.from.round || link.to.round) continue;
       result.add(link);
-      const along = track.stop && stopPlace(town, link, link.path.project(track.stop).along);
       const at = track.stop;
-      const fromRoad = !!at && !!town.details && ![...town.details.platforms.near(at, PLATFORM)].some(p => Math.hypot(p.x - at.x, p.z - at.z) < PLATFORM);
-      if (at && along) stops.set(link, { name: at.name, along, fromRoad });
+      if (!at) continue;
+      const wanted = link.path.project(at).along;
+      const along = stopPlace(town, link, wanted);
+      // Where the tram really stands: the sign of the map may be some metres away.
+      const side = town.details && sideAtTrack(town, link, along ?? wanted, at.name);
+      if (side === null || !along) skipped.set(link, { name: at.name, why: side === null ? 'otherSide' : 'noRoom' });
+      else stops.set(link, { name: at.name, along, side });
     }
   }
   // The numbers of the directions belong to one map only.

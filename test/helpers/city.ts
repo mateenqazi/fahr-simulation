@@ -10,4 +10,10 @@ export function frankfurt(district = 'Westend Süd'): Town {
   return createCity(files, district);
 }
 
+/** The same with the platforms, tracks, shops and bus stops that the game loads, too */
+export function fullFrankfurt(district = 'Innenstadt'): Town {
+  frankfurt();
+  return createCity({ ...files!, details: read('details'), life: read('life') }, district);
+}
+
 export const DISTRICTS: string[] = read('districts');

@@ -12,7 +12,8 @@ export function nearby(town: Town, topic: Topic, beginner = false) {
   const candidates = links.filter(l => {
     if (l.closed || l.from.round || l.path.length - l.from.reach - l.to.reach < (beginner ? 75 : 28)) return false;
     if (topic === 'roundabout') return !!l.to.round;
-    if (topic === 'tram') return !!tramStop(l)?.fromRoad;
+    // At an island, nobody gets into the way of a car.
+    if (topic === 'tram') return !!tramStop(l)?.side && tramStop(l)!.side!.boarding !== 'island';
     if (l.to.round || l.arrival.control === 'bend') return false;
     if (beginner && (l.lanes.length !== 1 || l.road.limit > 50)) return false;
     return topic !== 'cyclist' || !!cycleBand(l);
