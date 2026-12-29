@@ -63,11 +63,11 @@ export function spotOn(path: Path, along: number, right: number, y = HEIGHT): Sp
 }
 
 /** The ground of a whole junction: its arms up to the edge, and the corners. The pavements lie above what is too much. */
-function junctionFaces(node: Node): Spot[][] {
+export function junctionFaces(node: Node, y = HEIGHT): Spot[][] {
   const { heading } = node.arms[0];
   const across = { x: Math.cos(heading), z: Math.sin(heading) };
   const spot = ({ x, z }: Point): Spot => ({
-    x, z, y: HEIGHT, across, right: (x - node.x) * across.x + (z - node.z) * across.z, along: (x - node.x) * across.z - (z - node.z) * across.x,
+    x, z, y, across, right: (x - node.x) * across.x + (z - node.z) * across.z, along: (x - node.x) * across.z - (z - node.z) * across.x,
   });
   const { round } = node;
   if (round) return [Array.from({ length: 40 }, (_, k) => spot({ x: node.x + round.outer * Math.cos((k * Math.PI) / 20), z: node.z + round.outer * Math.sin((k * Math.PI) / 20) }))];
