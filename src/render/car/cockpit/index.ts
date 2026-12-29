@@ -6,6 +6,7 @@ import { buildIgnition } from './Ignition';
 import { InstrumentCluster } from './InstrumentCluster';
 import { Parts } from './InteriorMaterials';
 import { NavigationScreen } from './NavigationScreen';
+import { ReverseScreen } from './ReverseScreen';
 import { buildSteeringWheel } from './SteeringWheel';
 
 export type { DashInfo };
@@ -26,7 +27,8 @@ function buildStalk(side: number) {
 }
 
 /** What the driver sees from the seat. */
-export function buildCockpit() {
+/** `rearPicture` is what the rear camera sees. */
+export function buildCockpit(rearPicture?: THREE.Texture) {
   const group = new THREE.Group();
   const dashboard = buildDashboard();
   const ignition = buildIgnition();
@@ -37,6 +39,13 @@ export function buildCockpit() {
   navigation.mesh.position.set(NAVIGATION_AT.x, NAVIGATION_AT.y, NAVIGATION_AT.z);
   // First turned to the driver, then tilted, as the frame around it
   navigation.mesh.rotation.set(NAVIGATION_AT.tilt, NAVIGATION_AT.turn, 0, 'YXZ');
+
+  const reverse = rearPicture && new ReverseScreen(rearPicture);
+  if (reverse) {
+    reverse.group.position.copy(navigation.mesh.position);
+    reverse.group.rotation.copy(navigation.mesh.rotation);
+    group.add(reverse.group);
+  }
 
   const column = new THREE.Group();
   column.position.copy(HUB);
@@ -60,7 +69,9 @@ export function buildCockpit() {
       windscreen.update(info.weather === 'rain', info.wipers, info.glass);
       // The displays update independently of the wheel and stalks.
       cluster.update(dt, info);
-      navigation.update(dt, info);
+      // The map waits behind the picture of the camera and is there again at once.
+      if (!info.rear) navigation.update(dt, info);
+      reverse?.update(dt, info.rear);
     },
   };
 }

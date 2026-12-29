@@ -25,6 +25,8 @@ export interface DashInfo {
   motion?: import('../../../core/car').CarState['motion'];
   limit: number;
   reverse: boolean;
+  /** In reverse with the rear camera: the angle of the front wheels, the point around which the car turns, and the free metres behind it */
+  rear?: { steer: number; pivot: number; room: number } | null;
   handbrake: boolean;
   /** -1 left, 0 none, 1 right */
   signal: number;

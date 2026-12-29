@@ -29,14 +29,14 @@ const WINDOW_EDGE = 0.97;
 /** The car of the player: body, cockpit, mirrors and headlights. */
 export function buildPlayerCar(levels: CarLevel[]) {
   const group = new THREE.Group();
-  const cockpit = buildCockpit();
   const body = buildBody(levels.slice(0, 1), PAINT, false, undefined, PLATE_TEXT);
   const mirrors = buildMirrors(EYE, carPaint(PAINT));
+  const cockpit = buildCockpit(mirrors.reverse);
   const bonnet = new THREE.Mesh(levels[0].parts.paint, carPaint(PAINT, levels[0].shade, WINDOW_EDGE));
   const dentBonnet = panelDamage([bonnet]);
   bonnet.castShadow = bonnet.receiveShadow = true;
   cockpit.group.add(mirrors.inside, bonnet);
-  group.add(cockpit.group, body.group, mirrors.cameras);
+  group.add(cockpit.group, body.group, mirrors.cameras, mirrors.behind);
 
   // Under the car it is dark, also where the whole street lies in the shade. Without this, the car seems to float.
   const below = contactShadows([new THREE.PlaneGeometry(2.42, 4.82).rotateX(-Math.PI / 2)], 0.67);
@@ -74,6 +74,17 @@ export function buildPlayerCar(levels: CarLevel[]) {
     showOutside() {
       cockpit.group.visible = false;
       body.group.visible = below.visible = true;
+    },
+    /** The picture of the rear camera. Its lens is outside, so nothing of the car but the bumper is in it. */
+    renderReverse(renderer: THREE.WebGPURenderer, scene: THREE.Scene, before?: (camera: THREE.PerspectiveCamera) => void) {
+      const { visible } = mirrorView.group;
+      cockpit.group.visible = mirrorView.group.visible = false;
+      try {
+        mirrors.renderReverse(renderer, scene, before);
+      } finally {
+        cockpit.group.visible = true;
+        mirrorView.group.visible = visible;
+      }
     },
     /** Keep a sliver of our own body in the side mirrors as a distance reference. */
     renderMirror(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all = false, before?: (camera: THREE.PerspectiveCamera) => void) {
