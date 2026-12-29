@@ -13,7 +13,7 @@ function createStreet(ctx: AudioContext) {
   filter.type = 'lowpass';
   filter.connect(bed).connect(outputOf(ctx));
   // Don't hold up the first frame or the other audio if the ambient track is unavailable.
-  void fetch(import.meta.env.BASE_URL + 'audio/street.wav').then(async (response) => {
+  void fetch(import.meta.env.BASE_URL + 'audio/street.flac').then(async (response) => {
     if (!response.ok) return;
     const source = ctx.createBufferSource();
     source.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
