@@ -3,6 +3,7 @@ import { panelDamage } from './dents';
 import type { Dent } from '../../core/car/damage';
 import type { Suspension } from '../Suspension';
 import type { CarState } from '../../core/car';
+import { FLAT, type Stand } from '../../core/town';
 import { LIVE } from '../conditions';
 import type { CarLevel } from '../models/carModel';
 import { buildBody, type CarLights } from './body';
@@ -54,11 +55,11 @@ export function buildPlayerCar(levels: CarLevel[]) {
     mirrors,
     /** Belongs to the picture, not to the car */
     mirrorView,
-    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo | null, dt: number, suspension?: Suspension, dents?: readonly Dent[]) {
+    update(car: CarState, inside: boolean, lights: CarLights, info: DashInfo | null, dt: number, suspension?: Suspension, dents?: readonly Dent[], { up, pitch, roll }: Stand = FLAT) {
       body.damage(dents);
       dentBonnet(dents);
-      group.position.set(car.x, 0, car.z);
-      group.rotation.y = -car.heading;
+      group.position.set(car.x, up, car.z);
+      group.rotation.set(pitch, -car.heading, roll, 'YXZ');
       rolled += car.speed * dt;
       cockpit.group.visible = inside;
       body.group.visible = below.visible = !inside;

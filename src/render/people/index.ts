@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Walker } from '../../core/pedestrians';
+import { PAVEMENT_TOP } from '../../core/town';
 import type { PersonModel } from '../models/personModel';
 import { Person } from './Person';
 
@@ -9,7 +10,8 @@ const VISIBLE = 150;
 const CLOSE = 12;
 
 /** Draws the people. The figures stay and are used again when others come. */
-export function buildPedestrians(scene: THREE.Scene, models: PersonModel[]) {
+/** `groundAt` gives the height of road or pavement at a place. */
+export function buildPedestrians(scene: THREE.Scene, models: PersonModel[], groundAt: (p: Walker) => number = (p) => (p.isOnRoad ? 0 : PAVEMENT_TOP)) {
   const persons: Person[] = [];
   const free: Person[] = [];
   /** Everybody keeps the same clothes, although others come and go. */
@@ -38,7 +40,7 @@ export function buildPedestrians(scene: THREE.Scene, models: PersonModel[]) {
         if (!person) known.set(p, (person = free.shift() ?? make()));
         if (!person.group.parent) scene.add(person.group);
         const isInView = !camera || !ahead || Math.hypot(p.x - camera.x, p.z - camera.z) < CLOSE || (p.x - camera.x) * ahead.x + (p.z - camera.z) * ahead.z > 0;
-        person.move(p, dt, camera ?? person.group.position, behind, isInView);
+        person.move(p, dt, camera ?? person.group.position, groundAt(p), behind, isInView);
       }
     },
     showAll() {
