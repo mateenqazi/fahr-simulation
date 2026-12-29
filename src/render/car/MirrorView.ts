@@ -17,6 +17,8 @@ export class MirrorView {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.renderOrder = order;
       mesh.frustumCulled = false;
+      // It belongs to the picture and not to the hill.
+      material.userData.staysFlat = true;
       this.group.add(mesh);
     };
     // It lies on top of everything else.
