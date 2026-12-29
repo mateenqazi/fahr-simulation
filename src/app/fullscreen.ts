@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 const KEY = 'fahrsimulation-fullscreen';
 
 /** Chrome can give the Esc key to the page. Then a short press only pauses, and holding it leaves the full screen. */
@@ -66,6 +68,6 @@ export class FullScreen {
   }
 
   private name() {
-    for (const button of this.buttons) button.textContent = this.isOn ? 'Leave full screen' : 'Full screen';
+    for (const button of this.buttons) button.textContent = t(this.isOn ? 'Leave full screen' : 'Full screen');
   }
 }

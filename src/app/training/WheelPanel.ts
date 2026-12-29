@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { h } from '../dom';
 import { axesOf, movedAxis, Wheel, type Axis, type WheelSetup } from '../wheel';
 
@@ -55,7 +56,7 @@ export class WheelPanel {
     this.bars.throttle.style.width = `${(pedals?.throttle ?? 0) * 100}%`;
     this.bars.brake.style.width = `${(pedals?.brake ?? 0) * 100}%`;
     if (!running) {
-      this.text.textContent = pedals ? `Ready: ${wheel.setup!.id}` : devices.length ? `Found: ${devices[0].id}. Leave the wheel straight and the pedals free, then choose "Set up".` : 'No device found yet.';
+      this.text.textContent = t(pedals ? `Ready: ${wheel.setup!.id}` : devices.length ? `Found: ${devices[0].id}. Leave the wheel straight and the pedals free, then choose "Set up".` : 'No device found yet.');
       return;
     }
     const device = devices.find((d) => d.id === running.device);
@@ -64,7 +65,7 @@ export class WheelPanel {
       return;
     }
     const step = STEPS[running.step];
-    this.text.textContent = `${running.step + 1} of ${STEPS.length}: ${step.text}`;
+    this.text.textContent = `${t('{n} of {all}', { n: running.step + 1, all: STEPS.length })}: ${t(step.text)}`;
     const used = Object.values(running.found).map((a) => a.axis);
     const now = movedAxis(running.rest, axesOf(device), used);
     if (!now) return void (running.held = 0);

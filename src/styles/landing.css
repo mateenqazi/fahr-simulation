@@ -1,0 +1,47 @@
+/* The first page: words, one picture and nothing that needs the 3D town */
+#landing, body[data-screen='landing'] #loading, body[data-screen='landing'] #view { display: none; }
+body[data-screen='landing'] #landing { display: block; }
+#landing { position: fixed; inset: 0; z-index: 6; overflow: auto; background: var(--paper); line-height: 1.5; padding: env(safe-area-inset-top) max(1.25rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); }
+#landing > * { max-width: 72rem; margin-inline: auto; }
+#landing .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding-block: 1rem; }
+#landingLanguages { display: flex; gap: 0.25rem; }
+#landingLanguages button { padding: 0.4rem 0.8rem; background: transparent; color: var(--blue); border-color: transparent; }
+#landingLanguages button[aria-pressed='true'] { border-color: var(--blue); }
+.hero { display: grid; gap: 2rem; align-items: center; padding-block: 1rem 2rem; }
+.hero > div { display: grid; gap: 1rem; }
+.hero h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.hero p { font-size: 1.1rem; max-width: 34rem; }
+.hero label { display: grid; gap: 0.3rem; max-width: 20rem; font-weight: 600; }
+.hero img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: 63% 50%; border-radius: 14px; }
+.boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 2rem; padding-block: 2rem; border-top: 1px solid #d4d9da; }
+.boxes article { display: grid; gap: 0.7rem; align-content: start; }
+.boxes h2 { font-size: 1.15rem; }
+.boxes dl { border: 0; padding: 0; }
+.boxes blockquote { margin: 0; padding: 0.8rem 1rem; border-radius: 8px; background: #fdf0cc; }
+#landing footer { display: flex; flex-wrap: wrap; gap: 1.5rem; padding-top: 1rem; border-top: 1px solid #d4d9da; }
+#landing a, .quiz a { color: var(--blue); }
+
+#learnDialog { width: min(56rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; border: 0; border-radius: 14px; padding: 1.25rem; background: var(--paper); color: var(--ink); line-height: 1.5; }
+#learnDialog::backdrop { background: rgb(16 32 46 / 55%); }
+#learnDialog header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.quiz, .looks { display: grid; gap: 0.9rem; }
+.quiz .card { display: grid; gap: 1.25rem; align-items: start; }
+.quiz .card > div:last-child { display: grid; gap: 0.8rem; }
+.quiz .scene svg { display: block; width: 100%; max-height: 40vh; border-radius: 10px; }
+.quiz .answers, .looks .stepButtons { display: grid; gap: 0.5rem; }
+.answer { text-align: start; font-weight: 500; }
+.answer:disabled { opacity: 1; cursor: default; }
+.answer.right { background: #dcefdf; border-color: #1b7a3d; color: var(--ink); }
+.answer.right::before { content: '✓ '; }
+.answer.wrong { background: #f9d9d9; border-color: var(--red); color: var(--ink); }
+.answer.wrong::before { content: '✗ '; }
+.feedback { display: grid; gap: 0.5rem; }
+.where { font-size: 0.9rem; }
+.quiz h3:focus, .looks h3:focus { outline: none; }
+@media (min-width: 760px) {
+  .hero { grid-template-columns: 1fr 1.1fr; }
+  .quiz .card { grid-template-columns: 1.1fr 1fr; }
+  .looks .stepButtons { grid-template-columns: 1fr 1fr; }
+}
+/* The panel on the training page is as wide as its text. */
+.tabPlace .quiz, .tabPlace .looks { max-width: 56rem; }

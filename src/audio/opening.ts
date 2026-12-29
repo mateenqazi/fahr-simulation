@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** The loudness of the song on the first pages: speech beside the computer stays easy to understand. */
 export const LEVEL = 0.5;
 /** Seconds: the song leaves softly when the drive begins, and quickly when somebody switches it off. */
@@ -22,7 +24,7 @@ export function openingMusic() {
     const plays = !song.paused && !isLeaving;
     for (const button of buttons) {
       button.setAttribute('aria-pressed', String(plays));
-      button.querySelector('span')!.textContent = plays ? 'Mute music' : 'Play music';
+      button.querySelector('span')!.textContent = t(plays ? 'Mute music' : 'Play music');
     }
   };
   let timer: ReturnType<typeof setInterval> | undefined;

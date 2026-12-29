@@ -1,8 +1,9 @@
 import type { Daytime } from '../core/conditions';
 import type { PrepareStep } from '../render/View';
+import { t } from '../i18n';
 import { $ } from './dom';
 import type { Settings } from './settings';
-import { PRACTICE } from './towns';
+import { PRACTICE } from './practice';
 
 export type LoadingStep = 'map' | PrepareStep | 'ready';
 
@@ -53,7 +54,7 @@ function openFilm(daytime: Daytime) {
 
 export function openLoading({ place, street, daytime }: Pick<Settings, 'place' | 'street' | 'daytime'>) {
   const isPractice = place === PRACTICE;
-  const city = isPractice ? 'Practice town' : 'Frankfurt';
+  const city = isPractice ? t('Practice town') : 'Frankfurt';
   const where = isPractice ? '' : street || place;
   // One element for each letter, so that they can come one after the other; a screen reader still gets whole words.
   $('loadingCity').replaceChildren(...[...city].map((letter, n) => {
@@ -76,7 +77,7 @@ export const needleAt = (share: number) => -120 + 4 * 50 * share;
 export function showStep(name: LoadingStep) {
   const { text, light, until, seconds } = STEPS[name];
   $('loading').dataset.light = light;
-  $('loadingStep').textContent = text;
+  $('loadingStep').textContent = t(text);
   const bar = $('loadingBar');
   bar.ariaValueNow = String(Math.round(until * 100));
   const { style } = bar.firstElementChild as HTMLElement;
@@ -95,7 +96,7 @@ export function showFailure(text: string, again?: () => void) {
   $('loadingStep').textContent = text;
   if (!again) return;
   const button = document.createElement('button');
-  button.textContent = 'Try again';
+  button.textContent = t('Try again');
   button.onclick = again;
   $('loadingStep').after(button);
 }

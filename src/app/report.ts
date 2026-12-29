@@ -1,3 +1,4 @@
+import { count as plural, language, t } from '../i18n';
 import { assessed, coverage } from '../core/learning/coverage';
 import { nameOn } from '../core/town';
 import { COMPETENCIES, explain, GRADES, judge, MAX_MINOR, STAGES, TASKS, type Exam, type Fault } from '../core/exam';
@@ -58,10 +59,10 @@ export class Report {
     $('saveReport').hidden = $('sameAgain').hidden = !actions;
     this.showDetails(exam, situations);
     const { title, text, look } = verdict(exam);
-    $('verdict').textContent = title;
+    $('verdict').textContent = t(title);
     $('verdict').className = look;
-    $('verdictEn').textContent = text;
-    $('summary').textContent = summary(exam);
+    $('verdictEn').textContent = t(text);
+    $('summary').textContent = t(summary(exam));
     $('faultsHelp').hidden = !exam.faults.length;
     this.items = new Map(exam.faults.map((fault, n) => [fault, this.button(fault, n + 1)]));
     const rows = [...this.items].map(([fault, button]) => {
@@ -89,19 +90,19 @@ export class Report {
     $<HTMLDetailsElement>('coverage').open = false;
     $('encounterList').replaceChildren(
       h('p', {}, 'Counts show exposure, not successful attempts.'),
-      ...rows.filter(r => r.count).map(r => h('div', {}, r.name + ' · ' + r.count)),
-      h('p', {}, 'Not assessed — ' + (rows.filter(r => !r.count).map(r => r.name).join(', ') || 'none')));
+      ...rows.filter(r => r.count).map(r => h('div', {}, t(r.name) + ' · ' + r.count)),
+      h('p', {}, t('Not assessed — {list}', { list: rows.filter(r => !r.count).map(r => t(r.name)).join(', ') || t('none') })));
     const areas = exam.time < 20 ? [] : judge(exam.faults).map(({ area, grade, weight }) =>
-      h('li', { class: grade }, h('span', {}, COMPETENCIES[area].en, h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, assessed(area, weight, counts) && !(area === 'observation' && !weight && gapsIn(exam)) ? GRADES[grade].en : 'Not assessed')));
+      h('li', { class: grade }, h('span', {}, COMPETENCIES[area][language()], language() === 'de' ? null : h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, assessed(area, weight, counts) && !(area === 'observation' && !weight && gapsIn(exam)) ? GRADES[grade].en : 'Not assessed')));
     $('areas').replaceChildren(...areas);
     const stages = exam.mode !== 'exam' ? [] : exam.stages.log.filter((s) => s.to > s.from).map((s) => {
       const count = exam.faults.filter((f) => f.time >= s.from && f.time < s.to).length;
-      return h('li', {}, `${STAGES[s.id].en}: ${clock(s.to - s.from)} min${count ? `, ${count} ${count === 1 ? 'fault' : 'faults'}` : ''}`);
+      return h('li', {}, `${STAGES[s.id][language()]}: ${clock(s.to - s.from)} min${count ? `, ${plural(count, '{n} fault', '{n} faults')}` : ''}`);
     });
-    const tasks = exam.taskResults.map((t) => h('li', { class: t.passed ? 'veryGood' : 'insufficient' }, `${TASKS[t.id].en}: ${t.passed ? 'done' : 'not done'}. ${t.notes.join(' ')}`));
+    const tasks = exam.taskResults.map((task) => h('li', { class: task.passed ? 'veryGood' : 'insufficient' }, `${TASKS[task.id][language()]}: ${t(task.passed ? 'done' : 'not done')}. ${task.notes.map((note) => t(note)).join(' ')}`));
     // Only what really happened; how it was driven stands in the list of faults.
     const met = situations.filter((s) => s.state === 'met').sort((a, b) => a.time! - b.time!)
-      .map((s) => h('li', {}, `Met at ${clock(s.time!)}: ${SITUATIONS[s.id].en}`));
+      .map((s) => h('li', {}, `Met at ${clock(s.time!)}: ${SITUATIONS[s.id][language()]}`));
     $('stages').replaceChildren(...stages, ...tasks, ...met);
   }
 
@@ -109,7 +110,7 @@ export class Report {
     const button = element('button', '') as HTMLButtonElement;
     const de = element('span', fault.de);
     de.lang = 'de';
-    button.append(element('i', String(number)), element('b', fault.en), de);
+    button.append(element('i', String(number)), element('b', fault[language()]), ...(language() === 'de' ? [] : [de]));
     button.onclick = () => this.choose(fault);
     return button;
   }
@@ -120,7 +121,7 @@ export class Report {
     $('replay').classList.toggle('overview', !fault);
     this.map.show(fault);
     this.showPlaying(this.map.isPlaying);
-    $('faultMap').setAttribute('aria-label', fault ? `Replay of the fault: ${fault.en}` : 'Map of your drive with the places of all faults');
+    $('faultMap').setAttribute('aria-label', t(fault ? `Replay of the fault: ${fault.en}` : 'Map of your drive with the places of all faults'));
     if (!fault) return;
     // Whoever clicks on the list sees the fault there already: nothing should move under the mouse.
     if (isFromMap) this.items.get(fault)!.scrollIntoView({ block: 'nearest' });
@@ -128,15 +129,15 @@ export class Report {
     $('practisePlace').onclick = () => this.actions?.practise([...this.items.keys()].indexOf(fault));
     const { happened, right } = explain(fault);
     const { link, speed, time } = fault.place;
-    $('explainTitle').textContent = fault.en;
+    $('explainTitle').textContent = t(fault.en);
     $('explainPlace').textContent = [nameOn(link, link.path.project(fault.place).along), `${clock(time)} min`, `${Math.round(Math.abs(speed) * 3.6)} km/h`].filter(Boolean).join(' · ');
-    $('explainHappened').textContent = happened;
-    $('explainRight').textContent = right;
+    $('explainHappened').textContent = t(happened);
+    $('explainRight').textContent = t(right);
     // In a narrow window, the map is below the list.
     if ($('replay').offsetTop > $('result').offsetTop) $('replay').scrollIntoView({ block: 'nearest' });
   }
 
   private showPlaying(isPlaying: boolean) {
-    $('replayPlay').textContent = isPlaying ? 'Pause' : 'Play';
+    $('replayPlay').textContent = t(isPlaying ? 'Pause' : 'Play');
   }
 }

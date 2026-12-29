@@ -1,5 +1,6 @@
 import { AddressBook, addressLabel, findStreet, setAddresses, startAt, streetNames, type Address, type AddressFile, type Town } from '../core/town';
 import { loadPacked } from '../packed';
+import { t } from '../i18n';
 import { $, h } from './dom';
 
 const FOLDER = `${import.meta.env.BASE_URL}maps/frankfurt/`;
@@ -125,7 +126,7 @@ export function connectStreet(town: Town, settings: { street: string }, save: ()
 
   /** Says something; only a mistake is red. */
   const say = (text: string, isMistake: boolean, more?: Node) => {
-    help.textContent = text;
+    help.textContent = t(text);
     help.toggleAttribute('data-note', !isMistake);
     if (more) help.append(' ', more);
   };

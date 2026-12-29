@@ -1,5 +1,6 @@
 import type { MirrorName, Preparation } from '../core/vehicle/preparation';
 import type { Eyes } from '../render/ViewCamera';
+import { language, t } from '../i18n';
 import { h } from './dom';
 
 type Part = 'seat' | MirrorName | 'belt' | 'question';
@@ -32,7 +33,7 @@ export class PreparationPanel {
 
   /** With help, each part says when it is right. */
   show(preparation: Preparation, help: boolean, english: boolean) {
-    [this.preparation, this.help, this.english, this.part] = [preparation, help, english, 'seat'];
+    [this.preparation, this.help, this.english, this.part] = [preparation, help, english && language() !== 'de', 'seat'];
     this.draw();
   }
 
@@ -91,7 +92,7 @@ export class PreparationPanel {
         next ? h('button', { class: 'second', onclick: () => {
           this.part = next;
           this.draw();
-        } }, `Next: ${PARTS[next].title}`) : null,
+        } }, t('Next: {part}', { part: t(PARTS[next].title) })) : null,
         h('button', { onclick: () => this.onReady() }, 'I am ready to drive'),
         this.help ? h('button', { class: 'second', onclick: () => {
           this.preparation!.setAll();

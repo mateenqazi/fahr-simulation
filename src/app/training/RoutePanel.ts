@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { ALL_REQUIREMENTS, changeRoute, checkRoute, generateRoute, mapOf, MAX_POINTS, POINT_LIMIT_MESSAGE, readRoute, REQUIREMENTS, tooManyPoints, validateRoute, type Requirement, type SavedRoute } from '../../core/routing';
 import { studyRoute } from '../../core/roadStudy';
 import { seeded } from '../../core/random';
@@ -93,7 +94,7 @@ export class RoutePanel {
     [this.name.value, this.notes.value] = [route.name, route.notes ?? ''];
     this.setMode(route.via.length ? 'via' : 'start');
     this.refresh(true);
-    this.message.textContent = text;
+    this.message.textContent = t(text);
   }
 
   /** The panel is visible again: the map needs its size. */
@@ -109,11 +110,11 @@ export class RoutePanel {
 
   private choose(p: Point) {
     const spot = this.town.network.locate(p).far < 25 ? spotAt(this.town, p) : null;
-    if (!spot) return void (this.message.textContent = 'Please click on a road where cars may drive. The side of the road gives the direction.');
+    if (!spot) return void (this.message.textContent = t('Please click on a road where cars may drive. The side of the road gives the direction.'));
     if (this.mode === 'start') {
       this.change({ start: pose(spot) });
       this.setMode('via');
-    } else if (this.route.via.length >= MAX_POINTS) this.message.textContent = POINT_LIMIT_MESSAGE;
+    } else if (this.route.via.length >= MAX_POINTS) this.message.textContent = t(POINT_LIMIT_MESSAGE);
     else this.change({ via: [...this.route.via, pose(spot)] });
   }
 
@@ -150,25 +151,25 @@ export class RoutePanel {
       list.append(row);
     });
     this.facts.append(h('details', { class: 'studyRoute' },
-      h('summary', {}, 'Study streets and junctions (' + steps.length + ')'),
+      h('summary', {}, t('Study streets and junctions ({n})', { n: steps.length })),
       h('p', {}, 'Select a step to centre the map. Rules reflect this simulation. “Sim. Spur” marks an inferred lane. Check current signs on the road.'),
       list));
   }
 
   private generate() {
-    if (!this.wanted.size) return void (this.message.textContent = 'Please choose at least one thing for the route.');
+    if (!this.wanted.size) return void (this.message.textContent = t('Please choose at least one thing for the route.'));
     const names = [...this.wanted].map((r) => REQUIREMENTS[r].en);
     const { route, missing } = routeFor(this.town, [...this.wanted], names.slice(0, 3).join(', '), this.route.start);
     this.open(route, missing.length ? `Not found near here: ${missing.map((r) => REQUIREMENTS[r].en).join(', ')}.` : 'This route contains everything that you chose.');
   }
 
   private save() {
-    if (tooManyPoints(this.route)) return void (this.message.textContent = POINT_LIMIT_MESSAGE);
+    if (tooManyPoints(this.route)) return void (this.message.textContent = t(POINT_LIMIT_MESSAGE));
     if (!this.name.value.trim()) {
       this.name.focus();
-      return void (this.message.textContent = 'Please give the route a name first.');
+      return void (this.message.textContent = t('Please give the route a name first.'));
     }
-    this.message.textContent = store.saveRoute(this.route) ? 'Saved in this browser.' : 'The browser does not allow saving. Use "Save as a file" instead.';
+    this.message.textContent = t(store.saveRoute(this.route) ? 'Saved in this browser.' : 'The browser does not allow saving. Use "Save as a file" instead.');
     this.showList();
   }
 
@@ -178,7 +179,7 @@ export class RoutePanel {
       this.save();
       this.refresh();
     } catch (error) {
-      this.message.textContent = (error as Error).message;
+      this.message.textContent = t((error as Error).message);
     }
   }
 
@@ -193,13 +194,13 @@ export class RoutePanel {
     let route: SavedRoute | null = null;
     try {
       const data: unknown = JSON.parse(await file.text());
-      if (tooManyPoints(data)) return void (this.message.textContent = POINT_LIMIT_MESSAGE);
+      if (tooManyPoints(data)) return void (this.message.textContent = t(POINT_LIMIT_MESSAGE));
       route = readRoute(data);
     } catch {
       // Not JSON
     }
-    if (!route) return void (this.message.textContent = 'This file does not contain a route.');
-    if (route.map !== mapOf(this.town)) return void (this.message.textContent = `This route belongs to ${route.map === 'practice' ? 'the practice town' : 'Frankfurt'}. Please choose that place in the menu first.`);
+    if (!route) return void (this.message.textContent = t('This file does not contain a route.'));
+    if (route.map !== mapOf(this.town)) return void (this.message.textContent = t(`This route belongs to ${route.map === 'practice' ? 'the practice town' : 'Frankfurt'}. Please choose that place in the menu first.`));
     const saved = store.saveRoute(route);
     this.showList();
     this.open(route, saved ? 'The route was opened and saved.' : 'The route was opened but could not be saved in this browser.');
@@ -208,16 +209,16 @@ export class RoutePanel {
   private findStreet(written: string) {
     const name = findStreet(this.town.network, written);
     const road = name && this.town.network.roads.find((r) => r.name === name && streetNames(this.town.network).includes(name));
-    if (!road) return void (this.message.textContent = 'This street is not on the simulator map.');
+    if (!road) return void (this.message.textContent = t('This street is not on the simulator map.'));
     this.map.lookAt(road.path.pose(road.path.length / 2));
   }
 
   private showList() {
     const all = store.routes().filter((r) => r.map === mapOf(this.town) && (!this.onlyApproved.checked || r.validation));
     this.list.replaceChildren(...all.map((r) => h('li', {},
-      h('button', { class: 'plain', onclick: () => this.open(r) }, h('b', {}, r.name), h('small', {}, r.validation ? `Approved by ${r.validation.by}` : 'Not approved')),
+      h('button', { class: 'plain', onclick: () => this.open(r) }, h('b', {}, new Text(r.name)), h('small', {}, r.validation ? `Approved by ${r.validation.by}` : 'Not approved')),
       h('button', { class: 'plain remove', 'aria-label': `Delete ${r.name}`, onclick: () => {
-        if (!confirm(`Delete the route "${r.name}"?`)) return;
+        if (!confirm(t('Delete the route "{name}"?', { name: r.name }))) return;
         store.removeRoute(r.id);
         this.showList();
       } }, '×'))));
