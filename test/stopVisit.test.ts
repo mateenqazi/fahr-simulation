@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Vehicle } from '../src/core/car';
-import { tramLinks, tramStop } from '../src/core/hazards/tram';
+import { tramExits, tramLinks, tramStop } from '../src/core/hazards/tram';
 import { seeded } from '../src/core/random';
 import { PRACTICE_TOWN, type Link, type Town } from '../src/core/town';
 import { TrafficCar } from '../src/core/traffic';
@@ -117,6 +117,23 @@ describe('trams and buses at their stops', () => {
       }
       expect(opened, `${link.road.name}`).toBe(true);
     }
+  });
+
+  it('see a stop right behind a junction in time, and stand exactly at it', () => {
+    let near = 0;
+    for (const link of [...tramLinks(town)].filter((l) => tramStop(l) && tramStop(l)!.along - l.from.reach < 30)) {
+      const before = [...tramLinks(town)].find((l) => tramExits(l)[0] === link && l.path.length > 80);
+      if (!before) continue;
+      const tram = new TrafficCar('tram', town.network, before, before.path.length - before.from.reach - before.to.reach - 50, 0.9, seeded(link.id));
+      tram.speed = 9;
+      for (let k = 0; k < 60 * 90 && !(tram.here.link === link && tram.visit?.open === 1); k++) {
+        tram.update(DT, [], () => 'go', Infinity, false);
+      }
+      expect(tram.here.link.id, link.road.name).toBe(link.id);
+      expect(Math.abs(link.path.project(tram).along - tramStop(link)!.along), link.road.name).toBeLessThan(0.8);
+      near++;
+    }
+    expect(near).toBeGreaterThan(8);
   });
 
   it('do not leave at a red light, or while somebody crosses in front', () => {
