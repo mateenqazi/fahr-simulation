@@ -94,7 +94,7 @@ export class ProgressPanel {
     return h('div', { class: 'tableFrame' }, h('table', { class: 'course' },
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Area'), ...last.map((c) => h('th', { scope: 'col' }, new Date(c.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'numeric' }))))),
       h('tbody', {}, ...AREAS.map((a) => h('tr', {}, h('th', { scope: 'row' }, COMPETENCIES[a].en),
-        ...last.map((c) => h('td', { class: `points${c.points[a]}`, title: `${COMPETENCIES[a].en}: ${grade(c.points[a]).en}` }, String(c.points[a])))))),
-    ), h('small', {}, '4 very good · 3 good · 2 sufficient · 1 not sufficient'));
+        ...last.map((c) => !c.points[a] ? h('td', { title: 'Not assessed' }, '—') : h('td', { class: `points${c.points[a]}`, title: `${COMPETENCIES[a].en}: ${grade(c.points[a]).en}` }, String(c.points[a])))))),
+    ), h('small', {}, '4 very good · 3 good · 2 sufficient · 1 not sufficient · — not assessed'));
   }
 }
