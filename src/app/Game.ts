@@ -19,6 +19,10 @@ import { exitsByLane, turnsOfLane, type Town } from '../core/town';
 import type { OnStep, View } from '../render/View';
 import { SIGNAL_VIEW } from '../render/ViewCamera';
 import { Controls, type Action } from './Controls';
+import { ObservationPanel } from './webcam/ObservationPanel';
+import type { Seen } from '../core/observation/gaze';
+import type { HeadSample } from '../core/observation/headPose';
+import { SURE, type Attention } from '../core/observation/Observer';
 import { $ } from './dom';
 import { pointer } from './menuMotion';
 import { Drive } from './Drive';
@@ -41,6 +45,11 @@ const lanesOf = ({ link, exit }: Plan) =>
 /** The exit of a roundabout that the examiner wants */
 const ringOf = ({ link, exit, ringExit }: Plan) =>
   ringExit ? { exit: ringExit, turned: exit.path.pose(0).heading - link.arrival.heading } : null;
+
+const GAZE_WORDS: Record<Seen, string> = {
+  forward: 'You look at the road.', interiorMirror: 'You look into the mirror in the middle.', leftMirror: 'You look into the left mirror.', rightMirror: 'You look into the right mirror.',
+  leftShoulder: 'You look over the left shoulder.', rightShoulder: 'You look over the right shoulder.', unknown: 'The camera is not sure.', unavailable: 'The camera gives no picture.',
+};
 
 type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'report';
 
@@ -78,12 +87,14 @@ export class Game {
   private isLoading = false;
   private readonly fullScreen: FullScreen;
   private readonly settingsPanel = new SettingsPanel();
+  private readonly looking = new ObservationPanel();
 
   constructor(private readonly view: View, private readonly town: Town) {
     this.drive = new Drive('free', undefined, town);
     this.built = town.start;
     for (const credit of document.querySelectorAll('.credit')) credit.toggleAttribute('hidden', !town.credit);
     $('rule').textContent = `The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least ${OFFICIAL_MINUTES} minutes. One serious fault, or minor faults that weigh more than ${MAX_MINOR} together, end the test. No test has a map in the car: listen to the examiner. In the real test, there are also no hints, and you see your faults only at the end.`;
+    this.looking.onSample = (sample) => this.hearHead(sample);
     this.connectButtons();
     this.fullScreen = new FullScreen([$('fullScreen'), $('pauseFullScreen'), $('settingsFullScreen')], () => {
       if (this.screen === 'drive' || this.screen === 'entry') this.togglePause();
@@ -94,6 +105,9 @@ export class Game {
       if (s.place + s.street !== start) return location.reload();
       view.setQuality(s.quality);
       view.setMirrorView(s.mirrorView);
+      const mode = s.observation ?? 'keyboard';
+      this.looking.setMode(mode);
+      this.drive.observer.mode = mode;
       if (this.screen !== 'pause') return view.setConditions(s);
       // A drive that waits keeps its own time and weather; only help and language change.
       this.assistance = assistanceFor(this.drive.exam.continuing ? 'route' : this.drive.session!.kind, s.hints === 'on');
@@ -210,6 +224,7 @@ export class Game {
   private leave() {
     this.view.roadside?.update(2);
     this.drive = new Drive('free', undefined, this.town);
+    this.looking.end();
     this.fillPavements();
     this.built = this.town.start;
     // A repeated drive can have had another weather than the menu says.
@@ -314,6 +329,8 @@ export class Game {
     drive.roadside = this.view.roadside;
     drive.roadside?.update(2);
     this.drive = drive;
+    drive.observer.mode = this.settings.observation ?? 'keyboard';
+    this.looking.begin();
     this.lesson = session.firstDrive ? new FirstDrive() : null;
     $('lessonCoach').textContent = this.lesson?.message ?? '';
     this.fillPavements();
@@ -348,7 +365,8 @@ export class Game {
       return this.preparation.show(preparation, this.assistance.liveFaults, this.settings.english === 'on');
     }
     this.show('drive');
-    this.hud.update(0, this.drive, this.drive.driver(this.controls), this.assistance.coach);
+    this.drive.observer.reset(this.drive.exam.time);
+    this.hud.update(0, this.drive, this.drive.driver(this.controls.looks), this.assistance.coach);
   }
 
   private finish() {
@@ -381,7 +399,12 @@ export class Game {
     if (this.screen === 'drive' || this.screen === 'entry') {
       this.pausedFrom = this.screen;
       this.show('pause');
-    } else if (this.screen === 'pause') this.show(this.pausedFrom);
+    } else if (this.screen === 'pause') {
+      // A look from before the pause is over.
+      this.drive.observer.reset(this.drive.exam.time);
+      this.looking.begin();
+      this.show(this.pausedFrom);
+    }
   }
 
   private act(action: Action) {
@@ -405,6 +428,7 @@ export class Game {
   }
 
   private frame(seconds: number) {
+    this.looking.tick(this.screen === 'drive' || this.settingsPanel.isOpen);
     const dt = Math.min(0.1, Math.max(0, seconds - this.last));
     this.last = seconds;
     if (this.screen === 'entry') {
@@ -425,15 +449,16 @@ export class Game {
     controls.wheel.poll();
     const pedals = controls.pedals;
     const previous = drive.car.impact, glass = drive.car.glass;
-    if (!drive.exam.finished) drive.update(dt, pedals, controls);
+    if (!drive.exam.finished) drive.update(dt, pedals, controls.looks);
     else for (const p of [...drive.pedestrians.people, ...drive.strollers.people]) p.fall?.update(dt, p);
+    const seen = this.attention;
     if (this.lesson) {
       const { car } = drive;
       const { link, along, right } = drive.town.network.linkOf(car, car.heading);
       const step = this.lesson.step;
       this.lesson.update(dt, { parked: !!car.handbrake, speed: car.speed,
-        centred: Math.abs(right - link.lanes[0]) < 1, mirror: controls.mirror,
-        signal: drive.indicator.side === 1, shoulder: controls.look === 1,
+        centred: Math.abs(right - link.lanes[0]) < 1, mirror: seen.mirror,
+        signal: drive.indicator.side === 1, shoulder: seen.look === 1,
         turns: drive.exam.encounters.counts.right ?? 0, braking: pedals.brake > 0,
         clear: along > link.from.reach + 5 && along < link.path.length - link.to.reach });
       if (this.lesson.done) {
@@ -447,7 +472,7 @@ export class Game {
     drive.roadside?.update(dt);
     const hit = drive.car.impact;
     if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass, hit.surface);
-    this.hud.update(dt, drive, drive.driver(controls), this.assistance.coach);
+    this.hud.update(dt, drive, drive.driver(controls.looks), this.assistance.coach);
     const { inside } = this.view.camera;
     sirenSound(drive.traffic.emergency, drive.car, inside, drive.town.hitsBuilding);
     for (const text of drive.exam.speech.splice(0)) speak(text);
@@ -479,8 +504,29 @@ export class Game {
     if (this.screen === 'entry' || (this.screen === 'pause' && this.pausedFrom === 'entry')) {
       info.entry = entryAt(this.entryTime);
     }
-    const eyes = this.screen === 'prepare' && this.preparation ? this.preparation.eyes : this.controls;
+    const eyes = this.screen === 'prepare' && this.preparation ? this.preparation.eyes : this.eyes;
     this.view.drawDrive(this.screen === 'prepare' ? dt : moved, car, eyes, lights, info, others, this.screen === 'drive' ? signalAhead(this.town, car, SIGNAL_VIEW) : null);
+  }
+
+  /** Where the driver looks now, whatever tells it */
+  private get attention(): Attention {
+    return this.drive.observer.at(this.drive.exam.time);
+  }
+
+  private get eyes() {
+    const { look, mirror, gaze } = this.attention;
+    return { look, mirror, far: this.controls.far, side: gaze === 'leftMirror' ? -1 : gaze === 'rightMirror' ? 1 : 0, calm: this.wantsCalm.matches };
+  }
+  private readonly wantsCalm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /** A picture of the camera was taken a moment ago: it belongs to that moment of the drive. */
+  private hearHead(sample: HeadSample) {
+    const { drive, looking } = this;
+    const reading = looking.tracker.read(sample);
+    if (this.settingsPanel.isOpen) looking.showGaze(GAZE_WORDS[reading.confidence < SURE ? 'unknown' : reading.gaze]);
+    if (this.screen !== 'drive') return;
+    const late = Math.min(0.5, Math.max(0, performance.now() / 1000 - sample.at));
+    drive.observer.add({ ...reading, at: Math.max(0, drive.exam.time - late) }, drive.exam.time);
   }
 
   /** What the displays in the car show. */

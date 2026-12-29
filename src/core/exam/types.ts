@@ -18,6 +18,8 @@ export interface Driver {
   look: Side;
   /** Looks into the mirror */
   mirror: boolean;
+  /** What tells where the driver looks has gaps: then a look that seems to be missing is no fault. */
+  unproven?: boolean;
   /** Has the low beam on */
   lights: boolean;
   /** Has the wipers on */

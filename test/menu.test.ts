@@ -49,7 +49,7 @@ describe('the main page', () => {
 
   it('connects each tab with its group', () => {
     const groups = [...settings.matchAll(/aria-controls="(\w+)"/g)].map(([, id]) => id);
-    expect(groups).toHaveLength(5);
+    expect(groups).toHaveLength(6);
     for (const id of groups) expect(settings).toContain(`role="tabpanel" id="${id}"`);
   });
 });

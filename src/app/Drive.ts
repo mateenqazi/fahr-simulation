@@ -11,11 +11,12 @@ import { seeded } from '../core/random';
 import { prepareSession, type Session } from '../core/session';
 import { CLEAR_DAY, gripOf, type Conditions } from '../core/conditions';
 import { Exam, startIn, type Driver, type ExamOptions, type Mode, type Side } from '../core/exam';
-import { lookingInMirror } from '../core/exam/types';
 import { Pedestrians, Strollers } from '../core/pedestrians';
 import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
 import { Passengers, stopsOn } from '../core/transit/Passengers';
+import { gazeOf } from '../core/observation/gaze';
+import { Observer } from '../core/observation/Observer';
 import { Indicator } from './Indicator';
 
 const STEP = 1 / 120;
@@ -23,6 +24,13 @@ const STEP = 1 / 120;
 const CRASH_FROM = 0.3;
 /** Up to this slope, an automatic gearbox holds the car that stands. */
 const HELD = 0.08;
+
+/** Looks that are held now: with keys, and with the buttons of a wheel */
+export interface Looks {
+  look: Side;
+  mirror: boolean;
+  wheel?: { look: Side; mirror: boolean };
+}
 
 /** One drive from start to result: the car, its indicator, the others on the road and the exam. */
 export class Drive {
@@ -38,6 +46,8 @@ export class Drive {
   readonly strollers: Strollers;
   /** Those of them who wait for a bus or tram, get on or get off */
   readonly passengers: Passengers;
+  /** Where the driver looks, from keys, a wheel or a camera, on the clock of this drive */
+  readonly observer = new Observer();
   /** Switches that the driver has to think of */
   lights = false;
   /** The lever for the main beam; it only lights together with the low beam. */
@@ -118,12 +128,18 @@ export class Drive {
   }
 
   /** Everything that the driver does besides steering and pedals */
-  driver({ look, mirror }: { look: Side; mirror: boolean }): Driver {
-    return { look, mirror: lookingInMirror(look, mirror), signal: this.indicator.side, lights: this.lights, wipers: this.wipers };
+  driver(eyes: Looks): Driver {
+    const { observer, exam: { time } } = this;
+    for (const source of ['keyboard', 'wheel'] as const) {
+      const held = source === 'wheel' ? eyes.wheel : eyes;
+      if (held) observer.add({ source, gaze: gazeOf(held.look, held.mirror), confidence: 1, at: time }, time);
+    }
+    const { look, mirror } = observer.at(time);
+    return { look, mirror, ...(observer.isProof(time) ? {} : { unproven: true }), signal: this.indicator.side, lights: this.lights, wipers: this.wipers };
   }
 
   /** Moves on in small equal steps, so the drive is the same on slow and fast computers. */
-  update(dt: number, pedals: Pedals, eyes: { look: Side; mirror: boolean }) {
+  update(dt: number, pedals: Pedals, eyes: Looks) {
     this.rest += dt;
     while (this.rest >= STEP && !this.exam.finished) {
       this.rest -= STEP;
@@ -157,6 +173,7 @@ export class Drive {
     this.lastContact = undefined;
     Object.assign(this.car, { x, z, heading, impact: undefined, glass: 0, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
     this.previous = { ...this.car };
+    this.observer.reset(this.exam.time);
     this.traffic.clearAround(this.car);
     this.meet();
     this.exam.afterRestart();

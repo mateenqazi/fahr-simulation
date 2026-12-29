@@ -55,6 +55,11 @@ export interface Surroundings {
 
 const CRASHES = { post: 'crashPost', fixture: 'crash', platform: 'crash', tree: 'crashTree', signal: 'crashSignal', house: 'crash', car: 'crashCar', cyclist: 'crashCyclist', person: 'crashPerson' } as const;
 
+/** Faults that say that a look was missing, or came at the wrong time */
+export const ABOUT_LOOKS: ReadonlySet<FaultId> = new Set<FaultId>([
+  'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'laneMirror', 'laneShoulder', 'pullOverMirror', 'taskLook',
+]);
+
 /** Exercises that do not end with the first success */
 const ATTEMPTS = 2;
 /** What an examiner wants to see in the first part, if it is near */
@@ -143,6 +148,11 @@ export class Exam {
   private atEntry: Pick<Situation, 'car' | 'cars' | 'people'> | null = null;
   private readonly report: ReportFault = (id, pause, { car, looked, at, exit, note } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
+    // Without a reliable picture of the head, nobody can say that a look was missing.
+    if (this.isUnproven && ABOUT_LOOKS.has(id)) {
+      this.unproven[id] = (this.unproven[id] ?? 0) + 1;
+      return;
+    }
     // Around an obstacle, one has to use the other side.
     if ((id === 'wrongSide' || id === 'betweenLanes') && this.hazard?.isPassing(this.car, this.others.cars ?? [])) return;
     const { cars = [], pedestrians } = this.others;
@@ -170,6 +180,9 @@ export class Exam {
   private readonly transit: TransitCheck;
   pullOver: PullOverCheck | null = null;
   private others: Surroundings = {};
+  /** Faults about looking that nobody could judge, because the camera had a gap: how often for each */
+  readonly unproven: Partial<Record<FaultId, number>> = {};
+  private isUnproven = false;
 
   /** The parts of a test */
   readonly stages: Stages;
@@ -277,6 +290,7 @@ export class Exam {
     if (driver.mirror && !lookingInMirror(driver.look, driver.mirror)) driver = { ...driver, mirror: false };
     const { cars = [], pedestrians } = others;
     this.others = others;
+    this.isUnproven = !!driver.unproven;
     this.time += dt;
     this.car = { ...car };
     if (!this.hasMoved && Math.abs(car.speed) > 0.5) {
