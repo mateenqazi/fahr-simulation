@@ -12,8 +12,9 @@ terrain.json holds the hills around the Nibelungenplatz. They are derived from
 the digital terrain model DGM1 of the Hessische Verwaltung für Bodenmanagement
 und Geoinformation, under the same Datenlizenz Deutschland – Zero – Version 2.0.
 
-Additional observations are supplied separately in the observations object
-of the download. JSON entries contain data and PNG entries are base64 encoded.
+Additional observations are supplied separately from the download, as files
+in frankfurt/observations/ beside the map: JSON (packed with gzip on the
+website) and WebP pictures.
 The following sources have been modified by projection, selection, matching
 or aggregation. Original attribution and terms apply.
 

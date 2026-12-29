@@ -1,3 +1,4 @@
+import { readFlac } from './helpers/flac';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { FADES, LEVEL, openingMusic } from '../src/audio/opening';
@@ -56,13 +57,9 @@ it('resumes at the current frame and disconnects on skip', async () => {
 });
 
 it('places the latch and door close on the animation timeline', () => {
-  const wav = readFileSync('public/audio/entry.wav');
-  const header = new TextDecoder('latin1').decode(wav.subarray(0, 4096));
-  const data = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
-  const rate = data.getUint32(header.indexOf('fmt ') + 12, true);
-  const offset = header.indexOf('data') + 8;
-  const amplitude = (sample: number) => Math.abs(data.getInt16(offset + sample * 2, true));
-  expect((wav.length - offset) / 2 / rate).toBeCloseTo(ENTRY_DURATION);
+  const { rate, samples } = readFlac(readFileSync('public/audio/entry.flac'));
+  const amplitude = (sample: number) => Math.abs(samples[sample] ?? 0);
+  expect(samples.length / rate).toBeCloseTo(ENTRY_DURATION);
   const peak = (from: number, to: number) => {
     let best = 0;
     for (let i = Math.round(from * rate); i < to * rate; i++)

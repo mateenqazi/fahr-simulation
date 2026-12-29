@@ -10,7 +10,7 @@ export function prepareEntrySound() {
   const ctx = audioContext();
   if (!ctx || clip || loading) return;
   loading = true;
-  void fetch(import.meta.env.BASE_URL + 'audio/entry.wav')
+  void fetch(import.meta.env.BASE_URL + 'audio/entry.flac')
     .then(response => response.arrayBuffer())
     .then(bytes => ctx.decodeAudioData(bytes))
     .then(buffer => { clip = buffer; })

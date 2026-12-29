@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const folder = dirname(createRequire(import.meta.url).resolve('@mediapipe/tasks-vision'));
 const FILES = ['vision_wasm_module_internal.js', 'vision_wasm_module_internal.wasm'];
@@ -54,7 +55,8 @@ export function quietVision() {
         const found = /(?!type\.)\b[\w-]+(?:\.[\w-]+)*\.(?:googleapis|gstatic)\.com[\w./-]*/.exec(text.replaceAll('type.googleapis.com', ''));
         if (found) throw Error(`${file.fileName} knows the address ${found[0]}`);
       }
-      for (const name of FILES) this.emitFile({ type: 'asset', fileName: `vision/${name}`, source: read(name) });
+      // The large one is packed; src/app/webcam/worker.ts unpacks it. That makes 14 MB to 4.
+      for (const name of FILES) this.emitFile(name.endsWith('.wasm') ? { type: 'asset', fileName: `vision/${name}.gz`, source: gzipSync(read(name), { level: 9 }) } : { type: 'asset', fileName: `vision/${name}`, source: read(name) });
       this.emitFile({ type: 'asset', fileName: 'licenses/mediapipe-NOTICE.txt', source: readFileSync(join(folder, 'NOTICE')) });
     },
   };
