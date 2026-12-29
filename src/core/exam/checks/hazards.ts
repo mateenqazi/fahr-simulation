@@ -9,8 +9,6 @@ import type { ReportFault } from '../faults';
 const CYCLIST = { town: 1.5, outside: 2, tolerance: 0.15 };
 /** On a cycle lane behind a solid line, cyclists have their own part of the road: who drives in the lane beside it keeps enough room. */
 const OWN_LANE = 0.8;
-/** km/h beside a bus with hazard lights: walking pace, with some room for the speedometer */
-const BUS = 15;
 const DOOR = { gap: 0.7, speed: 30 / 3.6, seconds: 1 };
 /** Seconds for which a siren may wait behind the car */
 const SIREN = 7;
@@ -24,7 +22,7 @@ function seenFrom(car: CarState, p: { x: number; z: number }) {
   return { ahead: dx * f.x + dz * f.z, right: dz * f.x - dx * f.z };
 }
 
-/** Cyclists, buses, obstacles, people on the road, open doors and emergency vehicles */
+/** Cyclists, obstacles, people on the road, open doors and emergency vehicles */
 export class HazardCheck {
   private readonly network: Network;
   private doorTime = 0;
@@ -51,7 +49,6 @@ export class HazardCheck {
     for (const other of cars) {
       if (Math.abs(other.x - car.x) > 40 || Math.abs(other.z - car.z) > 40) continue;
       if (other.model === 'cyclist') this.besideCyclist(car, other, limit, arrived);
-      if (other.isAtStop && other.hasHazardLights) this.besideBus(car, other);
     }
     if (!arrived) this.wasCut = false;
     this.atObstacle(dt, car, cars, arrived);
@@ -78,11 +75,6 @@ export class HazardCheck {
     // In a cycle street, cyclists use the whole road, so there is no part of their own.
     const least = band?.isSolid && !isCycleStreet(band.link.road) ? OWN_LANE : limit > 50 ? CYCLIST.outside : CYCLIST.town;
     if (right > 0 && gap < least - CYCLIST.tolerance) this.report('cyclistGap', 8, { car: cyclist });
-  }
-
-  private besideBus(car: CarState, bus: TrafficCar) {
-    const { ahead, right } = seenFrom(car, bus);
-    if (Math.abs(ahead) < bus.size.length / 2 && Math.abs(right) < 7 && Math.abs(car.speed) * 3.6 > BUS) this.report('busPass', 12, { car: bus });
   }
 
   /** Whoever has the obstacle in the own lane waits for oncoming traffic. */

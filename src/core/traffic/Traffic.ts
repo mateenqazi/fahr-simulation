@@ -73,6 +73,9 @@ export function hears(car: Vehicle, siren: Vehicle) {
   return ahead > -4 && Math.abs(side) < 12 && Math.abs(Math.cos(car.heading - siren.heading)) > 0.8;
 }
 
+/** Metres of a practised stop: from the player to the middle of the vehicle's place at least, and from there back to where it begins */
+const MEET = { least: 52, before: 22 };
+
 /** How full buses and trams are; estimated, not counted */
 const FILLED: Record<Density, number> = { quiet: 0.08, light: 0.18, normal: 0.3, dense: 0.45, rush: 0.65 };
 
@@ -538,6 +541,30 @@ export class Traffic {
       car.update(dt, vehicles, ask, stopFor(car), !car.hasSiren && hasRed(approachOfCar(car), time));
       known.delete(car);
     }
+  }
+
+  /**
+   * Puts a bus or tram a few metres before the next stop on the road of the player, for practice. Those who drive there already make room.
+   * Returns false when the road has no stop with enough distance.
+   */
+  meet(model: 'bus' | 'tram', p: Point & { heading: number }, stops: readonly { kind: string; along: number }[]) {
+    const { link, along } = this.town.network.linkOf(p, p.heading);
+    const stop = stops.find((s) => s.kind === model && s.along > along + MEET.least);
+    if (!stop) return false;
+    const lane = model === 'tram' ? link.lanes.length - 1 : 0;
+    const car = this.make(model, link, stop.along - MEET.before - link.from.reach, 0.9, lane);
+    car.speed = Math.min(6, link.road.limit / 3.6);
+    const isInWay = (o: TrafficCar) => o.here.link === link && !o.here.inJunction && link.path.project(o).along > along - 12;
+    for (let n = this.cars.length - 1; n >= 0; n--) {
+      if (!isInWay(this.cars[n])) continue;
+      this.cars.splice(n, 1);
+      if (n < this.normal) this.normal--;
+      else if (n - this.normal < this.specials.length) this.specials.splice(n - this.normal, 1);
+    }
+    // The special vehicles come after the normal ones, and a siren is always the last.
+    this.cars.splice(this.normal + this.specials.length, 0, car);
+    this.specials.push(model);
+    return true;
   }
 
   /** Takes the cars away that stand where the player is put. In a small town, they begin somewhere else. */

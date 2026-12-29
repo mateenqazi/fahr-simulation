@@ -77,8 +77,9 @@ const ROUTES: { title: string; faults: FaultId[]; requirements: Requirement[] }[
   { title: 'Traffic lights', faults: ['red', 'yellow'], requirements: ['light', 'left', 'right'] },
   { title: 'Turning: mirror, signal, shoulder', faults: ['signal', 'signalWrong', 'shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'mirror', 'mirrorEarly', 'mirrorLate', 'cyclistCut'], requirements: ['left', 'right', 'light'] },
   { title: 'Several lanes', faults: ['laneSignal', 'laneMirror', 'laneShoulder', 'laneCut', 'betweenLanes', 'turnLane', 'busLane'], requirements: ['lanes', 'left', 'light'] },
-  { title: '30 km/h zones and speed', faults: ['speed', 'speedHigh', 'doorZone', 'busPass'], requirements: ['zone30', 'rightFirst', 'oneway'] },
+  { title: '30 km/h zones and speed', faults: ['speed', 'speedHigh', 'doorZone', 'busPass', 'stopPass'], requirements: ['zone30', 'rightFirst', 'oneway'] },
   { title: 'People at crossings', faults: ['zebra', 'turnPerson', 'pedestrianClose', 'crashPerson'], requirements: ['zebra', 'zone30'] },
+  { title: 'Buses and trams at stops', faults: ['busOvertake', 'busLeave', 'passengerDanger'], requirements: ['lanes', 'light'] },
   { title: 'One-way streets', faults: ['noEntry', 'forbiddenTurn', 'wrongSide'], requirements: ['oneway', 'zone30', 'left'] },
 ];
 const EXERCISES: { task: TaskId; title: string; faults: FaultId[] }[] = [

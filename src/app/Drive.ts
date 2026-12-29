@@ -15,7 +15,7 @@ import { lookingInMirror } from '../core/exam/types';
 import { Pedestrians, Strollers } from '../core/pedestrians';
 import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
-import { Passengers } from '../core/transit/Passengers';
+import { Passengers, stopsOn } from '../core/transit/Passengers';
 import { Indicator } from './Indicator';
 
 const STEP = 1 / 120;
@@ -69,6 +69,13 @@ export class Drive {
     this.strollers = new Strollers(town, (session?.seed ?? Math.floor(Math.random() * 2 ** 31)) + 11, conditions, (p, radius) => this.roadside?.near(p, radius) ?? []);
     this.passengers = new Passengers(town, (session?.seed ?? 0) + 13, this.strollers);
     this.traffic.welcome = this.passengers.welcome;
+    this.meet();
+  }
+
+  /** In a practice of stops, a bus or tram is there each time. */
+  private meet() {
+    const { session, town, car, traffic } = this;
+    if (session?.meets) traffic.meet(session.meets, car, stopsOn(town, town.network.linkOf(car, car.heading).link));
   }
 
   /** The picture shows the moment this many seconds before the last step. Then everything moves evenly, however many steps fit into one picture. */
@@ -119,7 +126,7 @@ export class Drive {
       this.previous = { ...this.car };
       this.move(this.handling.update(STEP, pedals, this.car));
       this.moveOthers(STEP, this.exam.time, { car: this.car, signal: this.indicator.side });
-      this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians });
+      this.exam.update(STEP, this.car, this.driver(eyes), { cars: this.traffic.cars, pedestrians: this.pedestrians, passengers: this.passengers });
       this.indicator.update(STEP, this.car, this.exam.laneChange.changed || (this.exam.junction.leftRing ? 1 : 0));
       this.hazards?.update(STEP, this.car);
       this.showTask();
@@ -147,6 +154,7 @@ export class Drive {
     Object.assign(this.car, { x, z, heading, impact: undefined, glass: 0, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
     this.previous = { ...this.car };
     this.traffic.clearAround(this.car);
+    this.meet();
     this.exam.afterRestart();
   }
 

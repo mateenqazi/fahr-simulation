@@ -4,9 +4,8 @@ import { adviceFor, Exam, type Driver } from '../src/core/exam';
 import { hasPlaceToStop, isNoStopping, PullOverCheck } from '../src/core/exam/checks/pullOver';
 import { canStopAtYellow, JunctionCheck } from '../src/core/exam/checks/junction';
 import { explain } from '../src/core/exam/explain';
-import { HazardCheck } from '../src/core/exam/checks/hazards';
+import { TransitCheck } from '../src/core/exam/checks/transit';
 import { siteOn } from '../src/core/exam/tasks';
-import { Hazards } from '../src/core/hazards';
 import { seeded } from '../src/core/random';
 import { RouteGuide } from '../src/core/routing';
 import { exitsOf, laneInto, lanePoint, lanesFor, lightState, mayStopAtKerb, PARKING_FLAGS, PRACTICE_TOWN, turnInto, type Link } from '../src/core/town';
@@ -145,9 +144,10 @@ describe('hazard lights', () => {
       other.speed = 0;
       prepare(other);
       const found: string[] = [];
-      const check = new HazardCheck((id) => found.push(id), PRACTICE_TOWN, new Hazards(PRACTICE_TOWN, 1, { density: 'light', hazards: false }));
+      const check = new TransitCheck((id) => found.push(id), PRACTICE_TOWN.network);
       const { along } = link.path.project(other);
-      check.update(DT, { ...link.path.beside(along, -1.5), speed: 10, steer: 0, reverse: false }, [other], undefined, null);
+      // First from far enough behind to brake, then beside it
+      for (const metres of [30, 0]) check.update({ ...link.path.beside(along - metres, -1.5), speed: 10, steer: 0, reverse: false }, [other]);
       expect(other.hasHazardLights).toBe(true);
       return found.filter((id) => id === 'busPass');
     };

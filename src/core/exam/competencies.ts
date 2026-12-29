@@ -12,7 +12,7 @@ export const COMPETENCIES = {
 export type Competency = keyof typeof COMPETENCIES;
 
 export const AREA_OF: Record<FaultId, Competency> = {
-  speed: 'speed', speedHigh: 'speed', distance: 'speed', busPass: 'speed', doorZone: 'speed',
+  speed: 'speed', speedHigh: 'speed', distance: 'speed', busPass: 'speed', stopPass: 'speed', busOvertake: 'communication', busLeave: 'communication', passengerDanger: 'communication', doorZone: 'speed',
   red: 'observation', yellow: 'observation', stop: 'observation', forbiddenTurn: 'observation', noEntry: 'observation',
   shoulder: 'observation', shoulderEarly: 'observation', shoulderLate: 'observation', shoulderWrong: 'observation',
   mirror: 'observation', mirrorEarly: 'observation', mirrorLate: 'observation',

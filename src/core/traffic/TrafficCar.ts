@@ -523,11 +523,17 @@ export class TrafficCar implements Vehicle {
     return Math.abs(this.offset) > 0.8 ? 0 : 3;
   }
 
-  /** Walking pace to the right of a tram where people get on and off from the road (section 20 (2) StVO) */
+  /** Walking pace to the right of a tram where people get on and off over the lane, and past a bus with hazard lights (section 20 (2) and (4) StVO) */
   private speedBesideTram(others: readonly Vehicle[]) {
-    if (this.inCurve || this.link.lanes.length < 2) return Infinity;
+    if (this.inCurve || this.isOnRails) return Infinity;
     let speed = Infinity;
     for (const o of others) {
+      // Hazard lights count for both directions of the same road: section 20 (4).
+      if (o instanceof TrafficCar && o.isAtStop && o.link !== this.link && o.link.road === this.link.road && o.hasHazardLights) {
+        const rest = this.road.project(o).along - this.s - (o.size.length + this.size.length) / 2;
+        if (rest > -o.size.length - this.size.length) speed = Math.min(speed, this.before(rest, WALKING_PACE));
+        continue;
+      }
       if (!(o instanceof TrafficCar) || !o.boardsFromRoad || o.link !== this.link || o.lane <= this.lane) continue;
       const rest = o.s - this.s - (o.size.length + this.size.length) / 2;
       if (rest > -o.size.length - this.size.length) speed = Math.min(speed, this.before(rest, WALKING_PACE));

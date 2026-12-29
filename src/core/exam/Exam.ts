@@ -5,6 +5,7 @@ import type { Hazards } from '../hazards';
 import type { Pedestrians } from '../pedestrians';
 import { findRoute, generateRoute, isFast, RandomGuide, RouteGuide, type Guide, type Requirement } from '../routing';
 import type { TrafficCar } from '../traffic';
+import type { Passengers } from '../transit/Passengers';
 import { laneAt, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
 import { assess, type Situation } from './assess';
@@ -19,6 +20,7 @@ import { LaneChangeCheck } from './checks/laneChange';
 import { hasPlaceToStop, PullOverCheck, standsInTraffic } from './checks/pullOver';
 import { SpeedCheck } from './checks/speed';
 import { TrafficCheck } from './checks/traffic';
+import { TransitCheck } from './checks/transit';
 import { ZebraCheck } from './checks/zebra';
 import { BEFORE_TURN, FaultList, type Evidence, type FaultId, type FaultPlace, type ReportFault } from './faults';
 import { judge } from './competencies';
@@ -48,6 +50,7 @@ export const START = startIn(PRACTICE_TOWN);
 export interface Surroundings {
   cars?: readonly TrafficCar[];
   pedestrians?: Pedestrians;
+  passengers?: Passengers;
 }
 
 const CRASHES = { post: 'crashPost', fixture: 'crash', platform: 'crash', tree: 'crashTree', signal: 'crashSignal', house: 'crash', car: 'crashCar', cyclist: 'crashCyclist', person: 'crashPerson' } as const;
@@ -138,7 +141,7 @@ export class Exam {
   /** The car at the last moment */
   private car: CarState;
   private atEntry: Pick<Situation, 'car' | 'cars' | 'people'> | null = null;
-  private readonly report: ReportFault = (id, pause, { car, looked, at, exit } = {}) => {
+  private readonly report: ReportFault = (id, pause, { car, looked, at, exit, note } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
     // Around an obstacle, one has to use the other side.
     if ((id === 'wrongSide' || id === 'betweenLanes') && this.hazard?.isPassing(this.car, this.others.cars ?? [])) return;
@@ -148,7 +151,7 @@ export class Exam {
       ? this.atEntry : { car: this.car, cars, people: pedestrians?.people ?? [] };
     const judged = (serious: boolean, before: number) =>
       assess(id, serious, { ...scene, conditions: this.conditions, limit: place.limit, before });
-    const fault = this.faultList.add(id, this.time, place, pause, { other: car && this.recorder.numberOf(car), looked }, judged);
+    const fault = this.faultList.add(id, this.time, place, pause, { other: car && this.recorder.numberOf(car), looked, ...(note && { note }) }, judged);
     if (!fault) return;
     this.recorder.mark(fault);
     if (this.mode === 'exam' && !this.continuing && this.failed) this.finish('failed');
@@ -164,6 +167,7 @@ export class Exam {
   private readonly zebra: ZebraCheck;
   private readonly ford: FordCheck;
   private readonly hazard: HazardCheck | null;
+  private readonly transit: TransitCheck;
   pullOver: PullOverCheck | null = null;
   private others: Surroundings = {};
 
@@ -199,6 +203,7 @@ export class Exam {
     this.preparation = options.preparation ?? null;
     this.stages = new Stages((options.minutes ?? DEFAULT_MINUTES) * 60, mode === 'exam' && !!options.withTask);
     this.hazard = options.hazards ? new HazardCheck(this.report, town, options.hazards) : null;
+    this.transit = new TransitCheck(this.report, network, gripOf(conditions));
     this.speed = new SpeedCheck(this.report, network);
     this.lane = new LaneCheck(this.report, network);
     this.cycleLane = new CycleLaneCheck(this.report, network);
@@ -285,7 +290,7 @@ export class Exam {
       else this.stationary += dt;
       this.drivingTime += dt - Math.min(dt, Math.max(0, this.stationary - 60));
     }
-    this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? []);
+    this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? [], others.passengers?.people);
     this.speed.update(dt, car);
     this.lane.update(dt, car);
     this.cycleLane.update(dt, car, driver);
@@ -309,6 +314,7 @@ export class Exam {
     this.zebra.update(car, pedestrians);
     this.ford.update(dt, this.time, car, pedestrians, this.junction.arrived);
     this.hazard?.update(dt, car, cars, pedestrians, this.junction.arrived);
+    this.transit.update(car, cars, others.passengers);
     if (this.finished) return;
     this.updateTask(dt, car, driver);
     if (this.finished || this.restart) return;
