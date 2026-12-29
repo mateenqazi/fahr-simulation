@@ -56,6 +56,10 @@ export default defineConfig({
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
     },
+    generateBundle(_options, bundle) {
+      // three.js brings its own copy of the texture reader; the program uses the one in public/basis.
+      for (const name of Object.keys(bundle)) if (/basis_transcoder/.test(name)) delete bundle[name];
+    },
     closeBundle() {
       pack(join(outDir, 'maps/frankfurt'), '.json');
       pack(join(outDir, 'models'), '.glb');
