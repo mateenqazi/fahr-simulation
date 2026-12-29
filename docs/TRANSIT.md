@@ -20,9 +20,9 @@ Stop places come from OpenStreetMap. Nothing here was checked on site, and nothi
 | | Trams | Buses |
 |---|---|---|
 | Stops of the map | 288 points with a name | 1,627 poles |
-| Places where the simulator stops, for each direction | 117 (72 names) on 81.6 km of track | 691 |
-| … with a pavement that reaches the doors | 113 | 677 |
-| Left out | 83 belong to the other direction, 28 have no room between two junctions | 285 too close to a junction, 238 on a short road, 30 before a crossing, 299 without a road beside them, 48 on closed roads, 36 in the middle of a road |
+| Places where the simulator stops, for each direction | 117 (72 names) on 81.5 km of track | 690 |
+| … with a pavement that reaches the doors | 113 | 676 |
+| Left out | 83 belong to the other direction, 28 have no room between two junctions | 285 too close to a junction, 239 on a short road, 30 before a crossing, 299 without a road beside them, 48 on closed roads, 36 in the middle of a road |
 
 - **Pavement** (76 tram stops, all bus stops): the vehicle stands at the kerb. People get on and off over the gutter.
 - **Island** (39 tram stops, for example Am Hauptbahnhof): the real platform lies between the track and a lane. The simplified road has no island, so doors open there, but no people are shown and none is sent over the lane. Real islands need the road geometry of a later phase.
