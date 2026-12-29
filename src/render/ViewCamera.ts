@@ -15,6 +15,10 @@ const SHOULDER_ANGLE = 1.75;
 const PITCH = -0.137;
 /** Where the mirror in the cabin is, seen from the seat, and how much closer it looks */
 const toMirror = REAR_CENTRE.clone().sub(EYE);
+/** The outside mirrors are at the edge of the picture. A part of the way is enough to see them well. */
+const OUTSIDE = { left: 0.42, right: 0.68, zoom: 0.8 };
+/** With calm looks, so much of each turn is left. */
+const CALM_LOOK = { turn: 0.35, speed: 0.55 };
 const MIRROR = {
   yaw: -Math.atan2(toMirror.x, -toMirror.z),
   pitch: Math.atan2(toMirror.y, Math.hypot(toMirror.x, toMirror.z)),
@@ -26,6 +30,10 @@ export interface Eyes {
   /** Over the left (-1) or right (1) shoulder */
   look: number;
   mirror: boolean;
+  /** Into the left (-1) or right (1) outside mirror */
+  side?: number;
+  /** For people who feel sick when the picture turns: the head turns only a little, and softly */
+  calm?: boolean;
   /** Looks far ahead: the view gets narrow, so that a sign is as large as for a real eye */
   far?: boolean;
 }
@@ -116,6 +124,8 @@ export class ViewCamera {
   private isWaiting = false;
   /** 1 while the driver looks far ahead */
   private far = 0;
+  /** -1 to 1: how far the driver looks into an outside mirror */
+  private aside = 0;
   private wide = 62;
   private shoulder = 62;
   private chase: THREE.Vector3 | null = null;
@@ -150,6 +160,7 @@ export class ViewCamera {
     this.grade = 0;
     this.yaw = 0;
     this.glance = 0;
+    this.aside = 0;
     this.far = 0;
     this.isWaiting = false;
     this.lean.reset();
@@ -182,13 +193,15 @@ export class ViewCamera {
     camera.rotation.x -= this.sway.y * SWAY.up;
   }
 
-  follow(dt: number, car: CarState, { look, mirror, far }: Eyes, grade = 0, signal: SignalAhead | null = null, stand: Stand = FLAT) {
+  follow(dt: number, car: CarState, { look, mirror, far, side = 0, calm = false }: Eyes, grade = 0, signal: SignalAhead | null = null, stand: Stand = FLAT) {
     this.grade += (Math.atan(grade) * 0.6 - this.grade) * Math.min(1, dt * 2);
-    this.glance += (Number(lookingInMirror(look, mirror) && this.inside) - this.glance) * Math.min(1, dt * 11);
-    this.yaw += (-look * SHOULDER_ANGLE - this.yaw) * Math.min(1, dt * 9);
+    const [part, pace] = calm ? [CALM_LOOK.turn, CALM_LOOK.speed] : [1, 1];
+    this.glance += (Number(lookingInMirror(look, mirror) && !side && this.inside) * part - this.glance) * Math.min(1, dt * 11 * pace);
+    this.aside += ((this.inside && !look ? side : 0) * part - this.aside) * Math.min(1, dt * 9 * pace);
+    this.yaw += (-look * SHOULDER_ANGLE * part - (this.aside < 0 ? OUTSIDE.left : OUTSIDE.right) * this.aside - this.yaw) * Math.min(1, dt * 9 * pace);
     this.far += (Number(!!far && !look && !mirror && this.inside) - this.far) * Math.min(1, dt * 8);
     const right = this.inside ? Math.max(0, -this.yaw / SHOULDER_ANGLE) : 0;
-    this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right + (Math.min(1, FAR.fov / this.wide) - 1) * this.far);
+    this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right * (1 - Math.abs(this.aside)) + (OUTSIDE.zoom - 1) * Math.abs(this.aside) + (Math.min(1, FAR.fov / this.wide) - 1) * this.far);
     this.lookForLight(dt, car, signal);
     this.suspension.update(dt, car);
     if (this.inside) this.sit(car, stand);

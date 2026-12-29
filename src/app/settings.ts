@@ -3,6 +3,7 @@ import type { Conditions, Week } from '../core/conditions';
 import type { Density } from '../core/hazards';
 import type { Town } from '../core/town';
 import { districtName, FIRST_PLACE } from '../core/town/districtNames';
+import { SOURCES, type ObservationMode } from '../core/observation/gaze';
 import type { MirrorChoice } from '../render/car';
 import type { QualityChoice } from '../render/quality';
 import { connectStreet } from './addresses';
@@ -24,6 +25,8 @@ export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week
   english: 'on' | 'off';
   /** The small picture of the right mirror */
   mirrorView: MirrorChoice;
+  /** What tells where the driver looks */
+  observation: ObservationMode;
   /** Minutes of a test */
   minutes: '10' | '20' | '30' | '45';
   /** `auto` fits the traffic to the time and the day. */
@@ -48,6 +51,7 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   hints: ['off', 'on'],
   english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
+  observation: Object.keys(SOURCES) as ObservationMode[],
   minutes: ['20', '10', '30', '45'],
   density: ['auto', 'quiet', 'light', 'normal', 'dense', 'rush'],
   hazards: ['on', 'off'],
@@ -57,6 +61,14 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
 };
 const KEY = 'fahrsimulation';
 
+function localStorageItem(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 export function loadSettings(): Settings {
   let saved: Partial<Record<keyof Settings, unknown>> = {};
   try {
@@ -65,10 +77,12 @@ export function loadSettings(): Settings {
     // Without storage, the choices start from the beginning each time.
   }
   const known = <K extends keyof typeof CHOICES>(key: K) => CHOICES[key].find((c) => c === saved[key]) ?? CHOICES[key][0];
+  // Whoever has set up a wheel looks around with its buttons, as before this choice existed.
+  const hasWheel = !saved.observation && !!localStorageItem('fahrsimulation-wheel');
   // Unknown districts are replaced when the list of the districts is there.
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
-  return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'),
+  return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'), observation: hasWheel ? 'wheel' : known('observation'),
     minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), preparation: known('preparation'), exercise: known('exercise'),
   };
 }
@@ -123,6 +137,7 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('hints');
   connect('english');
   connect('mirrorView');
+  connect('observation');
   connect('minutes');
   connect('density');
   connect('hazards');

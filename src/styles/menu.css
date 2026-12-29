@@ -63,6 +63,16 @@
 #settings { height: min(40rem, calc(100vh - 2rem)); height: min(40rem, calc(100dvh - 2rem)); grid-template-rows: auto auto minmax(0, 1fr); }
 [data-settings] #settings { display: grid; }
 [data-settings] #menu, [data-settings] #pause { display: none; }
+#groupLooking .note, #groupLooking [role='status'] { font-size: 0.85rem; line-height: 1.4; }
+#groupLooking .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#groupLooking .buttons button { flex: 1 1 9rem; }
+#groupLooking progress { width: 100%; accent-color: #ffb52e; }
+#groupLooking input[type='range'] { width: 8rem; accent-color: #ffb52e; }
+#calibrateBox { padding: 0.6rem 0.75rem; border-radius: 10px; background: rgb(255 255 255 / 9%); }
+#calibrateText { font-weight: 600; }
+#calibrateTrouble { min-height: 2.6em; color: #ffd56a; }
+#gazeNow { min-height: 1.4em; font-weight: 600; }
+.cameraPreview { display: block; width: min(14rem, 100%); margin: 0 auto; border-radius: 10px; transform: scaleX(-1); }
 #settings header button { padding: 0.4rem 1rem; }
 #settings [role='tablist'] { display: flex; gap: 0.2rem; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / 10%); }
 #settings [role='tab'] { flex: 1; padding: 0.4rem 0.2rem; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 0.88rem; }

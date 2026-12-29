@@ -113,6 +113,7 @@
         <button role="tab" id="tabTest" aria-controls="groupTest" aria-selected="true">Test</button>
         <button role="tab" id="tabTraffic" aria-controls="groupTraffic" aria-selected="false">Traffic</button>
         <button role="tab" id="tabDriving" aria-controls="groupDriving" aria-selected="false" data-while-driving>Driving</button>
+        <button role="tab" id="tabLooking" aria-controls="groupLooking" aria-selected="false" data-while-driving>Looking</button>
         <button role="tab" id="tabPicture" aria-controls="groupPicture" aria-selected="false" data-while-driving>Picture</button>
         <button role="tab" id="tabKeys" aria-controls="groupKeys" aria-selected="false" data-while-driving>Keys</button>
       </div>
@@ -136,6 +137,27 @@
           <label class="row"><span>Driving hints<small>Tell you what to do next. The real test never has them</small></span><input type="checkbox" role="switch" id="hints" /></label>
           <label class="row"><span>English text<small>Shows the words of the examiner also in English</small></span><input type="checkbox" role="switch" id="english" /></label>
         </div>
+        <div role="tabpanel" id="groupLooking" aria-labelledby="tabLooking" hidden>
+          <label class="row"><span>How you look around<small>The keys Z, X and M work with every choice</small></span><select id="observation"><option value="keyboard">Keyboard</option><option value="wheel">Steering wheel buttons</option><option value="webcam">Webcam: turn your head</option><option value="combined">All together</option></select></label>
+          <div id="cameraPart" hidden>
+            <p class="note">The camera is optional. Its pictures are turned into the direction of your head on this computer. They are never sent, stored or recorded, and nobody is recognised. Only the measured angles of the calibration are kept in this browser. Turning the head does not prove where your eyes look, so an unsure picture gives neither credit nor a fault.</p>
+            <p id="cameraState" role="status"></p>
+            <div class="buttons"><button id="cameraSwitch" class="second">Switch the camera on</button><button id="calibrate" class="second" disabled>Calibrate</button></div>
+            <div id="calibrateBox" hidden>
+              <p id="calibrateText" role="status"></p>
+              <progress id="calibrateProgress" max="1" value="0" aria-label="Keep still"></progress>
+              <p id="calibrateTrouble" role="status"></p>
+              <div class="buttons"><button id="calibrateBack" class="second">Back</button><button id="calibrateSkip" class="second">Skip this position</button></div>
+            </div>
+            <p id="gazeNow" aria-hidden="true"></p>
+            <label class="row"><span>Show my picture<small>Only here, turned round like a mirror</small></span><input type="checkbox" role="switch" id="cameraPreview" disabled /></label>
+            <div id="previewPlace"></div>
+            <label class="row"><span>Camera swaps left and right<small>For cameras that already send a mirrored picture</small></span><input type="checkbox" role="switch" id="cameraSwap" /></label>
+            <label class="row"><span>Sensitivity<small>Higher: a smaller turn is enough</small></span><input type="range" id="sensitivity" min="0.6" max="1.6" step="0.05" /></label>
+            <label class="row"><span>Free zone<small>Small movements that do not count</small></span><input type="range" id="deadZone" min="2" max="15" step="0.5" /></label>
+            <label class="row"><span>Calm<small>Higher: smoother, but slower</small></span><input type="range" id="smoothing" min="0" max="0.9" step="0.05" /></label>
+          </div>
+        </div>
         <div role="tabpanel" id="groupPicture" aria-labelledby="tabPicture" hidden>
           <label class="row"><span>Graphics<small>“Automatic” fits your computer. “Very high” needs a fast graphics card</small></span><select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Very high: realistic light</option></select></label>
           <label class="row"><span>Extra right mirror<small>A small picture at the edge of the screen</small></span><select id="mirrorView"><option value="auto">Automatic</option><option value="always">Always</option><option value="off">Off</option></select></label>
@@ -146,7 +168,7 @@
             <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
             <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
             <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div>
-            <div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd>Look into the mirror. A webcam can do it too: see <b>Looking</b></dd></div>
             <div><dt><kbd>F</kbd></dt><dd>Hold to look far ahead: signs get larger. A screen shows them smaller than your eye sees them</dd></div>
             <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Look over left, right shoulder (<kbd>Y</kbd> on a German keyboard)</dd></div>
             <div><dt><kbd>Space</kbd></dt><dd>Brake hard</dd></div>

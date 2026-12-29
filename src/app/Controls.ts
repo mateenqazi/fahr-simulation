@@ -68,13 +68,19 @@ export class Controls {
     };
   }
 
+  /** Looks with the keys; those with the buttons of a wheel are in `looks`. */
   get look() {
-    const { wheel } = this;
-    return (Number(this.held('lookRight') || wheel.isHeld(PAD.right)) - Number(this.held('lookLeft') || wheel.isHeld(PAD.left))) as Side;
+    return (Number(this.held('lookRight')) - Number(this.held('lookLeft'))) as Side;
   }
 
   get mirror() {
-    return this.held('mirror') || this.wheel.isHeld(PAD.mirror);
+    return this.held('mirror');
+  }
+
+  /** Both kinds of looks, each with its own source */
+  get looks() {
+    const { wheel, look, mirror } = this;
+    return { look, mirror, wheel: { look: (Number(wheel.isHeld(PAD.right)) - Number(wheel.isHeld(PAD.left))) as Side, mirror: wheel.isHeld(PAD.mirror) } };
   }
 
   /** Looks far ahead, for signs and lights that are small on a screen */
