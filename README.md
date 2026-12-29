@@ -213,6 +213,20 @@ that are left of a lowered kerb. `docs/inventory/street-objects.json` lists ever
 how far it had to be moved, and the reason when it is not in the game. Manhole covers, drains and repairs of the asphalt are made up by a rule.
 Something that is not in the list may still exist in reality. Not known at all: ramps of driveways, and the slope of the streets.
 
+### Hills
+
+Around the Nibelungenplatz, the ground has its real height, from the terrain model of Hesse (DGM1). **This is a first test**: up to 500 m from
+the square, the heights are real (on roads 6 cm from the measured ones in the middle, 95 % within 21 cm). From there to 980 m they fade out, and
+the slopes are **not real**. Everything else is flat. Kerbs, steps and bridges are not in this model.
+
+Everything is still placed and lit in a flat world; the graphics card lifts it at the very end (`render/bend.ts`), and what lies on the ground is
+cut where the ground bends (`town/hills.ts`). So houses lean with the hill by one or two degrees instead of standing level. The car is slower uphill,
+rolls downhill, and its automatic gearbox holds it at a light. The other cars drive as on level ground.
+
+```sh
+node tools/importTerrain.mjs data/city/terrain/nibelungenplatz.tif public/maps/frankfurt   # where to get the file: see the tool
+```
+
 Crossings between broken lines ("Fußgängerfurten") come from OpenStreetMap, too (`tools/importFords.mjs`, `public/maps/frankfurt/fords.json`). At a junction
 with lights, people cross while the cars on that road have red. Whoever turns into the road has to let them cross, although the car has green: the examiner
 watches this. Crossings along a road have their own light. Where the crossings and islands are is mapped; how long the lights show green is estimated.

@@ -21,7 +21,7 @@ States: **verified** (a test or a measurement named here proves it), **unverifie
 | 8 | Roads and lanes | partly | partly | Turns below the smallest circle of the car were rounded, 7 one-way roads turned round, false junctions at 22 bridges treated. Open: lanes on 106 km, widths, 11.5 km of road where real houses stand (needs a new import) |
 | 9 | Signs and markings | partly | partly | Centre lines 3 m and 6 m, no arrows and no fault where lanes are only estimated, cycle streets, residents' streets. Real places of signs are almost unknown |
 | 10 | Street details | partly | partly | 85 % of the lamps are invented by a rule. Raised crossings (28 of 45) and lowered kerbs (886 of 1,223) stand at the places of OpenStreetMap with estimated heights; the rest is listed with the reason in `docs/inventory/street-objects.json` (`test/relief.test.ts`) |
-| 11 | Terrain | placeholder | blocked | Flat. Needs the terrain model of Hesse (DGM1) |
+| 11 | Terrain | placeholder | partly | Real heights (DGM1) within 500 m of the Nibelungenplatz: 923 places on roads, median 0.06 m from the measured height, 95 % within 0.21 m (`tools/importTerrain.mjs`, `test/terrain.test.ts`). From 500 to 980 m the slopes are made up, everything else is flat; houses lean with the hill |
 | 12 | Day and night | wrong | verified | The sun stood in the south-east in the afternoon; now within the tolerance of an own calculation. Clock, bells and traffic use Berlin time with real sunlight |
 | 13 | Weather | partly | partly | Snow looks and drives like snow, fog limits the speed of others. No slow changes during a drive |
 | 14 | Vegetation, seasons | partly | partly | 19,744 mapped trees, species mostly unknown; no hedges in the data |

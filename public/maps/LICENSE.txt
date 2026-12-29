@@ -8,6 +8,10 @@ Selected building and roof heights are derived from the Hessen INSPIRE
 und Geoinformation, under Datenlizenz Deutschland – Zero – Version 2.0.
 https://www.govdata.de/dl-de/zero-2-0
 
+terrain.json holds the hills around the Nibelungenplatz. They are derived from
+the digital terrain model DGM1 of the Hessische Verwaltung für Bodenmanagement
+und Geoinformation, under the same Datenlizenz Deutschland – Zero – Version 2.0.
+
 The Frankfurt database in frankfurt/ is a derivative database made
 available under the Open Database License (ODbL) 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
@@ -19,7 +23,7 @@ and divides buildings and trees into map squares. These changes are part
 of the database distributed under the same license.
 
 The data consists of access.json, addresses.json, buslanes.json, details.json, districts.json, fords.json, houses.json, land.json, life.json,
-names.json, objects.json, places.json, roads.json, streets.json and
+names.json, objects.json, places.json, roads.json, streets.json, terrain.json and
 one JSON file for every key in the squares array of streets.json. Each square's file
 name is its key followed by .json.
 
