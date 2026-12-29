@@ -7,6 +7,7 @@ import { once } from '../once';
 import { groundMaterial } from '../surfaces/groundMaterial';
 import { surface } from '../surfaces/library';
 import { addCobbles, prepareCobbles } from './cobbles';
+import { groundPlates } from './hills';
 import type { LandMap } from './LandMap';
 import { lowerKerbs } from './drape';
 import { parkingMaterials } from './parkingBays';
@@ -116,9 +117,10 @@ function trackMaterial() {
 }
 
 /** The road surface below everything */
-export function addAsphalt(scene: THREE.Object3D, { middle, size, tags }: Town) {
+export function addAsphalt(scene: THREE.Object3D, { middle, size, tags, terrain }: Town) {
+  const half = size / 2 + 10;
   const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(size + 20, size + 20).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z),
+    terrain ? groundPlates(terrain, middle.x - half, middle.x + half, middle.z - half, middle.z + half) : new THREE.PlaneGeometry(size + 20, size + 20).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z),
     groundMaterial(surface('asphalt'), { puddles: 1 }),
   );
   road.receiveShadow = true;
