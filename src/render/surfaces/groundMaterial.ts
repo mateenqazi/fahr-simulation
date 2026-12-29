@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  attribute, cameraViewMatrix, color, dFdx, dFdy, float, mix, normalWorldGeometry, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4,
+  attribute, cameraViewMatrix, color, dFdx, dFdy, float, mix, normalWorldGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { LIVE } from '../conditions';
 import type { LandMap } from '../town/LandMap';
@@ -29,40 +29,44 @@ function moved(side: THREE.Node<'vec2'>, motion: THREE.Node<'vec2'> = LIVE.motio
 /** A material for flat ground. The picture lies on the world, so neighbours always fit together. */
 export function groundMaterial(surface: Surface, { tint = '#ffffff', puddles = 0, land, isAlong = false }: Options = {}) {
   const material = new THREE.MeshStandardNodeMaterial();
+  // The map of the land goes with the driver.
+  if (land) material.userData.hasOwnChanges = true;
+  // Numbers that differ between the grounds are uniforms, so that all of them share one shader: each takes a while to prepare.
+  const metres = uniform(surface.metres);
   const onEarth = positionWorld.xz;
   const place = isAlong ? attribute<'vec2'>('place', 'vec2') : onEarth;
   const across = attribute<'vec2'>('across', 'vec2');
   const ahead = vec2(across.y, across.x.negate());
   const motion = isAlong ? vec2(LIVE.motion.dot(across), LIVE.motion.dot(ahead)) : LIVE.motion;
-  const blurred = (picture: THREE.Texture) => texture(picture, place.div(surface.metres)).grad(moved(dFdx(place), motion).div(surface.metres), moved(dFdy(place), motion).div(surface.metres));
+  const blurred = (picture: THREE.Texture) => texture(picture, place.div(metres)).grad(moved(dFdx(place), motion).div(metres), moved(dFdy(place), motion).div(metres));
   const near = blurred(surface.color);
   // The same picture, very large, hides the repetition. Large stones would be seen as such, so they take the one of asphalt.
-  const wide = isAlong ? texture(library('asphalt').color, onEarth.div(38.8)).g : texture(surface.color, place.div(surface.metres * 9.7)).g;
+  const wide = isAlong ? texture(library('asphalt').color, onEarth.div(38.8)).g : texture(surface.color, place.div(uniform(surface.metres * 9.7))).g;
   const shape = blurred(surface.shape);
 
   // Blend a rotated field into lawns so the dry patches do not repeat in rows.
   const oblique = vec2(place.x.mul(0.8).add(place.y.mul(0.6)), place.y.mul(0.8).sub(place.x.mul(0.6)));
   const detail = land ? mix(near.rgb, texture(surface.color, oblique.div(13.71)).rgb, 0.48) : near.rgb;
-  const base = detail.mul(color(tint)).mul(wide.mul(0.9).add(float(0.72)));
+  const base = detail.mul(uniform(new THREE.Color(tint))).mul(wide.mul(0.9).add(float(0.72)));
 
   const flat = smoothstep(0.9, 1, normalWorldGeometry.y);
   // Low places fill with water when it rains: about a fifth of the road. The level is 1 at the usual brightness of the picture.
-  const level = wide.div(isAlong ? library('asphalt').mean : surface.mean);
-  const water = float(1).sub(smoothstep(0.84, 0.95, level)).mul(smoothstep(0.4, 1, LIVE.wet)).mul(puddles).mul(flat);
+  const level = wide.div(uniform(isAlong ? library('asphalt').mean : surface.mean));
+  const water = float(1).sub(smoothstep(0.84, 0.95, level)).mul(smoothstep(0.4, 1, LIVE.wet)).mul(uniform(puddles)).mul(flat);
   const river = land ? smoothstep(0.35, 0.65, land.b.sub(land.r)).mul(flat) : float(0);
   const woods = land ? smoothstep(0.3, 0.7, land.r.sub(land.b)) : float(0);
   const slabs = library('paving');
   const paved = land ? smoothstep(0.42, 0.58, land.r.min(land.b)) : float(0);
-  const damp = LIVE.wet.mul(puddles ? 1 : 0.5);
+  const damp = LIVE.wet.mul(uniform(puddles ? 1 : 0.5));
   const soil = mix(base, base.mul(vec3(0.74, 0.62, 0.52)), woods);
   const ground = land ? mix(soil, texture(slabs.color, place.div(slabs.metres)).rgb.mul(texture(slabs.color, place.div(slabs.metres * 9.7)).g.mul(0.9).add(0.72)), paved) : soil;
   // Wet asphalt becomes nearly black; concrete stays much brighter, so that one can always see the edge of the road.
-  const dry = ground.mul(mix(float(1), float(puddles === 1 ? 0.48 : 0.74), damp)).mul(mix(float(1), float(0.7), water));
+  const dry = ground.mul(mix(float(1), uniform(puddles === 1 ? 0.48 : 0.74), damp)).mul(mix(float(1), float(0.7), water));
   // Snow: closed on lawns and pavements, thinner and dirty on the road, where the darker wheel tracks of ground.ts lie on it.
   const isRoad = puddles >= 0.8;
-  const cover = smoothstep(float(isRoad ? 0.25 : 0.05), float(isRoad ? 0.75 : 0.4), LIVE.snow.add(level.sub(1).mul(0.5))).mul(isRoad ? 0.72 : 0.94);
+  const cover = smoothstep(uniform(isRoad ? 0.25 : 0.05), uniform(isRoad ? 0.75 : 0.4), LIVE.snow.add(level.sub(1).mul(0.5))).mul(uniform(isRoad ? 0.72 : 0.94));
   const snow = cover.mul(smoothstep(0, 0.1, LIVE.snow)).mul(flat).mul(river.oneMinus());
-  const white = color(isRoad ? '#c9cbcd' : '#e9edf1');
+  const white = uniform(new THREE.Color(isRoad ? '#c9cbcd' : '#e9edf1'));
   material.colorNode = vec4(mix(mix(dry, color('#27464a'), river), white, snow), 1);
   material.roughnessNode = mix(mix(mix(mix(shape.a, shape.a.mul(0.68).max(0.45), damp), shape.a.mul(0.16).add(0.09), water), float(0.22), river), float(0.9), snow);
   // The sky near the horizon would make the river white.

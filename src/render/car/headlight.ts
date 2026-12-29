@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { exp, float, Fn, normalWorld, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
+import { exp, float, Fn, normalWorld, positionWorld, renderGroup, smoothstep, uniform, vec3 } from 'three/tsl';
 import { LIVE } from '../conditions';
 
 /**
@@ -43,6 +43,8 @@ export const BEAM = {
   low: uniform(0),
   main: uniform(0),
 };
+// Written once for each picture and for all materials, like `LIVE`. Otherwise, things that never change keep an old place of the lamps.
+for (const value of Object.values(BEAM)) value.setGroup(renderGroup);
 
 /** The direction from the lamp to the present point */
 function seen() {
