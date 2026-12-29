@@ -14,6 +14,8 @@ import { driveExam } from '../helpers/robot';
 /** One careful drive in each district. The conditions change from one district to the next, and with SEED each night. */
 const SEED = Number(process.env.SEED ?? 1);
 const MINUTES = Number(process.env.MINUTES ?? 4);
+/** One of several machines: PART=2/4 drives each fourth district, beginning with the second. */
+const [PART, PARTS] = (process.env.PART ?? '1/1').split('/').map(Number);
 const TIMES = ['morning', 'noon', 'evening', 'night'] as const;
 const SKIES = ['clear', 'rain', 'fog'] as const;
 const CARS = [6, 14, 26];
@@ -27,7 +29,7 @@ export const fingerprint = () => createHash('sha256').update(readFileSync('publi
 describe(`drives in all districts, seed ${SEED}, map ${fingerprint()}`, () => {
   it('covers every district', () => expect(DISTRICTS.length).toBe(46));
 
-  it.each(DISTRICTS.map((name, n) => [name, n] as const))('%s', async (name, n) => {
+  it.each(DISTRICTS.map((name, n) => [name, n] as const).filter(([, n]) => n % PARTS === (PART - 1)))('%s', async (name, n) => {
     const seed = SEED * 1000 + n;
     const conditions: Conditions = { daytime: TIMES[(n + SEED) % 4], weather: SKIES[(n + (SEED >> 2)) % 3], week: (n + SEED) % 2 ? 'workday' : 'free' };
     const town = frankfurt(name);

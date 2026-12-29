@@ -1,0 +1,53 @@
+# Long drives through all 46 districts. They are too slow for each pull request.
+name: Nightly drives
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed of the drives; the same one gives the same drives again
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  drives:
+    name: Drives ${{ matrix.part }} of 4
+    # The schedule of a copy of this repository would only cost its owner time.
+    if: github.event_name != 'schedule' || !github.event.repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Drive
+        env:
+          WANTED: ${{ inputs.seed }}
+          NIGHT: ${{ github.run_number }}
+          PART: ${{ matrix.part }}/4
+          MINUTES: 10
+        run: SEED="${WANTED:-$NIGHT}" npx vitest run --config test/nightly/vitest.config.mjs
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: drives-${{ matrix.part }}
+          path: nightly
+          retention-days: 30
