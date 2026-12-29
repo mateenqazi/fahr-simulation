@@ -173,6 +173,9 @@ export class Town {
   /** Crossings for people that are no zebras; only Frankfurt has them. */
   fords?: import('./fords').Fords;
 
+  /** Hills; only where heights were imported. Everything else is flat. */
+  terrain?: import('./terrain').Terrain;
+
   /** Raised parts of the roads and lowered kerbs; only where the map knows them */
   relief?: import('./relief').Relief;
 
