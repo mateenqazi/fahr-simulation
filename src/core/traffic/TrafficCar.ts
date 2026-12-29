@@ -99,6 +99,8 @@ const LEAVE = {
 };
 /** Metres before a stop from which a bus shows its hazard lights, where it has to: section 20 (3) StVO */
 const WARNS_FROM = 40;
+/** Radians to the right from which a turn into a street with one lane is too tight for a bus of 12 m */
+const TIGHT = 1.2;
 /** People in a full vehicle. Rounded estimates for a 12 m bus and a 30 m tram, not the figures of a real type */
 const CAPACITY = { bus: 70, tram: 170 };
 
@@ -1017,8 +1019,11 @@ export class TrafficCar implements Vehicle {
   private chooseTurn(wanted?: Link) {
     const { link } = this;
     const all = exitsByLane(link, this.usesBusLane(link))[this.lane];
-    const line = this.manner.stops ? all.filter((e) => this.busPlacesOf(e)?.length) : [];
-    const open = line.length ? line : all;
+    // Without a known line, a bus keeps out of streets into which it could only turn over the place of a car that waits there.
+    const wide = this.model === 'bus' ? all.filter((e) => e.lanes.length > 1 || angleBetween(link.arrival.heading, e.path.pose(0).heading) < TIGHT) : [];
+    const roomy = wide.length ? wide : all;
+    const line = this.manner.stops ? roomy.filter((e) => this.busPlacesOf(e)?.length) : [];
+    const open = line.length ? line : roomy;
     const next = this.nextOnLine;
     const onLine = next && (this.isOnRails ? tramExits(link) : all).includes(next) ? next : undefined;
     const preferred = this.goal && open.find((e) => this.goal!.has(e));

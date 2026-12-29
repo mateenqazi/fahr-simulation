@@ -7,7 +7,7 @@ import type { DashInfo } from '../src/render/car';
 import { engineSound, speak } from '../src/audio';
 
 vi.mock('../src/audio', () => ({
-  streetSound: vi.fn(), impactSound: vi.fn(), startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), sirenSound: vi.fn(), warn: vi.fn(),
+  streetSound: vi.fn(), impactSound: vi.fn(), startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), sirenSound: vi.fn(), transitSound: vi.fn(), warn: vi.fn(),
 }));
 vi.mock('../src/app/report', () => ({ Report: class { close() {} } }));
 vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} repeat() {} setEnglish() {} } }));

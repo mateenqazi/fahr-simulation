@@ -117,7 +117,7 @@ The parameters are estimates for practice. The map has no measured surface heigh
 ## Traffic and hazards
 
 The menu sets how dense the traffic is and whether there are hazards: cyclists, buses with stops, trams, roadworks, delivery vans, rows of parked cars that leave room for one car, people who
-cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. Tram corridors and stop candidates come from OpenStreetMap. Buses stop at the mapped stops, but there are no real lines or timetables. Temporary hazards are generated. Named markets can have stalls where space permits. The shops are real, see *Shops and street life*; posters are invented.
+cross without a zebra crossing, doors of parked cars, and an ambulance from behind. Whoever has the obstacle in the own lane waits, also the other cars. Tram corridors and stop candidates come from OpenStreetMap. Buses and trams stop at mapped stops, open their doors on the side of the platform and let people off and on; see [buses and trams](docs/TRANSIT.md). Temporary hazards are generated. Named markets can have stalls where space permits. The shops are real, see *Shops and street life*; posters are invented.
 
 Cars, vans, taxis and buses have made-up number plates, mostly from Frankfurt. Every number starts with 0: the list in Anlage 1 of the German vehicle registration rules has no
 such numbers. How much traffic there is, and how many taxis and vans, depends on the place and the time: main roads, shops, towers and stations come from the map, the
@@ -438,7 +438,7 @@ Street geometry is simplified. Mapped trees that conflict with buildings, roads 
 
 The base detail layer includes 7,119 named businesses and 275 tram platform records from OpenStreetMap. The simulator uses the richer shop and street furniture layer described above when available. Navigation gives landmarks priority over shops. Platform signs face the nearest surface tram or light rail track. Shelters use the mapped shelter tag and a standard design. Where geometry overlaps a road, a shelter can shift up to three metres or be omitted.
 
-To inspect the station scene locally, run `npm run dev` and open `/frankfurt-visual-qa.html?webgl#Tram`. For a drive nearby, select Frankfurt, enter Münchener Straße and use normal traffic with hazards on. Active trams need a connected track and space to start safely. They do not follow a live timetable.
+To inspect the station scene locally, run `npm run dev` and open `/frankfurt-visual-qa.html?webgl#Tram`. For a drive nearby, select Frankfurt, enter Münchener Straße and use normal traffic with hazards on. Active trams need a connected track and space to start safely. They never show live departures. To see one at its stop for certain, open *Training and progress → Learn* and choose **Practise tram stops** or **Practise bus stops**.
 
 To refresh the detail file, run the two selections documented in `tools/streetDetails.overpassql` with Overpass and save the outputs as `details.json` and `points.json`. Save the output of `tools/frontages.overpassql` as `frontages.json`. Save `tools/streetscape.overpassql` results as `streetscape.json`. Run `node tools/streetDetails.mjs details.json points.json frontages.json streetscape.json` after rebuilding the base city. The production download includes the detail layers under the same ODbL terms as the base map.
 
