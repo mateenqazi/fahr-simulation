@@ -25,7 +25,8 @@ of the database distributed under the same license.
 The data consists of access.json, addresses.json, buslanes.json, details.json, districts.json, fords.json, houses.json, land.json, life.json,
 names.json, objects.json, places.json, roads.json, streets.json, terrain.json and
 one JSON file for every key in the squares array of streets.json. Each square's file
-name is its key followed by .json.
+name is its key followed by .json. On the website, each of these files is
+packed with gzip and has the additional ending .gz.
 
 transport.json holds the roads with tram tracks, the tram stops and the
 markets. It is derived from OpenStreetMap too and has the same license. The
