@@ -1,6 +1,6 @@
-import { dress, FLEET, forward, overlap, sizeOfModel, type CarState, type SpecialModel, type Vehicle, type VehicleModel } from '../car';
+import { dress, FLEET, forward, lookOf, overlap, sizeOfModel, type CarState, type SpecialModel, type Vehicle, type VehicleModel } from '../car';
 import { visibilityOf, type Conditions } from '../conditions';
-import { SPECIALS, tramLinks, type Hazards } from '../hazards';
+import { SPECIALS, tramLinks, type Density, type Hazards } from '../hazards';
 import { busPlacesOn, tramWay } from '../hazards/tram';
 import { areApart, busLaneOf, cycleOf, exitsOf, firstLane, laneAt, PRACTICE_TOWN, type Link, type Node, type Point, type Town, isFord } from '../town';
 import { CROWDS, drawOf, pick, roomOn, towards, type Crowd } from './crowd';
@@ -73,6 +73,9 @@ export function hears(car: Vehicle, siren: Vehicle) {
   return ahead > -4 && Math.abs(side) < 12 && Math.abs(Math.cos(car.heading - siren.heading)) > 0.8;
 }
 
+/** How full buses and trams are; estimated, not counted */
+const FILLED: Record<Density, number> = { quiet: 0.08, light: 0.18, normal: 0.3, dense: 0.45, rush: 0.65 };
+
 /** All other cars in the town. */
 export class Traffic {
   readonly cars: TrafficCar[] = [];
@@ -80,6 +83,9 @@ export class Traffic {
   /** In the real city with a known time of the day: how much traffic belongs to the place of the driver */
   private readonly demand: Demand | null = null;
   private readonly crowd: Crowd;
+  private readonly density: Density;
+  /** The people at the stops around the driver; without them, only their number counts. */
+  welcome: TrafficCar['welcome'] = null;
   /** Where the traffic gathers, and the number of cars on each road */
   private middle: Point;
   private readonly sight: number;
@@ -93,7 +99,8 @@ export class Traffic {
     const { network } = town;
     const middle = start ?? town.start;
     this.middle = { x: middle.x, z: middle.z };
-    this.crowd = CROWDS[hazards?.settings.density ?? 'normal'];
+    this.density = hazards?.settings.density ?? 'normal';
+    this.crowd = CROWDS[this.density];
     const links = network.nodes.flatMap((node) => node.arms.map((arm) => arm.in)).filter((link) => !link.closed && (!town.squares || this.isAround(link, middle, 0)));
     if (conditions && town.squares) this.demand = new Demand(town, conditions, count ?? town.carCount, middle);
     const wanted = this.demand?.count ?? count ?? town.carCount;
@@ -330,6 +337,10 @@ export class Traffic {
     car.crowd = this.crowd;
     car.isTaxi = dress(car, isTaxi).isTaxi;
     if (goal) car.follow(goal);
+    if (car.capacity) {
+      car.onBoard = Math.round(car.capacity * FILLED[this.density] * (0.6 + 0.8 * ((lookOf(car).seed % 997) / 997)));
+      car.welcome = (...visit) => this.welcome?.(...visit) ?? null;
+    }
     if (this.hazards) car.obstructionsOf = this.hazards.obstructions.of;
     if (model === 'bus' && this.town.life) car.serve((l) => busPlacesOn(this.town, l, car.size.length));
     return car;

@@ -37,7 +37,7 @@ const PAIRS = 0.25;
 /** People who stop at a shop: how many of those who pass 100 m, and the seconds */
 const WINDOW = { share: 0.1, least: 5, more: 10 };
 
-/** Somebody who walks along the pavement, or waits at a stop. Never on the road, so that nobody has to stop for them. */
+/** Somebody who walks along the pavement, or waits at a stop. Only passengers step on the road: see transit/Passengers.ts. */
 export class Stroller {
   x = 0;
   z = 0;
@@ -45,7 +45,8 @@ export class Stroller {
   walked = 0;
   walking = true;
   fall?: Fall;
-  readonly isOnRoad = false;
+  /** Only on the few steps between the pavement and a bus or tram */
+  isOnRoad = false;
   /** Metres along the run, and to its side */
   s = 0;
   aside = 0;
@@ -159,6 +160,10 @@ export class Strollers {
   private middle: Point | null = null;
   private untilLook = 0;
   private steps = 0;
+  /** Somebody else looks after the people at the stops. */
+  leavesStops = false;
+  /** Counts how often everybody was taken away and put somewhere else */
+  filled = 0;
 
   constructor(private readonly town: Town, private readonly seed: number, conditions: Conditions, private readonly things: ThingsNear = () => []) {
     this.random = seeded(seed);
@@ -173,6 +178,7 @@ export class Strollers {
     if (this.town.squares && !this.town.loaded.has(`${i}_${j}`)) return;
     this.middle = { x: p.x, z: p.z };
     this.people.length = 0;
+    this.filled++;
     this.runs.clear();
     this.atStops.clear();
     for (const link of this.linksNear(p)) if (isLoaded(this.town, link)) this.build(link);
@@ -199,6 +205,22 @@ export class Strollers {
 
   hit(car: Vehicle) {
     return this.people.find((p) => isHit(car, p));
+  }
+
+  /** The pavements beside a road that are known by now */
+  runsOf(link: Link): readonly Run[] {
+    return this.runs.get(link) ?? [];
+  }
+
+  /** How many people are out at this hour in this weather, from 0 to 1 */
+  get bustle() {
+    const { shopping, work, commute } = this.hour;
+    return Math.max(shopping, work, Math.abs(commute)) * this.sky;
+  }
+
+  /** Can a person stand here? */
+  isFree(p: Point) {
+    return isOpen(this.town, p, this.things);
   }
 
   private linksNear(p: Point): Link[] {
@@ -253,7 +275,7 @@ export class Strollers {
   }
 
   /** Can the driver see somebody at this place? Not behind a house, far away, or behind the shoulder and beside the mirrors. */
-  private isSeen(p: Point, eye: Vehicle) {
+  isSeen(p: Point, eye: Vehicle) {
     const [dx, dz] = [p.x - eye.x, p.z - eye.z];
     const far = Math.hypot(dx, dz);
     if (far > AROUND.drawn) return false;
@@ -364,7 +386,7 @@ export class Strollers {
   /** People who wait at the real stops around: they stand beside the pole and look at the road. */
   private updateStops(p: Point, isSeen: (p: Point) => boolean) {
     const { life, network } = this.town;
-    if (!life) return;
+    if (!life || this.leavesStops) return;
     const far = (q: Point) => Math.hypot(q.x - p.x, q.z - p.z);
     for (const [stop, group] of this.atStops) {
       if (far(stop) < AROUND.gone && group.every((q) => !q.fall)) continue;

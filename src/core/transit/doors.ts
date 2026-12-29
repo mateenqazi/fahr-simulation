@@ -29,3 +29,10 @@ export function besideDoor(vehicle: Vehicle, { part, z }: Door, out = 0): Pose {
   const right = (vehicle.size?.width ?? 2.4) / 2 + out;
   return { x: body.x - f.x * z - f.z * right, z: body.z - f.z * z + f.x * right, heading: body.heading + Math.PI / 2 };
 }
+
+/** Metres from the middle of a standing vehicle forward to each of its doors, on a straight road */
+export function doorsAhead(kind: 'bus' | 'tram'): number[] {
+  if (kind === 'bus') return DOORS.bus.map(({ z }) => -z);
+  const middles = TRAM_PARTS.map((long, k) => SPECIAL_MODELS.tram.length / 2 - TRAM_PARTS.slice(0, k).reduce((sum, l) => sum + l, 0) - long / 2);
+  return DOORS.tram.map(({ part, z }) => middles[part] - z);
+}

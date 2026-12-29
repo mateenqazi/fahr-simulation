@@ -16,4 +16,6 @@ export interface Walker extends Point {
 export type { Pedestrian } from './Pedestrian';
 export { WALK } from './pace';
 export { Pedestrians } from './Pedestrians';
-export { Strollers, type Stroller } from './Strollers';
+export { Stroller, Strollers } from './Strollers';
+export { lengthOf, placeOnRun, type Run } from './pavement';
+export { paceOf } from './pace';

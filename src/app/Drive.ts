@@ -15,6 +15,7 @@ import { lookingInMirror } from '../core/exam/types';
 import { Pedestrians, Strollers } from '../core/pedestrians';
 import { PRACTICE_TOWN, type StartSpot, type Town } from '../core/town';
 import { Traffic, type Player } from '../core/traffic';
+import { Passengers } from '../core/transit/Passengers';
 import { Indicator } from './Indicator';
 
 const STEP = 1 / 120;
@@ -35,6 +36,8 @@ export class Drive {
   readonly pedestrians: Pedestrians;
   /** People on the pavements. No rule of the test looks at them, but a car on the pavement can hit them. */
   readonly strollers: Strollers;
+  /** Those of them who wait for a bus or tram, get on or get off */
+  readonly passengers: Passengers;
   /** Switches that the driver has to think of */
   lights = false;
   /** The lever for the main beam; it only lights together with the low beam. */
@@ -64,6 +67,8 @@ export class Drive {
     this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards, session ? conditions : undefined);
     this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car, settings?.density);
     this.strollers = new Strollers(town, (session?.seed ?? Math.floor(Math.random() * 2 ** 31)) + 11, conditions, (p, radius) => this.roadside?.near(p, radius) ?? []);
+    this.passengers = new Passengers(town, (session?.seed ?? 0) + 13, this.strollers);
+    this.traffic.welcome = this.passengers.welcome;
   }
 
   /** The picture shows the moment this many seconds before the last step. Then everything moves evenly, however many steps fit into one picture. */
@@ -158,11 +163,12 @@ export class Drive {
 
   /** Without a player, this is the town behind the menu. */
   moveOthers(dt: number, time: number, player: Player | null) {
-    const { traffic, pedestrians } = this;
-    traffic.update(dt, time, player, (car) => pedestrians.distanceToStop(car));
+    const { traffic, pedestrians, passengers } = this;
+    traffic.update(dt, time, player, (car) => Math.min(pedestrians.distanceToStop(car), passengers.distanceToStop(car)));
     if (player) pedestrians.follow(player.car);
     pedestrians.update(dt, player ? [...traffic.cars, player.car] : traffic.cars, time);
     this.strollers.update(dt, player?.car ?? null);
+    passengers.update(dt, player ? [...traffic.cars, player.car] : traffic.cars, player?.car ?? null);
   }
 
   private hit(event: Impact, solid = true) {
