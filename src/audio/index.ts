@@ -5,3 +5,4 @@ export { tick, warn } from './signals';
 export { quiet, speak } from './voice';
 export { rainSound } from './rain';
 export { sirenSound } from './siren';
+export { transitSound } from './transit';
