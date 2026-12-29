@@ -10,6 +10,9 @@ import { laneIsFree, neighboursIn } from './laneGap';
 import { holdingPoint, metresToStop, wayThrough, type Approach } from './priority';
 import { MANNERS, type Manner } from './manners';
 import { Shift } from './Shift';
+import { hashOf } from '../car/models';
+import { DOORS } from '../transit/doors';
+import { StopVisit, type Exchange, type StopHost } from '../transit/StopVisit';
 
 const COMFORT = 2.5;
 /** For a light that changes, a car brakes harder than usual. */
@@ -84,7 +87,19 @@ const INTO_BUS_LANE = { speed: 6.5, way: (speed: number) => 9 + speed * 1.7, bef
 /** Metres for a change at this speed */
 const wayAside = (speed: number) => Math.min(56, 18 + speed * 2.7);
 
-/** The speed from which a car can come down to `speed` within `distance` metres. */
+/** A bus or tram that leaves its stop */
+const LEAVE = {
+  /** Seconds for which a bus signals before it moves, and after which it relies on the duty of the others to wait (section 20 (5) StVO) */
+  signal: 2, claims: 8,
+  /** Metres in front of the line from which the driver waits at the stop until the light is green, and the most seconds */
+  light: 25, patience: 150,
+  /** Free metres before somebody who crosses the road ahead */
+  people: 5,
+};
+/** Metres before a stop from which a bus shows its hazard lights, where it has to: section 20 (3) StVO */
+const WARNS_FROM = 40;
+/** People in a full vehicle. Rounded estimates for a 12 m bus and a 30 m tram, not the figures of a real type */
+const CAPACITY = { bus: 70, tram: 170 };
 
 /** A car that drives by itself. It follows its lane and picks a new way at each junction. */
 export class TrafficCar implements Vehicle {
@@ -152,9 +167,15 @@ export class TrafficCar implements Vehicle {
   private offset: number;
   /** An emergency vehicle with a siren is close. */
   makesWay = false;
-  /** Seconds that a bus still stands at its stop, and the place of the stop */
-  private stopFor = 0;
+  /** What happens at the stop where a bus or tram stands now, and the place of the next stop */
+  visit: StopVisit | null = null;
   private busStop: number | null = null;
+  /** Seconds for which a bus that wants to leave has signalled */
+  private wantsOut = 0;
+  /** People inside; the traffic sets it when the vehicle begins. */
+  onBoard = 0;
+  /** Finds the people whom the driver can see at a stop. Without it, only their number counts. */
+  welcome: ((car: TrafficCar, visit: StopVisit) => StopHost | null) | null = null;
   /** Seconds since a bus has left its stop */
   private leaving = Infinity;
   /** What blocks a part of this road; the traffic sets it. */
@@ -222,12 +243,34 @@ export class TrafficCar implements Vehicle {
 
   /** Is it a bus that stands at its stop? */
   get isAtStop() {
-    return this.model === 'bus' && this.stopFor > 0 && this.speed < 0.1;
+    return this.model === 'bus' && this.isServing;
+  }
+
+  /** Does a bus or tram stand at its stop, with people getting off and on? */
+  get isServing() {
+    return !!this.visit && this.speed < 0.1;
+  }
+
+  /** The doors of a bus are shut and it signals to the left: others have to let it go. */
+  get wantsToLeave() {
+    return this.model === 'bus' && this.wantsOut > 0;
+  }
+
+  get capacity() {
+    return this.model === 'bus' || this.model === 'tram' ? CAPACITY[this.model] : 0;
+  }
+
+  /** Metres to the stop that comes next on this road, or null */
+  get toStop() {
+    return this.busStop === null || this.inCurve ? null : this.busStop - this.s;
   }
 
   get hasHazardLights() {
     // Only at some stops, chosen by the authority, a bus has to do so. Which ones is not in the map. Estimated: where it blocks the only lane of a road with 50 or more.
-    return this.impactBrake > 0 || (this.isAtStop && this.link.lanes.length < 2 && this.link.road.limit >= 50);
+    if (this.impactBrake > 0) return true;
+    if (this.model !== 'bus' || this.link.lanes.length > 1 || this.link.road.limit < 50) return false;
+    // To leave, it shows the normal signal to the left.
+    return this.isAtStop ? !this.wantsToLeave : this.toStop !== null && this.toStop < WARNS_FROM;
   }
 
   get isOnRails() {
@@ -244,7 +287,7 @@ export class TrafficCar implements Vehicle {
 
   /** People get on and off this tram over the lane beside it, because its stop has no platform. */
   get boardsFromRoad() {
-    return this.isOnRails && this.stopFor > 0 && this.speed < 0.1 && tramStop(this.link)?.side?.boarding === 'carriageway';
+    return this.isOnRails && this.isServing && this.visit!.phase !== 'ready' && tramStop(this.link)?.side?.boarding === 'carriageway';
   }
 
   /**
@@ -322,6 +365,7 @@ export class TrafficCar implements Vehicle {
   get signal() {
     const { plan, shift } = this;
     if (this.model === 'tram') return 0;
+    if (this.wantsToLeave) return -1;
     if (this.busStop !== null && this.busStop - this.s < 30) return 1;
     if (this.leaving < 4) return -1;
     if (plan) return plan.side;
@@ -389,7 +433,7 @@ export class TrafficCar implements Vehicle {
     this.passCyclist(others, toZebra);
     this.moveAside(dt);
     this.impactBrake = Math.max(0, this.impactBrake - dt);
-    const wanted = this.impactBrake > 0 ? 0 : Math.min(this.passing ? PASS.speed : Infinity, this.narrowSpeed(dt, others), this.stopSpeed(dt), this.makesWay ? this.speedAside() : Infinity, this.speedBesideTram(others), this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.holdSpeed(dt, ask), this.trafficSpeed(), this.zebraSpeed(toZebra), this.letIn(dt, others));
+    const wanted = this.impactBrake > 0 ? 0 : Math.min(this.passing ? PASS.speed : Infinity, this.narrowSpeed(dt, others), this.stopSpeed(dt, others, toZebra, mustStop), this.makesWay ? this.speedAside() : Infinity, this.speedBesideTram(others), this.roadSpeed(), this.junctionSpeed(ask, mustStop), this.holdSpeed(dt, ask), this.trafficSpeed(), this.zebraSpeed(toZebra), this.letIn(dt, others));
     const change = Math.max(-HARDEST * this.grip * dt, Math.min(2.2 * dt, wanted - this.speed));
     // The lamps do not flicker when a driver only corrects a little.
     this.braking = change < (this.braking ? -0.4 : -1) * dt || (this.speed < 0.2 && wanted < 0.5);
@@ -522,25 +566,69 @@ export class TrafficCar implements Vehicle {
     return speed;
   }
 
-  /** A bus stops now and then beside the road. */
-  private stopSpeed(dt: number) {
+  /** Brakes for the next stop, and stays there until everybody has got off and on and the way is free. */
+  private stopSpeed(dt: number, others: readonly Vehicle[], toZebra: number, mustStop: boolean) {
     if (this.model === 'tram') {
       if (this.inCurve) return Infinity;
       if (this.busStop === null && !tramExit(this.link)) return this.before(this.road.length - this.s - this.size.length / 2 - 1);
     } else if (!this.manner.stops) return Infinity;
     this.leaving += dt;
     if (this.busStop === null) return Infinity;
-    if (this.stopFor > 0) {
-      this.stopFor -= dt;
-      if (this.stopFor <= 0) {
-        this.busStop = null;
-        this.leaving = 0;
-      }
-      return 0;
+    const { visit } = this;
+    if (visit) {
+      const isReady = visit.phase === 'ready';
+      this.wantsOut = isReady && this.model === 'bus' ? this.wantsOut + dt : 0;
+      visit.update(dt, this.speed, () => this.mayLeave(others, toZebra, mustStop));
+      if (!visit.isOver) return 0;
+      this.visit = null;
+      this.busStop = null;
+      this.leaving = this.wantsOut = 0;
+      return Infinity;
     }
     const rest = this.busStop - this.s;
-    if (rest < 0.6) this.stopFor = 9 + this.random() * 6;
+    if (rest < 0.6) this.visit = this.beginVisit();
     return this.before(rest - 0.3);
+  }
+
+  private beginVisit() {
+    // One random number for everything, so that the drive stays the same whatever happens at the stop
+    const seed = Math.floor(this.random() * 2 ** 30);
+    const part = (n: number) => (hashOf(seed, n) % 1000) / 1000;
+    const { model, onBoard, capacity } = this;
+    const exchange: Exchange = {
+      off: Math.min(onBoard, Math.round(part(1) * Math.min(6, 1 + onBoard * 0.15))), on: Math.min(capacity - onBoard, Math.floor(part(2) * 5)), slow: part(3) < 0.05,
+    };
+    const isSideKnown = model === 'bus' || !!tramStop(this.link)?.side;
+    const visit = new StopVisit(exchange, DOORS[model as 'bus' | 'tram'].length, isSideKnown);
+    visit.host = this.welcome?.(this, visit) ?? null;
+    // With people who can be seen, each one counts at the door.
+    if (!visit.host) this.onBoard += exchange.on - exchange.off;
+    return visit;
+  }
+
+  /** The doors are shut. Is the way free, too? */
+  private mayLeave(others: readonly Vehicle[], toZebra: number, mustStop: boolean) {
+    if (toZebra < this.size.length / 2 + LEAVE.people && toZebra < Infinity) return false;
+    // At a red light, the tram or bus waits at the stop and not a few metres farther.
+    if (mustStop && this.approach.distance < LEAVE.light && this.visit!.standing < LEAVE.patience) return false;
+    if (this.model !== 'bus') return true;
+    if (this.wantsOut < LEAVE.signal) return false;
+    return this.link.lanes.length > 1 || others.every((o) => !this.comesPast(o));
+  }
+
+  /** Is somebody driving past this bus, or so close behind it that nobody could brake softly any more? */
+  private comesPast(o: Vehicle) {
+    if (o.speed < 0.5 || Math.cos(o.heading - this.heading) < 0.7) return false;
+    const [dx, dz] = [o.x - this.x, o.z - this.z];
+    const [sin, cos] = [Math.sin(this.heading), Math.cos(this.heading)];
+    const [ahead, right] = [dx * sin - dz * cos, dx * cos + dz * sin];
+    const long = ((o.size?.length ?? 4.2) + this.size.length) / 2;
+    if (right < -5 || right > 1.5 || ahead > long + 4) return false;
+    if (ahead > -long) return true;
+    const rest = -ahead - long;
+    // After some seconds, only those count who really cannot stop any more.
+    const brake = (this.wantsOut > LEAVE.claims ? this.hard : COMFORT * 0.8 * this.grip);
+    return rest < o.speed + (o.speed * o.speed) / (2 * brake);
   }
 
   /** The place where a bus stops on this road, or none */

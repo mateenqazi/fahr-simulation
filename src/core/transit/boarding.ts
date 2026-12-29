@@ -10,8 +10,8 @@ export type Boarding = 'pavement' | 'island' | 'carriageway';
 
 export interface StopSide {
   boarding: Boarding;
-  /** `platform`: a mapped platform lies on the right side. `kerb`: none is mapped, but the vehicle stands at the right kerb. `unknown`: neither. */
-  evidence: 'platform' | 'kerb' | 'unknown';
+  /** `platform`: a mapped platform lies on the right side. `kerb`: none is mapped, but the vehicle stands at the right kerb. `lane`: neither; people come over the lane on the right, as section 20 (2) StVO expects it. */
+  evidence: 'platform' | 'kerb' | 'lane';
 }
 
 /** A platform belongs to a stop when a part of it lies within so many metres along the track, and to the side. */
@@ -43,7 +43,7 @@ export function sideAtTrack(town: Town, link: Link, along: number, name: string)
   const at = link.path.pose(along);
   const isElsewhere = [...(town.details?.platforms.near(at, ELSEWHERE) ?? [])].some((p) => p.name === name && Math.hypot(p.x - at.x, p.z - at.z) < ELSEWHERE);
   if (isElsewhere) return null;
-  return isAtKerb ? { boarding: 'pavement', evidence: 'kerb' } : { boarding: 'carriageway', evidence: 'unknown' };
+  return isAtKerb ? { boarding: 'pavement', evidence: 'kerb' } : { boarding: 'carriageway', evidence: 'lane' };
 }
 
 /** Buses always stop in the right lane, with their doors at the kerb. */
