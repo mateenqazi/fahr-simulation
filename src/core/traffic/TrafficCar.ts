@@ -174,6 +174,8 @@ export class TrafficCar implements Vehicle {
   private wantsOut = 0;
   /** People inside; the traffic sets it when the vehicle begins. */
   onBoard = 0;
+  /** The line on which it runs; null where no timetable is known */
+  service: { name: string; to: string } | null = null;
   /** Finds the people whom the driver can see at a stop. Without it, only their number counts. */
   welcome: ((car: TrafficCar, visit: StopVisit) => StopHost | null) | null = null;
   /** Seconds since a bus has left its stop */
