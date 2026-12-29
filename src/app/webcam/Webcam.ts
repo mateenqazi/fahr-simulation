@@ -19,8 +19,8 @@ export const CAMERA_WORDS: Record<CameraState, string> = {
 /** Pictures in a second that are looked at, and their width: enough for a head, and little work */
 const RATE = 15;
 const SIZE = { width: 320, height: 240 };
-/** Seconds without an answer of the model until something is wrong */
-const SILENT = 4;
+/** Seconds without an answer of the model until something is wrong. For the first picture, the graphics card prepares everything. */
+const SILENT = { first: 30, later: 6 };
 /** The model may take this much of the time between two pictures; slower computers get fewer pictures. */
 const SHARE = 0.5;
 
@@ -57,6 +57,7 @@ export class Webcam {
   private video: HTMLVideoElement | null = null;
   private worker: ReturnType<CameraNeeds['worker']> | null = null;
   private isBusy = false;
+  private hasAnswered = false;
   private nextAt = 0;
   private askedAt = 0;
   /** Each start has its number, so that an answer of an older one changes nothing. */
@@ -97,10 +98,10 @@ export class Webcam {
       if (run !== this.run) return;
       const worker = (this.worker = needs.worker());
       worker.onmessage = ({ data }) => run === this.run && this.hear(data);
-      worker.onerror = () => run === this.run && this.end('failed');
+      worker.onerror = (e: ErrorEvent) => run === this.run && this.fail(e?.message ?? 'The worker stopped.');
       this.send({ kind: 'load', base: needs.base(), useGpu: true });
-    } catch {
-      if (run === this.run) this.end('failed');
+    } catch (error) {
+      if (run === this.run) this.fail((error as Error).message);
     }
   }
 
@@ -114,9 +115,10 @@ export class Webcam {
       this.nextAt = 0;
       this.isBusy = false;
       this.set('on');
-    } else if (data.kind === 'failed') this.end('failed');
+    } else if (data.kind === 'failed') this.fail(data.reason);
     else {
       this.isBusy = false;
+      this.hasAnswered = true;
       this.cost = this.cost ? this.cost * 0.9 + data.ms * 0.1 : data.ms;
       this.onSample(data.sample);
     }
@@ -127,7 +129,7 @@ export class Webcam {
     const now = this.needs.now();
     if (this.state !== 'on') return;
     if (this.isBusy) {
-      if (now - this.askedAt > SILENT) this.end('failed');
+      if (now - this.askedAt > (this.hasAnswered ? SILENT.later : SILENT.first)) this.fail('The model gave no answer in time.');
       return;
     }
     const { video } = this;
@@ -142,6 +144,12 @@ export class Webcam {
     }).catch(() => {
       if (run === this.run) this.isBusy = false;
     });
+  }
+
+  /** The reason is for somebody who looks for the mistake. It has no picture and no angle in it. */
+  private fail(reason: string) {
+    console.warn('Head tracking stopped:', reason);
+    this.end('failed');
   }
 
   /** Gives everything back. */
@@ -167,7 +175,7 @@ export class Webcam {
       this.worker.terminate();
     }
     this.worker = null;
-    this.isBusy = false;
+    this.isBusy = this.hasAnswered = false;
     this.cost = 0;
     this.delegate = null;
     this.set(state);
