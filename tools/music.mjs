@@ -1,7 +1,7 @@
 /**
  * Composes and plays the music of the first pages: node tools/music.mjs song.wav
  * Every sound is calculated here, without samples, so the piece belongs to the project. On a Mac, it gets small with
- *   afconvert song.wav public/audio/frankfurt.m4a -d aac -f m4af -b 144000 -q 127 -s 2
+ *   afconvert song.wav public/audio/frankfurt.m4a -d aac -f m4af -b 96000 -q 127 -s 2
  * A sweet, light song with the ideas of good driving games, but with a tune of its own: the jazzy electric piano and the easy
  * funk of a car dealer, the carefree strings of a city builder, a soft electronic pulse. 96 beats a minute, C major, 56 bars,
  * and no note of the tune above E5. It begins and ends almost silent, so that nobody hears where it starts again.

@@ -6,6 +6,21 @@ import { audioContext } from './context';
 import { outputOf } from './output';
 import { dopplerOf, sideOf } from './space';
 
+/** Seconds in which the end of the recording fades into its beginning */
+const SEAM = 0.4;
+/** A small sound file has a moment of silence at its ends. Laid over each other, nobody hears where the loop starts again. */
+export function seamless(ctx: Pick<AudioContext, 'createBuffer'>, sound: AudioBuffer) {
+  const fade = Math.min(Math.round(SEAM * sound.sampleRate), sound.length >> 2);
+  const loop = ctx.createBuffer(sound.numberOfChannels, sound.length - fade, sound.sampleRate);
+  for (let c = 0; c < sound.numberOfChannels; c++) {
+    const [from, to] = [sound.getChannelData(c), loop.getChannelData(c)];
+    to.set(from.subarray(0, to.length));
+    // Equal loudness, because the two parts have nothing in common
+    for (let i = 0; i < fade; i++) to[i] = from[i] * Math.sin((i / fade) * Math.PI / 2) + from[to.length + i] * Math.cos((i / fade) * Math.PI / 2);
+  }
+  return loop;
+}
+
 function createStreet(ctx: AudioContext) {
   const filter = ctx.createBiquadFilter();
   const bed = ctx.createGain();
@@ -13,10 +28,10 @@ function createStreet(ctx: AudioContext) {
   filter.type = 'lowpass';
   filter.connect(bed).connect(outputOf(ctx));
   // Don't hold up the first frame or the other audio if the ambient track is unavailable.
-  void fetch(import.meta.env.BASE_URL + 'audio/street.flac').then(async (response) => {
+  void fetch(import.meta.env.BASE_URL + 'audio/street.m4a').then(async (response) => {
     if (!response.ok) return;
     const source = ctx.createBufferSource();
-    source.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    source.buffer = seamless(ctx, await ctx.decodeAudioData(await response.arrayBuffer()));
     source.loop = true;
     source.connect(filter);
     source.start();

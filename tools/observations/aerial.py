@@ -29,7 +29,8 @@ def classify(tile):
     mask[valid & (abs(ndvi)<.065) & (red>85) & (abs(red-green)<35)] = 2
     image = Image.fromarray(mask,mode='P')
     image.putpalette([0,0,0,0,255,0,255,0,255])
-    image.save(out/f'cover{i}_{j}.png',bits=2,transparency=0)
+    image.info['transparency'] = 0
+    image.convert('RGBA').save(out/f'cover{i}_{j}.webp',lossless=True,quality=100,method=6,exact=True)
     print(tile, round((mask>0).mean(),3),flush=True)
 
 tiles = sorted({tuple(int(c)//10 for c in key.split('_')) for key in keys})

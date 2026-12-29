@@ -72,7 +72,7 @@ export class LandMap {
         } else {
           const image = new Image();
           image.onload = () => { this.dirty = true; };
-          image.src = import.meta.env.BASE_URL + 'maps/frankfurt/observations/cover' + key + '.png';
+          image.src = import.meta.env.BASE_URL + 'maps/frankfurt/observations/cover' + key + '.webp';
           this.masks.set(key, image);
         }
       }

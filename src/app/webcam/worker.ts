@@ -1,5 +1,6 @@
 import './closeNetwork';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import { loadPacked } from '../../packed';
 import { sampleOf } from './face';
 
 /** Messages to this worker, and what it answers. A picture comes in, a few angles go out; nothing else. */
@@ -11,6 +12,17 @@ let model: FaceLandmarker | null = null;
 let last = 0;
 /** Sixteen times twelve pixels are enough to know how bright it is. */
 const small = new OffscreenCanvas(16, 12).getContext('2d', { willReadFrequently: true })!;
+
+/** The library asks for its program by itself. On the finished website it is packed, still from there and still through the guard. */
+function unpackProgram() {
+  const guarded = self.fetch;
+  self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.endsWith('.wasm')) return guarded(input, init);
+    return new Response(await loadPacked(url), { headers: { 'Content-Type': 'application/wasm' } });
+  };
+}
+if (import.meta.env.VITE_PACKED) unpackProgram();
 
 async function load(base: string, useGpu: boolean) {
   const files = await FilesetResolver.forVisionTasks(`${base}vision`, true);

@@ -57,7 +57,7 @@ speech synthesis API and an available system voice.
 The music of the loading page and the menu, `public/audio/frankfurt.m4a`, was composed for this project. `tools/music.mjs`
 calculates every sound of it, without samples or other recordings.
 
-The origin and the licence of the entry sound `public/audio/entry.wav` are not documented yet. The owner of the project has to
+The origin and the licence of the entry sound `public/audio/entry.flac` are not documented yet. The owner of the project has to
 supply them.
 
 ## Live weather
@@ -113,4 +113,4 @@ Run `node tools/transport.mjs rails.json locations.json` after rebuilding the st
 
 ## Street ambience
 
-The 20-second stereo loop in `public/audio/street.flac` was generated with OpenAI Sound, then crossfaded and level-adjusted for playback in the simulator. The simulator synthesizes nearby tyre noise and impact sounds in Web Audio.
+The 20-second stereo loop in `public/audio/street.m4a` was generated with OpenAI Sound, then crossfaded and level-adjusted for playback in the simulator. The simulator synthesizes nearby tyre noise and impact sounds in Web Audio.

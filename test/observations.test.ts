@@ -39,11 +39,13 @@ it('shares a negative-coordinate inventory tile and recovers from missing tiles'
   let calls = 0;
   const get = treeTiles({'trees-1_0':1},async () => {
     if (++calls === 1) throw Error('offline');
-    return [[-1,5,'A','Tilia',12,7,30]];
+    return { species: ['Quercus','Tilia'], trees: [-12,50,'A',1,12,7,30, 2,-3,'B',0,null,5.5,null] };
   });
   expect(await get('-1_0')).toEqual([]);
   const [a,b] = await Promise.all([get('-1_0'),get('-2_0')]);
-  expect(a[0]).toMatchObject({inventoryId:'A',diameter:30});
+  expect(a[0]).toEqual({x:-1.2,z:5,inventoryId:'A',species:'Tilia',height:12,width:7,diameter:30});
+  // Its place counts from the tree before.
+  expect(a[1]).toEqual({x:-1,z:4.7,inventoryId:'B',species:'Quercus',height:null,width:5.5,diameter:null});
   expect(b).toEqual([]);
   expect(calls).toBe(2);
 });
@@ -55,8 +57,10 @@ it('covers every streamed square with a real, correctly sized mask', () => {
     expect(keys.has(key.split('_').map((v:string) => Math.floor(Number(v)/10)).join('_'))).toBe(true);
   }
   for (const [i,j] of tiles) {
-    const bytes = readFileSync('public/maps/frankfurt/observations/cover'+i+'_'+j+'.png');
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    expect([view.getUint32(16),view.getUint32(20)]).toEqual([1600,1600]);
+    const bytes = readFileSync('public/maps/frankfurt/observations/cover'+i+'_'+j+'.webp');
+    // Lossless WebP: 14 bits each for width and height, less one
+    expect(new TextDecoder('latin1').decode(bytes.subarray(12,16))).toBe('VP8L');
+    const size = new DataView(bytes.buffer, bytes.byteOffset + 21, 4).getUint32(0, true);
+    expect([(size & 0x3fff) + 1, ((size >> 14) & 0x3fff) + 1]).toEqual([1600,1600]);
   }
 });
