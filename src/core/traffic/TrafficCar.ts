@@ -603,12 +603,10 @@ export class TrafficCar implements Vehicle {
 
   /** Brakes for the next stop, and stays there until everybody has got off and on and the way is free. */
   private stopSpeed(dt: number, others: readonly Vehicle[], toZebra: number, mustStop: boolean) {
-    if (this.model === 'tram') {
-      if (this.inCurve) return Infinity;
-      if (this.busStop === null && !tramExit(this.link)) return this.before(this.road.length - this.s - this.size.length / 2 - 1);
-    } else if (!this.manner.stops) return Infinity;
+    if (this.model !== 'tram' && !this.manner.stops) return Infinity;
+    if (this.model === 'tram' && !this.inCurve && this.busStop === null && !tramExit(this.link)) return this.before(this.road.length - this.s - this.size.length / 2 - 1);
     this.leaving += dt;
-    if (this.busStop === null) return Infinity;
+    if (this.busStop === null || this.inCurve) return this.stopBehindJunction();
     const { visit } = this;
     if (visit) {
       const isReady = visit.phase === 'ready';
@@ -623,6 +621,13 @@ export class TrafficCar implements Vehicle {
     const rest = this.busStop - this.s;
     if (rest < 0.6) this.visit = this.beginVisit();
     return this.before(rest - 0.3);
+  }
+
+  /** A stop may lie right behind the next junction: whoever sees it only there brakes too late. */
+  private stopBehindJunction() {
+    const first = this.stopOn(this.exit, this.size.length / 2 - 0.5);
+    const rest = this.way.length - this.s + (this.inCurve ? 0 : this.road.length);
+    return first === null || first === undefined || rest + first > 80 ? Infinity : this.before(rest + first - 0.3);
   }
 
   private beginVisit() {
@@ -666,18 +671,26 @@ export class TrafficCar implements Vehicle {
     return rest < o.speed + (o.speed * o.speed) / (2 * brake);
   }
 
-  /** The place where a bus stops on this road, or none */
-  private chooseStop() {
-    if (this.model === 'tram') {
-      if (this.service) return this.busPlacesOf(this.link)?.find((s) => s > this.s + 1) ?? null;
-      const stop = tramStop(this.link);
-      const at = stop ? stop.along - this.link.from.reach : -1;
-      return at > this.s + 1 ? at : null;
+  /** The first known stop of a road behind `from`, as metres behind the junction before; null without one, undefined where nobody knows the stops */
+  private stopOn(link: Link, from: number): number | null | undefined {
+    if (this.model === 'tram' && !this.service) {
+      const stop = tramStop(link);
+      return stop && stop.along - link.from.reach > from ? stop.along - link.from.reach : null;
     }
-    if (!this.manner.stops || this.road.length < FREE_AT_STOP.road) return null;
-    const places = this.busPlacesOf(this.link);
-    if (places) return this.obstructionsOf(this.link).length ? null : places.find((s) => s > this.s + 8) ?? null;
-    if (this.random() > 0.45 || this.obstructionsOf(this.link).length) return null;
+    const places = this.busPlacesOf(link);
+    if (!places) return undefined;
+    // Beside roadworks or a delivery van, there is no room for a bus: it skips this stop.
+    if (this.model === 'bus' && (this.obstructionsOf(link).length || link.path.length - link.from.reach - link.to.reach < FREE_AT_STOP.road)) return null;
+    return places.find((s) => s > from) ?? null;
+  }
+
+  /** The place where a bus or tram stops on this road, or none */
+  private chooseStop() {
+    if (this.model !== 'tram' && !this.manner.stops) return null;
+    // It has braked for a stop that lies right behind the junction, so this one still counts.
+    const known = this.stopOn(this.link, this.s - 0.5);
+    if (known !== undefined) return known;
+    if (this.model === 'tram' || this.road.length < FREE_AT_STOP.road || this.random() > 0.45 || this.obstructionsOf(this.link).length) return null;
     return FREE_AT_STOP.start + this.random() * (this.road.length - FREE_AT_STOP.start - FREE_AT_STOP.end);
   }
 
