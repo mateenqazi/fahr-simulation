@@ -54,8 +54,7 @@ try {
   for (const [, url] of html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)) await get(url, 'text/css');
   if (/%BASE_URL%/.test(html)) problems.push('the page still has %BASE_URL% in it');
   await get('credits.html', 'text/html');
-  await get('start/day.webp', 'image/webp');
-  await get('start/day.mp4', 'video/mp4');
+  for (const light of ['day', 'evening', 'night']) for (const n of [1, 2, 3]) await get(`start/${light}-${n}.webp`, 'image/webp');
   await get('audio/frankfurt.m4a', 'audio/');
   const streets = json(await get('maps/frankfurt/streets.json.gz', ''));
   if (json(await get('maps/frankfurt/districts.json.gz', '')).length !== 46) problems.push('not 46 districts');

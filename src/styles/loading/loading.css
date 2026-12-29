@@ -1,6 +1,6 @@
 /*
- * The page is often too busy to draw while it loads. A film goes on even then, and so do animations of transform and
- * opacity on whole HTML elements, so nothing else is animated here.
+ * The page is often too busy to draw while it loads. Animations of transform and opacity on whole HTML elements go on
+ * even then, so nothing else is animated here.
  */
 #loading {
   /* Seen for a moment before the first picture, and when it is missing */
@@ -10,18 +10,21 @@
 }
 #loading[data-daytime='evening'] { --sky: linear-gradient(#545b86, #e3a27c 48%, #4b4342 52%, #2a2628); }
 #loading[data-daytime='night'] { --sky: linear-gradient(#060b16, #1d2a3f 48%, #171b21 52%, #0b0e12); }
-body:not([data-screen='loading']) :is(#loading, #loading > :not(video)) { animation-play-state: running; pointer-events: none; }
+body:not([data-screen='loading']) :is(#loading, #loading > :not(#loadingScenes)) { animation-play-state: running; pointer-events: none; }
 @keyframes away { to { opacity: 0; visibility: hidden; } }
 
-/* The car drives a little to the right of the middle; a narrow window cuts off both sides, but not the car. */
-#loadingFilm { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 63% 50%; }
+/* Three places lie on top of each other. A narrow window cuts off both sides, but not the landmark. */
+#loadingScenes { position: absolute; inset: 0; }
+#loadingScenes img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 58% 50%; opacity: 0; }
+#loadingScenes img:first-child { opacity: 1; }
+#loadingScenes img:not([src]) { visibility: hidden; }
 /* Two soft shadows make the words readable, also on a white sky. The middle of the picture stays clear. */
 #loading::before, #loading::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 #loading::before { background: linear-gradient(rgb(6 12 20 / 46%), transparent 26%); }
 #loading::after { background: linear-gradient(transparent 42%, rgb(6 12 20 / 34%) 66%, rgb(6 12 20 / 84%)); }
 
 /* The words leave before the picture does. */
-#loading > :not(video) { z-index: 1; animation: leave 0.45s ease-in forwards paused; }
+#loading > :not(#loadingScenes) { z-index: 1; animation: leave 0.45s ease-in forwards paused; }
 @keyframes leave { to { opacity: 0; } }
 
 #loading { --edge: clamp(1.25rem, 4vw, 4rem); --shade: 0 1px 14px rgb(6 12 20 / 55%); }
@@ -133,8 +136,13 @@ body:not([data-screen='loading']) :is(#loading, #loading > :not(video)) { animat
 }
 @media (prefers-reduced-motion: no-preference) {
   /* The picture comes closer while it fades: it looks as if one drives into the town. */
-  #loadingFilm { animation: closer 1.3s ease-in forwards paused; }
-  body:not([data-screen='loading']) #loadingFilm { animation-play-state: running; }
+  #loadingScenes { animation: closer 1.3s ease-in forwards paused; }
+  body:not([data-screen='loading']) #loadingScenes { animation-play-state: running; }
+  /* Each place is seen for 6 seconds while the camera moves slowly; the first one is there already. */
+  #loadingScenes[data-moving] img { animation: scene 18s linear infinite; }
+  #loadingScenes[data-moving] img:nth-child(1) { animation-delay: -1s; }
+  #loadingScenes[data-moving] img:nth-child(2) { animation-delay: 5s; }
+  #loadingScenes[data-moving] img:nth-child(3) { animation-delay: 11s; }
   .lamps i { animation: pass 5.2s 1.2s cubic-bezier(0.5, 0, 0.9, 0.7) infinite; }
   .lamps i + i { animation-delay: 3.8s; }
   .curtain { display: block; }
@@ -153,6 +161,7 @@ body:not([data-screen='loading']) :is(#loading, #loading > :not(video)) { animat
   #loading > .rush { animation: rush 1.2s ease-in forwards paused; }
   body:not([data-screen='loading']) #loading > .rush { animation-play-state: running; }
 }
+@keyframes scene { 0% { opacity: 0; transform: scale(1.01); } 5.5%, 33.3% { opacity: 1; } 38.9%, 100% { opacity: 0; transform: scale(1.09); } }
 @keyframes closer { to { transform: scale(1.14); } }
 @keyframes open { from { transform: scaleY(1); } }
 @keyframes letter { from { opacity: 0; transform: translateY(60%) rotate(6deg); } }

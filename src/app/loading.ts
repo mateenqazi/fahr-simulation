@@ -31,24 +31,23 @@ const drawn = () => new Promise<void>((done) => {
   requestAnimationFrame(() => setTimeout(done));
 });
 
-/** The films in `public/start`; each has a first picture with the same name. */
-export const FILMS: Record<Daytime, 'day' | 'evening' | 'night'> = { morning: 'day', noon: 'day', day: 'day', evening: 'evening', night: 'night' };
+/** The pictures in `public/start`: three places in Frankfurt for each light, taken in the game itself with its best graphics */
+export const SCENES = 3;
+export const LIGHTS: Record<Daytime, 'day' | 'evening' | 'night'> = { morning: 'day', noon: 'day', day: 'day', evening: 'evening', night: 'night' };
+export const sceneFile = (daytime: Daytime, n: number) => `start/${LIGHTS[daytime]}-${n + 1}.webp`;
 
-/** Shows a drive that was filmed in the game. The first picture is there at once, and it stays when the film cannot play. */
-function openFilm(daytime: Daytime) {
-  const film = $<HTMLVideoElement>('loadingFilm');
-  const file = `${import.meta.env.BASE_URL}start/${FILMS[daytime]}`;
-  film.poster = `${file}.webp`;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  film.src = `${file}.mp4`;
-  film.play().catch(() => {
-    // Some browsers save power and play nothing by themselves.
-  });
-  // Behind the menu, the film would only cost power.
-  $('loading').addEventListener('animationend', ({ animationName }) => {
-    if (animationName !== 'away') return;
-    film.removeAttribute('src');
-    film.load();
+/** Shows the first place at once. The others follow, and only when all are there does the camera go from one to the next. */
+function openScenes(daytime: Daytime) {
+  const scenes = $('loadingScenes');
+  const [first, ...others] = scenes.querySelectorAll('img');
+  const load = (image: HTMLImageElement, n: number) => {
+    image.src = import.meta.env.BASE_URL + sceneFile(daytime, n);
+    return image.decode();
+  };
+  const shown = load(first, 0);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return void shown.catch(() => {});
+  shown.then(() => Promise.all(others.map((image, n) => load(image, n + 1)))).then(() => scenes.toggleAttribute('data-moving', true)).catch(() => {
+    // The first picture stays, or the colours of the sky.
   });
 }
 
@@ -66,7 +65,7 @@ export function openLoading({ place, street, daytime }: Pick<Settings, 'place' |
   $('loadingPlace').textContent = where;
   $('loadingCity').parentElement!.ariaLabel = `${city} ${where}`.trim();
   $('loading').dataset.daytime = daytime;
-  openFilm(daytime);
+  openScenes(daytime);
   void showStep('map');
 }
 
