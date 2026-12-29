@@ -172,6 +172,13 @@ export class Game {
         this.show('menu');
       } else this.finish();
     };
+    $('continuePractice').onclick = () => {
+      if (!this.drive.exam.continuePractice()) return;
+      this.assistance = assistanceFor('route');
+      this.hud.reset(true, this.settings.english === 'on');
+      $('lessonCoach').textContent = 'Ungraded practice · exam result kept';
+      this.show('drive');
+    };
     $('again').onclick = () => {
       const { seed: _, ...session } = this.drive.session!;
       this.start(session);
@@ -333,9 +340,10 @@ export class Game {
   private finish() {
     const { exam, session } = this.drive;
     exam.endDrive();
-    const record = session && recordOf(exam, session, session.conditions ?? this.settings);
+    const record = exam.continuing ? null : session && recordOf(exam, session, session.conditions ?? this.settings);
     // Whoever only looked for a moment has not driven.
-    if (record && record.metres > 30) store.addDrive(record);
+    $('continuePractice').hidden = exam.result !== 'failed';
+    if (record && (record.metres > 30 || exam.result === 'failed' || record.tasks.length)) store.addDrive(record);
     // The map needs the size of the visible page.
     this.show('report');
     this.report.show(exam, record && {

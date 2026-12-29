@@ -106,6 +106,14 @@ export class Exam {
     return this.outcome !== 'active';
   }
 
+  continuing = false;
+  continuePractice() {
+    if (this.outcome !== 'failed' || this.continuing) return false;
+    this.continuing = true;
+    this.outcome = 'active';
+    return true;
+  }
+
   endDrive() {
     if (!this.finished) this.finish(this.mode === 'free' ? 'free-ended' : 'cancelled');
   }
@@ -143,7 +151,7 @@ export class Exam {
     const fault = this.faultList.add(id, this.time, place, pause, { other: car && this.recorder.numberOf(car), looked }, judged);
     if (!fault) return;
     this.recorder.mark(fault);
-    if (this.mode === 'exam' && this.failed) this.finish('failed');
+    if (this.mode === 'exam' && !this.continuing && this.failed) this.finish('failed');
   };
   private readonly speed: SpeedCheck;
   private readonly lane: LaneCheck;
@@ -320,7 +328,7 @@ export class Exam {
 
   /** The end of the drive was reached. A test is only passed when every area was at least sufficient. */
   private complete() {
-    if (this.mode !== 'exam') return this.finish('trained');
+    if (this.continuing || this.mode !== 'exam') return this.finish('trained');
     this.finish(judge(this.faults).some((j) => j.grade === 'insufficient') ? 'failed' : 'passed');
   }
 

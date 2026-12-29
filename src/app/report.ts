@@ -5,6 +5,7 @@ import { $, element, h } from './dom';
 import { FaultMap } from './FaultMap';
 
 export function verdict(exam: Exam) {
+  if (exam.continuing) return { title: 'Ungraded practice finished', text: 'This review includes the whole drive. Your original exam result is unchanged.', look: '' };
   if (exam.mode === 'free') return { title: 'Drive finished', text: '', look: '' };
   if (exam.mode === 'training') return exam.result === 'trained' ? { title: 'Übung beendet', text: 'Exercise finished.', look: 'good' } : { title: 'Exercise ended early', text: '', look: '' };
   if (exam.result === 'failed') {

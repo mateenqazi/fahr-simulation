@@ -44,6 +44,20 @@ describe('exam', () => {
     expect(put(103.5, 5, 1)).toEqual(['kerb']);
     expect(put(105, 5, 1)).toEqual(['offRoad']);
   });
+  it('allows one ungraded continuation after failure and never converts it to a pass', () => {
+    const exam = make(1);
+    expect(exam.continuePractice()).toBe(false);
+    const plan = exam.plan;
+    exam.crash();
+    expect(exam.result).toBe('failed');
+    expect(exam.continuePractice()).toBe(true);
+    expect(exam.plan).toBe(plan);
+    exam.update(DT, START, QUIET);
+    expect(exam.finished).toBe(false);
+    exam.endDrive();
+    expect(exam.result).not.toBe('passed');
+    expect(exam.continuePractice()).toBe(false);
+  });
   it('does not end a free drive after a serious fault', () => {
     const exam = make(1, 'free');
     exam.crash();
