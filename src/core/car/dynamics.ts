@@ -3,6 +3,7 @@ import { CAR, carPoint, forward, type CarState } from './geometry';
 import type { Pedals } from './physics';
 import { idle, transmission } from './powertrain';
 import type { RoadSurface, Town } from '../town';
+import { standOn } from '../town/relief';
 
 // Front-wheel-drive hatchback. Distances from the centre of mass to each axle.
 const MASS = 1390, INERTIA = 2230, HEIGHT = 0.54, TRACK = 1.54;
@@ -27,10 +28,16 @@ function contact(car: CarState, town: Town) {
   const heights: number[] = [];
   const below = surfaceUnder(car, town);
   const stones = roughnessOf(below);
+  const { relief } = town;
+  /** The road below each wheel, where it is raised */
+  const raised: number[] = [];
   const outside = (ahead: number, side: number) => {
     const p = carPoint(car, ahead * CAR.wheelbase / 2, side * TRACK / 2);
     const off = !town.network.onRoad(p);
-    heights.push(off ? 0.065 : stones ? surfaceHeight(p, features) + stoneHeight(p, stones) : surfaceHeight(p, features));
+    const up = relief && !off ? relief.roadAt(p) : 0;
+    raised.push(up);
+    // Where the kerb is lower, the wheel hardly feels it.
+    heights.push(off ? 0.065 * (relief?.kerbShare(p) ?? 1) : up + (stones ? surfaceHeight(p, features) + stoneHeight(p, stones) : surfaceHeight(p, features)));
     return Number(off);
   };
   const fl = outside(1, -1), fr = outside(1, 1), rl = outside(-1, -1), rr = outside(-1, 1);
@@ -38,6 +45,8 @@ function contact(car: CarState, town: Town) {
   const sway = stones ? swayOn(car, stones) : null;
   return {
     heights, stones, paving: below?.surface,
+    /** The slope of a ramp below the car: uphill is positive. */
+    ramp: raised.some(Boolean) ? Math.tan(standOn(raised, CAR.wheelbase, TRACK).pitch) : 0,
     front: (fl + fr) / 2, rear: (rl + rr) / 2,
     roughness: off,
     roadRoll: (fr + rr - fl - rl) * 0.022 + (sway?.roll ?? 0),
@@ -76,6 +85,7 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const rate = pedals.isWheel ? 2.4 : 0.95;
   car.steer += clamp(pedals.steer * lock - car.steer, -rate * dt, rate * dt);
   const surface = contact(car, town);
+  grade += surface.ramp;
   const g = GRAVITY / Math.hypot(1, grade);
   const weight = MASS * g;
   const frontLoad = clamp((REAR - HEIGHT * last.longitudinal / g) / CAR.wheelbase, 0.28, 0.82);
