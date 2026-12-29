@@ -62,6 +62,6 @@ describe('counting', () => {
     for (const file of ['src/app/counting.ts', 'src/core/events.ts']) expect(readFileSync(file, 'utf8')).not.toMatch(/fetch\(|sendBeacon|XMLHttpRequest|WebSocket|https?:/);
     const all = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(`src/${f}`, 'utf8')).join('\n');
     expect(all).not.toMatch(/google-analytics|googletagmanager|plausible|matomo|sentry\.io|segment\.com|hotjar/i);
-    expect(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies)).toEqual(['three']);
+    expect(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies)).toEqual(['@mediapipe/tasks-vision', 'three']);
   });
 });
