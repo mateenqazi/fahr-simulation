@@ -242,9 +242,9 @@ export class TrafficCar implements Vehicle {
   /** Seconds that a tram has stood where its rails end */
   atEnd = 0;
 
-  /** People get on and off this tram from the road, because its stop has no platform. */
+  /** People get on and off this tram over the lane beside it, because its stop has no platform. */
   get boardsFromRoad() {
-    return this.isOnRails && this.stopFor > 0 && this.speed < 0.1 && !!tramStop(this.link)?.fromRoad;
+    return this.isOnRails && this.stopFor > 0 && this.speed < 0.1 && tramStop(this.link)?.side?.boarding === 'carriageway';
   }
 
   /**
