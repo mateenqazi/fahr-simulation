@@ -71,6 +71,7 @@ These are simulator rules. The simulator does not replace driving lessons.
 You choose 10, 20, 30 or 45 minutes. The driving part of the official test for a car lasts at least 30 minutes. The parts follow the time, not a number of junctions
 (`core/exam/stages.ts`): in town, on a road with 70 km/h or more, one driving exercise, and pulling over on the right.
 From some districts, for example Zeilsheim, the nearest fast road is too far away; then this part is left out. A longer test reaches more of them, and Oberrad, Griesheim and Schwanheim are close to one.
+With hazards on, a longer test also gets up to six situations, such as a car from the right or somebody at a crossing (`core/exam/situations.ts`). They are arranged out of sight and left out when there is no safe place. The report lists those that you met.
 At the end, check the mirror, signal right, align the car within 70 cm of the kerb and stop for 1.5 seconds clear of junctions, crossings, parked cars and queues.
 
 Before it, you prepare the car: seat, three mirrors, belt and one question about its safety.
@@ -89,6 +90,7 @@ Giving way is judged in the moment from which you cannot stop any more: rolling 
 
 - **Routes.** Choose an exact start and points on a map, or let the simulator find a route that contains, for example, right before left, a stop sign and a fast road. Whoever leaves the
   route gets a new way. Routes are saved in the browser and can be passed on as a file.
+- **Places.** Practice starts in Kalbach-Riedberg, Rebstock and the city centre, and a route to a fast road. The starts are approximate and not official.
 - **Approved routes.** An instructor can approve a route with their name. The simulator checks before that it can be driven, and any change removes the approval. The name is not verified.
   No approved routes come with the simulator.
 - **Difficult places.** After a drive, *Practise this place* repeats the junction of a fault three times.
@@ -452,9 +454,12 @@ To refresh the detail file, run the two selections documented in `tools/streetDe
 for each square of 400 metres what is missing, misplaced or invented ([docs/coverage](docs/coverage/coverage.md)). OpenStreetMap is the reference, not reality.
 The state of all 50 points is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
+[Roads, bridges and missing motorways by district](docs/coverage/roads.md) come from `tools/roadReport.mjs`.
+
 ```bash
 node tools/accuracy.mjs data/city public/maps/frankfurt docs/ACCURACY.md
 node tools/coverage.mjs data/city public/maps/frankfurt docs/coverage
+node tools/roadReport.mjs data/city
 ```
 
 ### Citywide coverage checks
