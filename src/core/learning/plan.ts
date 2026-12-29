@@ -1,5 +1,5 @@
 import type { DriveRecord } from '../progress/record';
-import { keys, topicFor, type Topic } from './topics';
+import { keys, topicFor } from './topics';
 
 export function learningPlan(records: readonly DriveRecord[]) {
   // A repeated junction in one drive counts as one session, not three independent wins.
