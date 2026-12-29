@@ -19,7 +19,7 @@ and divides buildings and trees into map squares. These changes are part
 of the database distributed under the same license.
 
 The data consists of access.json, addresses.json, buslanes.json, details.json, districts.json, fords.json, houses.json, land.json, life.json,
-names.json, places.json, roads.json, streets.json and
+names.json, objects.json, places.json, roads.json, streets.json and
 one JSON file for every key in the squares array of streets.json. Each square's file
 name is its key followed by .json.
 
@@ -33,6 +33,9 @@ it with gzip to obtain a JSON object with this notice and a files object
 keyed by file name. The download contains the full database used by that
 release. The license applies to the map database. Software and 3D assets
 have their own terms.
+
+In objects.json, raised crossings and lowered kerbs are at the places of
+OpenStreetMap, moved to the simplified roads. Their heights are estimates.
 
 In details.json, amenities are [kind, east, south, optional name] in
 decimetres from the same origin as the street layer. They include bus
