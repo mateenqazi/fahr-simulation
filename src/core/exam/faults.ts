@@ -98,6 +98,8 @@ export interface Evidence {
   car?: TrafficCar;
   /** The moment of a look that came too early, in seconds since the start */
   looked?: number;
+  /** The smallest distance to the car in front */
+  gap?: { metres: number; seconds: number };
   /** The car and the time, when the fault has happened earlier */
   at?: { car: CarState; time: number };
   /** In a roundabout: the road on which the car has left it */
@@ -106,7 +108,7 @@ export interface Evidence {
   note?: string;
 }
 
-export interface Fault extends Text, Pick<Evidence, 'looked' | 'note'> {
+export interface Fault extends Text, Pick<Evidence, 'looked' | 'gap' | 'note'> {
   id: FaultId;
   serious: boolean;
   /** How much it counts: 1 is a usual minor fault. It depends on the situation. */
@@ -129,7 +131,7 @@ export class FaultList {
 
   /** Returns null when this fault was noted a moment ago. */
   add(
-    id: FaultId, time: number, place: FaultPlace, pause = 0, more: Pick<Fault, 'other' | 'looked' | 'note'> = {},
+    id: FaultId, time: number, place: FaultPlace, pause = 0, more: Pick<Fault, 'other' | 'looked' | 'gap' | 'note'> = {},
     judged: (serious: boolean, before: number) => Assessment = (serious) => ({ serious, weight: 1 }),
   ): Fault | null {
     if (time < (this.quietUntil[id] ?? -1)) return null;
