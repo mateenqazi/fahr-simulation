@@ -1,0 +1,6 @@
+route_id,agency_id,route_short_name,route_long_name,route_type
+r11,A,11,,0
+r11x,B,11,,900
+b36,A,36,,3
+n1,A,N1,,700
+u4,A,U4,,402

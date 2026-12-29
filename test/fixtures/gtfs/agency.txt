@@ -1,0 +1,3 @@
+﻿agency_id,agency_name,agency_url,agency_timezone
+A,Testbetrieb,https://example.org,Europe/Berlin
+B,"Zweiter, Betrieb",https://example.org,Europe/Berlin

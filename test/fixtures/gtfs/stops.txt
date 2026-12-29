@@ -1,0 +1,9 @@
+stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station,platform_code,wheelchair_boarding
+S1,"Markt ""Mitte"", Nord",50.1100,8.6700,1,,,
+s1a,"Markt ""Mitte"", Nord",50.1101,8.6701,0,S1,1,1
+s1b,"Markt ""Mitte"", Nord",50.1099,8.6699,0,S1,2,2
+s2,Brücke,50.1120,8.6750,,,,
+s3,Endstelle,50.1140,8.6800,0,GONE,,
+e1,Eingang,50.1100,8.6700,2,S1,,
+far,Anderswo,51.0000,9.0000,0,,,
+bad,Ohne Ort,,,0,,,

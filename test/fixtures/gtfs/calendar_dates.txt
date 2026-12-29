@@ -1,0 +1,6 @@
+service_id,date,exception_type
+wk,20270115,2
+wk,20270117,1
+only,20270118,1
+only,20270119,1
+only,20270119,2
