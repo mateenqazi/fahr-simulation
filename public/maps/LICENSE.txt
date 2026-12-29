@@ -12,6 +12,24 @@ terrain.json holds the hills around the Nibelungenplatz. They are derived from
 the digital terrain model DGM1 of the Hessische Verwaltung für Bodenmanagement
 und Geoinformation, under the same Datenlizenz Deutschland – Zero – Version 2.0.
 
+Additional observations are supplied separately in the observations object
+of the download. JSON entries contain data and PNG entries are base64 encoded.
+The following sources have been modified by projection, selection, matching
+or aggregation. Original attribution and terms apply.
+
+Stadt Frankfurt am Main, Baumkataster
+https://offenedaten.frankfurt.de/dcat/dataset/de-he-frankfurtam-baumkataster_op.html
+Stadt Frankfurt am Main, Straßenverkehrsamt, Verkehrsmengen 2019–2023
+https://geowebdienste.frankfurt.de/Verkehrsmengen?service=WFS&request=GetCapabilities
+© Statistische Ämter des Bundes und der Länder, Unfallatlas 2021–2025
+https://www.opengeodata.nrw.de/produkte/transport_verkehr/unfallatlas/
+All three under Datenlizenz Deutschland – Namensnennung – Version 2.0
+https://www.govdata.de/dl-de/by-2-0
+
+Ground masks derived from Digitale Orthophotos DOP20 CIR, HVBG Hessen
+https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows
+https://www.govdata.de/dl-de/zero-2-0
+
 The Frankfurt database in frankfurt/ is a derivative database made
 available under the Open Database License (ODbL) 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
