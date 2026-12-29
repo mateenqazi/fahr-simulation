@@ -168,7 +168,7 @@ describe('the field in the menu', async () => {
     expect(short.every(({ value, label }) => value.startsWith('Berger Straße 21') && label.startsWith('Berger Str. 21'))).toBe(true);
   });
   it('starts without the list when it cannot be loaded, and tries again', async () => {
-    const answers = [{ ok: false }, { ok: true, json: async () => ({}) }];
+    const answers = [{ ok: false }, { ok: true, arrayBuffer: async () => new TextEncoder().encode('{}').buffer }];
     const asked = vi.fn(async () => answers.shift());
     vi.stubGlobal('fetch', asked);
     expect(await houseOf('Berger Straße')).toBeNull();

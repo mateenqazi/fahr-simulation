@@ -1,13 +1,12 @@
 import { AddressBook, addressLabel, findStreet, setAddresses, startAt, streetNames, type Address, type AddressFile, type Town } from '../core/town';
+import { loadPacked } from '../packed';
 import { $, h } from './dom';
 
 const FOLDER = `${import.meta.env.BASE_URL}maps/frankfurt/`;
 
 /** Reads one file of the map of Frankfurt. */
 export async function fileOfMap<T>(name: string): Promise<T> {
-  const answer = await fetch(`${FOLDER}${name}.json`);
-  if (!answer.ok) throw new Error(`The map file ${name} is missing`);
-  return answer.json() as Promise<T>;
+  return JSON.parse(new TextDecoder().decode(await loadPacked(`${FOLDER}${name}.json`))) as T;
 }
 
 let book: Promise<AddressBook> | null = null;
