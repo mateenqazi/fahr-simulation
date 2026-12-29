@@ -1,7 +1,7 @@
 import type { Conditions } from '../core/conditions';
 import { berlinMinutes } from '../render/car/cockpit/info';
 import { isPlaceSettled } from './addresses';
-import { streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, transitSound, warn } from '../audio';
+import { parkingSound, streetSound, engineSound, impactSound, quiet, rainSound, sirenSound, speak, startSound, transitSound, warn } from '../audio';
 import { entrySound, prepareEntrySound, stopEntrySound } from '../audio/entry';
 import { entryAt } from '../core/entry';
 import { MAX_MINOR, OFFICIAL_MINUTES, routeAhead, type Plan } from '../core/exam';
@@ -26,6 +26,8 @@ import { SURE, type Attention } from '../core/observation/Observer';
 import { $ } from './dom';
 import { pointer } from './menuMotion';
 import { Drive } from './Drive';
+import { ParkingSensors } from './parkingSensors';
+import { pivotOf } from '../core/car';
 import { FullScreen } from './fullscreen';
 import { Hud } from './Hud';
 import { PreparationPanel } from './PreparationPanel';
@@ -88,6 +90,7 @@ export class Game {
   private readonly fullScreen: FullScreen;
   private readonly settingsPanel = new SettingsPanel();
   private readonly looking = new ObservationPanel();
+  private readonly sensors = new ParkingSensors();
 
   constructor(private readonly view: View, private readonly town: Town) {
     this.drive = new Drive('free', undefined, town);
@@ -480,6 +483,8 @@ export class Game {
     transitSound(drive.car, drive.traffic.cars, inside, drive.town.hitsBuilding, drive.passengers.people);
     engineSound(drive.car.speed, pedals.throttle, true, drive.car.motion, this.weather === 'rain', inside);
     rainSound(this.weather === 'rain', inside);
+    this.sensors.update(dt, drive);
+    if (this.settings.parkingTones !== 'off' && !drive.exam.finished) parkingSound(this.sensors.room);
     if (drive.exam.finished) {
       // Keep the last impact visible briefly while the assessed drive stays frozen.
       if ((drive.car.glass || hit?.surface) && (this.impactTime += dt) < 1.4) return;
@@ -544,6 +549,7 @@ export class Game {
       lights: head, mainBeam: !!main,
       abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
+      rear: car.reverse && this.settings.rearCamera !== 'off' ? { steer: car.steer, pivot: pivotOf(car), room: this.sensors.room } : null,
       motion: car.motion, glass: car.glass,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),

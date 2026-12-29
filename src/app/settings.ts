@@ -27,6 +27,9 @@ export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week
   mirrorView: MirrorChoice;
   /** What tells where the driver looks */
   observation: ObservationMode;
+  /** The picture of the rear camera in reverse, and the tones of the parking sensors */
+  rearCamera: 'on' | 'off';
+  parkingTones: 'on' | 'off';
   /** Minutes of a test */
   minutes: '10' | '20' | '30' | '45';
   /** `auto` fits the traffic to the time and the day. */
@@ -52,6 +55,8 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
   observation: Object.keys(SOURCES) as ObservationMode[],
+  rearCamera: ['on', 'off'],
+  parkingTones: ['on', 'off'],
   minutes: ['20', '10', '30', '45'],
   density: ['auto', 'quiet', 'light', 'normal', 'dense', 'rush'],
   hazards: ['on', 'off'],
@@ -82,7 +87,7 @@ export function loadSettings(): Settings {
   // Unknown districts are replaced when the list of the districts is there.
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
-  return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'), observation: hasWheel ? 'wheel' : known('observation'),
+  return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'), observation: hasWheel ? 'wheel' : known('observation'), rearCamera: known('rearCamera'), parkingTones: known('parkingTones'),
     minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), preparation: known('preparation'), exercise: known('exercise'),
   };
 }
@@ -138,6 +143,8 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('english');
   connect('mirrorView');
   connect('observation');
+  connect('rearCamera');
+  connect('parkingTones');
   connect('minutes');
   connect('density');
   connect('hazards');

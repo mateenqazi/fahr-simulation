@@ -100,6 +100,9 @@ export class View {
   private isLate = false;
   private hasGlow = true;
   private refreshMirrors = true;
+  /** Is the picture of the rear camera on the display? Then it and the mirrors take turns. */
+  private seesBehind = false;
+  private wasReverse = false;
   private readonly mirrorSchedule = new MirrorSchedule();
   private last = 0;
   private readonly film: Film;
@@ -430,6 +433,7 @@ export class View {
     this.player.update(car, this.camera.inside, lights, info, dt, this.camera.suspension, others.playerDents, this.stand);
     if (this.camera.inside) this.entry.drive(this.player.cockpit, this.camera.suspension, entry);
     this.player.mirrorView.update(this.camera.camera, this.camera.inside && !entry);
+    this.seesBehind = !!info.rear && this.camera.inside;
     this.draw(dt, info.time, others, this.camera.inside);
   }
 
@@ -448,7 +452,12 @@ export class View {
     const lookFrom = (eye: THREE.PerspectiveCamera) => this.streets.lookFrom(eye);
     // A resized render target is blank. Fill all three before showing the cockpit.
     const refresh = inside && this.refreshMirrors;
-    const mirrorDue = inside && this.mirrorSchedule.due(this.last, level.quality, this.isLate, refresh);
+    // Its first picture comes at once; an old one from the last time would be wrong.
+    const isFirst = this.seesBehind && !this.wasReverse;
+    const reverseDue = inside && this.seesBehind && (isFirst || this.frame % (level.quality === 'low' ? 4 : 2) === 0);
+    this.wasReverse = this.seesBehind;
+    if (isFirst) this.player.renderReverse(this.renderer, this.scene, lookFrom);
+    const mirrorDue = inside && (!reverseDue || refresh) && this.mirrorSchedule.due(this.last, level.quality, this.isLate, refresh);
     if (refresh) this.player.renderMirror(this.renderer, this.scene, true, lookFrom);
     this.refreshMirrors = !inside;
     // While driving, the glow does not come or go.
@@ -460,6 +469,7 @@ export class View {
     this.streets.lookFrom(film ? null : camera);
     if (this.hasRealism) this.realism!.render();
     else (this.hasGlow ? this.glowing : this.plain).render();
+    if (reverseDue && !isFirst) this.player.renderReverse(this.renderer, this.scene, lookFrom);
     if (mirrorDue && !refresh) this.player.renderMirror(this.renderer, this.scene, false, lookFrom);
     // Whoever looks at the scene besides these pictures finds all of it.
     this.streets.lookFrom(null);

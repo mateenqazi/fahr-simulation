@@ -1,7 +1,7 @@
 import { audioContext } from './context';
 import { outputOf } from './output';
 
-function beep(hz: number, length: number, volume: number) {
+export function beep(hz: number, length: number, volume: number) {
   const ctx = audioContext();
   if (!ctx) return;
   const o = ctx.createOscillator();
