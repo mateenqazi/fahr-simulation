@@ -16,6 +16,8 @@ const PAVED = { color: '#ff00ff', shop: 17, metro: 22 };
 
 /** A picture of rivers, forests and parks around the driver. The lawn reads from it what grows there. */
 export class LandMap {
+  private readonly masks = new Map<string, HTMLImageElement>();
+  private dirty = false;
   private readonly context: CanvasRenderingContext2D;
   private readonly picture: THREE.CanvasTexture;
   private readonly corner = uniform(new THREE.Vector2());
@@ -35,7 +37,8 @@ export class LandMap {
   }
 
   update(p: Point) {
-    if (Math.hypot(p.x - this.middle.x, p.z - this.middle.z) < STEP) return;
+    if (!this.dirty && Math.hypot(p.x - this.middle.x, p.z - this.middle.z) < STEP) return;
+    this.dirty = false;
     this.middle = { x: p.x, z: p.z };
     this.corner.value.set(p.x - METRES / 2, p.z - METRES / 2);
     const c = this.context;
@@ -55,6 +58,25 @@ export class LandMap {
       for (const shop of life.shops.near(p, METRES / 2)) around(shop, PAVED.shop);
       for (const entrance of life.metro.near(p, METRES / 2)) around(entrance, PAVED.metro);
       c.fill();
+    }
+    if (this.town.cover) {
+      const nearby = new Set<string>();
+      for (const [i,j] of this.town.cover) {
+        const x = i * 4000, z = j * 4000;
+        if (Math.abs(x + 2000 - p.x) > 2000 + METRES/2 || Math.abs(z + 2000 - p.z) > 2000 + METRES/2) continue;
+        const key = i + '_' + j;
+        nearby.add(key);
+        const mask = this.masks.get(key);
+        if (mask) {
+          if (mask.complete && mask.naturalWidth) c.drawImage(mask, x, z, 4000, 4000);
+        } else {
+          const image = new Image();
+          image.onload = () => { this.dirty = true; };
+          image.src = import.meta.env.BASE_URL + 'maps/frankfurt/observations/cover' + key + '.png';
+          this.masks.set(key, image);
+        }
+      }
+      for (const key of this.masks.keys()) if (!nearby.has(key)) this.masks.delete(key);
     }
     const list = [...this.town.landNear(p, METRES / 2)];
     // Water lies on top.
