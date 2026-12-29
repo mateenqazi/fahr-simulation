@@ -11,6 +11,7 @@ import type { TrafficCar } from '../core/traffic';
 import type { Preparation } from '../core/vehicle/preparation';
 import { buildPlayerCar, type CarLights, type DashInfo, type MirrorChoice } from './car';
 import type { Conditions } from '../core/conditions';
+import { nextPicture, withoutPauses } from './compile';
 import { LIVE } from './conditions';
 import { seeNight } from './layers';
 import { loadCars, type CarLevels } from './models/carModel';
@@ -23,6 +24,7 @@ import { HazardView, type Scenery } from './hazards';
 import { addRain } from './rain';
 import { Realism } from './realism';
 import { Suspension } from './Suspension';
+import { paintAhead } from './surfaces/ahead';
 import { Sky } from './sky';
 import { addTown, type TownView } from './town';
 import { SKYLINE_FAR } from './town/blocks/skyline';
@@ -49,6 +51,13 @@ export interface Others {
   scenery?: Scenery | null;
   /** The picture shows them this many seconds before their present place. */
   behind?: number;
+}
+
+/** What does not depend on the town */
+export interface Loaded {
+  renderer: THREE.WebGPURenderer;
+  cars: CarLevels;
+  people: PersonModel[];
 }
 
 /** What takes long before the first picture. The work waits for the answer, so that the page can show the step. */
@@ -95,6 +104,8 @@ export class View {
   private isFilming = false;
 
   private constructor(private readonly renderer: THREE.WebGPURenderer, cars: CarLevels, people: PersonModel[], private readonly town: Town) {
+    // The view places everything itself, once for each picture. Otherwise it would happen again for each mirror.
+    this.scene.matrixAutoUpdate = this.scene.matrixWorldAutoUpdate = false;
     if (town.squares?.skyline?.length) this.camera.camera.far = SKYLINE_FAR;
     this.streets = addTown(this.scene, town);
     this.showParked = addParkedCars(this.scene, town, cars);
@@ -119,14 +130,19 @@ export class View {
     this.applyQuality();
   }
 
-  /** Uses WebGPU where the browser has it, otherwise WebGL 2. */
-  static async create(canvas: HTMLCanvasElement, forceWebGL = false, town: Town = PRACTICE_TOWN, onStep: OnStep = () => {}) {
-    await onStep('cars');
+  /** Uses WebGPU where the browser has it, otherwise WebGL 2. Needs no map, so it can go on while the map is on its way. */
+  static async load(canvas: HTMLCanvasElement, forceWebGL = false): Promise<Loaded> {
     // From 5 centimetres to 12 kilometres: only the reversed depth is exact enough, so that far walls and roofs do not flicker.
     const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, reversedDepthBuffer: true });
     await renderer.init();
     const load = modelLoader(renderer);
-    const [cars, people] = await Promise.all([loadCars(load), loadPeople(load)]);
+    const [cars, people] = await Promise.all([loadCars(load), loadPeople(load), paintAhead()]);
+    return { renderer, cars, people };
+  }
+
+  static async create(loading: Promise<Loaded>, town: Town = PRACTICE_TOWN, onStep: OnStep = () => {}) {
+    await onStep('cars');
+    const { renderer, cars, people } = await loading;
     await onStep('streets');
     return new View(renderer, cars, people, town);
   }
@@ -138,30 +154,122 @@ export class View {
   /**
    * Draws everything once behind the loading screen. The graphics card prepares each material
    * when it sees it first; without this, the start of a drive would freeze for seconds.
+   * What only a drive shows follows behind the menu, see `whenDriveReady`.
    */
   async prepare(car: CarState, info: DashInfo, others: Others, onStep: OnStep = () => {}) {
     this.isReady = true;
     const lights = { braking: false, signal: 0, blink: false, head: true };
-    const rain = this.rain.visible;
-    this.rain.visible = true;
     this.player.group.visible = true;
     this.player.update(car, true, lights, { ...info, weather: 'rain', wipers: true }, 0, this.camera.suspension);
-    this.player.showAll();
+    this.player.showOutside();
     this.camera.follow(0, car, { look: 0, mirror: false });
     this.showTraffic(others.cars, 0, 0);
     this.people.update(others.people, 0, null);
     this.people.showAll();
-    this.streets.update(0, car.x, car.z);
-    this.streets.finish();
-    this.showParked(car.x, car.z);
     this.sky.follow(this.camera.camera);
-    await onStep('materials');
-
     const coolDown = this.showTraffic.warm();
-    // Also what lies outside the view; many materials at the same time are much faster than one by one.
+    this.entry.group.visible = this.player.mirrorView.group.visible = false;
+    const rain = this.rain.visible;
+    this.rain.visible = false;
+    seeNight(this.camera.camera, true);
+
+    await withoutPauses(async () => {
+      // The graphics card is busy with the cars and the people while the streets are built.
+      const work = [this.compileAll()];
+      // Also what is hidden until somebody comes near, such as the fine windows
+      this.streets.prepareNew = (part) => void work.push(this.compilePart(part));
+      this.streets.update(0, car.x, car.z);
+      await this.streets.finishInSteps();
+      this.showParked(car.x, car.z);
+      await onStep('materials');
+      this.streets.prepareNew = undefined;
+      await Promise.all([...work, this.compileAll()]);
+    });
+    // The setting may be saved from the last visit.
+    if (this.quality.level.realism) await this.wantRealism();
+    coolDown();
+    await onStep('mirrors');
+    this.seeAll(() => {
+      this.plain.render();
+      this.glowing.render();
+      this.realism?.render();
+    });
+    this.camera.inside = true;
+    this.camera.reset();
+    this.rain.visible = rain;
+    await this.whenDrawn();
+    this.driveReady = this.prepareDrive().catch((error: unknown) => {
+      // Then the graphics card prepares the cabin when it is seen first.
+      console.warn('The cabin could not be prepared.', error);
+    }).then(() => {
+      this.isDriveReady = true;
+    });
+  }
+
+  /** The cabin, the mirrors, the rain and the way into the car are not in the picture of the menu, so the menu does not wait for them. */
+  private async prepareDrive() {
+    const { camera } = this.camera;
+    const { player, entry, rain } = this;
+    const parts = [player.group, player.cockpit.group, player.mirrorView.group, entry.group, rain];
+    /** Shows what belongs to a drive only while `work` runs; the menu goes on in between. */
+    const shown = <T>(work: () => T) => {
+      const before = parts.map((o) => o.visible);
+      parts.forEach((o) => (o.visible = true));
+      try {
+        return work();
+      } finally {
+        parts.forEach((o, n) => (o.visible = before[n]));
+      }
+    };
+    const late = this.streets.lateThings();
+    await shown(() => {
+      if (late.length) this.scene.add(...late);
+      const work = this.compileAll();
+      late.forEach((o) => o.removeFromParent());
+      return work;
+    });
+    await player.mirrors.prepare(this.renderer, this.scene, (work) => this.seeAll(work));
+    await nextPicture();
+    // Brings the shapes and pictures of the cabin to the graphics card. Nobody sees this one.
+    shown(() => player.mirrors.drawUnseen(this.renderer, this.scene, camera));
+    await this.whenDrawn();
+    this.streets.prepareNew = (part) => this.compilePart(part);
+  }
+
+  private driveReady: Promise<void> = Promise.resolve();
+  /** Can a drive begin without waiting for the graphics card? */
+  isDriveReady = false;
+  whenDriveReady() {
+    return this.driveReady;
+  }
+
+  private async whenDrawn() {
+    const { device } = this.renderer.backend as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } };
+    await device?.queue.onSubmittedWorkDone();
+  }
+
+  /** Prepares all that is in the scene now. three.js makes its list at once and then works on it. */
+  private compileAll() {
+    return this.seeAll(() => this.picture.compileAsync(this.renderer));
+  }
+
+  /** The same for something that comes into the scene later */
+  private compilePart(part: THREE.Object3D) {
+    const { renderer } = this;
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.picture.renderTarget);
+    try {
+      return this.seeAll(() => renderer.compileAsync(part, this.camera.camera, this.scene), part);
+    } finally {
+      renderer.setRenderTarget(before);
+    }
+  }
+
+  /** During `work`, also what lies outside the view counts; many materials at the same time are much faster than one by one. */
+  private seeAll<T>(work: () => T, root: THREE.Object3D = this.scene): T {
     const culled: THREE.Object3D[] = [];
     const lods: THREE.LOD[] = [];
-    this.scene.traverse((o) => {
+    root.traverse((o) => {
       if (o.frustumCulled) culled.push(o);
       o.frustumCulled = false;
       if (o instanceof THREE.LOD) {
@@ -170,28 +278,13 @@ export class View {
         lods.push(o);
       }
     });
-    this.entry.group.visible = true;
-    seeNight(this.camera.camera, true);
-    await this.picture.compileAsync(this.renderer);
-    // The setting may be saved from the last visit.
-    if (this.quality.level.realism) await this.wantRealism();
-    coolDown();
-    this.entry.group.visible = false;
-    // This picture shows a mirror: it must not be in sight while the mirrors are drawn.
-    this.player.mirrorView.group.visible = false;
-    await onStep('mirrors');
-    await this.player.mirrors.prepare(this.renderer, this.scene);
-    this.player.mirrorView.group.visible = true;
-    this.plain.render();
-    this.glowing.render();
-    this.realism?.render();
-    culled.forEach((o) => (o.frustumCulled = true));
-    lods.forEach((o) => (o.autoUpdate = true));
-    this.camera.inside = true;
-    this.camera.reset();
-    this.rain.visible = rain;
-    const { device } = this.renderer.backend as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } };
-    await device?.queue.onSubmittedWorkDone();
+    root.updateMatrixWorld();
+    try {
+      return work();
+    } finally {
+      culled.forEach((o) => (o.frustumCulled = true));
+      lods.forEach((o) => (o.autoUpdate = true));
+    }
   }
 
   /** Seat and mirrors as the driver has set them; null when everything is right */
@@ -227,7 +320,8 @@ export class View {
   onFrame(callback: (seconds: number) => void) {
     void this.renderer.setAnimationLoop((ms: number) => {
       const seconds = ms / 1000;
-      if (this.quality.measure(seconds - this.last, this.isMoving)) this.applyQuality();
+      // While the cabin is prepared behind the menu, the pictures are slower than this computer can draw them.
+      if (this.isDriveReady && this.quality.measure(seconds - this.last, this.isMoving)) this.applyQuality();
       this.isLate = seconds - this.last > LATE && !this.isLate;
       this.last = seconds;
       LIVE.time.value = seconds;
@@ -308,18 +402,25 @@ export class View {
     seeNight(camera);
     this.frame++;
     if (this.frame % level.shadowEvery === 0) this.sky.follow(camera, film?.wide, FILM_SHADOWS);
+    this.scene.updateMatrixWorld();
+    const lookFrom = (eye: THREE.PerspectiveCamera) => this.streets.lookFrom(eye);
     // A resized render target is blank. Fill all three before showing the cockpit.
     const refresh = inside && this.refreshMirrors;
     const mirrorDue = inside && this.mirrorSchedule.due(this.last, level.quality, this.isLate, refresh);
-    if (refresh) this.player.renderMirror(this.renderer, this.scene, true);
+    if (refresh) this.player.renderMirror(this.renderer, this.scene, true, lookFrom);
     this.refreshMirrors = !inside;
     // While driving, the glow does not come or go.
     if (!this.isMoving) this.hasGlow = level.glow;
     // It does not come or go while driving either: the light of the whole street would change.
     if (!this.isMoving) this.hasRealism = level.realism && !!this.realism;
+    // The shadows in the film reach much farther than those of a drive.
+    if (!film) camera.updateMatrixWorld();
+    this.streets.lookFrom(film ? null : camera);
     if (this.hasRealism) this.realism!.render();
     else (this.hasGlow ? this.glowing : this.plain).render();
-    if (mirrorDue && !refresh) this.player.renderMirror(this.renderer, this.scene);
+    if (mirrorDue && !refresh) this.player.renderMirror(this.renderer, this.scene, false, lookFrom);
+    // Whoever looks at the scene besides these pictures finds all of it.
+    this.streets.lookFrom(null);
   }
 
   /** Prepares the realistic picture the first time that it is wanted. Until it is ready, the usual one goes on. */

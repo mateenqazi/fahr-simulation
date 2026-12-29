@@ -21,7 +21,7 @@ vi.mock('../src/app/settings', () => ({
 }));
 
 // Use real input handling and drive state, replacing the browser, audio and graphics.
-async function setup(reducedMotion = false) {
+async function setup(reducedMotion = false, cabin?: Promise<void>) {
   menu.settings = { place: 'practice', street: '', drive: 'exam', daytime: 'day', weather: 'clear', hints: 'on', english: 'on' };
   const events = new EventTarget();
   const elements = new Map<string, { onclick?: () => void; style: { removeProperty(): void } }>();
@@ -39,7 +39,7 @@ async function setup(reducedMotion = false) {
   const camera = { inside: false, reset() {} };
   const [setConditions, setQuality] = [vi.fn(), vi.fn()];
   const game = new Game({
-    camera, quality: { level: { quality: 'low' } }, prepare() {}, setConditions, setQuality, setMirrorView() {}, setPreparation() {}, goTo: async () => {}, onFrame(fn: typeof frame) { frame = fn; },
+    camera, quality: { level: { quality: 'low' } }, prepare() {}, setConditions, setQuality, setMirrorView() {}, setPreparation() {}, goTo: async () => {}, isDriveReady: !cabin, whenDriveReady: () => cabin, drawMenu() {}, onFrame(fn: typeof frame) { frame = fn; },
     drawDrive(...args: unknown[]) { info = args[4] as DashInfo; },
   } as unknown as View, PRACTICE_TOWN);
   await game.open();
@@ -73,6 +73,22 @@ describe('starting a drive', () => {
     expect(entryAt(6.08)).toMatchObject({ press: 1, check: true, running: false });
     expect(entryAt(6.33)).toMatchObject({ sweep: 1, running: true });
     expect(entryAt(ENTRY_DURATION)).toMatchObject({ press: 0, power: 1, settle: 1, check: false, sweep: 0, finished: true });
+  });
+
+  it('waits for the cabin when somebody starts at once, and then begins one time', async () => {
+    let ready = () => {};
+    const { game, start, run } = await setup(false, new Promise((done) => (ready = done)));
+    start('exam');
+    start('exam');
+    run(1);
+    expect(game.screen).toBe('menu');
+    expect(document.body.dataset).toHaveProperty('loading');
+    ready();
+    await vi.waitFor(() => expect(game.screen).toBe('entry'));
+    await vi.waitFor(() => expect(document.body.dataset).not.toHaveProperty('loading'));
+    const { drive } = game;
+    run(1);
+    expect(game.drive).toBe(drive);
   });
 
   it('holds the exam, speech and controls until the driver is seated and the engine is running', async () => {
