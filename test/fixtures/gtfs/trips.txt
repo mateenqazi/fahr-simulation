@@ -1,0 +1,12 @@
+route_id,service_id,trip_id,trip_headsign,direction_id,shape_id
+r11,wk,t1,Endstelle,0,sh
+r11,school,t2,Endstelle,0,sh
+r11x,wk,t1copy,Endstelle,0,
+r11,wk,freq,Endstelle,0,sh
+b36,sat,b1,,1,
+n1,sat,night,Endstelle,0,
+u4,wk,metro,Endstelle,0,
+r11,only,once,Endstelle,0,
+gone,wk,lost,Endstelle,0,
+r11,nowhere,lost2,Endstelle,0,
+r11,wk,abroad,Anderswo,0,
