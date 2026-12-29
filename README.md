@@ -343,6 +343,11 @@ game itself (`public/start`). A small card shows the progress and tips about Ger
 `src/styles/loading`). Behind the menu, a live film follows a car through the traffic near the start (`src/render/menu`).
 It stands still for people who prefer reduced motion.
 
+### Keeping it small
+
+`npm run build` packs the map and the 3D models with gzip, and the browser unpacks them byte for byte (`src/packed.ts`, `vite.config.mjs`). While
+developing, the files are as they are. The recording of the street is FLAC, which has exactly the samples of the WAV file it came from.
+
 ### Keeping it fast
 
 - **Start:** the map, the models and the surfaces (`surfaces/ahead.ts`, in workers) come at the same time, and the graphics card prepares its
