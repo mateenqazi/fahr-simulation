@@ -207,6 +207,12 @@ parked cars are estimates. Bans at certain hours are ignored. Run the tool again
 node tools/importRoadTags.mjs data/city public/maps/frankfurt
 ```
 
+Raised crossings and lowered kerbs are real shapes: the car goes up the ramp, the driver feels it, and people walk on it (`core/town/relief.ts`,
+`render/town/drape.ts`). Their places come from OpenStreetMap. **Their heights, ramps and paving are estimates**: 8 cm with ramps of 1:10, and 3 cm
+that are left of a lowered kerb. `docs/inventory/street-objects.json` lists every raised crossing, bump and kerb of the source with its place,
+how far it had to be moved, and the reason when it is not in the game. Manhole covers, drains and repairs of the asphalt are made up by a rule.
+Something that is not in the list may still exist in reality. Not known at all: ramps of driveways, and the slope of the streets.
+
 Crossings between broken lines ("Fußgängerfurten") come from OpenStreetMap, too (`tools/importFords.mjs`, `public/maps/frankfurt/fords.json`). At a junction
 with lights, people cross while the cars on that road have red. Whoever turns into the road has to let them cross, although the car has green: the examiner
 watches this. Crossings along a road have their own light. Where the crossings and islands are is mapped; how long the lights show green is estimated.
@@ -220,6 +226,7 @@ exactly the program that the trams obey. The small lights for bicycles are estim
 
 ```sh
 node tools/importFords.mjs data/city public/maps/frankfurt
+node tools/importStreetObjects.mjs data/city public/maps/frankfurt docs/inventory
 node tools/importBusLanes.mjs data/city public/maps/frankfurt
 node tools/importAccess.mjs data/city public/maps/frankfurt      # closed, residents' and cycle streets
 node tools/roadNames.mjs data/city public/maps/frankfurt         # streets that have two names on one road
