@@ -66,7 +66,30 @@ beside a bus without hazard lights and on another carriageway, nothing is asked.
 counts broken references, puts double departures together, and writes the mean number of departures for each line, direction, hour and kind of day (school day, school holidays,
 Saturday, Sunday and public holidays of Hesse). The night after a day of service belongs to it. The menu names the hour that a drive assumes.
 
-RESULT_OF_IMPORT
+**No timetable is imported yet.** The importer is tested with an invented one (`test/fixtures/gtfs`) and with invented lines on the real streets: for 37 random lines with 272 stops,
+every stop was matched to the right street and direction. Until a real file is imported, the old estimate decides how many buses and trams there are, the signs show no line,
+and the menu says so. The planned source is the local transit feed of [gtfs.de](https://gtfs.de/en/feeds/de_nv/), made from data of DELFI e.V. under CC BY 4.0
+(275 MB on 26 December 2026, valid for about 30 days, without shapes). The RMV itself offers a list of stops and a keyed interface, but no open timetable file.
+
+```sh
+# feed.zip: https://download.gtfs.de/germany/nv_free/latest.zip, kept outside of Git
+node --max-old-space-size=6000 tools/transit/import.mjs feed.zip source.json public/maps/frankfurt/observations/transit.json docs/inventory/transit-lines.json
+```
+
+`source.json` names publisher, url, licence, attribution and the day of the download. Add the credit to `CREDITS.md` and `public/maps/LICENSE.txt` together with the file.
+The tool matches lines to the numbers of the present roads: run it again after each new import of the streets, and after `tools/tramTurns.mjs`.
+
+## Cost
+
+Computing time for one second of the simulation, measured on 29 December 2026 on one computer without a picture, before and after this work: Münchener Straße 118 to 126 ms
+(rush hour 287 to 294), Kurt-Schumacher-Straße 101 to 104 (295 to 305), Schweizer Straße 49 to 54 (174 to 192). The rate of pictures was not measured.
+
+## Known gaps
+
+- Cars that join a street sometimes touch a cyclist there in the densest traffic: 3 of 30 drives of 90 seconds in the Innenstadt, on `main` as well.
+- People do not use the crossings to reach a stop on the other side; they come along the pavement of the stop.
+- Two groups wait at a stop that buses and trams share, one for each.
+- Which door side a real vehicle uses, real dwell times and capacities were not checked.
 
 ## Checks
 
