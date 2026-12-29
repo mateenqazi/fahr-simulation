@@ -1,3 +1,4 @@
+import { Encounters } from '../learning/encounters';
 import { forward, type CarState } from '../car';
 import { CLEAR_DAY, gripOf, type Conditions } from '../conditions';
 import type { Hazards } from '../hazards';
@@ -93,6 +94,7 @@ export interface ExamOptions {
 
 /** Gives directions, runs all checks and decides the result. It knows nothing about graphics. */
 export class Exam {
+  readonly encounters = new Encounters();
   passed = 0;
   private outcome: 'active' | 'passed' | 'failed' | 'cancelled' | 'free-ended' | 'trained' = 'active';
 
@@ -282,7 +284,10 @@ export class Exam {
     this.busLane.update(dt, car, cars);
     this.equipment.update(dt, car, driver);
     this.laneChange.update(dt, this.time, car, driver, cars);
+    this.encounters.sample(this.time, this.town, car);
+    const incoming = this.junction.arrived;
     const exit = this.junction.update(this.time, car, driver);
+    if (incoming && exit?.kind === 'passed') this.encounters.exit(incoming, exit.link);
     // Turn faults are reported on exit. Keep the traffic as it was at the recorded entry.
     if (!this.junction.entry) this.atEntry = null;
     else if (!this.atEntry) {
@@ -332,6 +337,7 @@ export class Exam {
     if (task.state === 'coming' && !this.options.task && !this.junction.arrived && this.town.network.linkOf(car, car.heading).link !== task.site.link) return this.leaveTask(car);
     if (task.state !== 'done' && task.state !== 'failed') return;
     const passed = task.state === 'done';
+    this.encounters.add(task.id);
     this.taskResults.push({ id: task.id, passed, attempt: this.attempt, notes: [...task.notes], time: this.time });
     const { site, id, approach } = task;
     if (this.options.task) {
