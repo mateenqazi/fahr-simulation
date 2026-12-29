@@ -349,6 +349,7 @@ export class Exam {
     if (!this.pullOver) return;
     const mustWait = !!this.junction.arrived || this.zebra.isWaiting || this.ford.isWaiting || standsInTraffic(car, driver, cars, this.town.network);
     if (this.pullOver.update(dt, car, driver, mustWait) && !this.finished) this.complete();
+    else if (this.pullOver.needsWord) this.say(PHRASES.furtherOn);
   }
 
   /** The end of the drive was reached. A test is only passed when every area was at least sufficient. */

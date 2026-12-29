@@ -6,6 +6,7 @@ import type { Driver } from '../types';
 import { laneOf } from './laneChange';
 
 const STILL_FOR = 1.5;
+const STUCK_FOR = 6;
 /** Metres to the car in front, or to a junction, in which a stop is a wait and not the end of the drive */
 const BEHIND = 10;
 const BEFORE_JUNCTION = 5;
@@ -73,12 +74,20 @@ export class PullOverCheck {
   }
 
   private still = 0;
+  /** Seconds in which the car stands at a place that does not count */
+  private stuck = 0;
+  /** True once for each stop at a wrong place: then the examiner says so, otherwise the driver would wait for ever. */
+  needsWord = false;
 
   constructor(private report: ReportFault, private town: Town) {}
 
   /** Returns true when the car has stopped. With `mustWait` it stands for another reason. */
   update(dt: number, car: CarState, driver: Driver, mustWait: boolean) {
     const stopping = Math.abs(car.speed) < 0.1 && !mustWait && atRightKerb(car, this.town);
+    const isStuck = Math.abs(car.speed) < 0.1 && !mustWait && !stopping;
+    const before = this.stuck;
+    this.stuck = isStuck ? before + dt : 0;
+    this.needsWord = before < STUCK_FOR && this.stuck >= STUCK_FOR;
     // Freeze the observations at the stop. Looking or signalling afterwards is too late.
     if (!stopping) {
       this.sinceSignal = driver.signal === 1 ? 0 : this.sinceSignal + dt;

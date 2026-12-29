@@ -204,7 +204,7 @@ class Robot {
       const parked = this.town.parkedOn(link.road).map((p) => link.path.project(p)).filter((p) => p.right > 0);
       for (let s = here + Math.max(18, this.car.speed ** 2 / 5 + 3); s < link.path.length - link.to.reach - 9; s += 2) {
         const spot = link.path.beside(s, link.road.half - CAR.width / 2 - 0.35);
-        if (this.town.crossings.some((c) => Math.hypot(c.x - spot.x, c.z - spot.z) < 12)) continue;
+        if ([...this.town.walkwaysNear(spot, 12)].some((c) => Math.hypot(c.x - spot.x, c.z - spot.z) < 12)) continue;
         if (parked.some((p) => p.along > s - 19 && p.along < s + 6)) continue;
         if (link.path.bends.some((b) => b.at > s - 17 && b.at < s + 6 && b.radius < 60)) continue;
         if (isNoStopping(this.town, link, s)) continue;
