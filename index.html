@@ -35,7 +35,7 @@
           <div class="buttons"><button id="landingStart">Start driving</button><button id="landingFirst" class="second">Try first drive</button></div>
           <small>Free, without an account. The simulator then loads its 3D town. A computer with a keyboard or steering wheel is best.</small>
         </div>
-        <img src="%BASE_URL%start/day.webp" alt="A blue car on a street in the simulator, with the towers of Frankfurt behind it" width="1280" height="720" fetchpriority="high" />
+        <img src="%BASE_URL%start/day-1.webp" alt="A blue car at a traffic light in the simulator, in front of the Eschenheimer Turm in Frankfurt" width="1920" height="1080" fetchpriority="high" />
       </div>
       <div class="boxes">
         <article><h2>Practise without driving</h2><p>Also on a phone, without the 3D town.</p>
@@ -63,8 +63,8 @@
     <canvas id="view"></canvas>
 
     <section id="loading" aria-label="Loading">
-      <!-- Real pictures from the 3D town. A film and moves of whole elements go on while the page is busy; nothing else does. -->
-      <video id="loadingFilm" muted loop playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
+      <!-- Real pictures from the 3D town. Moves of whole elements go on while the page is busy; nothing else does. -->
+      <div id="loadingScenes" aria-hidden="true"><img alt="" /><img alt="" /><img alt="" /></div>
       <button class="musicSwitch quiet" type="button" aria-label="Menu music" aria-pressed="false"><i aria-hidden="true"></i><span>Play music</span></button>
       <div class="lamps" aria-hidden="true"><i></i><i></i></div>
       <div class="sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>

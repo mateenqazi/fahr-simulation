@@ -20,7 +20,7 @@ const own = (pattern) => [...html.matchAll(pattern)].map(([, name]) => name.repl
 const chunk = (start) => readdirSync(join(dist, 'assets')).filter((n) => n.startsWith(start) && n.endsWith('.js')).map((n) => `assets/${n}`);
 
 const first = new Set(own(/<script[^>]+src="([^"]+)"/g).flatMap((f) => [...withImports(f)]));
-const landing = ['index.html', ...first, ...own(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g), 'start/day.webp', 'maps/frankfurt/districts.json.gz'];
+const landing = ['index.html', ...first, ...own(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g), 'start/day-1.webp', 'maps/frankfurt/districts.json.gz'];
 const simulator = new Set([...chunk('simulator-'), ...chunk('View-'), ...chunk('Game-')].flatMap((f) => [...withImports(f)]));
 for (const f of first) simulator.delete(f);
 const map = ['streets', 'land', 'places', 'details', 'life', 'houses', 'fords', 'roads', 'buslanes', 'access', 'names', 'objects', 'terrain'].map((n) => `maps/frankfurt/${n}.json.gz`);

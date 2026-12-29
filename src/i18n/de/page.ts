@@ -5,7 +5,7 @@ export const page: Readonly<Record<string, string>> = {
   'Practise for the German driving test in your browser: real streets, traffic, trams and an examiner who tells you afterwards what went wrong and why.': 'Übe im Browser für die Führerscheinprüfung: echte Straßen, Verkehr, Straßenbahnen und eine Prüfung, die dir danach zeigt, was falsch war und warum.',
   'Where do you want to start?': 'Wo möchtest du beginnen?', 'Usual place': 'Üblicher Ort', 'Start driving': 'Losfahren', 'Try first drive': 'Erste Fahrt ausprobieren',
   'Free, without an account. The simulator then loads its 3D town. A computer with a keyboard or steering wheel is best.': 'Kostenlos und ohne Konto. Danach lädt der Simulator die 3D-Stadt. Am besten geht es am Computer mit Tastatur oder Lenkrad.',
-  'A blue car on a street in the simulator, with the towers of Frankfurt behind it': 'Ein blaues Auto auf einer Straße im Simulator, dahinter die Hochhäuser von Frankfurt',
+  'A blue car at a traffic light in the simulator, in front of the Eschenheimer Turm in Frankfurt': 'Ein blaues Auto an einer Ampel im Simulator, vor dem Eschenheimer Turm in Frankfurt',
   'Practise without driving': 'Üben ohne zu fahren', 'Also on a phone, without the 3D town.': 'Auch am Handy, ohne 3D-Stadt.',
   'Quiz: who goes first?': 'Quiz: Wer fährt zuerst?', 'Mirror, signal, shoulder': 'Spiegel, Blinker, Schulterblick',
   'What the examiner says afterwards': 'Was du nach der Fahrt erfährst',

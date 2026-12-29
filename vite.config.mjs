@@ -48,7 +48,7 @@ export default defineConfig({
       const link = (attrs) => ({ tag: 'link', attrs, injectTo: 'head' });
       const meta = (property, content) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' });
       return [link({ rel: 'canonical', href: site }), link({ rel: 'alternate', hreflang: 'en', href: `${site}?lang=en` }), link({ rel: 'alternate', hreflang: 'de', href: `${site}?lang=de` }),
-        link({ rel: 'alternate', hreflang: 'x-default', href: site }), meta('og:url', site), meta('og:image', `${site}start/day.webp`)];
+        link({ rel: 'alternate', hreflang: 'x-default', href: site }), meta('og:url', site), meta('og:image', `${site}start/day-1.webp`)];
     },
   }, {
     name: 'simulator-license',
