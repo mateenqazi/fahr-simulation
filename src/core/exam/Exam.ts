@@ -284,7 +284,7 @@ export class Exam {
     this.busLane.update(dt, car, cars);
     this.equipment.update(dt, car, driver);
     this.laneChange.update(dt, this.time, car, driver, cars);
-    this.encounters.sample(this.time, this.town, car);
+    this.encounters.sample(this.time, this.town, cars, car);
     const incoming = this.junction.arrived;
     const exit = this.junction.update(this.time, car, driver);
     if (incoming && exit?.kind === 'passed') this.encounters.exit(incoming, exit.link);

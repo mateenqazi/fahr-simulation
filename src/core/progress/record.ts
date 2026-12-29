@@ -1,4 +1,4 @@
-import { keys, type Evidence } from '../learning/topics';
+import { keys, topicFor, type Topic, type Evidence } from '../learning/topics';
 import { nameOn } from '../town';
 import type { Conditions } from '../conditions';
 import { AREA_OF, COMPETENCIES, judge, type Competency, type Grade } from '../exam/competencies';
@@ -12,6 +12,7 @@ import type { Pose } from '../town';
 
 /** One fault, with everything that is needed to show it later and to drive there again */
 export interface SavedFault extends Pose {
+  topic?: Topic;
   id: FaultId;
   de: string;
   en: string;
@@ -75,6 +76,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
       const { place, id, de, en, serious, weight, reason, time } = fault;
       const { exit, link } = place;
       return {
+        topic: id === 'giveWay' ? (link.arrival.control === 'right' ? 'rightFirst' : 'yield') : topicFor(id),
         ...flat(place), id, de, en, serious, weight, time: round(time), street: nameOn(link, link.path.project(place).along), kmh: Math.round(Math.abs(place.speed) * 3.6), limit: place.limit,
         ...explain(fault), ...(reason ? { reason } : {}), ...(exit ? { exit: flat(exit.path.beside(exit.path.length / 2, exit.lanes[0])) } : {}),
       };
