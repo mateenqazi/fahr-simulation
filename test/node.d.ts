@@ -8,4 +8,5 @@ declare module 'node:fs' {
 }
 declare module 'node:zlib' {
   export function gunzipSync(data: Uint8Array): { toString(): string };
+  export function gzipSync(data: Uint8Array): Uint8Array;
 }
