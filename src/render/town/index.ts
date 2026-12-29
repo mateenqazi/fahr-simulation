@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { Roadside } from '../../core/car/roadside';
 import { facesOf, type Town } from '../../core/town';
+import { standStill } from '../matrices';
+import { onlySharedChanges } from '../sharedChanges';
 import { addBarriers } from './barriers';
 import { CityView } from './CityView';
 import { addCycleways } from './cycleways';
@@ -22,14 +24,30 @@ export interface TownView {
   update(time: number, x: number, z: number, isLate?: boolean): void;
   /** Builds everything around the start at once, before the first picture. */
   finish(): void;
+  /** The same, but other work has its turn in between */
+  finishInSteps(): Promise<void>;
+  /**
+   * Gets new streets before they are shown, with only those things visible that look like nothing before. Their materials
+   * can be made ready then, while the drive goes on. The streets are shown when the promise is kept, or at once without one.
+   */
+  prepareNew?: (part: THREE.Object3D) => Promise<void> | void;
+  /** Leaves out the squares that this camera cannot see; without a camera, all are there. Those nearby stay for their shadows. */
+  lookFrom(camera: THREE.PerspectiveCamera | null): void;
+  /** One of each thing that is only made when the driver comes near */
+  lateThings(): THREE.Object3D[];
 }
 
-/** Nothing in the town moves, so its places need not be calculated again in each picture. */
+/**
+ * Nothing in the town moves, so its places need not be calculated again in each picture. Its materials change only through
+ * `LIVE`; one with values of its own says so with `userData.hasOwnChanges`.
+ */
 export function freeze(root: THREE.Object3D) {
   root.traverse((o) => {
     o.updateMatrix();
     o.matrixAutoUpdate = false;
+    if (o instanceof THREE.Mesh) for (const material of [o.material].flat()) onlySharedChanges(material);
   });
+  standStill(root);
 }
 
 /** Everything of a part that is ready in one step */
@@ -74,5 +92,8 @@ export function addTown(scene: THREE.Scene, town: Town): TownView {
       lightLamps(heads, x, z);
     },
     finish() {},
+    async finishInSteps() {},
+    lookFrom() {},
+    lateThings: () => [],
   };
 }
