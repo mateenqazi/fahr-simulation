@@ -1,4 +1,5 @@
 import { $, h } from '../app/dom';
+import { countEvent, isCounting, setCounting } from '../app/counting';
 import { chooseLanguage, language, LANGUAGES, t, type Language } from '../i18n';
 import type { Topic } from '../core/learning/topics';
 import { loadPacked } from '../packed';
@@ -64,6 +65,7 @@ export function openLanding(drive: (wish: Wish) => void, prepare: () => void) {
   const go = (wish: Wish) => {
     dialog.close();
     savePlace(place.value);
+    countEvent('startClicked', wish === 'menu' || wish === 'first' ? wish : 'topic');
     drive(wish);
   };
   for (const [id, wish] of [['landingStart', 'menu'], ['landingFirst', 'first']] as const) {
@@ -72,6 +74,19 @@ export function openLanding(drive: (wish: Wish) => void, prepare: () => void) {
     // Whoever aims at the button probably presses it.
     button.onpointerenter = button.onfocus = () => prepare();
   }
+  countEvent('landingOpened');
+  const answer = (yes: boolean) => {
+    setCounting(yes);
+    showCounting();
+    $('countState').textContent = t(yes ? 'Counting is on. You can switch it off here or in the settings.' : 'Counting is off, and nothing is kept.');
+  };
+  const showCounting = () => {
+    $('countYes').setAttribute('aria-pressed', String(isCounting()));
+    $('countNo').setAttribute('aria-pressed', String(!isCounting()));
+  };
+  $('countYes').onclick = () => answer(true);
+  $('countNo').onclick = () => answer(false);
+  showCounting();
   $('landingLanguages').replaceChildren(...languageButtons());
   $('landingShare').onclick = () => void share($('landingShared'));
 

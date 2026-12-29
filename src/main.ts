@@ -5,6 +5,7 @@ import './styles/hud.css';
 import './styles/training.css';
 import './styles/loading/loading.css';
 import './styles/landing.css';
+import { countEvent } from './app/counting';
 import { openLoading, showFailure } from './app/loading';
 import { lastPlace } from './app/practice';
 import { openLanguage, t } from './i18n';
@@ -23,6 +24,7 @@ async function drive(wish: Wish) {
     await openSimulator(wish);
   } catch (error) {
     console.error(error);
+    countEvent('loadingFailed', navigator.onLine ? 'code' : 'offline');
     showFailure(t(navigator.onLine ? 'The simulator could not be loaded.' : 'There is no connection to the internet. The town has to be loaded first.'), () => location.reload());
   }
 }
