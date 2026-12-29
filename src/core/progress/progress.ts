@@ -1,3 +1,4 @@
+import { assessed } from '../learning/coverage';
 import { AREA_OF, COMPETENCIES, GRADES, type Competency } from '../exam/competencies';
 import type { FaultId } from '../exam/faults';
 import type { TaskId } from '../exam/tasks';
@@ -27,9 +28,9 @@ export function progressOf(records: readonly DriveRecord[]): Progress {
   const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
   const tests = sorted.filter((d) => d.session.kind === 'exam' && (d.result === 'passed' || d.result === 'failed'));
   const course = sorted.filter(isCounted).map((d) => {
-    const points = Object.fromEntries(AREAS.map((a) => [a, GRADES[d.areas[a].grade]?.points ?? 1])) as Record<Competency, number>;
-    return { date: d.date, points, average: mean(Object.values(points)) };
-  });
+    const points = Object.fromEntries(AREAS.map((a) => [a, assessed(a, d.areas[a].weight, d.encounters) ? GRADES[d.areas[a].grade]?.points ?? 1 : 0])) as Record<Competency, number>;
+    return { date: d.date, points, average: mean(Object.values(points).filter(Boolean)) };
+  }).filter(c => Number.isFinite(c.average));
   const [now, before] = [course.slice(-5), course.slice(-10, -5)];
   return {
     drives: records.length, minutes: Math.round(records.reduce((s, d) => s + d.seconds, 0) / 60), kilometres: Math.round(records.reduce((s, d) => s + d.metres, 0) / 100) / 10,
