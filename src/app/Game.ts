@@ -13,6 +13,7 @@ import { learningPlan } from '../core/learning/plan';
 import { topics } from '../core/learning/topics';
 import { FirstDrive } from '../core/learning/firstDrive';
 import { nearby } from './training/topics';
+import { roughly } from '../core/events';
 import { resume } from '../core/checkpoint';
 import { assistanceFor, modeOf, newSeed, type Assistance, type Session } from '../core/session';
 import type { CarLights, DashInfo } from '../render/car';
@@ -26,6 +27,7 @@ import type { HeadSample } from '../core/observation/headPose';
 import { SURE, type Attention } from '../core/observation/Observer';
 import type { Wish } from '../landing';
 import { topicSession } from './training/topics';
+import { countEvent, isCounting, setCounting } from './counting';
 import { checkpoints, easier, HEALTHY, MOST_TRIES, writeAttempt, type Attempt } from './recovery';
 import { chooseLanguage, count, language, t, type Language } from '../i18n';
 import { $ } from './dom';
@@ -164,6 +166,7 @@ export class Game {
   private lose(why: string) {
     if (this.screen === 'lost') return;
     console.warn('The picture was lost.', why);
+    countEvent('pictureLost');
     const isDriving = this.screen === 'drive' || this.screen === 'prepare' || this.screen === 'entry' || this.screen === 'pause';
     if (isDriving) checkpoints.save(this.drive);
     const { session, exam } = this.drive;
@@ -232,6 +235,9 @@ export class Game {
   }
 
   private connectButtons() {
+    const counts = $<HTMLInputElement>('countSwitch');
+    counts.checked = isCounting();
+    counts.onchange = () => setCounting(counts.checked);
     const words = $<HTMLSelectElement>('language');
     words.value = language();
     words.onchange = () => {
@@ -308,7 +314,10 @@ export class Game {
       const { seed: _, ...session } = this.drive.session!;
       this.start(session);
     };
-    $('sameAgain').onclick = () => this.start(this.drive.session!);
+    $('sameAgain').onclick = () => {
+      countEvent('trainingRepeated');
+      this.start(this.drive.session!);
+    };
     $('toMenu').onclick = () => {
       this.leave();
       this.show('menu');
@@ -404,6 +413,7 @@ export class Game {
     } catch (error) {
       return alert(t((error as Error).message));
     }
+    if (session.kind === 'exam' || session.kind === 'practice') countEvent('examStarted', session.kind);
     this.fullScreen.begin();
     const { car } = drive;
     const isBuilt = Math.hypot(car.x - this.built.x, car.z - this.built.z) <= BUILT;
@@ -479,6 +489,7 @@ export class Game {
     exam.endDrive();
     this.drive.situations?.close();
     checkpoints.clear();
+    this.countEnd();
     const record = exam.continuing ? null : session && recordOf(exam, session, session.conditions ?? this.settings);
     // Whoever only looked for a moment has not driven.
     $('continuePractice').hidden = exam.result !== 'failed';
@@ -498,6 +509,15 @@ export class Game {
       $('verdict').textContent = t(this.lesson.done ? 'First drive complete' : 'First drive ended early');
       $('verdictEn').textContent = this.lesson.done ? t('You practised lane control, observation, turning and stopping.') : t('Try again · {text}', { text: lessonText(this.lesson) });
     }
+  }
+
+  /** For the counts on this device; without a yes, nothing happens here */
+  private countEnd() {
+    const { exam, session } = this.drive;
+    if (this.lesson?.done) countEvent('firstDriveDone');
+    if (exam.continuing || !session) return;
+    if (exam.mode === 'exam') countEvent('examEnded', exam.result === 'passed' || exam.result === 'failed' ? exam.result : 'cancelled');
+    else if (!this.lesson?.done && exam.result !== 'trained') countEvent('leftEarly', roughly(exam.time));
   }
 
   private togglePause() {

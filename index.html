@@ -48,7 +48,8 @@
         <article><h2>On a phone?</h2><p>Driving needs a keyboard, a steering wheel or a gamepad. The quiz works everywhere. Send the link to your computer:</p>
           <div class="buttons"><button id="landingShare" class="second">Share the link</button></div><p id="landingShared" role="status"></p></article>
         <article><h2>For everybody</h2><p>Keyboard, screen reader and large text work on these pages and in the menus. The drive itself is a moving picture and cannot be used without seeing it. Animations follow the setting of your device.</p></article>
-        <article><h2>Your data</h2><p>Drives, routes and answers stay in this browser. There is no account, no advertising and no measuring of visitors. Only when you switch on live weather does your browser ask Open-Meteo.</p></article>
+        <article><h2>Your data</h2><p>Drives, routes and answers stay in this browser. There is no account and no advertising, and nobody measures visitors. Only when you switch on live weather does your browser ask Open-Meteo.</p>
+          <div id="counting" role="group" aria-label="Counting on this device"><p>If you allow it, the page counts on this device how often a drive starts or fails to load. Only sums, without place or time, and nothing is sent.</p><div class="buttons"><button id="countYes" type="button" class="second">Allow counting</button><button id="countNo" type="button" class="second">Do not count</button></div><p id="countState" role="status"></p></div></article>
         <article><h2>What it cannot do</h2><p>It does not replace driving lessons and is not an official test. Streets come from a map and are simplified: signs on the spot always count. There are no motorways, and most ground is flat.</p></article>
       </div>
       <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> <a href="%BASE_URL%credits.html" target="_blank" rel="noopener">Credits and licenses</a></footer>
@@ -194,6 +195,7 @@
           <label class="row"><span>Parking tones<small>Faster when something behind the car gets closer</small></span><input type="checkbox" role="switch" id="parkingTones" /></label>
           <label class="row"><span>Driving hints<small>Tell you what to do next. The real test never has them</small></span><input type="checkbox" role="switch" id="hints" /></label>
           <label class="row"><span>Language of the page<small>The examiner always speaks German</small></span><select id="language" translate="no"><option value="en">English</option><option value="de">Deutsch</option></select></label>
+          <label class="row"><span>Count on this device<small>Only sums, such as started tests. Nothing is sent. Off deletes them</small></span><input type="checkbox" role="switch" id="countSwitch" /></label>
           <label class="row"><span>English text<small>Shows the words of the examiner also in English</small></span><input type="checkbox" role="switch" id="english" /></label>
         </div>
         <div role="tabpanel" id="groupLooking" aria-labelledby="tabLooking" hidden>

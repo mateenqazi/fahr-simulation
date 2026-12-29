@@ -45,3 +45,5 @@ body[data-screen='landing'] #landing { display: block; }
 }
 /* The panel on the training page is as wide as its text. */
 .tabPlace .quiz, .tabPlace .looks { max-width: 56rem; }
+#counting { display: grid; gap: 0.6rem; }
+#counting button[aria-pressed='true'] { background: #e3edf7; }
