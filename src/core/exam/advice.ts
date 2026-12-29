@@ -6,6 +6,7 @@ import { hears, laneIsFree, TrafficCar } from '../traffic';
 import { laneOf } from './checks/laneChange';
 import { isNoStopping } from './checks/pullOver';
 import { isSpeeding } from './checks/speed';
+import { transitAdvice, type TransitAdvice } from './checks/transit';
 import type { Exam } from './Exam';
 import { TURN_SIDE } from './route';
 import { STEPS } from './steps';
@@ -15,6 +16,7 @@ import type { Driver } from './types';
 export type Advice =
   | 'handbrake' | 'tooFast' | 'person' | 'redLight' | 'stopSign' | 'giveWay' | 'lights' | 'wipers' | 'wipersOff'
   | 'mirror' | 'signalLeft' | 'signalRight' | 'signalOff' | 'signalOffRing' | 'slowForTurn' | 'lookLeft' | 'lookRight' | 'pullOver'
+  | TransitAdvice
   | 'changeLeft' | 'changeRight' | 'laneTaken' | 'siren';
 
 /** km/h that are right for a turn */
@@ -33,6 +35,8 @@ export function adviceFor(exam: Exam, car: CarState, driver: Driver, pedestrians
   const light = lightAhead(car, town.fords, exam.time, CAR.length, (ford) => metresOnRoad(ford, car)?.metres ?? null);
   if (light && light.distance >= 0 && light.light.startsWith('red') && light.distance < stopWay(car.speed)) return 'redLight';
   if (pedestrians && pedestrians.distanceToPeople({ ...car, ...turningInto(exam, car) }) < stopWay(car.speed)) return 'person';
+  const atStop = transitAdvice(car, cars.filter((c): c is TrafficCar => c instanceof TrafficCar), town.network, stopWay(car.speed));
+  if (atStop) return atStop;
   return atJunction(exam, car) ?? equipment() ?? forLane(exam, car, driver, cars) ?? forTurn(exam, car, driver);
 
   function equipment(): Advice | null {

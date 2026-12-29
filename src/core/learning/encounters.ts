@@ -32,10 +32,10 @@ export class Encounters {
     if (time < this.next) return;
     this.next = time + 0.25;
     for (const other of cars) {
-      if (this.seen.has(other) || !(other.model === 'cyclist' || other.boardsFromRoad)) continue;
-      if (Math.hypot(car.x - other.x, car.z - other.z) > 15) continue;
+      if (this.seen.has(other) || !(other.model === 'cyclist' || other.isServing)) continue;
+      if (Math.hypot(car.x - other.x, car.z - other.z) > (other.model === 'cyclist' ? 15 : other.size.length / 2 + 15)) continue;
       this.seen.add(other);
-      this.add(other.model === 'cyclist' ? 'cyclist' : 'tram');
+      this.add(other.model === 'cyclist' ? 'cyclist' : other.isOnRails ? 'tram' : 'bus');
     }
     const { link, along } = town.network.linkOf(car, car.heading);
     if (car.speed > 0.5 && link !== this.last) {

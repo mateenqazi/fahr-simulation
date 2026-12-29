@@ -56,6 +56,10 @@ const FAULTS = {
   oncoming: { serious: true, de: 'Gegenverkehr an der Engstelle behindert', en: 'Did not let oncoming traffic pass at an obstacle' },
   pedestrianClose: { serious: true, de: 'Fußgänger auf der Fahrbahn gefährdet', en: 'Endangered a person who was crossing the road' },
   busPass: { serious: false, de: 'Zu schnell an einem Bus mit Warnblinklicht vorbeigefahren', en: 'Passed a bus with hazard lights too fast' },
+  busOvertake: { serious: true, de: 'Einen Bus überholt, der sich mit Warnblinklicht der Haltestelle näherte', en: 'Overtook a bus that came to its stop with hazard lights' },
+  busLeave: { serious: false, de: 'Einem Bus das Abfahren von der Haltestelle nicht ermöglicht', en: 'Did not let a bus leave its stop' },
+  stopPass: { serious: false, de: 'Zu schnell an ein- und aussteigenden Fahrgästen vorbeigefahren', en: 'Passed people who got on and off too fast' },
+  passengerDanger: { serious: true, de: 'Fahrgäste an der Haltestelle gefährdet', en: 'Endangered passengers at a stop' },
   doorZone: { serious: false, de: 'Zu dicht und zu schnell an parkenden Autos vorbeigefahren', en: 'Passed parked cars too closely and too fast' },
   emergencyBlocked: { serious: true, de: 'Einsatzfahrzeug nicht durchgelassen', en: 'Did not make way for an emergency vehicle' },
   belt: { serious: false, de: 'Ohne Sicherheitsgurt losgefahren', en: 'Moved off without the seat belt' },
@@ -98,9 +102,11 @@ export interface Evidence {
   at?: { car: CarState; time: number };
   /** In a roundabout: the road on which the car has left it */
   exit?: Link;
+  /** Who was there, where, and what was expected; one or two sentences */
+  note?: string;
 }
 
-export interface Fault extends Text, Pick<Evidence, 'looked'> {
+export interface Fault extends Text, Pick<Evidence, 'looked' | 'note'> {
   id: FaultId;
   serious: boolean;
   /** How much it counts: 1 is a usual minor fault. It depends on the situation. */
@@ -123,7 +129,7 @@ export class FaultList {
 
   /** Returns null when this fault was noted a moment ago. */
   add(
-    id: FaultId, time: number, place: FaultPlace, pause = 0, more: Pick<Fault, 'other' | 'looked'> = {},
+    id: FaultId, time: number, place: FaultPlace, pause = 0, more: Pick<Fault, 'other' | 'looked' | 'note'> = {},
     judged: (serious: boolean, before: number) => Assessment = (serious) => ({ serious, weight: 1 }),
   ): Fault | null {
     if (time < (this.quietUntil[id] ?? -1)) return null;

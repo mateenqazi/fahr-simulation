@@ -50,8 +50,11 @@ export class Recorder {
   /** A short look between two frames is not lost. */
   private look: Side = 0;
   private mirror = false;
+  /** Passengers come and go, so each one gets a number of its own, behind those of the pedestrians. */
+  private readonly riders = new WeakMap<Point, number>();
+  private nextRider = 1e6;
 
-  update(dt: number, time: number, car: CarState, driver: Driver, cars: readonly TrafficCar[], people: readonly Point[]) {
+  update(dt: number, time: number, car: CarState, driver: Driver, cars: readonly TrafficCar[], people: readonly Point[], riders: readonly Point[] = []) {
     this.cars = cars;
     const last = this.track.at(-1);
     if (!last || Math.hypot(car.x - last.x, car.z - last.z) >= STEP) this.track.push({ x: car.x, z: car.z });
@@ -61,10 +64,11 @@ export class Recorder {
     if (this.wait > 0) return;
     this.wait = EVERY;
     const isNear = (p: Point) => Math.hypot(p.x - car.x, p.z - car.z) < NEAR;
+    for (const p of riders) if (!this.riders.has(p)) this.riders.set(p, this.nextRider++);
     const frame: Frame = {
       time, x: car.x, z: car.z, heading: car.heading, speed: car.speed, signal: driver.signal, look: this.look, mirror: this.mirror,
       cars: new Map(cars.flatMap((o, n) => (isNear(o) ? [[n, { x: o.x, z: o.z, heading: o.heading, signal: o.signal, length: sizeOf(o).length, width: sizeOf(o).width }] as const] : []))),
-      people: new Map(people.flatMap((p, n) => (isNear(p) ? [[n, { x: p.x, z: p.z }] as const] : []))),
+      people: new Map([...people.map((p, n) => [n, p] as const), ...riders.map((p) => [this.riders.get(p)!, p] as const)].flatMap(([n, p]) => (isNear(p) ? [[n, { x: p.x, z: p.z }] as const] : []))),
     };
     this.look = 0;
     this.mirror = false;

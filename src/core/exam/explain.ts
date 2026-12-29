@@ -77,6 +77,10 @@ const RIGHT: Record<FaultId, Sentence> = {
   oncoming: 'When the obstacle is on your side of the road, stop before it and let oncoming cars pass. Drive around it when the road is free.',
   pedestrianClose: 'Slow down when somebody is on the road, also without a zebra crossing. Stop if they cannot get out of your way in time.',
   busPass: 'When a bus stands with its hazard lights on, pass it only at walking pace, in both directions, and be ready to stop.',
+  busOvertake: 'A bus that comes to its stop with hazard lights must not be overtaken. Stay behind it, and pass it only when it stands, at walking pace.',
+  busLeave: 'When a bus signals to leave its stop, slow down and let it go. Pass only if you could not stop softly any more.',
+  stopPass: 'Where people get on and off over the lane, drive past on the right only at walking pace and with room to the side. Wait if somebody is in the way.',
+  passengerDanger: 'Watch the doors. When people get on or off, stop before the first door and wait until nobody is on the road any more.',
   doorZone: 'Keep about one metre to parked cars. If there is no room, drive slowly: a door may open, or a child may come out between the cars.',
   emergencyBlocked: 'When you hear the siren, signal right, move to the right edge and stop until the vehicle has passed. On two lanes, make way between the lanes.',
   belt: 'Fasten the seat belt before you move off, also for a short drive.',
@@ -147,6 +151,10 @@ const HAPPENED: Record<FaultId, Sentence> = {
   oncoming: 'You drove around an obstacle on your side although a car came towards you.',
   pedestrianClose: (f) => `You passed somebody on the road very closely at ${kmh(f)} km/h.`,
   busPass: (f) => `You passed the standing bus at ${kmh(f)} km/h.`,
+  busOvertake: (f) => `You overtook the bus at ${kmh(f)} km/h.`,
+  busLeave: (f) => `You drove past the bus at ${kmh(f)} km/h while it wanted to leave.`,
+  stopPass: (f) => `You drove past the open doors at ${kmh(f)} km/h.`,
+  passengerDanger: (f) => `You came very close to a passenger at ${kmh(f)} km/h.`,
   doorZone: (f) => `You drove ${kmh(f)} km/h with less than 70 centimetres to the parked cars.`,
   emergencyBlocked: 'An emergency vehicle with a siren had to wait behind you.',
   belt: 'You moved off, and your seat belt was not fastened.',
@@ -194,5 +202,5 @@ const say = (sentence: Sentence, fault: Fault) => (typeof sentence === 'string' 
 
 export const explain = (fault: Fault) => {
   const ring = isInRoundabout(fault);
-  return { happened: [say((ring && HAPPENED_IN_RING[fault.id]) || HAPPENED[fault.id], fault), fault.reason].filter(Boolean).join(' '), right: say((ring && RIGHT_IN_RING[fault.id]) || RIGHT[fault.id], fault) };
+  return { happened: [say((ring && HAPPENED_IN_RING[fault.id]) || HAPPENED[fault.id], fault), fault.note, fault.reason].filter(Boolean).join(' '), right: say((ring && RIGHT_IN_RING[fault.id]) || RIGHT[fault.id], fault) };
 };

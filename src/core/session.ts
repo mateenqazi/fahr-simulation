@@ -25,6 +25,8 @@ export interface Session {
   task?: TaskId;
   repeat?: number;
   minutes?: number;
+  /** A bus or tram stands at the stop of the first road each time the drive begins there. */
+  meets?: 'bus' | 'tram';
   withTask?: boolean;
   firstDrive?: boolean;
   preparation?: boolean;
