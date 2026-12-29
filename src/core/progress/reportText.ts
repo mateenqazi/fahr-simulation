@@ -1,3 +1,4 @@
+import { assessed, coverage } from '../learning/coverage';
 import { COMPETENCIES, GRADES, type Competency } from '../exam/competencies';
 import { STAGES } from '../exam/stages';
 import { TASKS } from '../exam/tasks';
@@ -20,7 +21,7 @@ export function reportPage(d: DriveRecord) {
   const areas = (Object.keys(COMPETENCIES) as Competency[]).map((a) => {
     const { grade, weight } = d.areas[a];
     const { de, en } = COMPETENCIES[a];
-    return row([`<b lang="de">${de}</b><br>${en}`, `${GRADES[grade].de} (${GRADES[grade].en})`, String(weight)]);
+    return row([`<b lang="de">${de}</b><br>${en}`, assessed(a, weight, d.encounters) ? `${GRADES[grade].de} (${GRADES[grade].en})` : 'Not assessed', String(weight)]);
   });
   const faults = d.faults.map((f, n) => row([
     `${n + 1}`, clock(f.time), `<b>${escape(f.en)}</b><br><span lang="de">${escape(f.de)}</span>`, escape(f.street) || '–', `${f.kmh} km/h (limit ${f.limit})`,
@@ -35,6 +36,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #c4cbce;padding
 </style></head><body><h1>${escape(titleOf(d))}: ${RESULT_TEXT[d.result]}</h1>
 <p>${escape(new Date(d.date).toLocaleString('en-GB'))} · ${escape(d.place)} · ${d.conditions.daytime}, ${d.conditions.weather}<br>
 ${clock(d.seconds)} min · ${(d.metres / 1000).toFixed(1)} km · ${d.junctions} junctions · ${d.faults.length} faults</p>
+${d.encounters ? table('Encountered during the drive', ['Skill', 'Encounters'], coverage(d.encounters).map(r => row([r.name, r.count ? String(r.count) : 'Not assessed']))) : ''}
 ${table('Areas', ['Area', 'Judgement', 'Weight of faults'], areas)}
 ${table('Parts of the test', ['Part', 'Time', 'Faults'], stages)}
 ${table('Exercises', ['Exercise', 'Result', 'Details'], tasks)}

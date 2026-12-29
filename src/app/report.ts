@@ -1,3 +1,4 @@
+import { assessed, coverage } from '../core/learning/coverage';
 import { nameOn } from '../core/town';
 import { COMPETENCIES, explain, GRADES, judge, MAX_MINOR, STAGES, TASKS, type Exam, type Fault } from '../core/exam';
 import { $, element, h } from './dom';
@@ -77,8 +78,15 @@ export class Report {
 
   /** The five areas, the parts of a test and the exercises */
   private showDetails(exam: Exam) {
-    const areas = exam.time < 20 ? [] : judge(exam.faults).map(({ area, grade }) =>
-      h('li', { class: grade }, h('span', {}, COMPETENCIES[area].en, h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, GRADES[grade].en)));
+    const counts = exam.encounters.counts;
+    const rows = coverage(counts);
+    $<HTMLDetailsElement>('coverage').open = false;
+    $('encounterList').replaceChildren(
+      h('p', {}, 'Counts show exposure, not successful attempts.'),
+      ...rows.filter(r => r.count).map(r => h('div', {}, r.name + ' · ' + r.count)),
+      h('p', {}, 'Not assessed — ' + (rows.filter(r => !r.count).map(r => r.name).join(', ') || 'none')));
+    const areas = exam.time < 20 ? [] : judge(exam.faults).map(({ area, grade, weight }) =>
+      h('li', { class: grade }, h('span', {}, COMPETENCIES[area].en, h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, assessed(area, weight, counts) ? GRADES[grade].en : 'Not assessed')));
     $('areas').replaceChildren(...areas);
     const stages = exam.mode !== 'exam' ? [] : exam.stages.log.filter((s) => s.to > s.from).map((s) => {
       const count = exam.faults.filter((f) => f.time >= s.from && f.time < s.to).length;
