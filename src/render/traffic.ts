@@ -7,6 +7,7 @@ import { buildBody } from './car/body';
 import { plateOf, Plates } from './car/plates';
 import { buildSpecial } from './hazards/vehicles';
 import { LIVE } from './conditions';
+import { FLAT, type Pose, type Stand } from '../core/town';
 import { canvasTexture } from './materials';
 import { restWhileHidden } from './matrices';
 import type { CarLevels } from './models/carModel';
@@ -51,7 +52,8 @@ type Body = Pick<ReturnType<typeof buildBody>, 'group' | 'update'> & Partial<Pic
 interface Shown { body: Body; key: string; rolled: number; plate: string | null }
 
 /** Draws the other cars. The bodies stay and are used again: for the next car of the same kind, and for the next drive. */
-export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
+/** `standAt` says how a car stands on the ground there; the whole town is flat without it. */
+export function buildTraffic(scene: THREE.Scene, models: CarLevels, standAt: (car: Pose, long: number) => Stand = () => FLAT) {
   const shown = new Map<TrafficCar, Shown>();
   const free = new Map<string, Body[]>();
   const plates = new Plates(PLATES.most);
@@ -112,11 +114,12 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels) {
       known.body.damage?.(dents);
       const { x, z, heading } = car.ahead(-car.speed * behind);
       group.visible = car !== star;
-      group.position.set(x, 0, z);
-      group.rotation.y = -heading;
+      const { up, pitch } = car.isOnRails ? FLAT : standAt({ x, z, heading }, car.size.length * 0.6);
+      group.position.set(x, up, z);
+      group.rotation.set(pitch, -heading, 0, 'YXZ');
       if (car.isOnRails) known.body.bend?.({ x, z, heading }, car.partsAt(-car.speed * behind));
       known.rolled += car.speed * dt;
-      if (known.plate && car !== star && Math.hypot(x - eye.x, z - eye.z) < PLATES.far) plates.put(known.plate, car.model, { x, z, heading }, known.body.damage && dents, eye);
+      if (known.plate && car !== star && Math.hypot(x - eye.x, z - eye.z) < PLATES.far) plates.put(known.plate, car.model, { x, z, heading, up }, known.body.damage && dents, eye);
       // Each car blinks at its own moment.
       const blink = (time + (lookOf(car).seed % 100) / 100) % BLINK_PERIOD < BLINK_PERIOD / 2;
       update(car.steer, known.rolled, { braking: car.braking, signal: car.signal, blink, head: LIVE.lamps.value > 0, hazard: car.hasHazardLights || car.boardsFromRoad });

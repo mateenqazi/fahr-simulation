@@ -93,14 +93,13 @@ export class Person {
   }
 
   /** Shows the person where they were `behind` seconds ago, at the same moment as the cars. */
-  move(p: Walker, dt: number, camera: THREE.Vector3, behind = 0, isInView = true) {
+  move(p: Walker, dt: number, camera: THREE.Vector3, ground: number, behind = 0, isInView = true) {
     const ease = Math.min(1, dt * 7);
     if (!p.fall) this.time += dt;
     this.moving += ((p.walking ? 1 : 0) - this.moving) * ease;
     // Turns the shorter way round.
     this.turn += Math.atan2(Math.sin(-p.heading - this.turn), Math.cos(-p.heading - this.turn)) * ease;
     const back = p.walking ? p.pace * behind : 0;
-    const ground = p.isOnRoad ? 0 : 0.125;
     this.group.position.set(p.x - Math.sin(p.heading) * back, ground, p.z + Math.cos(p.heading) * back);
     this.group.rotation.set(0, this.turn, 0);
     const bend = p.fall ? Math.sin(p.fall.angle) : 0;

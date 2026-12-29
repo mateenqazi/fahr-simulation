@@ -7,6 +7,7 @@ import { EYE } from './car';
 import { REAR_CENTRE } from './car/mirrors';
 import type { Sight } from './menu/shots';
 import { LAYER } from './layers';
+import { FLAT, type Stand } from '../core/town';
 import { Suspension } from './Suspension';
 
 const SHOULDER_ANGLE = 1.75;
@@ -177,7 +178,7 @@ export class ViewCamera {
     camera.rotation.x -= this.sway.y * SWAY.up;
   }
 
-  follow(dt: number, car: CarState, { look, mirror, far }: Eyes, grade = 0, signal: SignalAhead | null = null) {
+  follow(dt: number, car: CarState, { look, mirror, far }: Eyes, grade = 0, signal: SignalAhead | null = null, stand: Stand = FLAT) {
     this.grade += (Math.atan(grade) * 0.6 - this.grade) * Math.min(1, dt * 2);
     this.glance += (Number(lookingInMirror(look, mirror) && this.inside) - this.glance) * Math.min(1, dt * 11);
     this.yaw += (-look * SHOULDER_ANGLE - this.yaw) * Math.min(1, dt * 9);
@@ -186,7 +187,7 @@ export class ViewCamera {
     this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right + (Math.min(1, FAR.fov / this.wide) - 1) * this.far);
     this.lookForLight(dt, car, signal);
     this.suspension.update(dt, car);
-    if (this.inside) this.sit(car);
+    if (this.inside) this.sit(car, stand);
     else this.followBehind(dt, car);
   }
 
@@ -221,7 +222,7 @@ export class ViewCamera {
     this.lean.update(dt, [x, y - this.seat * 0.02, z + this.seat * 0.16, -turn, pitch]);
   }
 
-  private sit(car: CarState) {
+  private sit(car: CarState, stand: Stand) {
     const { pitch, roll, bounce } = this.suspension;
     // Lean a little towards the side window when looking over the shoulder.
     const eye = EYE.clone();
@@ -232,16 +233,16 @@ export class ViewCamera {
     // Whoever looks into a mirror or over the shoulder sits up again.
     const lean = Math.max(0, 1 - this.glance - Math.abs(this.yaw / SHOULDER_ANGLE));
     eye.addScaledVector(this.lean.eye, lean);
-    eye.applyEuler(new THREE.Euler(0, -car.heading, 0));
-    this.camera.position.set(car.x + eye.x, eye.y, car.z + eye.z);
+    eye.applyEuler(new THREE.Euler(stand.pitch, -car.heading, stand.roll, 'YXZ'));
+    this.camera.position.set(car.x + eye.x, stand.up + eye.y, car.z + eye.z);
     // The driver looks a little into the curve.
     const intoCurve = car.motion
       ? -Math.max(-0.12, Math.min(0.12, car.motion.yawRate * 0.18))
       : -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
     this.camera.rotation.set(
-      PITCH + this.grade + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance + (FAR.pitch - PITCH) * this.far + this.lean.pitch * lean,
+      PITCH + this.grade + stand.pitch + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance + (FAR.pitch - PITCH) * this.far + this.lean.pitch * lean,
       -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance + this.lean.yaw * lean,
-      roll * 0.45,
+      stand.roll + roll * 0.45,
     );
   }
 

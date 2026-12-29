@@ -3,10 +3,10 @@ import { pass, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { buildEntryScene } from './EntryScene';
 import type { Damage, Dent } from '../core/car/damage';
-import type { CarState } from '../core/car';
+import { CAR, type CarState } from '../core/car';
 import type { SignalAhead } from '../core/signalAhead';
 import type { Walker } from '../core/pedestrians';
-import { PRACTICE_TOWN, type Town } from '../core/town';
+import { FLAT, PAVEMENT_TOP, PRACTICE_TOWN, standOn, type Pose, type Stand, type Town } from '../core/town';
 import type { TrafficCar } from '../core/traffic';
 import type { Preparation } from '../core/vehicle/preparation';
 import { buildPlayerCar, type CarLights, type DashInfo, type MirrorChoice } from './car';
@@ -37,6 +37,9 @@ import { ViewCamera, type Eyes } from './ViewCamera';
 const EXPOSURE = 1 / 55;
 /** Seconds after which a picture comes late */
 const LATE = 1 / 45;
+
+/** Metres between the left and the right wheels */
+const WHEELS_APART = 1.54;
 
 /** Metres around the middle of a shot from above in which there are shadows */
 const FILM_SHADOWS = 105;
@@ -114,8 +117,8 @@ export class View {
     this.player = buildPlayerCar(cars.hatchback);
     this.entry = buildEntryScene(cars.hatchback[0], people[0]);
     this.scene.add(this.entry.group);
-    this.showTraffic = buildTraffic(this.scene, cars);
-    this.people = buildPedestrians(this.scene, people);
+    this.showTraffic = buildTraffic(this.scene, cars, (car, long) => this.standAt(car, long, 0));
+    this.people = buildPedestrians(this.scene, people, (p) => town.relief?.heightAt(p, p.isOnRoad) ?? (p.isOnRoad ? 0 : PAVEMENT_TOP));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     usePhotoTone(renderer);
@@ -355,9 +358,35 @@ export class View {
     if (isCut) this.springs.reset(speed);
     const car = { x, z, heading, speed, steer, reverse: false };
     this.springs.update(dt, car);
-    this.player.update(car, false, lights, null, dt);
+    this.player.update(car, false, lights, null, dt, undefined, undefined, this.standAt(car, CAR.wheelbase, 0));
     this.player.lean(this.springs.pitch, this.springs.roll, this.springs.bounce);
   }
+
+  /** How a car stands on ramps and kerbs. Without `wide`, only its axles count and it is on the road. */
+  private standAt({ x, z, heading }: Pose, long: number, wide: number): Stand {
+    const { relief, network } = this.town;
+    if (!relief || (!wide && !relief.raisedNear({ x, z }, long).size)) return FLAT;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    const heights = [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([ahead, right]) => {
+      const p = { x: x + (sin * ahead * long + cos * right * wide) / 2, z: z + (-cos * ahead * long + sin * right * wide) / 2 };
+      return relief.heightAt(p, !wide || network.onRoad(p));
+    });
+    return standOn(heights, long, wide || 1);
+  }
+
+  /** The tyres take the edge off a kerb: the car of the player needs a moment to its new height. */
+  private rest(dt: number, car: CarState) {
+    const wanted = this.standAt(car, CAR.wheelbase, WHEELS_APART);
+    const far = Math.hypot(car.x - this.stood.x, car.z - this.stood.z);
+    this.stood = { x: car.x, z: car.z };
+    // Put somewhere else, for example at the start
+    const part = far > 3 ? 1 : 1 - Math.exp(-dt * 24);
+    const { up, pitch, roll } = this.stand;
+    this.stand = { up: up + (wanted.up - up) * part, pitch: pitch + (wanted.pitch - pitch) * part, roll: roll + (wanted.roll - roll) * part };
+  }
+
+  private stand: Stand = FLAT;
+  private stood = { x: Infinity, z: Infinity };
 
   /** The lens, the light and the springs of the film must not stay for the drive. */
   private endFilm() {
@@ -376,7 +405,8 @@ export class View {
       this.player.group.visible = this.player.mirrorView.group.visible = false;
       return this.draw(dt, info.time, others, false);
     }
-    this.camera.follow(dt, car, eyes, info.grade, signal);
+    this.rest(dt, car);
+    this.camera.follow(dt, car, eyes, info.grade, signal, this.stand);
     this.isMoving = Math.abs(car.speed) > 0.3;
     // The same time for every picture, so that the road does not get sharp and soft in turns.
     LIVE.motion.value.set(Math.sin(car.heading), -Math.cos(car.heading)).multiplyScalar(Math.min(1, Math.abs(car.speed) * EXPOSURE));
@@ -385,7 +415,7 @@ export class View {
     // Adapt gradually when switching between exterior and tinted cabin views.
     const targetExposure = this.sky.look.exposure * (this.camera.inside ? 1.08 : 1);
     this.renderer.toneMappingExposure += (targetExposure - this.renderer.toneMappingExposure) * (1 - Math.exp(-dt * 3));
-    this.player.update(car, this.camera.inside, lights, info, dt, this.camera.suspension, others.playerDents);
+    this.player.update(car, this.camera.inside, lights, info, dt, this.camera.suspension, others.playerDents, this.stand);
     if (this.camera.inside) this.entry.drive(this.player.cockpit, this.camera.suspension, entry);
     this.player.mirrorView.update(this.camera.camera, this.camera.inside && !entry);
     this.draw(dt, info.time, others, this.camera.inside);
