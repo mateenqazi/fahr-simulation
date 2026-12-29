@@ -5,10 +5,10 @@ Branch `feature/realistic-public-transport`. Details, rules and coverage: [docs/
 | No. | Requirement | State | Evidence and tests | What is open |
 |---|---|---|---|---|
 | 1 | Audit of lines, directions, platforms, curves, islands, access | partial | `tools/transit/audit.mjs`, `docs/inventory/transit-stops.json`, `test/transitStops.test.ts` | Lines need the timetable |
-| 2 | Timetable feed and offline GTFS importer | partial, data blocked | `tools/transit/gtfs.mjs`, `zip.mjs`, `import.mjs`, `test/gtfs.test.ts` | The download of the real file needs the approval of the owner |
+| 2 | Timetable feed and offline GTFS importer | partial, no data by decision | `tools/transit/gtfs.mjs`, `zip.mjs`, `import.mjs`, `test/gtfs.test.ts` | The owner decided on 29 December 2026 to keep the estimate and not to download a timetable |
 | 3 | Service calendars | implemented | `src/core/transit/calendar.ts`, `test/transitCalendar.test.ts` | School holidays are known for 2026/2027 only |
 | 4 | Stops matched to tracks, direction and pavements | implemented, unverified with real lines | `src/core/transit/match.ts`, `boarding.ts`, `test/timetable.test.ts` | Report of real lines after the import |
-| 5 | Departures by stop, line, direction, hour and kind of day | implemented, data blocked | `tools/transit/departures.mjs`, `test/gtfs.test.ts` | Real frequencies |
+| 5 | Departures by stop, line, direction, hour and kind of day | implemented, no real data by decision | `tools/transit/departures.mjs`, `test/gtfs.test.ts` | Real frequencies |
 | 6 | Seeded buses and trams with headways and limits | implemented | `src/core/traffic/Traffic.ts`, `test/timetable.test.ts` | Runs on the old estimate until the import |
 | 7 | Steps at a stop, door interlock, safe departure | implemented | `src/core/transit/StopVisit.ts`, `test/stopVisit.test.ts` | |
 | 8 | Moving doors on the verified side of each section | implemented | `src/core/transit/doors.ts`, `src/render/hazards/vehicles.ts`, `test/stopVisit.test.ts` | Doors on the left side do not exist |
