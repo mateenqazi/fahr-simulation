@@ -9,6 +9,8 @@ import { daytimeAt, densityAt } from '../core/hazards';
 import { signalAhead } from '../core/signalAhead';
 import { recordOf } from '../core/progress';
 import { mapOf } from '../core/routing';
+import { learningPlan } from '../core/learning/plan';
+import { topics } from '../core/learning/topics';
 import { FirstDrive } from '../core/learning/firstDrive';
 import { nearby } from './training/topics';
 import { assistanceFor, modeOf, newSeed, type Assistance, type Session } from '../core/session';
@@ -188,6 +190,10 @@ export class Game {
       this.leave();
       this.show('menu');
     };
+    $('learnNext').onclick = () => {
+      this.leave();
+      this.openTraining('Learn');
+    };
     $('toProgress').onclick = () => {
       this.leave();
       this.openTraining('Progress');
@@ -345,6 +351,8 @@ export class Game {
     $('continuePractice').hidden = exam.result !== 'failed';
     if (record && (record.metres > 30 || exam.result === 'failed' || record.tasks.length)) store.addDrive(record);
     // The map needs the size of the visible page.
+    const next = learningPlan(store.drives())[0];
+    $('learnNext').textContent = 'Practice plan · ' + topics[next.topic];
     this.show('report');
     this.report.show(exam, record && {
       save: () => saveReport(record),
