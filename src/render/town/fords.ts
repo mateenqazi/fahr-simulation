@@ -1,7 +1,7 @@
 import { texture } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FORD, FORD_LINE, lightAt, mayWalk, PAVEMENT, type Ford, type Pose } from '../../core/town';
+import { FORD, FORD_LINE, kerbBeside, lightAt, mayWalk, PAVEMENT, type Ford, type Pose, type Town } from '../../core/town';
 import { signGlow } from '../car/headlight';
 import { instanced } from '../geometry';
 import { canvasTexture, matt } from '../materials';
@@ -72,6 +72,23 @@ const hasTracks = ({ town }: Part, ford: Ford) => {
   return false;
 };
 
+/** Half of the width of a plate with ribs, along the kerb and away from it, and its distance from the edge of the road */
+const PLATE = { wide: (FORD - 0.4) / 2, deep: 0.3, behind: 0.6 };
+/** The place of a plate for blind people on one side of a crossing: along the kerb, also around a corner. Null where there is no room for it. */
+export function plateFor({ network }: Town, { road, metres }: Ford, side: number): Pose | null {
+  const kerb = kerbBeside(network, road, metres, side);
+  if (!kerb) return null;
+  const [sin, cos] = [Math.sin(kerb.heading), Math.cos(kerb.heading)];
+  const at = (along: number, behind: number) => ({ x: kerb.x + sin * along + cos * behind, z: kerb.z - cos * along + sin * behind });
+  const { wide, deep, behind } = PLATE;
+  // The kerb bends away from a long plate: then it lies a little farther back.
+  for (const more of [0, 0.15, 0.3, 0.45]) {
+    const isFree = [-1, 0, 1].every((a) => [-1, 1].every((b) => !network.onRoad(at(a * wide, behind + more + b * deep))));
+    if (isFree) return { ...at(0, behind + more), heading: kerb.heading + Math.PI / 2 };
+  }
+  return null;
+}
+
 /** Crossings between broken lines, with their lights and islands. Returns a function that switches the lamps. */
 export function addFords(scene: THREE.Object3D, part: Part) {
   const { town } = part;
@@ -92,7 +109,10 @@ export function addFords(scene: THREE.Object3D, part: Part) {
         // Looks over the road
         return { ...p, heading: p.heading + (side * Math.PI) / 2 };
       };
-      if (ford.isTactile) plates.push(place(across(half + 0.6), PAVEMENT + 0.006));
+      if (ford.isTactile) {
+        const plate = plateFor(town, ford, side);
+        if (plate) plates.push(place(plate, PAVEMENT + 0.006));
+      }
       if (!ford.hasLights) continue;
       // At a junction, the pole stands on the side of the waiting cars, away from the corner.
       const outer = ford.node === road.links[0].from ? 1 : -1;
