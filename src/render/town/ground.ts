@@ -8,6 +8,7 @@ import { groundMaterial } from '../surfaces/groundMaterial';
 import { surface } from '../surfaces/library';
 import { addCobbles, prepareCobbles } from './cobbles';
 import type { LandMap } from './LandMap';
+import { lowerKerbs } from './drape';
 import { parkingMaterials } from './parkingBays';
 import type { Part } from './part';
 
@@ -200,8 +201,19 @@ export class LandShapes {
   }
 
   *build(scene: THREE.Object3D): Generator<void> {
-    for (const { material, slabs } of this.layers) {
-      if (slabs.length) scene.add(merged(slabs, material, false));
+    for (const [k, { material, slabs }] of this.layers.entries()) {
+      if (slabs.length) {
+        // The lawn begins behind the slope of a lowered kerb.
+        const shapes: THREE.BufferGeometry[] = [];
+        for (const slab of slabs) {
+          const shape = k < 2 ? lowerKerbs(slab, this.town.relief) : slab;
+          shapes.push(shape);
+          if (shape !== slab) yield;
+        }
+        const land = merged(shapes, material, false);
+        land.userData.isLand = true;
+        scene.add(land);
+      }
       yield;
     }
   }

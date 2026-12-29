@@ -11,6 +11,7 @@ import { addBlocks } from './blocks';
 import { addNames } from './names';
 import { addSkyline } from './blocks/skyline';
 import { addCycleways } from './cycleways';
+import { drape } from './drape';
 import { addFurniture } from './furniture';
 import { addGardens } from './gardens';
 import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
@@ -383,6 +384,8 @@ export class CityView implements TownView {
     addMarkets(small, part);
     yield;
     const showTiny = yield* addFurniture(small, part);
+    yield;
+    yield* drape(group, part, middle, size * 0.75);
     yield;
     const showWindows = yield* addBlocks(group, part);
     const showNumbers = addHouseNumbers(small, part);
