@@ -1,6 +1,7 @@
 import { sizeOfModel, TRAM_PARTS, type ModelSize, type Vehicle, type VehicleModel } from '../car';
 import { detourAt, RAMP, type Obstruction } from '../hazards/obstructions';
-import { FREE_AT_STOP, tramExit, tramStop, tramWay } from '../hazards/tram';
+import { FREE_AT_STOP, tramExit, tramExits, tramStop, tramWay } from '../hazards/tram';
+import type { Line } from '../transit/timetable';
 import { angleBetween, busLaneOf, curve, exitsByLane, exitsOf, laneInto, lanePath, lanesFor, lightState, ringWay, paintedBand, Path, turnInto, type LaneNumber, type Link, type Network, type Pose, type Turn } from '../town';
 import { paceOn } from '../town/roadTags';
 import { CROWDS, pick, type Crowd } from './crowd';
@@ -175,7 +176,9 @@ export class TrafficCar implements Vehicle {
   /** People inside; the traffic sets it when the vehicle begins. */
   onBoard = 0;
   /** The line on which it runs; null where no timetable is known */
-  service: { name: string; to: string } | null = null;
+  service: Line | null = null;
+  /** The number of this road on the way of the line; -1 when the vehicle has lost it */
+  private onLine = -1;
   /** Finds the people whom the driver can see at a stop. Without it, only their number counts. */
   welcome: ((car: TrafficCar, visit: StopVisit) => StopHost | null) | null = null;
   /** Seconds since a bus has left its stop */
@@ -328,6 +331,29 @@ export class TrafficCar implements Vehicle {
     this.way = this.chooseTurn();
   }
 
+  /**
+   * Runs on this line from now on. It takes the streets of the line, and stops only at its stops: `placesOf` gives them for a road, as metres
+   * behind the junction before.
+   */
+  runOn(line: Line, placesOf: (link: Link) => readonly number[]) {
+    this.service = line;
+    this.onLine = line.order.get(this.link) ?? -1;
+    this.busPlacesOf = placesOf;
+    this.busStop = this.chooseStop();
+    this.way = this.chooseTurn();
+    this.wish = this.chooseWish();
+  }
+
+  /** Is it still on the streets of its line? */
+  get keepsToLine() {
+    return !!this.service && this.onLine >= 0;
+  }
+
+  /** The next road of the line; undefined at its end, without a line, or away from it */
+  private get nextOnLine(): Link | undefined {
+    return this.keepsToLine ? this.service!.links[this.onLine + 1] : undefined;
+  }
+
   get here() {
     return { link: this.link, inJunction: this.inCurve };
   }
@@ -431,7 +457,8 @@ export class TrafficCar implements Vehicle {
   /** `mustStop` means that the light at the next junction is not green. */
   update(dt: number, others: Vehicle[], ask: () => Permission, toZebra: number, mustStop: boolean) {
     this.front = obstacleAhead(this.ahead, others, this.size, this.manner.slim ? 0.03 : undefined, this.look);
-    if (!this.manner.staysInLane) this.changeLane(dt, others, toZebra);
+    // A bus changes the lane only where its line turns, and not before its stop.
+    if (!this.manner.staysInLane || (this.service && this.model === 'bus' && (this.wish || this.plan || this.shift) && this.busStop === null)) this.changeLane(dt, others, toZebra);
     this.passCyclist(others, toZebra);
     this.moveAside(dt);
     this.impactBrake = Math.max(0, this.impactBrake - dt);
@@ -642,6 +669,7 @@ export class TrafficCar implements Vehicle {
   /** The place where a bus stops on this road, or none */
   private chooseStop() {
     if (this.model === 'tram') {
+      if (this.service) return this.busPlacesOf(this.link)?.find((s) => s > this.s + 1) ?? null;
       const stop = tramStop(this.link);
       const at = stop ? stop.along - this.link.from.reach : -1;
       return at > this.s + 1 ? at : null;
@@ -690,6 +718,7 @@ export class TrafficCar implements Vehicle {
     const rest = this.road.length - this.s;
     const inBusLane = this.usesBusLane(link);
     if (wish && rest < wish.from) return lanesFor(link, wish.exit, inBusLane).find((l) => l !== lane) ?? null;
+    if (this.manner.staysInLane) return null;
     // Nobody passes in the bus lane.
     if (lane > 0 && busLaneOf(link) && !inBusLane) return null;
     if (!front || front.speed > this.freeSpeed() * 0.8 || front.gap > CHANGE.around + 2 + this.speed * 2) return null;
@@ -925,6 +954,7 @@ export class TrafficCar implements Vehicle {
       // The whole car is out of the junction: it is free for the next one.
       this.s -= this.way.length;
       this.link = this.exit;
+      if (this.service) this.onLine = this.nextOnLine === this.link ? this.onLine + 1 : this.service.order.get(this.link) ?? -1;
       this.inCurve = this.going = this.stopped = false;
       this.polite = 0;
       this.lane = this.into;
@@ -958,6 +988,8 @@ export class TrafficCar implements Vehicle {
   /** On a long road with two lanes, the driver may want to go where only the other lane leads. */
   private chooseWish() {
     const { link } = this;
+    const next = this.model === 'bus' ? this.nextOnLine : undefined;
+    if (next && link.lanes.length > 1 && exitsOf(link).includes(next) && !exitsByLane(link, true)[this.lane].includes(next)) return { exit: next, from: CHANGE.settled };
     if (this.manner.staysInLane || link.lanes.length < 2 || this.road.length < CHANGE.road || link.arrival.control === 'bend') return null;
     const exits = exitsOf(link);
     const exit = exits[Math.floor(this.random() * exits.length)];
@@ -974,8 +1006,10 @@ export class TrafficCar implements Vehicle {
     const all = exitsByLane(link, this.usesBusLane(link))[this.lane];
     const line = this.manner.stops ? all.filter((e) => this.busPlacesOf(e)?.length) : [];
     const open = line.length ? line : all;
+    const next = this.nextOnLine;
+    const onLine = next && (this.isOnRails ? tramExits(link) : all).includes(next) ? next : undefined;
     const preferred = this.goal && open.find((e) => this.goal!.has(e));
-    this.exit = wanted ?? (this.isOnRails ? tramExit(link) : preferred && open.includes(preferred) ? preferred : null) ?? (this.attraction ? pick(open, (e) => this.attraction!(e) * (link.arrival.control !== 'bend' && turnInto(link, e) === 'left' ? LEFT : 1), this.random) : open[Math.floor(this.random() * open.length)]);
+    this.exit = wanted ?? onLine ?? (this.isOnRails ? tramExit(link) : preferred && open.includes(preferred) ? preferred : null) ?? (this.attraction ? pick(open, (e) => this.attraction!(e) * (link.arrival.control !== 'bend' && turnInto(link, e) === 'left' ? LEFT : 1), this.random) : open[Math.floor(this.random() * open.length)]);
     this.turn = turnInto(link, this.exit);
     this.into = this.isOnRails ? this.exit.lanes.length - 1 : laneInto(link, this.lane, this.exit, this.usesBusLane(this.exit));
     this.next = lanePath(this.exit, this.into);

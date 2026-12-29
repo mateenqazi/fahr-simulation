@@ -7,7 +7,7 @@ import { tracks } from '../town/transport.json';
 
 const lines = new WeakMap<Town, Set<Link>>();
 const mapped = new Map(tracks.map(track => [track.id, track]));
-const exits = new WeakMap<Link, Link>();
+const exits = new WeakMap<Link, readonly Link[]>();
 /** Without a map of the platforms, nobody knows how people get on: then `side` is missing. */
 export interface TramStop { name: string; along: number; side?: StopSide }
 const stops = new WeakMap<Link, TramStop>();
@@ -17,12 +17,14 @@ export const tramStop = (link: Link) => stops.get(link);
 export const skippedTramStop = (link: Link) => skipped.get(link);
 
 /** The next road of a tram. It never leaves the rails: at the end of a corridor there is none. */
-export const tramExit = (link: Link): Link | null => exits.get(link) ?? null;
+export const tramExit = (link: Link): Link | null => exits.get(link)?.[0] ?? null;
+/** All ways of the rails behind this road, the usual one first. Where tracks part, the line decides. */
+export const tramExits = (link: Link): readonly Link[] => exits.get(link) ?? [];
 
 /** Straight on where the tracks go on, else a turn that mapped track joins (tools/tramTurns.mjs). Trams keep to the inside rail, also where the road becomes wider or narrower. */
-function chooseExit(link: Link, rails: ReadonlySet<Link>, turns: ReadonlySet<string>) {
-  const straight = exitsOf(link).find(exit => rails.has(exit) && (link.arrival.control === 'bend' || turnInto(link, exit) === 'straight'));
-  return straight ?? exitsByLane(link)[link.lanes.length - 1].find(exit => rails.has(exit) && turns.has(`${link.id}>${exit.id}`));
+function chooseExits(link: Link, rails: ReadonlySet<Link>, turns: ReadonlySet<string>) {
+  const straight = exitsOf(link).filter(exit => rails.has(exit) && (link.arrival.control === 'bend' || turnInto(link, exit) === 'straight'));
+  return [...new Set([...straight, ...exitsByLane(link)[link.lanes.length - 1].filter(exit => rails.has(exit) && turns.has(`${link.id}>${exit.id}`))])];
 }
 
 /** Metres that a tram can still drive from the start of this road; Infinity on a loop */
@@ -75,8 +77,8 @@ export function tramLinks(town: Town) {
   // The numbers of the directions belong to one map only.
   const turns = new Set(turned.roads === town.network.roads.length ? (turned.turns as number[][]).map(([from, to]) => `${from}>${to}`) : []);
   for (const link of result) {
-    const exit = chooseExit(link, result, turns);
-    if (exit) exits.set(link, exit);
+    const found = chooseExits(link, result, turns);
+    if (found.length) exits.set(link, found);
   }
   return result;
 }

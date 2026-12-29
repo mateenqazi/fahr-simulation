@@ -5,6 +5,8 @@ import { busPlacesOn, tramWay } from '../hazards/tram';
 import { areApart, busLaneOf, cycleOf, exitsOf, firstLane, laneAt, PRACTICE_TOWN, type Link, type Node, type Point, type Town, isFord } from '../town';
 import { CROWDS, drawOf, pick, roomOn, towards, type Crowd } from './crowd';
 import { Demand, type Kind } from './demand';
+import { windowFor, type Window } from '../transit/calendar';
+import type { Line } from '../transit/timetable';
 import { mayClear, mayEnter } from './enter';
 import { approachOf, hasRed, sameNode, sameSide, waysMeet, type Approach } from './priority';
 import { TrafficCar } from './TrafficCar';
@@ -79,6 +81,12 @@ const MEET = { least: 52, before: 22 };
 /** How full buses and trams are; estimated, not counted */
 const FILLED: Record<Density, number> = { quiet: 0.08, light: 0.18, normal: 0.3, dense: 0.45, rush: 0.65 };
 
+/**
+ * Buses and trams of a timetable. Between stops, junctions and lights they move at about `speed` m/s on average, which says how many of them are on
+ * the roads around the driver. Two of the same line keep the part `headway` of the time between two departures, and at least `apart` metres.
+ */
+const SCHEDULE = { speed: 5, headway: 0.35, apart: 130, most: 600, look: 3 };
+
 /** All other cars in the town. */
 export class Traffic {
   readonly cars: TrafficCar[] = [];
@@ -87,6 +95,9 @@ export class Traffic {
   private readonly demand: Demand | null = null;
   private readonly crowd: Crowd;
   private readonly density: Density;
+  /** The hour of the timetable in which this drive takes place; null without conditions */
+  readonly window: Window | null;
+  private untilSchedule = 0;
   /** The people at the stops around the driver; without them, only their number counts. */
   welcome: TrafficCar['welcome'] = null;
   /** Where the traffic gathers, and the number of cars on each road */
@@ -98,6 +109,7 @@ export class Traffic {
     private readonly random: () => number = Math.random, start?: Vehicle, private readonly grip = 1, count?: number, private readonly town: Town = PRACTICE_TOWN,
     private readonly hazards: Hazards | null = null, conditions?: Conditions,
   ) {
+    this.window = conditions ? windowFor(conditions) : null;
     this.sight = conditions ? visibilityOf(conditions) : Infinity;
     const { network } = town;
     const middle = start ?? town.start;
@@ -237,8 +249,10 @@ export class Traffic {
     const entering = !!isInView;
     // The practice town is small: more buses and cyclists than usual would fill it up.
     const { density } = this.hazards!.settings;
-    const { cyclist, bus, tram } = SPECIALS[this.crowd.gathers && !this.town.squares ? 'normal' : density];
-    const wanted: SpecialModel[] = entering ? ['tram'] : [...Array(bus).fill('bus'), ...Array(tram).fill('tram'), ...Array(cyclist).fill('cyclist')];
+    const { cyclist } = SPECIALS[this.crowd.gathers && !this.town.squares ? 'normal' : density];
+    const [bus, tram] = (['bus', 'tram'] as const).map((kind) => this.wantedOf(kind, middle));
+    const have = (kind: SpecialModel) => this.specials.filter((m) => m === kind).length;
+    const wanted: SpecialModel[] = entering ? [...(have('tram') < tram ? ['tram' as const] : []), ...(this.hasTimes('bus', middle) && have('bus') < bus ? ['bus' as const] : [])] : [...Array(bus).fill('bus'), ...Array(tram).fill('tram'), ...Array(cyclist).fill('cyclist')];
     for (const model of wanted) {
       const links = this.linksFor(model, middle, entering ? NEAR : 0);
       if (!links.length) continue;
@@ -249,13 +263,52 @@ export class Traffic {
       }) : [];
       for (let attempt = 0; attempt < 12; attempt++) {
         const pool = nearby.length && attempt < 6 ? nearby : links;
-        const car = this.carOn(pool[Math.floor(this.random() * pool.length)], this.cars.length, model);
-        if (Math.hypot(car.x - middle.x, car.z - middle.z) < (entering ? NEAR : FREE_AT_START) || isInView?.(car) || !this.clearOfCrossings(car) || !this.isAlone(car, null)) continue;
+        const car = this.carOn(this.linkFrom(pool, model), this.cars.length, model);
+        if (Math.hypot(car.x - middle.x, car.z - middle.z) < (entering ? NEAR : FREE_AT_START) || isInView?.(car) || !this.clearOfCrossings(car) || !this.isAlone(car, null) || !this.keepsHeadway(car, null)) continue;
         this.cars.push(car);
         this.specials.push(model);
         break;
       }
     }
+  }
+
+  /** The lines on this road in the hour of the drive, with their departures */
+  private linesOn(link: Link, kind: 'bus' | 'tram') {
+    const { window, town: { timetable } } = this;
+    return (window && timetable?.linesOn(link, kind) || []).map((line) => ({ line, perHour: line.perHour(window!) })).filter((l) => l.perHour > 0);
+  }
+
+  /** Does the timetable know this kind of vehicle around this place, on such a day? Otherwise, the usual estimate counts. */
+  private hasTimes(kind: VehicleModel, p: Point) {
+    const { window, town: { timetable, network } } = this;
+    if ((kind !== 'bus' && kind !== 'tram') || !window || !timetable?.isKnown(window)) return false;
+    return [...network.roadsNear(p, this.crowd.most)].some((r) => r.links.some((l) => timetable.linesOn(l, kind).length));
+  }
+
+  /** How many buses or trams belong around the driver: from the departures in this hour and the length of the roads, up to a limit for each density */
+  private wantedOf(kind: 'bus' | 'tram', p: Point) {
+    const usual = SPECIALS[this.crowd.gathers && !this.town.squares ? 'normal' : this.density][kind];
+    if (!this.hasTimes(kind, p)) return usual;
+    let metres = 0;
+    for (const road of this.town.network.roadsNear(p, this.crowd.most)) for (const link of road.links) if (this.isAround(link, p, 0)) for (const { perHour } of this.linesOn(link, kind)) metres += perHour * link.path.length;
+    return Math.min(Math.max(1, usual * 2), Math.round(metres / SCHEDULE.speed / 3600));
+  }
+
+  /** One of these roads; buses and trams of a timetable come more often where more of them run. */
+  private linkFrom(links: readonly Link[], model: VehicleModel | undefined) {
+    if (model !== 'bus' && model !== 'tram') return links[Math.floor(this.random() * links.length)];
+    const weights = new Map(links.map((l) => [l, this.linesOn(l, model).reduce((sum, { perHour }) => sum + perHour, 0) * l.path.length]));
+    if (![...weights.values()].some(Boolean)) return links[Math.floor(this.random() * links.length)];
+    return pick(links, (l) => weights.get(l)!, this.random);
+  }
+
+  /** Nobody waits for ten minutes and then sees two buses of the same line at once. */
+  private keepsHeadway(car: TrafficCar, except: TrafficCar | null) {
+    const { service, window } = car.service ? { service: car.service, window: this.window! } : { service: null, window: null };
+    if (!service) return true;
+    const least = Math.min(SCHEDULE.most, Math.max(SCHEDULE.apart, (SCHEDULE.headway * SCHEDULE.speed * 3600) / Math.max(1, service.perHour(window!))));
+    return this.cars.every((o) => o === except || !o.service || o.service.kind !== service.kind || Math.cos(o.heading - car.heading) < 0
+      || Math.hypot(o.x - car.x, o.z - car.z) > (o.service.name === service.name && o.service.to === service.to ? least : SCHEDULE.apart / 2));
   }
 
   /** The roads on which such a vehicle may begin */
@@ -270,6 +323,7 @@ export class Traffic {
       if (model === 'cyclist') return l.road.limit <= 50;
       return model !== 'bus' || l.road.limit > 30 || !!busPlacesOn(this.town, l, sizeOfModel('bus').length)?.length;
     });
+    if ((model === 'bus' || model === 'tram') && this.hasTimes(model, p)) return links.filter((l) => this.linesOn(l, model).length);
     if (trams) {
       const long = links.filter((l) => tramWay(l) >= RAILS.long);
       return long.length ? long : links;
@@ -345,7 +399,11 @@ export class Traffic {
       car.welcome = (...visit) => this.welcome?.(...visit) ?? null;
     }
     if (this.hazards) car.obstructionsOf = this.hazards.obstructions.of;
-    if (model === 'bus' && this.town.life) car.serve((l) => busPlacesOn(this.town, l, car.size.length));
+    const lines = model === 'bus' || model === 'tram' ? this.linesOn(link, model) : [];
+    if (lines.length) {
+      const line: Line = pick(lines, (l) => l.perHour, this.random).line;
+      car.runOn(line, (l) => this.town.timetable!.placesOf(line, l));
+    } else if (model === 'bus' && this.town.life) car.serve((l) => busPlacesOn(this.town, l, car.size.length));
     return car;
   }
 
@@ -412,19 +470,21 @@ export class Traffic {
       this.specials.splice(n, 1);
     }
     // A drive can start outside the rail network and reach it later.
-    if (this.hazards?.settings.hazards && !this.emergency && cars.length === this.normal + this.specials.length &&
-        this.specials.filter(model => model === 'tram').length < SPECIALS[this.hazards.settings.density].tram)
+    if (this.hazards?.settings.hazards && !this.emergency && cars.length === this.normal + this.specials.length && (this.untilSchedule -= LOOK_EVERY) < 0) {
+      this.untilSchedule = this.town.timetable ? SCHEDULE.look : 0;
+      this.thinOut(p, isInView);
       this.addSpecials(p, isInView);
+    }
     cars.forEach((car, n) => {
       if (Math.hypot(car.x - p.x, car.z - p.z) < crowd.far || car.hasSiren || (!isUsual && isInView(car))) return;
       if (n >= this.normal) {
         const model = this.specials[n - this.normal];
         const places = this.linksFor(model, p, NEAR);
         if (!places.length) return;
-        const next = this.carOn(places[Math.floor(random() * places.length)], n, model);
+        const next = this.carOn(this.linkFrom(places, model), n, model);
         // `linksFor` measures to the middle of a road, but on a long one the vehicle may begin much closer.
         if (this.demand && (Math.hypot(next.x - p.x, next.z - p.z) < NEAR || isInView(next))) return;
-        if (this.clearOfCrossings(next) && this.isAlone(next, car)) cars[n] = next;
+        if (this.clearOfCrossings(next) && this.isAlone(next, car) && this.keepsHeadway(next, car)) cars[n] = next;
         return;
       }
       const links = [...town.network.roadsNear(p, this.crowd.most)].flatMap((r) => r.links).filter((l) => !l.closed && this.isAround(l, p, NEAR));
@@ -438,6 +498,20 @@ export class Traffic {
       if (this.clearOfCrossings(fresh) && cars.every((o) => o === car || Math.hypot(o.x - fresh.x, o.z - fresh.z) > 18)) cars[n] = fresh;
     });
     if (this.demand) this.fitPlace(this.demand, p, isInView);
+  }
+
+  /** Where fewer lines run, buses and trams that nobody sees go away. */
+  private thinOut(p: Point, isInView: (p: Point) => boolean) {
+    for (const kind of ['bus', 'tram'] as const) {
+      if (!this.hasTimes(kind, p)) continue;
+      const own = this.specials.flatMap((m, n) => (m === kind ? [n] : []));
+      if (own.length <= this.wantedOf(kind, p)) continue;
+      const far = (n: number) => Math.hypot(this.cars[this.normal + n].x - p.x, this.cars[this.normal + n].z - p.z);
+      const n = own.filter((k) => far(k) > NEAR && !isInView(this.cars[this.normal + k])).sort((a, b) => far(b) - far(a))[0];
+      if (n === undefined) continue;
+      this.cars.splice(this.normal + n, 1);
+      this.specials.splice(n, 1);
+    }
   }
 
   /** A new car that the driver cannot see coming, instead of `old`; null when this place does not fit */

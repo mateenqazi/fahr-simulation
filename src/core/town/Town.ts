@@ -11,6 +11,7 @@ import { lanePoint } from './lanes';
 import { HALF_ROAD, type Link, type Network, type Road } from './network';
 import { bayRowsOf, carsInBays, hasRoomAtKerb, taggedShare, type BayRow } from './parking';
 import type { RoadTags } from './roadTags';
+import type { Timetable } from '../transit/timetable';
 
 /** A car that stands beside the road all the time */
 export type ParkedCar = Vehicle & {
@@ -97,6 +98,8 @@ export class Town {
   details?: import('./details').StreetDetails;
   /** Real shops, stops and street furniture; only Frankfurt has them. */
   life?: import('./life').StreetLife;
+  /** Lines of buses and trams with their usual frequency; missing where no timetable is known */
+  timetable?: Timetable;
   /** Real surface and parking of the streets */
   tags?: RoadTags;
   readonly network: Network;
