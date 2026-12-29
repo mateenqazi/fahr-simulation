@@ -67,7 +67,11 @@ export class Drive {
     this.traffic = new Traffic(random(2), this.car, this.grip, settings && carsFor(town.carCount, settings.density), town, this.hazards, session ? conditions : undefined);
     this.pedestrians = new Pedestrians(random(3), town, settings?.hazards ? SHARE[settings.density].stray : 0, session?.seed, this.car, settings?.density);
     this.strollers = new Strollers(town, (session?.seed ?? Math.floor(Math.random() * 2 ** 31)) + 11, conditions, (p, radius) => this.roadside?.near(p, radius) ?? []);
-    this.passengers = new Passengers(town, (session?.seed ?? 0) + 13, this.strollers);
+    this.passengers = new Passengers(town, (session?.seed ?? 0) + 13, this.strollers, ({ kind, link, along }) => {
+      const { window } = this.traffic;
+      if (!window || !town.timetable) return [];
+      return town.timetable.linesOn(link, kind).filter((line) => town.timetable!.placesOf(line, link).some((s) => Math.abs(s + link.from.reach - along) < 3)).map((line) => ({ name: line.name, weight: line.perHour(window) }));
+    });
     this.traffic.welcome = this.passengers.welcome;
     this.meet();
   }
