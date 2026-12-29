@@ -18,6 +18,7 @@ import { addAsphalt, LandShapes, wideLand, type WideLand } from './ground';
 import { nameBoard } from './blocks/storefronts';
 import { addStreets, freeze, type TownView } from './index';
 import { addHouseNumbers, enamel } from './houseNumbers';
+import { layOnHills } from './hills';
 import { LandMap } from './LandMap';
 import { Looks } from './Looks';
 import type { Part } from './part';
@@ -29,6 +30,7 @@ import { addFords } from './fords';
 import { addTrafficLights } from './trafficLights';
 import { addTramSignals } from './tramSignals';
 import { addTrees } from './trees';
+import { viewOnto } from '../bend';
 import { nextTurn } from '../compile';
 
 /** Houses are loaded and drawn up to this distance in metres. Behind it, haze hides everything. */
@@ -309,7 +311,7 @@ export class CityView implements TownView {
   lookFrom(camera: THREE.PerspectiveCamera | null) {
     const { frustum, matrix } = this;
     if (camera) {
-      matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      viewOnto(camera, this.town.terrain, matrix);
       frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth);
       this.eye.setFromMatrixPosition(camera.matrixWorld);
     }
@@ -386,6 +388,7 @@ export class CityView implements TownView {
     const showTiny = yield* addFurniture(small, part);
     yield;
     yield* drape(group, part, middle, size * 0.75);
+    yield* layOnHills(group, town.terrain);
     yield;
     const showWindows = yield* addBlocks(group, part);
     const showNumbers = addHouseNumbers(small, part);

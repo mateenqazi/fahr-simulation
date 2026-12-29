@@ -8,15 +8,15 @@ import type { Part } from './part';
 
 /** Lower than this above the road, something lies on it: paint, tracks, stones. In metres. */
 const FLAT = 0.05;
-type Corner = number[];
+export type Corner = number[];
 
 type Attributes = [name: string, attribute: THREE.BufferAttribute][];
 /** The place first: the first three numbers of a corner are always x, y and z. */
-const attributesOf = (shape: THREE.BufferGeometry): Attributes =>
+export const attributesOf = (shape: THREE.BufferGeometry): Attributes =>
   Object.entries(shape.attributes as Record<string, THREE.BufferAttribute>).sort(([a], [b]) => Number(b === 'position') - Number(a === 'position'));
 
 /** A shape from the corners `kept` of another one and some new corners, which are rows of numbers with all attributes */
-function shapeFrom(list: Attributes, kept: Uint32Array, added: readonly Corner[]) {
+export function shapeFrom(list: Attributes, kept: Uint32Array, added: readonly Corner[]) {
   const shape = new THREE.BufferGeometry();
   let at = 0;
   for (const [name, { array, itemSize, normalized }] of list) {
@@ -31,7 +31,7 @@ function shapeFrom(list: Attributes, kept: Uint32Array, added: readonly Corner[]
 }
 
 /** Cuts a triangle where `side` is zero; both parts together are the same surface. */
-function cut(triangle: Corner[], side: (c: Corner) => number): Corner[][] {
+export function cut(triangle: Corner[], side: (c: Corner) => number): Corner[][] {
   const far = triangle.map(side);
   if (far.every((d) => d >= -1e-5) || far.every((d) => d <= 1e-5)) return [triangle];
   const [front, back]: [Corner[], Corner[]] = [[], []];
