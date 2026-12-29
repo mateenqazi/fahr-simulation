@@ -375,6 +375,7 @@ export class Game {
   private finish() {
     const { exam, session } = this.drive;
     exam.endDrive();
+    this.drive.situations?.close();
     const record = exam.continuing ? null : session && recordOf(exam, session, session.conditions ?? this.settings);
     // Whoever only looked for a moment has not driven.
     $('continuePractice').hidden = exam.result !== 'failed';
@@ -389,7 +390,7 @@ export class Game {
         const again = sessionFor(this.town, record.faults[n]);
         if (again) this.start(again);
       },
-    });
+    }, this.drive.situations?.list);
     if (this.lesson) {
       $('verdict').textContent = this.lesson.done ? 'First drive complete' : 'First drive ended early';
       $('verdictEn').textContent = this.lesson.done ? 'You practised lane control, observation, turning and stopping.' : 'Try again · ' + this.lesson.message;

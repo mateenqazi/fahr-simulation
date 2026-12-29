@@ -13,7 +13,7 @@ export * from './outlines';
 export * from './Town';
 export * from './city';
 export { nameAt, nameAtEnd, nameAtStart, nameOn, namesOf, sectionOf, setStreetNames, type StreetNameFile } from './streetNames';
-export { findStreet, startAt, streetNames } from './streetStart';
+export { findStreet, startAt, startIn, streetNames } from './streetStart';
 export * from './practiceTown';
 export { spotAt, type StartSpot } from './spot';
 export { SHOP_KINDS, StreetLife, type BusStop, type Directed, type Furniture, type LifeFile, type Shop, type ShopKind } from './life';

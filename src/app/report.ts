@@ -1,6 +1,7 @@
 import { assessed, coverage } from '../core/learning/coverage';
 import { nameOn } from '../core/town';
 import { COMPETENCIES, explain, GRADES, judge, MAX_MINOR, STAGES, TASKS, type Exam, type Fault } from '../core/exam';
+import { SITUATIONS, type Situation } from '../core/exam/situations';
 import { $, element, h } from './dom';
 import { FaultMap } from './FaultMap';
 
@@ -51,11 +52,11 @@ export class Report {
     $('report').addEventListener('click', (e) => e.detail > 1 && e.stopPropagation(), true);
   }
 
-  show(exam: Exam, actions: ReportActions | null = null) {
+  show(exam: Exam, actions: ReportActions | null = null, situations: readonly Situation[] = []) {
     this.actions = actions;
     $('saveReport').onclick = () => actions?.save();
     $('saveReport').hidden = $('sameAgain').hidden = !actions;
-    this.showDetails(exam);
+    this.showDetails(exam, situations);
     const { title, text, look } = verdict(exam);
     $('verdict').textContent = title;
     $('verdict').className = look;
@@ -82,7 +83,7 @@ export class Report {
   }
 
   /** The five areas, the parts of a test and the exercises */
-  private showDetails(exam: Exam) {
+  private showDetails(exam: Exam, situations: readonly Situation[]) {
     const counts = exam.encounters.counts;
     const rows = coverage(counts);
     $<HTMLDetailsElement>('coverage').open = false;
@@ -98,7 +99,10 @@ export class Report {
       return h('li', {}, `${STAGES[s.id].en}: ${clock(s.to - s.from)} min${count ? `, ${count} ${count === 1 ? 'fault' : 'faults'}` : ''}`);
     });
     const tasks = exam.taskResults.map((t) => h('li', { class: t.passed ? 'veryGood' : 'insufficient' }, `${TASKS[t.id].en}: ${t.passed ? 'done' : 'not done'}. ${t.notes.join(' ')}`));
-    $('stages').replaceChildren(...stages, ...tasks);
+    // Only what really happened; how it was driven stands in the list of faults.
+    const met = situations.filter((s) => s.state === 'met').sort((a, b) => a.time! - b.time!)
+      .map((s) => h('li', {}, `Met at ${clock(s.time!)}: ${SITUATIONS[s.id].en}`));
+    $('stages').replaceChildren(...stages, ...tasks, ...met);
   }
 
   private button(fault: Fault, number: number) {

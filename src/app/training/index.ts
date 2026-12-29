@@ -5,6 +5,7 @@ import { h } from '../dom';
 import type { Wheel } from '../wheel';
 import { RiskPanel } from './RiskPanel';
 import { LearnPanel } from './LearnPanel';
+import { PlacesPanel } from './PlacesPanel';
 import { ProgressPanel } from './ProgressPanel';
 import { RoutePanel } from './RoutePanel';
 import { WheelPanel } from './WheelPanel';
@@ -34,7 +35,7 @@ export class Training {
 
   constructor(root: HTMLElement, town: Town, wheel: Wheel, start: StartSession, onClose: () => void) {
     this.routes = new RoutePanel(town, start);
-    this.panels = { Learn: new LearnPanel(town, start), ...(town.squares ? { 'Risk map': new RiskPanel(town, start) } : {}), Progress: new ProgressPanel(town, start), Routes: this.routes, Exercises: exercises(start), 'Steering wheel': new WheelPanel(wheel) };
+    this.panels = { Learn: new LearnPanel(town, start), ...(town.squares ? { Places: new PlacesPanel(town, start), 'Risk map': new RiskPanel(town, start) } : {}), Progress: new ProgressPanel(town, start), Routes: this.routes, Exercises: exercises(start), 'Steering wheel': new WheelPanel(wheel) };
     const bar = h('div', { class: 'tabs', role: 'tablist' }, ...Object.keys(this.panels).map((name) => {
       const tab = h('button', { role: 'tab', onclick: () => this.choose(name) }, name);
       this.tabs.set(name, tab);
