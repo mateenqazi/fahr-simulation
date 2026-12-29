@@ -30,6 +30,13 @@ The [importer](tools/importCity.mjs) converts coordinates, simplifies roads and 
 positions and groups scenery into squares. See the [map notice](public/maps/LICENSE.txt) for the file format.
 The **Credits and licenses** page offers the complete database for the running release as a gzip-compressed JSON file.
 
+## Hills
+
+The ground around the Nibelungenplatz comes from the digital terrain model DGM1 of the Hessische Verwaltung für Bodenmanagement
+und Geoinformation, under [Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0). It was taken
+on 29 December 2026 from the [coverage service](https://inspire-hessen.de/raster/dgm1/ows?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCapabilities)
+of the state, averaged, and faded out towards the flat rest of the city.
+
 ## Building heights and roofs
 
 The [Hessen INSPIRE 3D building survey, LoD2](https://www.geoportal.hessen.de/mapbender/php/mod_inspireDownloadFeed.php?id=06184092-4b18-48e5-aa23-fb3a3ef572f7&type=SERVICE&generateFrom=wfs&wfsid=831)
