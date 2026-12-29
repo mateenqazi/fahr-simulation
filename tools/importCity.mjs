@@ -12,6 +12,7 @@ import { realRoundabouts, unlikeReal } from './roundabouts.mjs';
 import { namedPlaces } from './places.mjs';
 import { districtStarts } from './districts.mjs';
 import { splitFiles } from './mapFiles.mjs';
+import { LOST } from './lostStreets.mjs';
 import { createServer } from 'vite';
 
 const [, , from, to] = process.argv;
@@ -930,6 +931,214 @@ function findBadRounds(made) {
 const rounds = used().filter((n) => nodes.get(n).round).map((n) => ({ ...nodes.get(n), ...game.roundOf(nodes.get(n).round.radius) }));
 const ringAt = (p, space) => rounds.find((c) => dist(p, c) < c.outer + space);
 
+// ---------- streets that were lost although somebody mapped a crossing on them: back again, where there is room
+/** Metres between the end of such a street and the road it leads to; more is needed only where an avenue has become one line. */
+const LEADS_TO = 26;
+/** A neighbour may move by so many metres when a bend beside the new junction goes away. */
+const MOVES = 5;
+/** So far may the street itself be from its real line; near its ends, bends and junctions need more. Otherwise it would run through houses. */
+const OFF = { most: 5, ends: 30 };
+/** Follows the source from a point in one direction until a road of the game is reached. */
+function followBack(way, index, step, grid) {
+  const points = [];
+  const seen = new Set([way.id]);
+  const nearest = (p, radius) => [...grid.near(p, radius)].reduce((best, e) => {
+    const near = nearestOn(e.shape, p);
+    return near.far < best.far ? { ...near, e } : best;
+  }, { far: Infinity });
+  let [w, k, d, long] = [way, index, step, 0];
+  for (;;) {
+    const p = place(w.geometry[k]);
+    if (points.length) long += dist(points.at(-1), p);
+    points.push(p);
+    const near = nearest(p, 40);
+    if (points.length > 1 && near.far < HALF_ROAD + 1) return { points, near };
+    if (long > 600) return null;
+    if (w.nodes[k + d] === undefined) {
+      const n = w.nodes[k];
+      const next = (waysAt.get(n) ?? []).find((v) => !seen.has(v.id) && v.tags.name === way.tags.name && [v.nodes[0], v.nodes.at(-1)].includes(n));
+      if (!next) return near.far < LEADS_TO ? { points, near } : { points };
+      seen.add(next.id);
+      w = next;
+      k = next.nodes[0] === n ? 0 : next.nodes.length - 1;
+      d = k ? -1 : 1;
+    }
+    // Long pieces are followed in small steps: the road of the game may be crossed between two points.
+    const [a, b] = [place(w.geometry[k]), place(w.geometry[k + d])];
+    const count = Math.ceil(dist(a, b) / 3);
+    for (let m = 1; m < count; m++) {
+      const q = mix(a, b, m / count);
+      const met = nearest(q, 12);
+      if (long + dist(a, q) > 6 && met.far < HALF_ROAD + 1) return { points: [...points, q], near: met };
+    }
+    k += d;
+  }
+}
+const waysAt = new Map();
+/** Adds one street. It may begin at a new junction in a road or at one of the ends of that road. Returns why it does not fit, or nothing. */
+function putBack(way, index) {
+  let first = null;
+  for (const how of [['near', 'near'], ['cut', 'near'], ['near', 'cut'], ['cut', 'cut'], ['end', 'near'], ['near', 'end'], ['end', 'cut'], ['cut', 'end'], ['end', 'end']]) {
+    const reason = tryBack(way, index, how);
+    if (!reason) return;
+    first ??= reason;
+    if (reason === NOWHERE || reason === TWIN) return reason;
+  }
+  return first;
+}
+const NOWHERE = 'it leads nowhere', TWIN = 'it is in the game, as one line for both sides';
+function tryBack(way, index, how) {
+  const grid = new Grid();
+  for (const e of edges) grid.add(e, e.shape);
+  const [ahead, behind] = [followBack(way, index, 1, grid), followBack(way, index, -1, grid)];
+  if (!ahead || !behind) return NOWHERE;
+  if (!ahead.near && !behind.near) return 'no road of the game is near';
+  const before = { edges: [...edges], shapes: [...edges].map((e) => [e, e.shape, e.points, e.wide]) };
+  const undo = (reason) => {
+    for (const e of [...edges]) remove(e);
+    before.shapes.forEach(([e, shape, points, wide]) => Object.assign(e, { shape, points, wide }));
+    before.edges.forEach(add);
+    return reason;
+  };
+  /** The junction at an end: one that is there, or a new one in a road */
+  const nodeFor = ({ near, points }, way) => {
+    if (!near) return newNode(points.at(-1), 'end');
+    // The first end may have cut this road.
+    const e = edges.has(near.e) ? near.e : [...edges].reduce((best, f) => (nearestOn(f.shape, near).far < nearestOn(best.shape, near).far ? f : best));
+    const { along } = nearestOn(e.shape, near);
+    const long = lengthOf(e.shape);
+    const [end, far] = along < long / 2 ? [e.a, along] : [e.b, long - along];
+    if (way === 'end' ? far < 75 : far < (way === 'cut' ? 26 : 48)) return nodes.get(end).round ? null : end;
+    const node = newNode(near, 'back');
+    const piece = nearestOn(e.shape, near).piece;
+    const p = { ...nodes.get(node) };
+    const [first, second] = [[...e.shape.slice(0, piece), p], [p, ...e.shape.slice(piece)]];
+    swap(e, { ...e, id: undefined, b: node, points: first, shape: [...first] }, { ...e, id: undefined, a: node, points: second, shape: [...second] });
+    return node;
+  };
+  const [b, a] = [nodeFor(ahead, how[0]), nodeFor(behind, how[1])];
+  if (!a || !b) return undo('a roundabout is there');
+  if (a === b) return undo('both ends are in one junction of the game');
+  const twin = [...at(a)].find((e) => other(e, a) === b);
+  if (twin?.name === way.tags.name) return undo(TWIN);
+  const { tags } = way;
+  let points = [...[...behind.points].reverse(), ...ahead.points.slice(1)];
+  const [pa, pb] = [nodes.get(a), nodes.get(b)];
+  points = [{ x: pa.x, z: pa.z }, ...points.filter((p) => dist(p, pa) > 12 && dist(p, pb) > 12), { x: pb.x, z: pb.z }];
+  const base = {
+    name: tags.name ?? '', oneway: ['yes', '-1'].includes(tags.oneway), limit: speedOf(tags), rank: RANK[tags.highway.replace('_link', '')],
+    link: tags.highway.endsWith('_link'), lanes: 1, wide: false,
+    // Its kerbs are real, but no car may use it.
+    ...((tags.motor_vehicle ?? tags.vehicle ?? tags.access) === 'no' && { isShut: true }),
+  };
+  let shape = simplify(points, 1.2);
+  const isBack = tags.oneway === '-1';
+  const e = add({ ...base, a: isBack ? b : a, b: isBack ? a : b, points: isBack ? [...points].reverse() : points, shape: isBack ? [...shape].reverse() : shape });
+  // A street that would meet another one almost from the side bends a little before the junction.
+  for (const n of [e.a, e.b]) {
+    const { sharp } = reachOf(n);
+    if (!sharp.pair || sharp.angle >= SHARPEST) continue;
+    if (!sharp.pair.includes(e) || lengthOf(e.shape) < 60) return undo('it meets another street at a very small angle');
+    const major = sharp.pair.find((f) => f !== e);
+    if (!major) return undo('it meets itself');
+    const h = headingAt(major, n) + (Math.sign(between(headingAt(major, n), headingAt(e, n))) || 1) * OPENED;
+    const p = nodes.get(n);
+    const line = e.a === n ? e.shape : [...e.shape].reverse();
+    // A junction with a wide street is larger, and the bend has to be behind it.
+    for (let far = BEND, tries = 0; tries < 3; tries++) {
+      const via = { x: p.x + Math.sin(h) * far, z: p.z - Math.cos(h) * far };
+      const bent = [{ x: p.x, z: p.z }, via, ...line.filter((q, k) => k === line.length - 1 || dist(q, p) > far + 22)];
+      e.shape = e.a === n ? bent : bent.reverse();
+      const needs = reachOf(n).reach / 0.6 + 1;
+      if (far >= needs) break;
+      far = needs + 2;
+    }
+    if (reachOf(n).sharp.angle < SHARPEST) return undo('it meets another street at a very small angle');
+  }
+  const reaches = () => new Map([...at(e.a), ...at(e.b)].flatMap((f) => [f.a, f.b]).map((n) => [n, reachOf(n).reach]));
+  // As in `fit`: a bend that is too near to a junction goes, also in the neighbours, where this moves them by less than `MOVES`.
+  const here = [...new Set([...at(e.a), ...at(e.b)])];
+  const old = new Map(here.map((f) => [f, smooth(f.shape)]));
+  here.forEach((f) => (f.shape = [...f.shape]));
+  for (let again = true; again; ) {
+    const reach = reaches();
+    again = false;
+    for (const f of here) {
+      const s = f.shape;
+      again ||= s.length > 2 && (dist(s[0], s[1]) < reach.get(f.a) / 0.6 + 1 ? !!s.splice(1, 1) : dist(s.at(-1), s.at(-2)) < reach.get(f.b) / 0.6 + 1 ? !!s.splice(-2, 1) : widen(f));
+    }
+  }
+  for (const f of here) {
+    const moves = f === e ? 0 : Math.max(...old.get(f).map((p) => nearestOn(smooth(f.shape), p).far));
+    if (moves > MOVES) return undo(`${f.name || 'a street'} would have to move by ${moves.toFixed(1)} m`);
+  }
+  for (const n of [e.a, e.b]) if (reachOf(n).sharp.angle < SHARPEST) return undo('it meets another street at a very small angle');
+  const reach = reaches();
+  for (const f of new Set([...at(e.a), ...at(e.b)])) {
+    if (lengthOf(smooth(f.shape)) - reach.get(f.a) - reach.get(f.b) < 12) return undo(f === e ? 'it is too short between its junctions' : `${f.name || 'a street'} would be too short`);
+  }
+  const line = smooth(e.shape);
+  const real = [...[...behind.points].reverse(), ...ahead.points.slice(1)];
+  const long = lengthOf(line), ends = Math.min(OFF.ends, long / 3);
+  for (let s = ends; s <= long - ends; s += 3) {
+    const { far } = nearestOn(real, pointAt(line, s));
+    if (far > OFF.most) return undo(`it would lie ${far.toFixed(0)} m beside its real place`);
+  }
+  for (let s = 0; s <= long; s += 3) {
+    const p = pointAt(line, s);
+    for (const f of grid.near(p, 24)) {
+      if (!edges.has(f)) continue;
+      const far = nearestOn(smooth(f.shape), p).far;
+      if (far >= HALF_ROAD + halfOf(f) + 2 * PAVEMENT) continue;
+      const shared = [e.a, e.b].filter((n) => n === f.a || n === f.b);
+      if (!shared.some((n) => dist(p, nodes.get(n)) < Math.max(26, (reach.get(n) ?? 0) * 2.1 + 8))) return undo(`${f.name || 'a street'} is only ${far.toFixed(0)} m away`);
+    }
+  }
+  // Two streets between the same two junctions cannot be told apart by the rules there: this one gets a joint.
+  if (twin) {
+    const middle = pointAt(e.shape, lengthOf(e.shape) / 2);
+    const { piece } = nearestOn(e.shape, middle);
+    const joint = newNode(middle, 'corner');
+    corners.add(joint);
+    const p = { ...nodes.get(joint) };
+    const [one, two] = [[...e.shape.slice(0, piece), p], [p, ...e.shape.slice(piece)]];
+    const parts = swap(e, { ...e, id: undefined, b: joint, points: one, shape: [...one], isBack: true }, { ...e, id: undefined, a: joint, points: two, shape: [...two], isBack: true });
+    for (const f of parts) {
+      const [ra, rb] = [reachOf(f.a).reach, reachOf(f.b).reach];
+      const s = f.shape;
+      while (s.length > 2 && dist(s[0], s[1]) < ra / 0.6 + 1) s.splice(1, 1);
+      while (s.length > 2 && dist(s.at(-1), s.at(-2)) < rb / 0.6 + 1) s.splice(-2, 1);
+      if (lengthOf(smooth(s)) - ra - rb < 12 || tightest(smooth(s)).radius < TIGHTEST) return undo(`${twin.name || 'a street'} joins the same two junctions, and there is no room for a joint`);
+    }
+  }
+  if (findOverlaps().size) return undo('the pavements would overlap');
+  if (findTightLanes().size) return undo('a lane would lead over the pavement');
+  e.isBack = true;
+}
+{
+  for (const w of all) if (w.type === 'way' && w.nodes && RANK[w.tags?.highway?.replace('_link', '')]) for (const n of [w.nodes[0], w.nodes.at(-1)]) waysAt.set(n, [...(waysAt.get(n) ?? []), w]);
+  const results = { back: 0, not: 0 };
+  // All roads keep their numbers, because other files know them. Of a road that is cut, the first piece keeps it.
+  [...edges].forEach((e, k) => (e.number = k));
+  for (const n of LOST) {
+    const way = all.find((w) => w.type === 'way' && w.tags?.name && RANK[w.tags.highway?.replace('_link', '')] && w.nodes?.includes(n));
+    if (!way) { log(`  not back: ${n}: the source has no street there`); results.not++; continue; }
+    const p = place(way.geometry[way.nodes.indexOf(n)]);
+    const isThere = [...edges].some((e) => e.isBack && e.name === way.tags.name && nearestOn(e.shape, p).far < 6);
+    const reason = isThere ? null : putBack(way, way.nodes.indexOf(n));
+    results[reason ? 'not' : 'back']++;
+    log(reason ? `  not back: ${way.tags.name} (${n}): ${reason}` : `  back: ${way.tags.name} (${n})${isThere ? ', with the one before' : ''}`);
+  }
+  const inOrder = [], added = [];
+  for (const e of edges) {
+    if (e.number === undefined || inOrder[e.number]) added.push(e);
+    else inOrder[e.number] = e;
+  }
+  edges.clear();
+  [...inOrder, ...added].forEach((e) => edges.add(e));
+  log('streets put back:', JSON.stringify(results), total());
+}
+
 // ---------- where a street passes over another one, nobody can turn
 const bridges = straightOnly(bridgesOver(ways, place), used().map((n) => [n, nodes.get(n)]), (n) =>
   [...at(n)].map((edge) => ({ edge, name: edge.name, heading: headingAt(edge, n) })));
@@ -938,7 +1147,7 @@ log('bridges with only straight on:', bridges.size, [...bridges.keys()].map((n) 
 // ---------- directions without a way back are closed
 function closeDeadEnds() {
   const ways2 = [...edges].flatMap((e) => (e.oneway ? [{ e, way: 0, from: e.a, to: e.b }] : [{ e, way: 0, from: e.a, to: e.b }, { e, way: 1, from: e.b, to: e.a }]));
-  edges.forEach((e) => (e.shut = [false, e.oneway]));
+  edges.forEach((e) => (e.shut = [!!e.isShut, e.isShut || e.oneway]));
   for (;;) {
     const open = ways2.filter((l) => !l.e.shut[l.way]);
     const starts = new Map();
