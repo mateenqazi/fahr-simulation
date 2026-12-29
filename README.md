@@ -4,6 +4,16 @@ A small driving test simulator for the browser. You drive on the real streets of
 practice town; an examiner gives directions in
 German and notes your mistakes.
 
+## First drive and personal practice
+
+Choose **First drive** for a clear daytime lesson with light traffic. Adjust your seat and mirrors, fasten your belt and follow the prompts. Check for traffic before you move. If you miss a turn, use the next safe right turn. Pause to skip the lesson and continue freely. The regular start button always bypasses the introduction.
+
+Open **Training and progress → Learn** to see three suggested topics and the full practice list. Recommendations use up to 30 recent drives in this browser. Repeated mistakes and serious faults raise priority. Three separate unflagged sessions on a topic move it down the list. A repeated exercise in one session only counts once toward that streak.
+
+Expand **What did I encounter?** in a report to see exposure and gaps. A nearby cyclist or boarding tram counts as exposure even if you never had to yield. Missing evidence is labelled separately. Older drives may lack encounter counts. These recommendations do not change exam scoring or predict a pass.
+
+After failing, choose **Continue ungraded** to keep driving with assistance from the same position. The review includes both parts, while history keeps the original result. History and lesson completion depend on local browser storage.
+
 [Frankfurt sunlight, weather, survey reports and data limitations](FRANKFURT.md)
 
 [Review 100 simulation checks, demonstration locations and current limitations](SIMULATION_RULES.md). The verification approach draws on [CARLA ScenarioRunner](https://github.com/carla-simulator/scenario_runner).

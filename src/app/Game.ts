@@ -96,7 +96,7 @@ export class Game {
       view.setMirrorView(s.mirrorView);
       if (this.screen !== 'pause') return view.setConditions(s);
       // A drive that waits keeps its own time and weather; only help and language change.
-      this.assistance = assistanceFor(this.drive.session!.kind, s.hints === 'on');
+      this.assistance = assistanceFor(this.drive.exam.continuing ? 'route' : this.drive.session!.kind, s.hints === 'on');
       this.hud.setEnglish(s.english === 'on');
     });
     addEventListener('keydown', (e) => {
@@ -167,6 +167,12 @@ export class Game {
     $('pauseSettings').onclick = () => this.settingsPanel.open($('pauseSettings'), true);
     $('openTraining').onclick = () => this.openTraining();
     $('skipEntry').onclick = () => this.beginDriving();
+    $('skipLesson').onclick = () => {
+      if (!this.lesson || this.pausedFrom !== 'drive') return;
+      this.lesson = null;
+      $('lessonCoach').textContent = '';
+      this.show('drive');
+    };
     $('resume').onclick = () => this.show(this.pausedFrom);
     $('end').onclick = () => {
       if (this.pausedFrom === 'entry') {
@@ -225,6 +231,7 @@ export class Game {
     const entering = screen === 'entry' || (screen === 'pause' && this.pausedFrom === 'entry');
     document.body.toggleAttribute('data-entering', entering);
     if (!entering) $('view').style.removeProperty('opacity');
+    $('skipLesson').hidden = screen !== 'pause' || !this.lesson || entering;
     if (screen === 'pause') $('end').textContent = entering ? 'Back to menu' : 'End the drive';
     this.controls.release();
     if (screen !== 'report') this.report.close();
@@ -362,7 +369,7 @@ export class Game {
       },
     });
     if (this.lesson) {
-      $('verdict').textContent = this.lesson.done ? 'First drive complete' : 'First drive paused early';
+      $('verdict').textContent = this.lesson.done ? 'First drive complete' : 'First drive ended early';
       $('verdictEn').textContent = this.lesson.done ? 'You practised lane control, observation, turning and stopping.' : 'Try again · ' + this.lesson.message;
     }
   }
