@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { MirrorAngle, MirrorName } from '../../core/vehicle/preparation';
 import { roundedShape } from '../geometry';
+import { nextPicture } from '../compile';
 import { seeNight } from '../layers';
 import { matt } from '../materials';
 
@@ -88,7 +89,7 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
   const mirrors = ([0, -1, 1] as const).map((side) => {
     const { w, h } = side ? SIDE : REAR;
     const shape = w / h;
-    const target = new THREE.RenderTarget(512, Math.round(512 / shape), { samples: 4, type: THREE.HalfFloatType });
+    const target = new THREE.RenderTarget(512, Math.round(512 / shape), { type: THREE.HalfFloatType, depthBuffer: false });
     const { texture } = target;
     texture.repeat.set(-1, -1);
     texture.offset.set(1, 1);
@@ -110,12 +111,40 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
     cameras.add(camera);
     return { glass, camera, shape, target, usual };
   });
+  /**
+   * All mirrors are drawn here, in the upper left corner, and then copied to their own picture. three.js prepares every
+   * object anew when the target changes; with one target for all, nothing has to be done for a street that stands still.
+   */
+  const tallest = () => Math.max(...mirrors.map((m) => m.target.height));
+  const easel = new THREE.RenderTarget(512, tallest(), { samples: 4, type: THREE.HalfFloatType });
+  let isSized = false;
+  const onEasel = <T>(renderer: THREE.WebGPURenderer, { target }: (typeof mirrors)[number], work: () => T) => {
+    easel.viewport.set(0, 0, target.width, target.height);
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(easel);
+    try {
+      return work();
+    } finally {
+      renderer.setRenderTarget(before);
+    }
+  };
+  const drawInto = (renderer: THREE.WebGPURenderer, scene: THREE.Scene, m: (typeof mirrors)[number]) => {
+    if (!isSized) for (const { target } of mirrors) renderer.initRenderTarget(target);
+    isSized = true;
+    onEasel(renderer, m, () => renderer.render(scene, m.camera));
+    const { width, height, texture } = m.target;
+    // WebGL counts the rows of a picture from below.
+    const top = 'isWebGLBackend' in renderer.backend ? easel.height - height : 0;
+    renderer.copyTextureToTexture(easel.texture, texture, new THREE.Box2(new THREE.Vector2(0, top), new THREE.Vector2(width, top + height)));
+  };
   let turn = 0;
   return {
     inside, cameras, right: mirrors[2].glass,
     resize(width: number) {
       if (mirrors[0].target.width === width) return false;
       for (const m of mirrors) m.target.setSize(width, Math.round(width / m.shape));
+      easel.setSize(width, tallest());
+      isSized = false;
       return true;
     },
     /** Turns the mirrors away from their best position; without angles, all are right. */
@@ -126,30 +155,38 @@ export function buildMirrors(eye: THREE.Vector3, paint: THREE.Material) {
         camera.rotation.set(usual.pitch + pitch * TURN[name].pitch, usual.yaw - yaw * TURN[name].yaw, 0, 'YXZ');
       });
     },
-    async prepare(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
-      inside.visible = false;
-      try {
-        for (const m of mirrors) {
-          seeNight(m.camera, true);
-          renderer.setRenderTarget(m.target);
-          await renderer.compileAsync(scene, m.camera);
-          renderer.render(scene, m.camera);
+    /** Prepares what the mirrors show. Other pictures may be drawn in between. `seeAll` also counts what lies outside of the view. */
+    async prepare(renderer: THREE.WebGPURenderer, scene: THREE.Scene, seeAll: <T>(work: () => T) => T) {
+      // The mirrors must not be in the picture that they show.
+      const hidden = <T>(work: () => T) => {
+        const { visible } = inside;
+        inside.visible = false;
+        try {
+          return work();
+        } finally {
+          inside.visible = visible;
         }
-      } finally {
-        renderer.setRenderTarget(null);
-        inside.visible = true;
+      };
+      for (const { camera } of mirrors) seeNight(camera, true);
+      // They share their target, so what is ready for one is ready for all.
+      const [first] = mirrors;
+      await hidden(() => onEasel(renderer, first, () => seeAll(() => renderer.compileAsync(scene, first.camera))));
+      for (const m of mirrors) {
+        // One in each picture of the menu, so that it does not stop
+        await nextPicture();
+        hidden(() => drawInto(renderer, scene, m));
       }
     },
-    renderNext(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all: boolean) {
-      try {
-        for (let n = 0; n < (all ? mirrors.length : 1); n++) {
-          const m = mirrors[turn++ % mirrors.length];
-          seeNight(m.camera);
-          renderer.setRenderTarget(m.target);
-          renderer.render(scene, m.camera);
-        }
-      } finally {
-        renderer.setRenderTarget(null);
+    /** Draws the view of another camera where nobody sees it. */
+    drawUnseen(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera) {
+      onEasel(renderer, mirrors[0], () => renderer.render(scene, camera));
+    },
+    renderNext(renderer: THREE.WebGPURenderer, scene: THREE.Scene, all: boolean, before: (camera: THREE.PerspectiveCamera) => void = () => {}) {
+      for (let n = 0; n < (all ? mirrors.length : 1); n++) {
+        const m = mirrors[turn++ % mirrors.length];
+        seeNight(m.camera);
+        before(m.camera);
+        drawInto(renderer, scene, m);
       }
     },
   };
