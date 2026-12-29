@@ -38,13 +38,20 @@ async function begin(link: Link, kind: 'bus' | 'tram', conditions: Conditions, s
 
 /** Looks at everything that must never happen. */
 function watch(drive: Drive, seconds: number, move?: (time: number) => void) {
-  const seen = { visits: 0, off: 0, on: 0, longest: 0, faults: [] as string[], most: 0 };
+  const seen = { visits: 0, off: 0, on: 0, longest: 0, faults: [] as string[], most: 0, stops: new Set<string>() };
   const begun = new Map<TrafficCar, number>();
   const missions = new Map<Passenger, string | null>();
   for (let time = 0; time < seconds; time += DT) {
     move?.(time);
     drive.moveOthers(DT, time, { car: drive.car, signal: 0 });
     const riders = drive.passengers.people;
+    // At an island, which the simplified road does not have, nobody may walk to or from the doors. Other stops may lie around the corner.
+    for (const { car } of drive.passengers.visits) {
+      const { link } = car.here;
+      const at = stopsOn(town, link).find((s) => s.kind === car.model && Math.abs(s.along - link.path.project(car).along) < 3);
+      seen.stops.add(`${link.road.name} ${at?.boarding}`);
+      if (at?.boarding === 'island') seen.faults.push(`people at the island ${link.road.name}`);
+    }
     seen.most = Math.max(seen.most, drive.strollers.people.length);
     for (const car of drive.traffic.cars) {
       if (car.visit && !begun.has(car)) begun.set(car, time);
@@ -95,7 +102,6 @@ describe('stops of Frankfurt with everything around them', () => {
     // The longest wait: 35 seconds of boarding, the doors, and one red light
     expect(seen.longest).toBeLessThan(170);
     for (const key of ['visits', 'off', 'on'] as const) total[key] += seen[key];
-    if (name === 'Hauptbahnhof') expect([seen.off, seen.on]).toEqual([0, 0]);
   }, 120_000);
 
   it('shows enough people who get off and on for these checks to mean something', () => {
