@@ -14,6 +14,7 @@ export type Evidence = Partial<Record<Topic, number>>;
 
 const faults: Partial<Record<FaultId, Topic>> = {
   red: 'light', yellow: 'light', stop: 'stop', zebra: 'zebra', cyclistGap: 'cyclist', cyclistCut: 'cyclist',
+  signal: 'observation', signalWrong: 'observation',
   shoulder: 'observation', shoulderLate: 'observation', shoulderEarly: 'observation', shoulderWrong: 'observation',
   mirror: 'observation', mirrorEarly: 'observation', mirrorLate: 'observation', laneMirror: 'observation',
   laneShoulder: 'observation', laneCut: 'lanes', betweenLanes: 'lanes', turnLane: 'lanes',
