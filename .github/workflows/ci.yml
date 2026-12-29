@@ -30,6 +30,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Size of the first page, the engine and the map
+        run: node tools/budget.mjs
+      - name: Build for a folder below the address
+        run: PAGES_BUILD=1 SITE_URL=https://example.org/fahr-simulation/ npx vite build --outDir dist-pages && node tools/checkSite.mjs dist-pages /fahr-simulation/
       - name: Keep the website
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
