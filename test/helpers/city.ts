@@ -6,7 +6,7 @@ const read = (name: string) => JSON.parse(readFileSync(`public/maps/frankfurt/${
 let files: CityFiles | undefined;
 /** The whole city of Frankfurt; the drive begins in this district. */
 export function frankfurt(district = 'Westend Süd'): Town {
-  files ??= { streets: read('streets'), land: read('land'), roads: read('roads'), fords: read('fords'), buslanes: read('buslanes'), access: read('access'), names: read('names'), square: async (key) => read(key) };
+  files ??= { streets: read('streets'), land: read('land'), roads: read('roads'), fords: read('fords'), buslanes: read('buslanes'), access: read('access'), names: read('names'), objects: read('objects'), square: async (key) => read(key) };
   return createCity(files, district);
 }
 

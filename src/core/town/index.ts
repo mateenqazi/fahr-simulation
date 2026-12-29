@@ -26,3 +26,4 @@ export { cycleStreetPlate, entersCycleStreet, entersResidents, entersResidentsBa
 export { LINE_EDGE, signalPole } from './signalPole';
 export { busLaneOf, CROSS_BUS_LANE, firstLane, hasGreenArrow, isBusOnly, setBusLanes, type BusLane, type BusLaneFile } from './busLanes';
 export * from './levels';
+export * from './relief';

@@ -173,6 +173,9 @@ export class Town {
   /** Crossings for people that are no zebras; only Frankfurt has them. */
   fords?: import('./fords').Fords;
 
+  /** Raised parts of the roads and lowered kerbs; only where the map knows them */
+  relief?: import('./relief').Relief;
+
   /** Zebra crossings, and those between broken lines: nobody parks or builds something on any of them. */
   walkwaysNear(p: Point, radius: number): Iterable<Crossing> {
     const zebras = this.crossingsNear(p, radius);

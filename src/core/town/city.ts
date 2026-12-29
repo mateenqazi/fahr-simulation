@@ -5,6 +5,7 @@ import { StreetDetails, type DetailFile } from './details';
 import { describeHouses, type HouseFile } from './houses';
 import { Fords, type FordFile } from './fords';
 import { StreetLife, type LifeFile } from './life';
+import { Relief, type ReliefFile } from './relief';
 import { RoadTags, type RoadTagFile } from './roadTags';
 import { districtName, FIRST_PLACE } from './districtNames';
 import { isInside, type Architecture, type Block, type Tower } from './buildings';
@@ -25,6 +26,7 @@ export interface CityFiles {
   buslanes?: BusLaneFile;
   access?: AccessFile;
   names?: StreetNameFile;
+  objects?: ReliefFile;
   streets: {
     square: number;
     architecture?: Record<string, Record<number, Architecture>>;
@@ -49,7 +51,7 @@ const pairs = (list: readonly number[], unit: number, from = 0): Point[] =>
   Array.from({ length: (list.length - from) / 2 }, (_, k) => ({ x: list[from + 2 * k] / unit, z: list[from + 2 * k + 1] / unit }));
 
 /** A real city. Its streets are there at once; the houses load around the driver. A drive begins in the district, in a `street`, or at a `house`. */
-export function createCity({ streets, land, places = [], square, details, life, houses, fords, roads, buslanes, access, names }: CityFiles, district: string, street = '', house?: Address | null) {
+export function createCity({ streets, land, places = [], square, details, life, houses, fords, roads, buslanes, access, names, objects }: CityFiles, district: string, street = '', house?: Address | null) {
   const rules = access?.roads === streets.roads.length ? access : null;
   const network = new Network(streets.junctions, rules ? withAccess(streets.roads, rules) : streets.roads, streets.restrictions);
   if (rules) setAccess(rules, network.roads);
@@ -104,5 +106,6 @@ export function createCity({ streets, land, places = [], square, details, life, 
   // Tags of another map would belong to other streets.
   if (roads && roads.roads === network.roads.length) town.tags = new RoadTags(roads, network.roads);
   if (fords) town.fords = new Fords(fords, network);
+  if (objects) town.relief = new Relief(objects, network);
   return town;
 }
