@@ -1,8 +1,10 @@
+import type { TrafficCar } from '../traffic';
 import { turnInto, type Link, type Town } from '../town';
 import type { Evidence, Topic } from './topics';
 
 export class Encounters {
   readonly counts: Evidence = {};
+  private readonly seen = new WeakSet<TrafficCar>();
   private last?: Link;
   private along = 0;
   private next = 0;
@@ -26,9 +28,15 @@ export class Encounters {
     }
   }
 
-  sample(time: number, town: Town, car: { x: number; z: number; heading: number; speed: number }) {
+  sample(time: number, town: Town, cars: readonly TrafficCar[], car: { x: number; z: number; heading: number; speed: number }) {
     if (time < this.next) return;
     this.next = time + 0.25;
+    for (const other of cars) {
+      if (this.seen.has(other) || !(other.model === 'cyclist' || other.boardsFromRoad)) continue;
+      if (Math.hypot(car.x - other.x, car.z - other.z) > 15) continue;
+      this.seen.add(other);
+      this.add(other.model === 'cyclist' ? 'cyclist' : 'tram');
+    }
     const { link, along } = town.network.linkOf(car, car.heading);
     if (car.speed > 0.5 && link !== this.last) {
       if (link.lanes.length > 1) this.add('lanes');
