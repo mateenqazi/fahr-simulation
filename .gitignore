@@ -5,3 +5,12 @@ dist-pages
 *.local
 data/city
 /nightly/
+
+# Local build and test output
+/coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Python map tools
+__pycache__/
+*.pyc

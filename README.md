@@ -384,9 +384,11 @@ developing, the files are as they are. The recording of the street is FLAC, whic
   values of its own must set `userData.hasOwnChanges`, or its picture stays old (`sharedChanges.ts`).
 - **New streets:** what looks like nothing before is prepared before it is shown (`town/Looks.ts`).
 
-## Not in it yet
+## Simulation limits
 
-Additional roundabout shapes, streets with more than two lanes for each direction, motorways, bridges and hills with a height, scheduled tram services, cycle paths away from roads, and force feedback for steering wheels.
+The simulator supports up to two lanes per direction. Motorway coverage, bridge heights and terrain vary by location.
+See [district road coverage](docs/coverage/roads.md) and [terrain coverage](#hills) for details.
+[Bus and tram frequencies](docs/TRANSIT.md) are estimates by default. Steering wheels have no force feedback.
 
 ## Files
 
@@ -459,7 +461,7 @@ To refresh the detail file, run the two selections documented in `tools/streetDe
 
 `tools/accuracy.mjs` measures scale, distances, roads and buildings against OpenStreetMap ([docs/ACCURACY.md](docs/ACCURACY.md)), and `tools/coverage.mjs` counts
 for each square of 400 metres what is missing, misplaced or invented ([docs/coverage](docs/coverage/coverage.md)). OpenStreetMap is the reference, not reality.
-The state of all 50 points is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+The [December 2026 audit](docs/VERIFICATION.md) records 50 checks and the remaining fieldwork.
 
 [Roads, bridges and missing motorways by district](docs/coverage/roads.md) come from `tools/roadReport.mjs`.
 
