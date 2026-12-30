@@ -1,8 +1,8 @@
 # Verification of the Frankfurt simulator, December 2026
 
-Eighteen areas were audited by reading the code and by measuring with own scripts; then the faults that could be fixed with the code and
-data in this repository were fixed. **OpenStreetMap is the reference for the map, not the real street.** Nothing was measured on site,
-no picture of Google was used, and nobody has listened to the sounds. No claim of 100 % is made anywhere.
+This audit records the state of the simulator at the time of review. It used code inspection and measurements against OpenStreetMap. The reviewers did no field measurements or listening tests.
+
+For the current data sources and limitations, see [Frankfurt map data](FRANKFURT.md), [public transport](TRANSIT.md) and [source credits](../CREDITS.md).
 
 States: **verified** (a test or a measurement named here proves it), **unverified** (it works, but nothing proves that it is like reality),
 **partly**, **open**, **blocked**.
@@ -69,18 +69,6 @@ States: **verified** (a test or a measurement named here proves it), **unverifie
 - **P2:** furniture inside parked cars, lamps on unlit roads and in crossings, trees at the kerb, ticket machines and charging stations, height limit signs, slow changes of weather, motorcycles, the comparison page.
 - `tools/improveBuildings.mjs` does not know the parking places yet: 70 added buildings that stood on them were taken out by hand.
 - At 14 of the 22 bridges the false turns stay possible, because the simplified map has no other way to a street there.
-
-## Data that would help most (nothing was downloaded)
-
-| Source | For | Terms as read in December 2026 |
-|---|---|---|
-| LoD2 buildings, HVBG Hessen | real heights and roofs | any use without restriction |
-| DGM1 terrain, HVBG Hessen | hills, river banks; it contains no bridges | the same |
-| Tree register, City of Frankfurt | over 160,000 trees with species | dl-de/by 2.0; keep it apart from the OpenStreetMap data |
-| A larger OpenStreetMap extract | pavements, hedges, walls, living streets, bus lines, railway | ODbL |
-| National timetable (GTFS) | lines and departures | CC BY 4.0, to be confirmed |
-
-Google Maps, Street View and the 3D tiles may be looked at, but their terms forbid tracing, extracting or deriving content from them.
 
 ## Field survey: what only somebody on site can find out
 
