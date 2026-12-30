@@ -66,7 +66,7 @@ beside a bus without hazard lights and on another carriageway, nothing is asked.
 counts broken references, puts double departures together, and writes the mean number of departures for each line, direction, hour and kind of day (school day, school holidays,
 Saturday, Sunday and public holidays of Hesse). The night after a day of service belongs to it. The menu names the hour that a drive assumes.
 
-**No timetable is imported.** The owner decided on 29 December 2026 to keep the estimate for now. The importer is tested with an invented one (`test/fixtures/gtfs`) and with invented lines on the real streets: for 37 random lines with 272 stops,
+**No timetable is imported.** The owner decided on 29 December 2026 to keep the estimate for now. The importer is tested with a fictional timetable in `test/fixtures/gtfs` (the same files are bundled in `feed.zip`) and with invented lines on the real streets: for 37 random lines with 272 stops,
 every stop was matched to the right street and direction. The old estimate decides how many buses and trams there are, the signs show no line,
 and the menu says so. A possible source is the local transit feed of [gtfs.de](https://gtfs.de/en/feeds/de_nv/), made from data of DELFI e.V. under CC BY 4.0
 (275 MB on 26 December 2026, valid for about 30 days, without shapes). The RMV itself offers a list of stops and a keyed interface, but no open timetable file.

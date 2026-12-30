@@ -14,9 +14,9 @@ Expand **What did I encounter?** in a report to see exposure and gaps. A nearby 
 
 After failing, choose **Continue ungraded** to keep driving with assistance from the same position. The review includes both parts, while history keeps the original result. History and lesson completion depend on local browser storage.
 
-Choose **Training and progress → Risk map** in Frankfurt to explore historical junction counts and practise a selected turn. See [Frankfurt observation data](docs/OBSERVATIONS.md) for sources, assumptions and rebuilding.
+Choose **Training and progress → Risk map** in Frankfurt to explore historical junction counts and practise a selected turn. See [Frankfurt observation data](docs/FRANKFURT.md#observation-data) for sources, assumptions and rebuilding.
 
-[Frankfurt sunlight, weather, survey reports and data limitations](FRANKFURT.md)
+[Frankfurt sunlight, weather, survey reports and data limitations](docs/FRANKFURT.md)
 
 [Review 100 simulation checks, demonstration locations and current limitations](SIMULATION_RULES.md). The verification approach draws on [CARLA ScenarioRunner](https://github.com/carla-simulator/scenario_runner).
 
