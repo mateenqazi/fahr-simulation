@@ -114,7 +114,7 @@ export function buildTraffic(scene: THREE.Scene, models: CarLevels, standAt: (ca
       known.body.damage?.(dents);
       const { x, z, heading } = car.ahead(-car.speed * behind);
       group.visible = car !== star;
-      const { up, pitch } = car.isOnRails ? FLAT : standAt({ x, z, heading }, car.size.length * 0.6);
+      const { up, pitch } = standAt({ x, z, heading }, car.size.length * 0.6);
       group.position.set(x, up, z);
       group.rotation.set(pitch, -heading, 0, 'YXZ');
       if (car.isOnRails) known.body.bend?.({ x, z, heading }, car.partsAt(-car.speed * behind));

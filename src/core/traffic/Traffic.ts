@@ -590,9 +590,14 @@ export class Traffic {
       const nearby = hasStoodLong(car) && !hasRed(me, time) ? approaches.filter((a) => a.entered || a === playerApproach) : approaches;
       return mayEnter(me, nearby, vehicles, time, car.waited);
     };
+    const nearBridge = (v: Vehicle) => this.town.bridges.spans.some(({ left }) =>
+      Math.abs(left.from.x - v.x) < 40 && Math.abs(left.from.z - v.z) < 40);
     for (const car of this.cars) {
-      const others = this.cars.filter((c) => c !== car);
-      const vehicles: Vehicle[] = person ? [...others, person] : others;
+      const checkLevels = nearBridge(car);
+      const near = (v: Vehicle) => Math.abs(v.x - car.x) < 18 && Math.abs(v.z - car.z) < 18;
+      const apart = (v: Vehicle) => checkLevels && near(v) && this.town.bridges.apart(car, v);
+      const others = this.cars.filter((c) => c !== car && !apart(c));
+      const vehicles: Vehicle[] = person && !apart(person) ? [...others, person] : others;
       const ask = () => {
         if (car.hasSiren) {
           const me = car.approach;
@@ -683,10 +688,10 @@ export class Traffic {
 
   /** The car that touches this one, if there is one. */
   hit(vehicle: Vehicle): Vehicle | undefined {
-    const other = this.cars.find((c) => overlap(c, vehicle));
+    const other = this.cars.find((c) => overlap(c, vehicle) && !this.town.bridges.apart(c, vehicle));
     if (other) return other;
-    if (this.hazards) for (const { body } of this.hazards.bodiesNear(vehicle)) if (overlap(body, vehicle)) return body;
-    for (const p of this.town.parkedNear(vehicle, 8)) if (Math.abs(p.x - vehicle.x) < 6 && Math.abs(p.z - vehicle.z) < 6 && overlap(p, vehicle)) return p;
+    if (this.hazards) for (const { body } of this.hazards.bodiesNear(vehicle)) if (overlap(body, vehicle) && !this.town.bridges.apart(body, vehicle)) return body;
+    for (const p of this.town.parkedNear(vehicle, 8)) if (Math.abs(p.x - vehicle.x) < 6 && Math.abs(p.z - vehicle.z) < 6 && overlap(p, vehicle) && !this.town.bridges.apart(p, vehicle)) return p;
     return undefined;
   }
 }

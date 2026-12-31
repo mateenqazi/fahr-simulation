@@ -72,3 +72,19 @@ Run `uv run --with pyproj --with rasterio --with pillow python -B tools/test_twi
 ## Rendering limits
 
 The browser renderer has no Lumen, Nanite, Virtual Shadow Maps, hardware ray-traced reflections or TSR. *Settings → Picture → Graphics → Very high* adds the nearest browser equivalents (`src/render/realism.ts`, WebGPU only): bounced light and contact shade (SSGI, 9 m) and reflections in puddles and glass (SSR, 25 m). Both are calculated from the visible picture, so what is outside of it neither lights nor is reflected. On an Apple M1 at 1280 × 720 a picture then took about 33 ms instead of about 18 to 27 ms in a rough measurement, so the automatic mode never chooses it. The current build also uses environment lighting, streamed tiles, PCF shadows and existing mirrors. It has no measured 60 FPS guarantee, calibrated driving-school vehicle, complete German road audit, continuous weather transitions or independent citywide accuracy certification. The terrain, CityGML and camera workflows need source data and validation before any citywide claims.
+
+## Road crossings at different heights
+
+Eight reviewed through crossings have separate drivable surfaces. They are at Elly-Beinhorn-Straße,
+Guerickestraße, Ludwig-Landmann-Straße, two Rosa-Luxemburg-Straße ramps, Maybachbrücke,
+Friedberger Landstraße and Emser Brücke. At Emser Brücke the lower road carries more traffic.
+The map's priority classification does not determine the upper road.
+
+Decks rise 5.6 m above the local terrain at the centre, with a 0.45 m slab. These are simulation
+dimensions. The ramps fit between existing junctions and can be steeper than the actual streets.
+The renderer, vehicle pitch, gravity and collision checks use the same height profile. Direction
+and distance to each centre line distinguish overlapping roads. Foot traffic remains at ground level.
+
+The 14 entries marked `isOpen` in the level inventory retain their connections and yield behaviour.
+Removing these connections would cut off routes until the connecting ramps are mapped.
+This model does not provide surveyed clearance data or citywide elevation coverage.

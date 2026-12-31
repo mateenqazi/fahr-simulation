@@ -1,7 +1,7 @@
 import type { Arrival, Link, Network } from './network';
 
 /**
- * Places where one street passes over another one on a bridge. The land of the game is flat, so both meet in one node there, but
+ * Places where one street passes over another one on a bridge. Both still share one routing node, but
  * they have nothing to do with each other: one only goes straight on. Checked by hand on 28 December 2026 with the OpenStreetMap
  * extract of 25 December 2026: `osm` names the way with the tag `bridge` or `tunnel` that separates them, and no way connects
  * them closer than 200 metres. The numbers of nodes and roads belong to public/maps/frankfurt/streets.json.
@@ -60,5 +60,5 @@ export function separateLevels(network: Network, places: readonly LevelPlace[] =
   }
 }
 
-/** Do these two come together only because the land is flat? Cars then keep apart by a silent rule that no examiner asks for: the smaller street waits, and everybody waits for the learner. */
+/** Different levels share one map node. Only unresolved connections still need a simulated yield rule. */
 export const areApart = (a: Arrival, b: Arrival) => a.node === b.node && !!a.level && !!b.level && a.level !== b.level;

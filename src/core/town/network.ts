@@ -80,6 +80,7 @@ export interface Arrival {
   light: { shift: number; first: boolean } | null;
   /** 1 or 2 where two streets cross on a bridge; see levels.ts */
   level?: 1 | 2;
+  separated?: boolean;
 }
 
 export interface Road {

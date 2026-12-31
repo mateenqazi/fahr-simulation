@@ -191,10 +191,10 @@ export class Drive {
   /** The slope below the car; uphill is positive. The hill of an exercise counts more than the ground. */
   private slope({ throttle }: Pedals) {
     const { town, car, exam } = this;
-    if (this.mode === 'free' && town.profiles) return terrainGrade(town, car);
     const exercise = exam.gradeFor(car);
-    if (exercise || !town.terrain) return exercise;
-    const { ahead } = town.terrain.slopeFor(car);
+    if (exercise) return exercise;
+    const ground = this.mode === 'free' && town.profiles ? terrainGrade(town, car) : town.terrain?.slopeFor(car).ahead ?? 0;
+    const ahead = ground + (town.bridges.at(car)?.grade ?? 0);
     // A car with an automatic gearbox holds itself on a usual street: nobody rolls away at a red light.
     return Math.abs(car.speed) < 0.1 && !throttle && Math.abs(ahead) < HELD ? 0 : ahead;
   }
@@ -220,6 +220,14 @@ export class Drive {
     if (stepCar(this.car, pedals, STEP, this.grip, this.town, this.slope(pedals)) && Math.abs(before.speed) > CRASH_FROM) {
       this.hit(impact(before));
       this.exam.crash();
+      return;
+    }
+    if (this.town.bridges.hitsEdge(before, this.car)) {
+      Object.assign(this.car, before, { speed: 0, motion: undefined });
+      if (Math.abs(before.speed) > CRASH_FROM) {
+        this.hit(impact(before));
+        this.exam.crash();
+      }
       return;
     }
     const { task } = this.exam;

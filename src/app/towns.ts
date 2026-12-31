@@ -37,7 +37,7 @@ export async function loadTown(place: string, street = ''): Promise<Town> {
   const house = await wanted;
   const town = createCity({ streets, land, places, details, life, houses, fords, roads, buslanes, access, names, objects, terrain, inventory: treeTiles(await inventory ?? {}, read), square: read }, place, streetOf(street), house);
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('terrain')) {
-    town.profiles = await read('profiles');
+    town.profiles = await extra<Town['profiles']>('profiles') ?? undefined;
   }
   town.cover = await cover ?? [];
   applyCounts(town.network.roads, await counts ?? []);
