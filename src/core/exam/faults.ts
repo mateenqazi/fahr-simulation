@@ -97,6 +97,7 @@ export interface FaultPlace extends Pose {
 export interface Evidence {
   /** The other car */
   car?: TrafficCar;
+  side?: -1 | 1;
   /** The moment of a look that came too early, in seconds since the start */
   looked?: number;
   /** The smallest distance to the car in front */

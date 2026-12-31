@@ -146,7 +146,7 @@ export class Exam {
   /** The car at the last moment */
   private car: CarState;
   private atEntry: Pick<Situation, 'car' | 'cars' | 'people'> | null = null;
-  private readonly report: ReportFault = (id, pause, { car, looked, gap, at, exit, note } = {}) => {
+  private readonly report: ReportFault = (id, pause, { car, looked, gap, at, exit, note, side } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
     // Without a reliable picture of the head, nobody can say that a look was missing.
     if (this.isUnproven && ABOUT_LOOKS.has(id)) {
@@ -160,7 +160,7 @@ export class Exam {
     const scene = BEFORE_TURN.has(id) && this.junction.entry && this.atEntry
       ? this.atEntry : { car: this.car, cars, people: pedestrians?.people ?? [] };
     const judged = (serious: boolean, before: number) =>
-      assess(id, serious, { ...scene, conditions: this.conditions, limit: place.limit, before });
+      assess(id, serious, { ...scene, side, conditions: this.conditions, limit: place.limit, before });
     const fault = this.faultList.add(id, this.time, place, pause, { other: car && this.recorder.numberOf(car), looked, ...(gap && { gap }), ...(note && { note }) }, judged);
     if (!fault) return;
     this.recorder.mark(fault);
