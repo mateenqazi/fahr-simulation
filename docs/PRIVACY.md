@@ -7,7 +7,7 @@ Checked on 29 December 2026 in the code and in the browser. Nothing is sent to t
 | Key | Content | How to delete it |
 |---|---|---|
 | `fahrsimulation` | Settings, with the chosen district and street | Site data of the browser |
-| `fahrsimulation-drives` | Up to 150 drives with results | *Progress → Delete all drives* |
+| `fahrsimulation-drives` | Up to 150 drives with results, fault measurements, observation gaps and reviewed contacts | *Progress → Delete all drives* |
 | `fahrsimulation-routes`, `-last-test` | Saved routes, the way of the last test | *Routes*, or site data |
 | `fahrsimulation-checkpoint` | Place, time and kind of an unfinished drive; deleted at its end, ignored after 12 hours | *Forget it* in the menu |
 | `fahrsimulation-quiz` | How often a question was answered right or wrong | Site data |

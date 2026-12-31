@@ -29,6 +29,6 @@ export class EquipmentCheck {
   private count(id: FaultId, dt: number, wrong: boolean) {
     const seconds = wrong ? (this.wrongFor.get(id) ?? 0) + dt : 0;
     this.wrongFor.set(id, seconds);
-    if (seconds > PATIENCE) this.report(id, AGAIN);
+    if (seconds > PATIENCE) this.report(id, AGAIN, { measurements: { duration: seconds, thresholdSeconds: PATIENCE } });
   }
 }

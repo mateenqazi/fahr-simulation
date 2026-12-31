@@ -79,7 +79,10 @@ Before it, you prepare the car: seat, three mirrors, belt and one question about
 **Judgement.** The same fault does not always count the same (`core/exam/assess.ts`). A usual minor fault weighs 1. It weighs less when nobody was near, and more in a 30 zone,
 beside people, on a wet road, or from the third time on. A forgotten shoulder check with a cyclist beside the car is serious. One serious fault, or minor faults that weigh more
 than 5 together, end the test. All faults belong to five areas (observation, position, speed, communication, control). Each gets a grade, and an area that is not sufficient fails the test.
-The areas are those of German examiners; the weights and limits are our own.
+The simulator uses its own weights and limits. These have not been independently calibrated against examiner decisions.
+If a missing look could not be judged reliably or the test covered no assessable area, an otherwise passing drive gets
+**Insufficient evidence**. This outcome counts as neither a pass nor a failure. Confirmed failures still count.
+The coverage summary measures exposure, not mastery.
 
 The examiner speaks about ten seconds before a turn, earlier on streets with several lanes, and says on a long road that the drive goes on. Two tests one after the other never have the same way.
 Giving way is judged in the moment from which you cannot stop any more: rolling to the edge of a junction is not a fault.
@@ -345,7 +348,15 @@ The keys on the steering wheel are only for the look.
 A map shows your route with a number for each fault. Choose one to see the seconds around it again from above: your car, your
 signals and looks, the other cars, people, traffic lights and barriers. A car that had priority is named. Beside it stands
 what happened and what was right. Before a turn, green marks show where to look into the mirror, to signal and to look over
-the shoulder. The moving replay is not saved; the list of faults is, see *Progress*.
+the shoulder. Use the frame buttons or quarter speed to inspect timing. **Decision evidence** shows the simulator rule,
+recorded measurements and relevant thresholds. **Practise this skill** starts a related exercise when one is available.
+
+On supported approaches, **Compare earlier braking** shows a second car following the recorded path with one second of
+reaction time and 3.5 m/s² braking adjusted for grip. Other traffic follows the original recording. This illustrates one
+possible stop without predicting how other drivers would respond. A rear strike or late cut-in can be excluded from
+scoring when the recorded positions support it. These are simulation heuristics.
+
+*Progress* keeps fault summaries and measurements locally. The moving replay is available only in the current report.
 
 ## Full screen
 

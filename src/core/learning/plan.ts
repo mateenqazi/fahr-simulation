@@ -11,6 +11,7 @@ export function learningPlan(records: readonly DriveRecord[]) {
       const faults = drive.faults.filter(f => (f.topic ?? topicFor(f.id)) === topic);
       const missed = drive.tasks.some(t => t.id === topic && !t.passed);
       if (!n && !faults.length && !missed) continue;
+      if (topic === 'observation' && drive.uncertainLooks && !faults.length) continue;
       count += n;
       if (faults.length || missed) {
         weight += (missed || faults.some(f => f.serious) ? 4 : 2) * 0.6 ** sessions;

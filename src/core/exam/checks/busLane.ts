@@ -21,6 +21,6 @@ export class BusLaneCheck {
     // Everybody makes way for a siren, also into the bus lane.
     if (!isInside || others.some((o) => o instanceof TrafficCar && o.hasSiren && hears(car, o))) this.time = 0;
     else if (car.speed > 1.5) this.time += dt;
-    if (this.time > SHORT) this.report('busLane', 10);
+    if (this.time > SHORT) this.report('busLane', 10, { measurements: { duration: this.time, thresholdSeconds: SHORT } });
   }
 }

@@ -500,6 +500,8 @@ export class Game {
     this.show('report');
     this.report.show(exam, record && {
       save: () => saveReport(record),
+      topic: n => record.faults[n]?.topic,
+      train: topic => this.begin(topic),
       practise: (n) => {
         const again = sessionFor(this.town, record.faults[n]);
         if (again) this.start(again);

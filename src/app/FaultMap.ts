@@ -1,3 +1,4 @@
+import { brakingExample } from '../core/exam/braking';
 import { t } from '../i18n';
 import { CAR, sizeOf, type Size } from '../core/car';
 import { BEFORE_TURN, frameAt, stepsOn, type Exam, type Fault, type Frame } from '../core/exam';
@@ -92,6 +93,26 @@ export class FaultMap {
   private sight: Sight = { x: 0, z: 0, scale: 1 };
   private pins: { fault: Fault; x: number; y: number }[] = [];
   private playing = false;
+  private example?: ReturnType<typeof brakingExample>;
+  private comparing = false;
+  slow = false;
+
+  get canCompare() { return !!this.example; }
+
+  compare(enabled: boolean) {
+    this.comparing = enabled && !!this.example;
+    if (this.comparing) this.clock = Math.max(0, this.example!.start - this.frames[0].time - .5);
+    this.draw();
+  }
+
+  stepFrame(direction: -1 | 1) {
+    if (!this.frames.length) return;
+    const time = this.frames[0].time + this.clock;
+    const frames = direction === 1 ? this.frames : [...this.frames].reverse();
+    const next = frames.find(f => (f.time - time) * direction > .0001);
+    this.clock = next ? next.time - this.frames[0].time : direction === 1 ? this.duration : 0;
+    this.play(false);
+  }
   /** Seconds since the beginning of the scene */
   private clock = 0;
   private last = 0;
@@ -147,6 +168,8 @@ export class FaultMap {
     // A long scene begins where the car comes into the picture.
     const first = this.frames.findIndex((f) => this.isVisible(f));
     this.frames = this.frames.slice(Math.max(0, first));
+    this.example = fault?.decision && brakingExample(fault.id, fault.place.time, fault.decision.grip, this.frames);
+    if (!keep) this.comparing = false;
     this.drawGround(exam.town, [...exam.town.loaded.values()].flatMap((s) => s.blocks));
     if (fault) void this.addHouses(exam.town, fault);
     if (keep) {
@@ -176,9 +199,10 @@ export class FaultMap {
   }
 
   private readonly step = (now: number) => {
-    this.clock += Math.min(0.1, Math.max(0, now - this.last) / 1000) * (this.isBoring() ? STANDING.faster : 1);
+    this.clock += Math.min(0.1, Math.max(0, now - this.last) / 1000) * (this.slow ? .25 : !this.comparing && this.isBoring() ? STANDING.faster : 1);
     this.last = now;
-    if (this.clock > this.duration + REST) this.clock = 0;
+    const end = this.comparing && this.example ? Math.max(this.duration, this.example.stop - this.frames[0].time) : this.duration;
+    if (this.clock > end + REST) this.clock = 0;
     this.draw();
     this.request = requestAnimationFrame(this.step);
   };
@@ -445,6 +469,8 @@ export class FaultMap {
       const blinks = now.time % BLINK < BLINK / 2;
       for (const [n, car] of now.cars) this.drawCar(c, car, car, n === fault.other ? INK : GREY, by, blinks ? car.signal : 0);
       this.drawCar(c, now, CAR, BLUE, by, blinks ? now.signal : 0);
+      const alternative = this.comparing && this.example?.pose(frames[0].time + this.clock);
+      if (alternative) this.drawCar(c, alternative, CAR, GREEN, by);
     });
     this.drawMarks(c, place.link.road.half);
     const other = fault.other !== undefined && now?.cars.get(fault.other);

@@ -238,8 +238,8 @@ export class Drive {
     // Who already touches somebody may move away, so that nobody gets stuck.
     if (!touched || isLeaving(before, this.car, touched, this.traffic, this.pedestrians, this.strollers)) return;
     const event = impact(this.car, touched.other);
-    const trafficContact = (touched.kind === 'car' || touched.kind === 'cyclist') && touched.other instanceof TrafficCar;
-    if (trafficContact && !this.lastContact) this.exam.vehicleContact(this.car, touched.other as TrafficCar);
+    const trafficContact = touched.other instanceof TrafficCar ? touched.other : null;
+    if (trafficContact && !this.lastContact) this.exam.vehicleContact(this.car, trafficContact);
     if (touched.kind === 'car' && !this.lastContact) {
       const other = touched.other;
       const hit = collision(this.car, other);
@@ -252,6 +252,7 @@ export class Drive {
         if (other instanceof TrafficCar) other.receiveImpact(hit.closing, hit.push);
       }
     }
+    if (trafficContact) this.lastContact = trafficContact;
     if (Math.abs(this.car.speed) > CRASH_FROM) {
       if (touched.kind === 'person') {
         touched.other.struckBy(this.car);

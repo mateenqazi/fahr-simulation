@@ -1,4 +1,10 @@
 export const driving = {
+  'Practise this skill': 'Diese Fähigkeit üben',
+  'Previous frame': 'Vorheriges Bild',
+  'Next frame': 'Nächstes Bild',
+  'Decision evidence': 'Grundlage der Bewertung',
+  'Compare earlier braking': 'Früheres Bremsen vergleichen',
+  'Blue shows your drive. Green shows an example stop after one second of reaction. Other traffic follows the recording.': 'Blau zeigt deine Fahrt. Grün zeigt einen Beispielstopp nach einer Sekunde Reaktionszeit. Der übrige Verkehr folgt der Aufzeichnung.',
   'Insufficient evidence': 'Zu wenig Nachweise',
   'No pass or fail. Repeat the test with reliable observation controls.': 'Keine Wertung. Wiederhole die Prüfung mit zuverlässiger Blicksteuerung.',
   "Looking": "Blickverhalten",

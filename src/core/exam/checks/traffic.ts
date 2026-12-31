@@ -106,9 +106,10 @@ export class TrafficCheck {
     if (!this.front) return;
     if (!close) Object.assign(this.front, { movedIn: false, gap: Infinity });
     else if (ahead.gap < this.front.gap) Object.assign(this.front, { gap: Math.max(0, ahead.gap), speed: car.speed });
-    if (this.closeTime <= (this.front.movedIn ? CLOSE.movedIn : CLOSE.usual)) return;
+    const graceSeconds = this.front.movedIn ? CLOSE.movedIn : CLOSE.usual;
+    if (this.closeTime <= graceSeconds) return;
     const { gap, speed } = this.front;
     this.report('distance', 10, { car: this.front.car as TrafficCar, gap: { metres: gap, seconds: gap / speed },
-      measurements: { cutIn: this.front.movedIn, duration: this.closeTime, thresholdSeconds: followSeconds(speed) / this.grip } });
+      measurements: { cutIn: this.front.movedIn, graceSeconds, duration: this.closeTime, thresholdSeconds: followSeconds(speed) / this.grip } });
   }
 }

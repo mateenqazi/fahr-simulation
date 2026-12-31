@@ -154,7 +154,7 @@ export class Exam {
   private readonly report: ReportFault = (id, pause, { car, looked, gap, at, exit, note, side, measurements, contact } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
     // Without a reliable picture of the head, nobody can say that a look was missing.
-    const atTurn = BEFORE_TURN.has(id) && this.junction.entry && this.atEntry;
+    const atTurn = !at && BEFORE_TURN.has(id) && this.junction.entry && this.atEntry;
     const driver = at ? undefined : atTurn ? this.entryDriver : this.currentDriver;
     if ((this.isUnproven || driver?.unproven) && ABOUT_LOOKS.has(id)) {
       this.unproven[id] = (this.unproven[id] ?? 0) + 1;
@@ -164,9 +164,11 @@ export class Exam {
     if ((id === 'wrongSide' || id === 'betweenLanes') && this.hazard?.isPassing(this.car, this.others.cars ?? [])) return;
     const { cars = [], pedestrians } = this.others;
     const place = { ...this.placeOf(id, at), ...(exit && { exit }) };
-    const scene = atTurn || { car: this.car, cars, people: pedestrians?.people ?? [] };
+    const scene = atTurn || { car: at?.car ?? this.car, cars, people: pedestrians?.people ?? [] };
     let rider: Situation['cars'][number] | undefined;
+    let prior = 0;
     const judged = (serious: boolean, before: number) => {
+      prior = before;
       const { cyclist, ...score } = assess(id, serious, { ...scene, side, conditions: this.conditions, limit: place.limit, before });
       rider = cyclist;
       return score;
@@ -177,7 +179,7 @@ export class Exam {
       const live = cars.find(c => c === rider);
       fault.other = rider.actor ?? (live && this.recorder.numberOf(live));
     }
-    fault.decision = decisionFor(fault, this.conditions, this.faults.filter(f => f.id === id).length - 1,
+    fault.decision = decisionFor(fault, this.conditions, prior,
       { ...measurements, side }, driver, rider ?? car);
     if (contact) fault.decision.contact = contact;
     this.recorder.mark(fault);
