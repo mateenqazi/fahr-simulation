@@ -108,3 +108,8 @@ summary { cursor: pointer; font-weight: 600; }
 .studyList button[aria-pressed='true'] { background: #d7f0eb; border-color: #087c70; }
 .studyList small { grid-column: 1 / -1; font-weight: 450; }
 .studyList span { font-size: 0.86rem; color: #075e57; }
+
+.meetingPoint { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1.25rem; }
+.meetingPoint label { display: grid; gap: .35rem; min-width: 0; }
+.meetingPoint input { min-width: 0; width: 100%; }
+.meetingPoint .cards { flex-basis: 100%; }

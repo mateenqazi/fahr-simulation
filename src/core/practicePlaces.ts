@@ -1,5 +1,5 @@
-import type { Requirement } from './routing';
-import { spotAt, startIn, type Point, type Pose, type Town } from './town';
+import { isFast, type Requirement } from './routing';
+import { nameOn, spotAt, startAt, startIn, type Point, type Pose, type Town } from './town';
 import type { Text } from './exam/types';
 
 /**
@@ -13,11 +13,31 @@ export interface PracticePlace extends Text {
   near: Point;
   /** What this area is good for */
   about: string;
+  /** Use the projected address instead of a street segment start. */
+  byAddress?: boolean;
   /** What a route from here should contain */
   wanted: readonly Requirement[];
 }
 
+// Am Römerhof 15 in the bundled Frankfurt address index, in local metres.
+export const REBSTOCK_SITE = { x: -3783.7, z: 1239 };
+export const EXAM_AREA: readonly PracticePlace[] = [
+  {
+    id: 'roemerhof', en: 'Am Römerhof', de: 'Am Römerhof', street: 'Am Römerhof', near: REBSTOCK_SITE, byAddress: true,
+    about: 'Practise moving off, then approach traffic lights and turns.', wanted: ['light', 'left', 'right'],
+  },
+  {
+    id: 'schmidt', en: 'Schmidtstraße', de: 'Schmidtstraße', street: 'Schmidtstraße', near: REBSTOCK_SITE,
+    about: 'Choose a lane early and watch the signals before turning.', wanted: ['light', 'lanes', 'right'],
+  },
+  {
+    id: 'emdener', en: 'Emdener Straße', de: 'Emdener Straße', street: 'Emdener Straße', near: REBSTOCK_SITE,
+    about: 'Practise priority from the right and turns on slower streets.', wanted: ['rightFirst', 'zone30', 'left'],
+  },
+];
+
 export const PRACTICE_PLACES: readonly PracticePlace[] = [
+  ...EXAM_AREA,
   {
     id: 'kalbach', de: 'Kalbach-Riedberg', en: 'Kalbach-Riedberg', street: 'Altenhöferallee', near: { x: -2460, z: -6731 },
     about: 'Wide new streets, 30 zones and right before left. A quiet place for beginners.', wanted: ['rightFirst', 'zone30', 'left', 'right'],
@@ -38,9 +58,15 @@ export const PRACTICE_PLACES: readonly PracticePlace[] = [
 
 /** Where the car stands at such a place; null when this map does not have it */
 export function placeStart(town: Town, place: PracticePlace): Pose | null {
-  const found = startIn(town.network, place.street, place.near, town.crossings.map((c) => ({ road: c.road.id, along: c.road.path.project(c).along })));
+  const crossings = town.crossings.map(c => ({ road: c.road.id, along: c.metres }));
+  const found = place.byAddress
+    ? startAt(town.network, { ...place.near, street: place.street }, crossings)
+    : startIn(town.network, place.street, place.near, crossings);
   const link = found && town.network.nodes[found.from].arms.find((arm) => arm.out.to.id === found.to)?.out;
   if (!link || link.closed) return null;
   const { x, z, heading } = link.path.beside(found.along, link.lanes[0]);
-  return spotAt(town, { x, z }, heading);
+  const spot = spotAt(town, { x, z }, heading);
+  if (!spot || spot.link !== link || isFast(link) || nameOn(link, found.along) !== place.street) return null;
+  if (Math.hypot(spot.x - place.near.x, spot.z - place.near.z) > (place.byAddress ? 130 : 700)) return null;
+  return { x: spot.x, z: spot.z, heading: spot.heading };
 }
