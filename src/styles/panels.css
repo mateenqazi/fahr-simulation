@@ -57,6 +57,10 @@ dl div { display: grid; grid-template-columns: 5rem 1fr; }
 #mapFrame { position: relative; }
 #faultMap { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; background: #e7ebe4; }
 #mapFrame .credit { position: absolute; right: 0.4rem; bottom: 0.25rem; padding: 0 0.3rem; border-radius: 4px; background: rgb(255 255 255 / 75%); font-size: 0.68rem; }
+#replayButtons { flex-wrap: wrap; }
+#replay button[aria-pressed="true"] { background: #165939; color: white; }
+#decision { padding: .5rem .7rem; background: #eef4f7; border-radius: .5rem; color: #10202e; }
+#measurements { font-variant-numeric: tabular-nums; margin: .5rem 0; padding-left: 1.2rem; }
 #replayButtons button { padding: 0.4rem 0.9rem; }
 #explain { display: grid; gap: 0.35rem; }
 #explain dl { grid-template-columns: 1fr 1fr; gap: 1rem; padding-top: 0.6rem; margin-top: 0.25rem; font-size: 0.95rem; }

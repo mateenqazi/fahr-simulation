@@ -275,6 +275,7 @@
         <h2 id="verdict"></h2>
         <p id="verdictEn"></p>
         <p id="summary"></p>
+        <div id="contactReviews" hidden></div>
         <ul id="areas"></ul>
         <ul id="stages"></ul>
         <details id="coverage"><summary>What did I encounter?</summary><div id="encounterList"></div></details>
@@ -297,6 +298,9 @@
         </div>
         <div id="replayButtons" class="buttons">
           <button id="replayPlay" class="second">Pause</button>
+          <button id="replayPrev" class="second" aria-label="Previous frame">−1</button>
+          <button id="replayNext" class="second" aria-label="Next frame">+1</button>
+          <button id="replaySlow" class="second" aria-pressed="false">0.25×</button>
           <button id="replayAll" class="second">Whole route</button>
         </div>
         <div id="explain" aria-live="polite">
@@ -306,6 +310,10 @@
             <div><dt>What happened</dt><dd id="explainHappened"></dd></div>
             <div><dt>What was right</dt><dd id="explainRight"></dd></div>
           </dl>
+          <details id="decision"><summary>Decision evidence</summary><ul id="measurements"></ul></details>
+          <button id="compareStop" class="second" aria-pressed="false" hidden>Compare earlier braking</button>
+          <small id="comparisonKey" hidden>Blue shows your drive. Green shows an example stop after one second of reaction. Other traffic follows the recording.</small>
+          <button id="trainTopic" class="second" hidden>Practise this skill</button>
           <button id="practisePlace" class="second">Practise this place</button>
         </div>
       </div>

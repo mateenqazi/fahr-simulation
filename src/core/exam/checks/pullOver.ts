@@ -95,8 +95,8 @@ export class PullOverCheck {
     }
     this.still = stopping ? this.still + dt : 0;
     if (this.still < STILL_FOR) return false;
-    if (!this.mirrored) this.report('pullOverMirror');
-    if (!this.signalled) this.report('pullOver');
+    if (!this.mirrored) this.report('pullOverMirror', 0, { measurements: { windowSeconds: 10 } });
+    if (!this.signalled) this.report('pullOver', 0, { measurements: { thresholdSeconds: 5 } });
     const here = laneOf(car, this.town.network);
     const bus = here && busLaneOf(here.link);
     if (bus) {

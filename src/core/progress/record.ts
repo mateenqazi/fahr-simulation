@@ -101,6 +101,15 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 const isText = (v: unknown): v is string => typeof v === 'string';
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
+// Old reports predate decision evidence. Reject truncated measurements instead of crashing the print view.
+function validDecision(d: unknown, id: string) {
+  if (d === undefined) return true;
+  if (!isObject(d) || d.rule !== id || !isText(d.policy) || !isObject(d.measurements) || Array.isArray(d.measurements)) return false;
+  if (![d.occurred, d.detected, d.speed, d.limit, d.prior, d.grip].every(isNumber)) return false;
+  if (d.other !== undefined && (!isObject(d.other) || ![d.other.speed, d.other.nearest, d.other.seconds, d.other.closing].every(isNumber))) return false;
+  return d.gap === undefined || (isObject(d.gap) && isNumber(d.gap.metres) && isNumber(d.gap.seconds));
+}
+
 /** Is this a drive that this version of the program can show? The storage may hold something old or broken. */
 export function isRecord(data: unknown): data is DriveRecord {
   if (!isObject(data) || !isText(data.id) || !isText(data.date) || Number.isNaN(Date.parse(data.date)) || !isText(data.place)) return false;
@@ -113,5 +122,5 @@ export function isRecord(data: unknown): data is DriveRecord {
   if (!isObject(data.session) || !isNumber(data.session.seed) || !isText(data.session.kind) || !isObject(data.conditions)) return false;
   if (!isObject(data.areas) || !AREAS.every((a) => isObject((data.areas as Record<string, unknown>)[a]))) return false;
   if (!Array.isArray(data.stages) || !Array.isArray(data.tasks) || !Array.isArray(data.faults)) return false;
-  return data.faults.every((f) => isObject(f) && isText(f.id) && f.id in AREA_OF && isText(f.en) && isText(f.happened) && isText(f.right) && [f.x, f.z, f.heading, f.weight, f.time].every(isNumber));
+  return data.faults.every((f) => isObject(f) && isText(f.id) && Object.hasOwn(AREA_OF, f.id) && validDecision(f.decision, f.id) && isText(f.en) && isText(f.happened) && isText(f.right) && [f.x, f.z, f.heading, f.weight, f.time].every(isNumber));
 }

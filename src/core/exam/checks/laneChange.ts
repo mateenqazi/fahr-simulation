@@ -56,8 +56,8 @@ export class LaneChangeCheck {
     const side = lane < before ? 1 : -1;
     this.changed = side;
     const ready = this.isReady(time, side, 0);
-    if (!ready.signal) this.report('laneSignal');
-    if (!ready.mirror) this.report('laneMirror');
+    if (!ready.signal) this.report('laneSignal', 0, { side, measurements: { thresholdSeconds: VALID.signal } });
+    if (!ready.mirror) this.report('laneMirror', 0, { side, measurements: { windowSeconds: VALID.mirror } });
     if (!ready.shoulder) this.report('laneShoulder', 0, { side, measurements: { windowSeconds: VALID.shoulder } });
     if (!laneIsFree(car, link, lane, others)) this.report('laneCut', 4);
   }
@@ -75,6 +75,6 @@ export class LaneChangeCheck {
   private watchLine(dt: number, car: CarState, { lanes }: Link, right: number) {
     const isOnLine = car.speed > 3 && Math.abs(right - (lanes[0] + lanes[1]) / 2) < ON_LINE;
     this.between = isOnLine ? this.between + dt : 0;
-    if (this.between > 4) this.report('betweenLanes', 12);
+    if (this.between > 4) this.report('betweenLanes', 12, { measurements: { duration: this.between, thresholdSeconds: 4 } });
   }
 }

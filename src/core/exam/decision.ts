@@ -16,6 +16,8 @@ export interface Measurements {
   light?: 'red' | 'yellow';
   stopped?: boolean;
   cutIn?: boolean;
+  graceSeconds?: number;
+  minimumMetres?: number;
   lateralMetres?: number;
   longitudinalMetres?: number;
   windowSeconds?: number;

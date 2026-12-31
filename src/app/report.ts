@@ -1,3 +1,5 @@
+import { topics, type Topic } from '../core/learning/topics';
+import { decisionLines, reviewLine, ruleSource } from '../core/exam/feedback';
 import { count as plural, language, t } from '../i18n';
 import { assessed, coverage, evidenceSummary } from '../core/learning/coverage';
 import { nameOn } from '../core/town';
@@ -25,6 +27,8 @@ const weakAreas = (exam: Exam) => judge(exam.faults).filter((j) => j.grade === '
 /** What the buttons of the result do */
 export interface ReportActions {
   save(): void;
+  topic(index: number): Topic | undefined;
+  train(topic: Topic): void;
   /** Drives to the place of a fault, given by its number */
   practise(fault: number): void;
 }
@@ -47,6 +51,18 @@ export class Report {
   private actions: ReportActions | null = null;
 
   constructor() {
+    $('replayPrev').onclick = () => { this.map.stepFrame(-1); this.showPlaying(false); };
+    $('replayNext').onclick = () => { this.map.stepFrame(1); this.showPlaying(false); };
+    $('replaySlow').onclick = () => {
+      this.map.slow = !this.map.slow;
+      $('replaySlow').setAttribute('aria-pressed', String(this.map.slow));
+    };
+    $('compareStop').onclick = () => {
+      const enabled = !!$('comparisonKey').hidden;
+      $('comparisonKey').hidden = !enabled;
+      $('compareStop').setAttribute('aria-pressed', String(enabled));
+      this.map.compare(enabled);
+    };
     $('replayAll').onclick = () => this.choose(null);
     $('replayPlay').onclick = () => this.showPlaying(this.map.togglePlaying());
     // In a narrow window, the page moves to the map when a fault is chosen. The second click of a double-click would then
@@ -64,6 +80,8 @@ export class Report {
     $('verdict').className = look;
     $('verdictEn').textContent = t(text);
     $('summary').textContent = [t(summary(exam)), evidenceSummary(exam.encounters.counts, exam.uncertainLooks, language())].join(' · ');
+    $('contactReviews').hidden = !exam.reviewedContacts.length;
+    $('contactReviews').replaceChildren(...exam.reviewedContacts.map(c => element('p', reviewLine(c, language()))));
     $('faultsHelp').hidden = !exam.faults.length;
     this.items = new Map(exam.faults.map((fault, n) => [fault, this.button(fault, n + 1)]));
     const rows = [...this.items].map(([fault, button]) => {
@@ -127,13 +145,27 @@ export class Report {
     // Whoever clicks on the list sees the fault there already: nothing should move under the mouse.
     if (isFromMap) this.items.get(fault)!.scrollIntoView({ block: 'nearest' });
     $('practisePlace').hidden = !this.actions;
-    $('practisePlace').onclick = () => this.actions?.practise([...this.items.keys()].indexOf(fault));
+    const index = [...this.items.keys()].indexOf(fault);
+    $('practisePlace').onclick = () => this.actions?.practise(index);
+    const topic = this.actions?.topic(index);
+    $('trainTopic').hidden = !topic;
+    $('trainTopic').textContent = topic ? t('Practise this skill') + ' · ' + t(topics[topic]) : '';
+    $('trainTopic').onclick = () => topic && this.actions?.train(topic);
+    $('comparisonKey').hidden = true;
+    $('compareStop').hidden = !this.map.canCompare;
+    $('compareStop').setAttribute('aria-pressed', 'false');
+    $<HTMLDetailsElement>('decision').open = false;
+    const lines = fault.decision ? decisionLines(fault.decision, language()) : [];
+    lines.unshift(t(fault.serious ? 'serious' : `minor, ${fault.weight}`));
+    $('measurements').replaceChildren(...lines.map(text => element('li', text)));
     const { happened, right } = explain(fault);
     const { link, speed, time } = fault.place;
     $('explainTitle').textContent = t(fault.en);
     $('explainPlace').textContent = [nameOn(link, link.path.project(fault.place).along), `${clock(time)} min`, `${Math.round(Math.abs(speed) * 3.6)} km/h`].filter(Boolean).join(' · ');
     $('explainHappened').textContent = t(happened);
     $('explainRight').textContent = t(right);
+    const source = ruleSource(fault.id);
+    if (source) $('measurements').append(h('li', {}, h('a', { href: source.url, target: '_blank', rel: 'noopener noreferrer' }, source.label)));
     // In a narrow window, the map is below the list.
     if ($('replay').offsetTop > $('result').offsetTop) $('replay').scrollIntoView({ block: 'nearest' });
   }

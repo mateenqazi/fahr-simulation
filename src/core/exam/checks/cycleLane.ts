@@ -28,6 +28,6 @@ export class CycleLaneCheck {
   update(dt: number, car: CarState, driver: Driver) {
     // Who signals to the right crosses the lane.
     this.time = driver.signal !== 1 && isOnCycleLane(car, this.network) ? this.time + dt : 0;
-    if (this.time > SHORT) this.report('cycleLane', 10);
+    if (this.time > SHORT) this.report('cycleLane', 10, { measurements: { duration: this.time, thresholdSeconds: SHORT } });
   }
 }

@@ -37,9 +37,9 @@ export class Observation {
   /** Reports what was wrong with the looks for a turn to this side. */
   judge(time: number, side: Exclude<Side, 0>) {
     const mirror = this.verdict('mirror', time, VALID.mirror);
-    if (mirror === 'missing') this.report('mirror');
+    if (mirror === 'missing') this.report('mirror', 0, { measurements: { windowSeconds: VALID.mirror } });
     if (mirror === 'early') this.report('mirrorEarly', 0, { looked: this.before.get('mirror'), measurements: { windowSeconds: VALID.mirror } });
-    if (mirror === 'late') this.report('mirrorLate');
+    if (mirror === 'late') this.report('mirrorLate', 0, { measurements: { windowSeconds: VALID.mirror } });
 
     const [right, wrong]: Glance[] = side < 0 ? ['left', 'right'] : ['right', 'left'];
     const shoulder = this.verdict(right, time, VALID.shoulder);

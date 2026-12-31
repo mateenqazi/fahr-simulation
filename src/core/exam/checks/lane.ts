@@ -52,10 +52,10 @@ export class LaneCheck {
     this.wasOnRoad = isOnRoad;
 
     this.wrongTime = onWrongSide(car, this.network) ? this.wrongTime + dt : 0;
-    if (this.wrongTime > 2) this.report('wrongSide', 8);
+    if (this.wrongTime > 2) this.report('wrongSide', 8, { measurements: { duration: this.wrongTime, thresholdSeconds: 2 } });
     this.ringTime = againstRing(car, this.network) ? this.ringTime + dt : 0;
-    if (this.ringTime > 0.7) this.report('wrongSide', 8);
+    if (this.ringTime > 0.7) this.report('wrongSide', 8, { measurements: { duration: this.ringTime, thresholdSeconds: 0.7 } });
     this.againstTime = againstTraffic(car, this.network) ? this.againstTime + dt : 0;
-    if (this.againstTime > 1) this.report('noEntry', 8);
+    if (this.againstTime > 1) this.report('noEntry', 8, { measurements: { duration: this.againstTime, thresholdSeconds: 1 } });
   }
 }

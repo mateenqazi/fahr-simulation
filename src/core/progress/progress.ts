@@ -120,7 +120,7 @@ export function recommend(records: readonly DriveRecord[], most = 4): Recommenda
   if (again) list.push({ points: 5 * again.count, item: { kind: 'junction', mistake: again, title: `Again: ${again.fault.street || 'the same place'}`, why: `"${again.fault.en}" happened here ${again.count} times.` } });
   list.sort((a, b) => b.points - a.points);
   // Whoever drives without larger faults is ready for a longer test.
-  const good = recent.slice(0, 3).filter((d) => isCounted(d) && !d.faults.some((f) => f.serious) && d.faults.reduce((s, f) => s + f.weight, 0) <= 2);
+  const good = recent.slice(0, 3).filter((d) => isCounted(d) && !d.uncertainLooks && d.result !== 'insufficient' && !d.faults.some((f) => f.serious) && d.faults.reduce((s, f) => s + f.weight, 0) <= 2);
   if (good.length === 3) list.unshift({ points: 0, item: { kind: 'test', minutes: 30, title: 'A test with 30 minutes', why: 'Your last three drives were good. Try a test as long as the real one.' } });
   return list.slice(0, most).map((l) => l.item);
 }

@@ -99,3 +99,63 @@ it('separates inconclusive exams from passes and failures, without hiding proven
   failed.crash();
   expect(failed.result).toBe('failed');
 });
+
+it('demonstrates braking along a continuous recorded path only when there was room', async () => {
+  const { brakingExample } = await import('../src/core/exam/braking');
+  const frames = Array.from({ length: 61 }, (_, i) => ({ ...car, ...QUIET, time: i / 10, speed: 10, z: 60 - i, cars: new Map(), people: new Map() }));
+  const example = brakingExample('stop', 6, 1, frames)!;
+  expect(example.pose(example.start - .1)).toBeUndefined();
+  expect(example.pose(example.start + 1)!.z).toBeCloseTo(60 - example.start * 10 - 10);
+  expect(example.pose(example.stop)!.z).toBeGreaterThanOrEqual(2);
+  expect(example.pose(example.stop + 2)).toEqual(example.pose(example.stop));
+  expect(brakingExample('red', 6, 1, frames.slice(-8))).toBeUndefined();
+  expect(brakingExample('mirror', 6, 1, frames)).toBeUndefined();
+  frames[55].x = 50;
+  expect(brakingExample('stop', 6, 1, frames)).toBeUndefined();
+});
+
+it('never rewards uncertain tracking in a practice streak or a longer-test recommendation', async () => {
+  const { learningPlan } = await import('../src/core/learning/plan');
+  const { recommend } = await import('../src/core/progress');
+  const exam = new Exam('free');
+  exam.time = 90;
+  exam.unproven.mirror = 1;
+  exam.encounters.counts.observation = 3;
+  const records = [1, 2, 3].map(seed => recordOf(exam, { ...session, seed }, day));
+  expect(learningPlan(records).find(x => x.topic === 'observation')?.streak).toBe(0);
+  expect(recommend(records).some(r => r.kind === 'test')).toBe(false);
+});
+
+it('keeps older records readable, rejects corrupt decisions and escapes report data', async () => {
+  const { isRecord } = await import('../src/core/progress');
+  const exam = new Exam('exam');
+  exam.crash();
+  const saved = recordOf(exam, session, day);
+  expect(isRecord(saved)).toBe(true);
+  const fault = saved.faults[0];
+  const decision = fault.decision!;
+  decision.policy = '<script>alert(1)</script>';
+  expect(reportPage(saved)).not.toContain('<script>');
+  expect(isRecord({ ...saved, faults: [{ ...fault, decision: { ...decision, measurements: null } }] })).toBe(false);
+  delete fault.decision;
+  delete saved.uncertainLooks;
+  delete saved.reviewedContacts;
+  expect(isRecord(saved)).toBe(true);
+});
+
+it('shows the same bilingual decision measurements for every registered fault type', async () => {
+  const { decisionLines, ruleSource } = await import('../src/core/exam/feedback');
+  const { AREA_OF } = await import('../src/core/exam/competencies');
+  const { decisionFor } = await import('../src/core/exam/decision');
+  const exam = new Exam('exam');
+  exam.crash();
+  for (const id of Object.keys(AREA_OF) as (keyof typeof AREA_OF)[]) {
+    const d = decisionFor({ ...exam.faults[0], id }, day, 0, { duration: 1.5 });
+    expect(decisionLines(d, 'en').join(' ')).toContain('Duration 1.5 s');
+    expect(decisionLines(d, 'de').join(' ')).toContain('Dauer 1,5 s');
+    const source = ruleSource(id);
+    if (source) expect(source.url).toMatch(/^https:\/\/www\.gesetze-im-internet\.de\/stvo_2013\/__\d+\.html$/);
+  }
+  expect(ruleSource('red')?.label).toBe('StVO § 37');
+  expect(ruleSource('taskFailed')).toBeNull();
+});

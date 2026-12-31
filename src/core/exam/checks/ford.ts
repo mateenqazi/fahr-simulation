@@ -44,7 +44,7 @@ export class FordCheck {
     this.before.set(ford, distance);
     const isRed = lightAt(ford, time).startsWith('red');
     if (isRed && distance >= 0 && distance < 15) this.isWaiting = true;
-    if (isRed && car.speed > 0 && last !== undefined && last >= 0 && distance < 0) this.report('red', 3);
+    if (isRed && car.speed > 0 && last !== undefined && last >= 0 && distance < 0) this.report('red', 3, { measurements: { light: 'red' } });
   }
 
   private turn(dt: number, ford: Ford, car: CarState, front: { x: number; z: number }, pedestrians: Pedestrians | undefined, arrived: Link | null) {
@@ -57,7 +57,9 @@ export class FordCheck {
     const { along, far } = ford.road.path.project(front);
     const isOn = Math.abs(along - ford.metres) < FORD / 2 && far < ford.road.half + BESIDE && car.speed > 0.3;
     if (people.length && !isOn && Math.hypot(front.x - ford.x, front.z - ford.z) < 12) this.isWaiting = true;
-    if (isOn && !this.on.has(ford) && people.some((p) => (this.watched.get(p) ?? 0) > SEEN)) this.report('turnPerson', 5);
+    if (isOn && !this.on.has(ford) && people.some((p) => (this.watched.get(p) ?? 0) > SEEN)) this.report('turnPerson', 5, {
+      measurements: { duration: Math.max(...people.map(p => this.watched.get(p) ?? 0)), thresholdSeconds: SEEN },
+    });
     if (isOn) this.on.add(ford);
     else this.on.delete(ford);
   }

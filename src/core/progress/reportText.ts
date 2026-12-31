@@ -1,3 +1,4 @@
+import { decisionLines, reviewLine, ruleSource } from '../exam/feedback';
 import { assessed, coverage, evidenceSummary } from '../learning/coverage';
 import { COMPETENCIES, GRADES, type Competency } from '../exam/competencies';
 import { STAGES } from '../exam/stages';
@@ -27,9 +28,13 @@ export function reportPage(d: DriveRecord, { t, locale, language }: ReportLangua
     const { grade, weight } = d.areas[a];
     return row([both(COMPETENCIES[a]), assessed(a, weight, d.encounters, d.uncertainLooks) ? (language === 'de' ? GRADES[grade].de : `${GRADES[grade].de} (${GRADES[grade].en})`) : t('Not assessed'), String(weight)]);
   });
+  const sourceLink = (id: DriveRecord['faults'][number]['id']) => {
+    const source = ruleSource(id);
+    return source ? `<br><a href="${source.url}" rel="noreferrer">${source.label}</a>` : '';
+  };
   const faults = d.faults.map((f, n) => row([
     `${n + 1}`, clock(f.time), language === 'de' ? `<b>${escape(f.de)}</b>` : `<b>${escape(f.en)}</b><br><span lang="de">${escape(f.de)}</span>`, escape(f.street) || '–', t(`${f.kmh} km/h (limit ${f.limit})`),
-    t(f.serious ? 'serious' : `minor, ${f.weight}`), `${escape(t(f.happened))}<br><i>${escape(t(f.right))}</i>`,
+    t(f.serious ? 'serious' : `minor, ${f.weight}`), `${escape(t(f.happened))}<br><i>${escape(t(f.right))}</i>${sourceLink(f.id)}${f.decision ? '<br>' + decisionLines(f.decision, language).map(escape).join('<br>') : ''}`,
   ]));
   const stages = d.stages.map((s) => row([both(STAGES[s.id]), `${clock(s.from)} – ${clock(s.to)}`, String(d.faults.filter((f) => f.time >= s.from && f.time < s.to).length)]));
   const tasks = d.tasks.map((task) => row([TASKS[task.id][language], t(task.passed ? 'done' : 'not done'), escape(task.notes.map((note) => t(note)).join(' '))]));
@@ -40,6 +45,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #c4cbce;padding
 </style></head><body><h1>${escape(t(titleOf(d)))}: ${t(RESULT_TEXT[d.result])}</h1>
 <p>${escape(new Date(d.date).toLocaleString(locale))} · ${escape(d.place)} · ${t(d.conditions.daytime)}, ${t(d.conditions.weather)}<br>
 ${t(`${clock(d.seconds)} min · ${(d.metres / 1000).toFixed(1)} km · ${d.junctions} junctions · ${d.faults.length} faults`)}</p>
+${d.reviewedContacts?.map(c => '<p>' + escape(reviewLine(c, language)) + '</p>').join('') ?? ''}
 ${d.encounters ? '<p>' + escape(evidenceSummary(d.encounters, d.uncertainLooks ?? 0, language)) + '</p>' : ''}
 ${d.encounters ? table('Encountered during the drive', ['Skill', 'Encounters'], coverage(d.encounters).map(r => row([t(r.name), r.count ? String(r.count) : t('Not assessed')]))) : ''}
 ${table('Areas', ['Area', 'Judgement', 'Weight of faults'], areas)}
