@@ -1,4 +1,4 @@
-import type { Competency } from '../exam/competencies';
+import { COMPETENCIES, type Competency } from '../exam/competencies';
 import { keys, topics, type Evidence } from './topics';
 
 export function coverage(counts: Evidence) {
@@ -16,4 +16,19 @@ export function assessed(area: Competency, weight: number, counts?: Evidence, un
     case 'positioning': return !!(counts.left || counts.right || counts.lanes || counts.roundabout);
     case 'speed': return !!(counts.zone30 || counts.fast || counts.light || counts.stop || counts.zebra);
   }
+}
+
+/** Exposure, not a pass probability. Never convert an unobserved skill into a positive grade. */
+export function scopeOf(counts: Evidence, uncertainLooks: number) {
+  const areas = Object.keys(COMPETENCIES) as Competency[];
+  const missing = areas.filter(area => !assessed(area, 0, counts, uncertainLooks));
+  return { missing, total: areas.length, covered: areas.length - missing.length };
+}
+
+export function evidenceSummary(counts: Evidence, gaps: number, language: 'de' | 'en') {
+  const { missing, covered, total } = scopeOf(counts, gaps);
+  const text = language === 'de' ? `Beobachtbare Bereiche: ${covered}/${total}` : `Areas with evidence: ${covered}/${total}`;
+  if (!missing.length) return text;
+  return text + (language === 'de' ? ' · Begrenzte Nachweise: ' : ' · Limited evidence: ') +
+    missing.map(a => COMPETENCIES[a][language]).join(', ');
 }

@@ -1,4 +1,6 @@
 export const driving = {
+  'Insufficient evidence': 'Zu wenig Nachweise',
+  'No pass or fail. Repeat the test with reliable observation controls.': 'Keine Wertung. Wiederhole die Prüfung mit zuverlässiger Blicksteuerung.',
   "Looking": "Blickverhalten",
   "Rear camera": "Rückfahrkamera",
   "In reverse, on the screen of the car, with the way of the car": "Beim Rückwärtsfahren zeigt der Bildschirm im Auto den Fahrweg an",
