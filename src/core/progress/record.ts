@@ -32,6 +32,7 @@ export interface SavedFault extends Pose {
 /** One finished drive */
 export interface DriveRecord {
   encounters?: Evidence;
+  uncertainLooks?: number;
   id: string;
   /** ISO date and time */
   date: string;
@@ -66,6 +67,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
   }, 0);
   const areas = Object.fromEntries(judge(exam.faults).map(({ area, grade, weight }) => [area, { grade, weight }])) as DriveRecord['areas'];
   return {
+    uncertainLooks: Object.values(exam.unproven).reduce((n, count) => n + count, 0),
     encounters: { ...exam.encounters.counts },
     id: `${date.getTime()}-${session.seed}`, date: date.toISOString(), session: { ...session, conditions: conditionsOf(conditions) },
     conditions: { daytime: conditions.daytime, weather: conditions.weather },

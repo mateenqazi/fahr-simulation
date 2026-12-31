@@ -42,8 +42,8 @@ export class Recorder {
   readonly track: Point[] = [];
   readonly scenes = new Map<Fault, Frame[]>();
   private recent: Frame[] = [];
-  /** The cars at the last moment, in the order of their numbers */
-  private cars: readonly TrafficCar[] = [];
+  private readonly vehicleIds = new WeakMap<TrafficCar, number>();
+  private nextVehicle = 0;
   /** The faults whose seconds afterwards are still missing */
   private open: Fault[] = [];
   private wait = 0;
@@ -55,7 +55,6 @@ export class Recorder {
   private nextRider = 1e6;
 
   update(dt: number, time: number, car: CarState, driver: Driver, cars: readonly TrafficCar[], people: readonly Point[], riders: readonly Point[] = []) {
-    this.cars = cars;
     const last = this.track.at(-1);
     if (!last || Math.hypot(car.x - last.x, car.z - last.z) >= STEP) this.track.push({ x: car.x, z: car.z });
     this.look = driver.look || this.look;
@@ -67,7 +66,7 @@ export class Recorder {
     for (const p of riders) if (!this.riders.has(p)) this.riders.set(p, this.nextRider++);
     const frame: Frame = {
       time, x: car.x, z: car.z, heading: car.heading, speed: car.speed, signal: driver.signal, look: this.look, mirror: this.mirror,
-      cars: new Map(cars.flatMap((o, n) => (isNear(o) ? [[n, { x: o.x, z: o.z, heading: o.heading, signal: o.signal, length: sizeOf(o).length, width: sizeOf(o).width }] as const] : []))),
+      cars: new Map(cars.flatMap((o) => (isNear(o) ? [[this.numberOf(o), { x: o.x, z: o.z, heading: o.heading, signal: o.signal, length: sizeOf(o).length, width: sizeOf(o).width }] as const] : []))),
       people: new Map([...people.map((p, n) => [n, p] as const), ...riders.map((p) => [this.riders.get(p)!, p] as const)].flatMap(([n, p]) => (isNear(p) ? [[n, { x: p.x, z: p.z }] as const] : []))),
     };
     this.look = 0;
@@ -83,8 +82,8 @@ export class Recorder {
 
   /** The number of a car in the frames */
   numberOf(car: TrafficCar) {
-    const n = this.cars.indexOf(car);
-    return n < 0 ? undefined : n;
+    if (!this.vehicleIds.has(car)) this.vehicleIds.set(car, this.nextVehicle++);
+    return this.vehicleIds.get(car)!;
   }
 
   /** Keeps the seconds before the fault. A look that came too early has to be among them. */
@@ -98,7 +97,7 @@ export class Recorder {
 
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
 function between<T extends Point>(a: T, b: T | undefined, share: number): T {
-  // Someone else has this number now.
+  // Do not interpolate across a respawn or a recording gap.
   if (!b || Math.hypot(b.x - a.x, b.z - a.z) > 6) return a;
   const place = { ...a, x: mix(a.x, b.x, share), z: mix(a.z, b.z, share) };
   if ('heading' in a && 'heading' in b) Object.assign(place, { heading: (a.heading as number) + angleBetween(a.heading as number, b.heading as number) * share });

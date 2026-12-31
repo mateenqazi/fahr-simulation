@@ -25,7 +25,7 @@ export function reportPage(d: DriveRecord, { t, locale, language }: ReportLangua
   const row = (cells: string[], tag = 'td') => `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
   const areas = (Object.keys(COMPETENCIES) as Competency[]).map((a) => {
     const { grade, weight } = d.areas[a];
-    return row([both(COMPETENCIES[a]), assessed(a, weight, d.encounters) ? (language === 'de' ? GRADES[grade].de : `${GRADES[grade].de} (${GRADES[grade].en})`) : t('Not assessed'), String(weight)]);
+    return row([both(COMPETENCIES[a]), assessed(a, weight, d.encounters, d.uncertainLooks) ? (language === 'de' ? GRADES[grade].de : `${GRADES[grade].de} (${GRADES[grade].en})`) : t('Not assessed'), String(weight)]);
   });
   const faults = d.faults.map((f, n) => row([
     `${n + 1}`, clock(f.time), language === 'de' ? `<b>${escape(f.de)}</b>` : `<b>${escape(f.en)}</b><br><span lang="de">${escape(f.de)}</span>`, escape(f.street) || '–', t(`${f.kmh} km/h (limit ${f.limit})`),

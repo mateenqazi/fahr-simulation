@@ -93,7 +93,7 @@ export class Report {
       ...rows.filter(r => r.count).map(r => h('div', {}, t(r.name) + ' · ' + r.count)),
       h('p', {}, t('Not assessed — {list}', { list: rows.filter(r => !r.count).map(r => t(r.name)).join(', ') || t('none') })));
     const areas = exam.time < 20 ? [] : judge(exam.faults).map(({ area, grade, weight }) =>
-      h('li', { class: grade }, h('span', {}, COMPETENCIES[area][language()], language() === 'de' ? null : h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, assessed(area, weight, counts) && !(area === 'observation' && !weight && gapsIn(exam)) ? GRADES[grade].en : 'Not assessed')));
+      h('li', { class: grade }, h('span', {}, COMPETENCIES[area][language()], language() === 'de' ? null : h('small', { lang: 'de' }, COMPETENCIES[area].de)), h('b', {}, assessed(area, weight, counts, gapsIn(exam)) ? GRADES[grade].en : 'Not assessed')));
     $('areas').replaceChildren(...areas);
     const stages = exam.mode !== 'exam' ? [] : exam.stages.log.filter((s) => s.to > s.from).map((s) => {
       const count = exam.faults.filter((f) => f.time >= s.from && f.time < s.to).length;

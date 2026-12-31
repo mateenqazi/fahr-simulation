@@ -6,7 +6,8 @@ export function coverage(counts: Evidence) {
 }
 
 /** Positive feedback needs evidence. Faults are always displayed and still count. */
-export function assessed(area: Competency, weight: number, counts?: Evidence) {
+export function assessed(area: Competency, weight: number, counts?: Evidence, uncertainLooks = 0) {
+  if (area === 'observation' && !weight && uncertainLooks > 0) return false;
   if (!counts || weight > 0) return true;
   switch (area) {
     case 'communication': return !!(counts.left || counts.right || counts.roundabout || counts.yield || counts.rightFirst);

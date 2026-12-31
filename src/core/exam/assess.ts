@@ -13,6 +13,7 @@ export interface Situation {
   limit: number;
   /** How often this fault was already noted in this drive */
   before: number;
+  side?: -1 | 1;
 }
 
 export interface Assessment {
@@ -27,16 +28,16 @@ export interface Assessment {
 const NOTICED = 45;
 const NEAR = 25;
 /** Metres in which a cyclist beside the car is in danger */
-const BESIDE = 9;
+const BESIDE = 3.5;
 
 const FOR_OTHERS = new Set<FaultId>(['signal', 'signalWrong', 'laneSignal', 'pullOver', 'mirror', 'mirrorEarly', 'mirrorLate', 'pullOverMirror']);
 const SHOULDER = new Set<FaultId>(['shoulder', 'shoulderEarly', 'shoulderLate', 'shoulderWrong', 'laneShoulder']);
 
 /** The same fault is not always equally bad: it depends on who is near, on the road and on the weather. */
-export function assess(id: FaultId, serious: boolean, { car, cars, people, conditions, limit, before }: Situation): Assessment {
+export function assess(id: FaultId, serious: boolean, { car, cars, people, conditions, limit, before, side }: Situation): Assessment {
   if (serious) return { weight: 5, serious };
   const far = (p: Point) => Math.hypot(p.x - car.x, p.z - car.z);
-  const cyclist = cars.some((c) => c.model === 'cyclist' && far(c) < BESIDE && isBesideOrBehind(car, c));
+  const cyclist = cars.some((c) => c.model === 'cyclist' && inBlindSpot(car, c, side));
   if (SHOULDER.has(id) && cyclist) return { weight: 5, serious: true, reason: 'A cyclist was beside your car.' };
   if (id === 'speed') {
     if (people.some((p) => far(p) < NEAR)) return { weight: 2, serious, reason: 'People were close to the road.' };
@@ -51,9 +52,12 @@ export function assess(id: FaultId, serious: boolean, { car, cars, people, condi
   return { weight: 1, serious };
 }
 
-/** Is somebody beside the car or close behind it, where the mirrors do not show them? */
-export function isBesideOrBehind(car: CarState, other: Point) {
+/** Local coordinates at manoeuvre onset. A distant follower or the opposite flank is not a blind-spot conflict. */
+function inBlindSpot(car: CarState, rider: Vehicle, side?: -1 | 1) {
   const f = forward(car.heading);
-  const ahead = (other.x - car.x) * f.x + (other.z - car.z) * f.z;
-  return ahead < 2.5;
+  const dx = rider.x - car.x, dz = rider.z - car.z;
+  const ahead = dx * f.x + dz * f.z;
+  const right = dz * f.x - dx * f.z;
+  const across = side ? right * side : Math.abs(right);
+  return across > 0.6 && across < BESIDE && ahead >= -4 && ahead < 2.5;
 }
