@@ -8,7 +8,8 @@
     "dev": "vite",
     "test": "vitest run --testTimeout=600000",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "review:examiner": "vitest run test/examinerCalibration.test.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.5.0",

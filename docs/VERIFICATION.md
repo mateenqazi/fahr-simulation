@@ -78,3 +78,29 @@ States: **verified** (a test or a measurement named here proves it), **unverifie
 4. Storeys, eaves, colour, doors and windows of the streets around the driving schools.
 5. Heights of bridges over streets; places where people board trams from the road; stops where buses use hazard lights.
 6. Noise in the car at 0, 30, 50 and 100 km/h, dry and wet, and a person who listens to the simulator.
+
+## Independent instructor review
+
+The automated cases express simulator expectations. They do not establish professional agreement.
+The first panel covers speeding, stopping on yellow and cyclist risk after a missed shoulder check.
+These are isolated decisions under stated conditions. Whole-drive judgments, other faults and
+real-world accuracy require separate review.
+
+1. Run `EXAM_REVIEW=prepare npm run review:examiner` from the project root.
+2. Give only `instructor-review.local.html` to a qualified driving instructor. Confirm their
+   qualifications independently. The offline form hides simulator decisions. Ask the instructor
+   to complete it independently, note missing facts by question number and return the downloaded
+   JSON. Keep the original response private and outside version control.
+3. Run `EXAM_REVIEW="/absolute/path/to/instructor-review.local.json" npm run review:examiner`
+   for each response. Record the commit and reviewer code with the result. The question digest
+   checks compatibility, not reviewer identity. A changed question set requires fresh answers.
+4. Inspect the numbered disagreements and the instructor's notes. A positive means yes to the
+   question asked, including whether a safe stop was possible. A false positive means the
+   simulator said yes and the instructor said no. A false negative is the reverse.
+   Uncertain responses are counted separately and excluded from both. The command fails on
+   disagreement, incompatible input or a fully uncertain response. A green run can still have
+   unanswered judgments. Report their count and resolve gaps before signing off.
+5. For each discrepancy, check the scene assumptions and record a regression case before changing
+   scoring. Preserve disputed labels and seek a second independent opinion if needed. Repeat on
+   unseen scenarios before drawing conclusions about accuracy. Never use automated fixtures as
+   instructor responses.
