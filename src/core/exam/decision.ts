@@ -1,3 +1,4 @@
+import type { ContactReview } from './contactReview';
 import { forward, type Vehicle } from '../car';
 import { gripOf, type Conditions } from '../conditions';
 import type { Fault, FaultId } from './faults';
@@ -40,6 +41,7 @@ export interface Decision {
   note?: string;
   prior: number;
   actor?: number;
+  contact?: ContactReview;
 }
 
 /** Constant-velocity projection for context only. Centre separation is not collision clearance. */

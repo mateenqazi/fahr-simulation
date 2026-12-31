@@ -18,6 +18,7 @@ const STEP = 4;
 const NEAR = 80;
 
 export interface RecordedCar extends Pose {
+  speed?: number;
   length: number;
   width: number;
   signal: number;
@@ -66,7 +67,7 @@ export class Recorder {
     for (const p of riders) if (!this.riders.has(p)) this.riders.set(p, this.nextRider++);
     const frame: Frame = {
       time, x: car.x, z: car.z, heading: car.heading, speed: car.speed, signal: driver.signal, look: this.look, mirror: this.mirror,
-      cars: new Map(cars.flatMap((o) => (isNear(o) ? [[this.numberOf(o), { x: o.x, z: o.z, heading: o.heading, signal: o.signal, length: sizeOf(o).length, width: sizeOf(o).width }] as const] : []))),
+      cars: new Map(cars.flatMap((o) => (isNear(o) ? [[this.numberOf(o), { x: o.x, z: o.z, heading: o.heading, speed: o.speed, signal: o.signal, length: sizeOf(o).length, width: sizeOf(o).width }] as const] : []))),
       people: new Map([...people.map((p, n) => [n, p] as const), ...riders.map((p) => [this.riders.get(p)!, p] as const)].flatMap(([n, p]) => (isNear(p) ? [[n, { x: p.x, z: p.z }] as const] : []))),
     };
     this.look = 0;
@@ -79,6 +80,8 @@ export class Recorder {
       return true;
     });
   }
+
+  get history(): readonly Frame[] { return this.recent; }
 
   /** The number of a car in the frames */
   numberOf(car: TrafficCar) {

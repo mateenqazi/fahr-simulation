@@ -55,3 +55,29 @@ it('does not escalate for cyclists on the opposite flank or riding away across t
     expect(assess('shoulder', false, { car, cars: [person], side: 1, people: [], conditions: day, limit: 50, before: 0 }).serious).toBe(false);
   }
 });
+
+it('requires a tracked closing rear impact, never excuses reversing into the same vehicle', () => {
+  for (const speed of [0, 3, -3]) {
+    const exam = new Exam('exam');
+    const other = new TrafficCar('hatchback', PRACTICE_TOWN.network, linkTo(1, 2, 0), 5, 1, seeded(1));
+    Object.assign(other, { x: 0, z: 8, heading: 0, speed: 10 });
+    exam.recorder.update(.1, 0, { ...car, speed, z: speed * .4 }, QUIET, [other], []);
+    exam.time = .4;
+    other.z = 4;
+    exam.vehicleContact({ ...car, speed }, other);
+    expect(exam.failed).toBe(speed < 0);
+    if (speed >= 0) expect(recordOf(exam, session, day).reviewedContacts?.[0].cause).toBe(speed ? 'struckFromBehind' : 'stopped');
+    else expect(exam.faults[0].decision?.contact?.cause).toBe('contact');
+  }
+});
+
+it('separates late lateral entry from following too closely and rejects discontinuous history', async () => {
+  const { reviewContact } = await import('../src/core/exam/contactReview');
+  const player = { ...car, speed: 15 };
+  const other = { ...car, speed: 5, z: -4 };
+  const previous = (x: number) => ({ ...player, ...QUIET, time: 0, z: 6, people: new Map(),
+    cars: new Map([[0, { ...other, x, z: -2, signal: 0, length: 4, width: 1.8 }]]) });
+  expect(reviewContact(.4, player, other, 0, [previous(2.2)], 1).cause).toBe('lateCutIn');
+  for (const x of [0, 50]) expect(reviewContact(.4, player, other, 0, [previous(x)], 1).cause).toBe('contact');
+  expect(reviewContact(.4, player, other, 0, [], 1).cause).toBe('contact');
+});

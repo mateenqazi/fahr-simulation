@@ -39,7 +39,7 @@ export function assess(id: FaultId, serious: boolean, { car, cars, people, condi
   if (serious) return { weight: 5, serious };
   const far = (p: Point) => Math.hypot(p.x - car.x, p.z - car.z);
   const cyclist = cars.find((c) => c.model === 'cyclist' && inBlindSpot(car, c, side));
-  if (SHOULDER.has(id) && cyclist) return { weight: 5, serious: true, cyclist, reason: 'A cyclist was beside your car.' };
+  if (SHOULDER.has(id) && cyclist) return { weight: 5, serious: true, cyclist, reason: 'A cyclist was alongside or approaching on the side of your manoeuvre.' };
   if (id === 'speed') {
     if (people.some((p) => far(p) < NEAR)) return { weight: 2, serious, reason: 'People were close to the road.' };
     if (limit <= 30) return { weight: 2, serious, reason: 'It happened in a 30 km/h zone, where children may play.' };
