@@ -1,6 +1,7 @@
 import type { CarState } from '../car';
 import type { Link, Pose } from '../town';
 import type { TrafficCar } from '../traffic';
+import type { Decision, Measurements } from './decision';
 import type { Assessment } from './assess';
 import type { Text } from './types';
 
@@ -98,6 +99,7 @@ export interface Evidence {
   /** The other car */
   car?: TrafficCar;
   side?: -1 | 1;
+  measurements?: Measurements;
   /** The moment of a look that came too early, in seconds since the start */
   looked?: number;
   /** The smallest distance to the car in front */
@@ -112,6 +114,7 @@ export interface Evidence {
 
 export interface Fault extends Text, Pick<Evidence, 'looked' | 'gap' | 'note'> {
   id: FaultId;
+  decision?: Decision;
   serious: boolean;
   /** How much it counts: 1 is a usual minor fault. It depends on the situation. */
   weight: number;

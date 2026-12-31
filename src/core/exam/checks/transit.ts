@@ -74,7 +74,7 @@ export class TransitCheck {
     const tell = (id: FaultId, note: string) => {
       if (seen.told.has(id)) return;
       seen.told.add(id);
-      this.report(id, 0, { car: o, note });
+      this.report(id, 0, { car: o, note, measurements: { lateralMetres: right, longitudinalMetres: ahead } });
     };
     const name = nameOf(o);
     const isBeside = Math.abs(ahead) < long - 0.5 && Math.abs(right) < 7;

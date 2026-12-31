@@ -8,6 +8,7 @@ import type { TrafficCar } from '../traffic';
 import type { Passengers } from '../transit/Passengers';
 import { laneAt, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
+import { decisionFor } from './decision';
 import { assess, type Situation } from './assess';
 import { BusLaneCheck } from './checks/busLane';
 import { CycleLaneCheck } from './checks/cycleLane';
@@ -145,11 +146,15 @@ export class Exam {
   readonly recorder = new Recorder();
   /** The car at the last moment */
   private car: CarState;
+  private currentDriver?: Driver;
+  private entryDriver?: Driver;
   private atEntry: Pick<Situation, 'car' | 'cars' | 'people'> | null = null;
-  private readonly report: ReportFault = (id, pause, { car, looked, gap, at, exit, note, side } = {}) => {
+  private readonly report: ReportFault = (id, pause, { car, looked, gap, at, exit, note, side, measurements } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
     // Without a reliable picture of the head, nobody can say that a look was missing.
-    if (this.isUnproven && ABOUT_LOOKS.has(id)) {
+    const atTurn = BEFORE_TURN.has(id) && this.junction.entry && this.atEntry;
+    const driver = at ? undefined : atTurn ? this.entryDriver : this.currentDriver;
+    if ((this.isUnproven || driver?.unproven) && ABOUT_LOOKS.has(id)) {
       this.unproven[id] = (this.unproven[id] ?? 0) + 1;
       return;
     }
@@ -157,12 +162,21 @@ export class Exam {
     if ((id === 'wrongSide' || id === 'betweenLanes') && this.hazard?.isPassing(this.car, this.others.cars ?? [])) return;
     const { cars = [], pedestrians } = this.others;
     const place = { ...this.placeOf(id, at), ...(exit && { exit }) };
-    const scene = BEFORE_TURN.has(id) && this.junction.entry && this.atEntry
-      ? this.atEntry : { car: this.car, cars, people: pedestrians?.people ?? [] };
-    const judged = (serious: boolean, before: number) =>
-      assess(id, serious, { ...scene, side, conditions: this.conditions, limit: place.limit, before });
+    const scene = atTurn || { car: this.car, cars, people: pedestrians?.people ?? [] };
+    let rider: Situation['cars'][number] | undefined;
+    const judged = (serious: boolean, before: number) => {
+      const { cyclist, ...score } = assess(id, serious, { ...scene, side, conditions: this.conditions, limit: place.limit, before });
+      rider = cyclist;
+      return score;
+    };
     const fault = this.faultList.add(id, this.time, place, pause, { other: car && this.recorder.numberOf(car), looked, ...(gap && { gap }), ...(note && { note }) }, judged);
     if (!fault) return;
+    if (rider) {
+      const live = cars.find(c => c === rider);
+      fault.other = rider.actor ?? (live && this.recorder.numberOf(live));
+    }
+    fault.decision = decisionFor(fault, this.conditions, this.faults.filter(f => f.id === id).length - 1,
+      { ...measurements, side }, driver, rider ?? car);
     this.recorder.mark(fault);
     if (this.mode === 'exam' && !this.continuing && this.failed) this.finish('failed');
   };
@@ -294,6 +308,7 @@ export class Exam {
     if (this.finished) return;
     if (driver.mirror && !lookingInMirror(driver.look, driver.mirror)) driver = { ...driver, mirror: false };
     const { cars = [], pedestrians } = others;
+    this.currentDriver = driver;
     this.others = others;
     this.isUnproven = !!driver.unproven;
     this.time += dt;
@@ -323,9 +338,10 @@ export class Exam {
     // Turn faults are reported on exit. Keep the traffic as it was at the recorded entry.
     if (!this.junction.entry) this.atEntry = null;
     else if (!this.atEntry) {
+      this.entryDriver = { ...driver };
       this.atEntry = {
         car: this.junction.entry.car,
-        cars: cars.map(({ x, z, speed, heading, model }) => ({ x, z, speed, heading, model })),
+        cars: cars.map(c => ({ x: c.x, z: c.z, speed: c.speed, heading: c.heading, model: c.model, actor: this.recorder.numberOf(c) })),
         people: pedestrians?.people.map(({ x, z }) => ({ x, z })) ?? [],
       };
     }
