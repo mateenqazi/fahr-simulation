@@ -37,3 +37,21 @@ it('tracks the same vehicle after array removal and replacement', () => {
   expect(recorder.numberOf(b)).toBe(id);
   expect(recorder.numberOf(a)).not.toBe(id);
 });
+
+it('records the threshold, time and conditions at the speeding event without retaining live objects', () => {
+  const exam = new Exam('free');
+  const driver = { ...QUIET };
+  for (let i = 0; i < 31; i++) exam.update(.1, { ...START, z: 250, speed: 57 / 3.6 }, driver);
+  driver.signal = 1;
+  const fault = exam.faults.find(f => f.id === 'speed')!;
+  expect(fault.decision).toMatchObject({ rule: 'speed', limit: 50, driver: { signal: 0 },
+    measurements: { thresholdKmh: 54, thresholdSeconds: 2.5 } });
+  const saved = JSON.parse(JSON.stringify(recordOf(exam, session, day)));
+  expect(saved.faults.find((f: { id: string }) => f.id === 'speed').decision).toEqual(fault.decision);
+});
+
+it('does not escalate for cyclists on the opposite flank or riding away across the road', () => {
+  for (const person of [{ ...rider, x: -2, z: 1 }, { ...rider, x: 2, z: 1, heading: Math.PI / 2 }]) {
+    expect(assess('shoulder', false, { car, cars: [person], side: 1, people: [], conditions: day, limit: 50, before: 0 }).serious).toBe(false);
+  }
+});

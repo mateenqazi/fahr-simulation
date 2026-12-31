@@ -6,7 +6,7 @@ import type { FaultId } from './faults';
 /** What was around the car at the moment of a fault */
 export interface Situation {
   car: CarState;
-  cars: readonly (Vehicle & { readonly model?: string })[];
+  cars: readonly (Vehicle & { readonly model?: string; readonly actor?: number })[];
   people: readonly Point[];
   conditions: Conditions;
   /** km/h */
@@ -22,6 +22,7 @@ export interface Assessment {
   serious: boolean;
   /** Why the fault counts more or less than usual */
   reason?: string;
+  cyclist?: Situation['cars'][number];
 }
 
 /** Metres in which somebody notices what the driver does */
@@ -37,8 +38,8 @@ const SHOULDER = new Set<FaultId>(['shoulder', 'shoulderEarly', 'shoulderLate', 
 export function assess(id: FaultId, serious: boolean, { car, cars, people, conditions, limit, before, side }: Situation): Assessment {
   if (serious) return { weight: 5, serious };
   const far = (p: Point) => Math.hypot(p.x - car.x, p.z - car.z);
-  const cyclist = cars.some((c) => c.model === 'cyclist' && inBlindSpot(car, c, side));
-  if (SHOULDER.has(id) && cyclist) return { weight: 5, serious: true, reason: 'A cyclist was beside your car.' };
+  const cyclist = cars.find((c) => c.model === 'cyclist' && inBlindSpot(car, c, side));
+  if (SHOULDER.has(id) && cyclist) return { weight: 5, serious: true, cyclist, reason: 'A cyclist was beside your car.' };
   if (id === 'speed') {
     if (people.some((p) => far(p) < NEAR)) return { weight: 2, serious, reason: 'People were close to the road.' };
     if (limit <= 30) return { weight: 2, serious, reason: 'It happened in a 30 km/h zone, where children may play.' };
@@ -59,5 +60,10 @@ function inBlindSpot(car: CarState, rider: Vehicle, side?: -1 | 1) {
   const ahead = dx * f.x + dz * f.z;
   const right = dz * f.x - dx * f.z;
   const across = side ? right * side : Math.abs(right);
-  return across > 0.6 && across < BESIDE && ahead >= -4 && ahead < 2.5;
+  const direction = Math.cos(rider.heading - car.heading);
+  const closing = rider.speed * direction - car.speed;
+  const lateralSpeed = Math.sin(rider.heading - car.heading) * rider.speed * Math.sign(right);
+  // A parallel rider alongside is already exposed. Farther back, require a closing path within 1.5 s.
+  return direction > 0.5 && across > 0.6 && across < BESIDE && lateralSpeed <= 1
+    && ahead < 2.5 && (ahead >= -4 || (ahead > -9 && ahead + 1.5 * closing >= -2));
 }

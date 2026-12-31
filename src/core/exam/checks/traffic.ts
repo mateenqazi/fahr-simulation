@@ -84,8 +84,13 @@ export class TrafficCheck {
       return !other.isInJunction || meetsRest(me, other.wayAfter(TO_REACH_SECONDS));
     });
     // The one that arrives first is the one to show.
-    const [first] = ignored.sort((a, b) => a.approach.distance - b.approach.distance);
-    if (first) this.report('giveWay', 3, { car: first });
+    const arrival = (c: TrafficCar) => Math.max(0, c.approach.distance / c.approach.speed);
+    const [first] = ignored.sort((a, b) => arrival(a) - arrival(b));
+    if (first) this.report('giveWay', 3, { car: first, measurements: {
+      arrivalSeconds: arrival(first), thresholdSeconds: seconds,
+      availableMetres: meetsAt(me.way, first.approach.way) - alongWay(me.way, carPoint(car, CAR.length / 2)),
+      stoppingMetres: metresToStop(car.speed, this.grip),
+    } });
   }
 
   private checkDistance(dt: number, car: CarState, others: readonly TrafficCar[]) {
@@ -103,6 +108,7 @@ export class TrafficCheck {
     else if (ahead.gap < this.front.gap) Object.assign(this.front, { gap: Math.max(0, ahead.gap), speed: car.speed });
     if (this.closeTime <= (this.front.movedIn ? CLOSE.movedIn : CLOSE.usual)) return;
     const { gap, speed } = this.front;
-    this.report('distance', 10, { car: this.front.car as TrafficCar, gap: { metres: gap, seconds: gap / speed } });
+    this.report('distance', 10, { car: this.front.car as TrafficCar, gap: { metres: gap, seconds: gap / speed },
+      measurements: { cutIn: this.front.movedIn, duration: this.closeTime, thresholdSeconds: followSeconds(speed) / this.grip } });
   }
 }

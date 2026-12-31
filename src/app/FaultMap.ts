@@ -450,7 +450,7 @@ export class FaultMap {
     const other = fault.other !== undefined && now?.cars.get(fault.other);
     if (other) {
       const { x, y } = this.toScreen(other);
-      this.label(c, x, y - 24, 'Had priority', INK);
+      this.label(c, x, y - 24, fault.id === 'giveWay' ? 'Had priority' : '●', INK);
     }
     const at = this.toScreen(place);
     // While the car is there, the ring grows.

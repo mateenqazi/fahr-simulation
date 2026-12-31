@@ -74,7 +74,7 @@ export class HazardCheck {
     const band = paintedBand(this.network.linkOf(cyclist, cyclist.heading).link);
     // In a cycle street, cyclists use the whole road, so there is no part of their own.
     const least = band?.isSolid && !isCycleStreet(band.link.road) ? OWN_LANE : limit > 50 ? CYCLIST.outside : CYCLIST.town;
-    if (right > 0 && gap < least - CYCLIST.tolerance) this.report('cyclistGap', 8, { car: cyclist });
+    if (right > 0 && gap < least - CYCLIST.tolerance) this.report('cyclistGap', 8, { car: cyclist, measurements: { lateralMetres: gap, availableMetres: least - CYCLIST.tolerance } });
   }
 
   /** Whoever has the obstacle in the own lane waits for oncoming traffic. */

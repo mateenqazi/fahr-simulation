@@ -16,8 +16,9 @@ const WAITS = { speed: 2.5, metres: 6 };
 const LINE = 0.4;
 
 /** Can a driver who sees yellow now still stop before the line? */
-export const canStopAtYellow = (speed: number, toLine: number, grip = 1) =>
-  toLine > (speed * YELLOW.reaction + speed ** 2 / (2 * YELLOW.brake * grip)) * YELLOW.spare;
+const yellowDistance = (speed: number, grip: number) =>
+  (speed * YELLOW.reaction + speed ** 2 / (2 * YELLOW.brake * grip)) * YELLOW.spare;
+export const canStopAtYellow = (speed: number, toLine: number, grip = 1) => toLine > yellowDistance(speed, grip);
 
 interface Visit {
   /** The road on which the car has come */
@@ -28,7 +29,7 @@ interface Visit {
   car: CarState;
   time: number;
   /** The light was yellow, and the car could have stopped */
-  yellow?: { waited: boolean };
+  yellow?: { waited: boolean; toLine: number; required: number };
 }
 
 /** How the car left a junction. */
@@ -44,7 +45,7 @@ export class JunctionCheck {
   /** The road at whose end the car has stopped */
   stoppedFor: Link | null = null;
   /** What was possible at the moment when the light ahead became yellow */
-  private yellow: { link: Link; canStop: boolean; waited: boolean } | null = null;
+  private yellow: { link: Link; canStop: boolean; waited: boolean; toLine: number; required: number } | null = null;
   readonly observation: Observation;
   readonly roundabout: RoundaboutCheck;
   /** Has the car left a roundabout at this moment? */
@@ -105,7 +106,7 @@ export class JunctionCheck {
       const distance = this.network.distanceBefore(front, node, arm);
       if (isYellow && this.yellow?.link !== link) {
         const [speed, toLine] = [Math.max(0, car.speed), distance - LINE];
-        this.yellow = { link, canStop: canStopAtYellow(speed, toLine, this.grip), waited: speed < WAITS.speed && toLine < WAITS.metres };
+        this.yellow = { link, toLine, required: yellowDistance(speed, this.grip), canStop: canStopAtYellow(speed, toLine, this.grip), waited: speed < WAITS.speed && toLine < WAITS.metres };
       }
       // The stop line is 0.4 m before the junction. Waiting in a queue farther
       // back or crawling past the line does not count as a stop.
@@ -119,8 +120,8 @@ export class JunctionCheck {
     // Whoever comes the wrong way sees no light and no sign: that is another fault.
     if (car.speed <= 0 || !isAllowed(link)) return;
     const { control } = link.arrival;
-    if (control === 'stop' && this.stoppedFor !== link) this.report('stop', 3);
-    if (control === 'light' && lightState(link.arrival, time).startsWith('red')) this.report('red', 3);
+    if (control === 'stop' && this.stoppedFor !== link) this.report('stop', 3, { measurements: { stopped: false } });
+    if (control === 'light' && lightState(link.arrival, time).startsWith('red')) this.report('red', 3, { measurements: { light: 'red' } });
     if (isYellow && this.yellow?.link === link && this.yellow.canStop) this.visit.yellow = this.yellow;
   }
 
@@ -133,7 +134,7 @@ export class JunctionCheck {
     const { arrival, road } = visit.link;
     const turn = turnBetween(arrival.heading, link.path.pose(0).heading);
     // Whoever has waited for a gap to turn left goes when the oncoming cars stop.
-    if (visit.yellow && !(visit.yellow.waited && turn === 'left')) this.report('yellow', 3);
+    if (visit.yellow && !(visit.yellow.waited && turn === 'left')) this.report('yellow', 3, { measurements: { light: 'yellow', availableMetres: visit.yellow.toLine, stoppingMetres: visit.yellow.required } });
     if (visit.link.forbidden?.has(link)) {
       this.report('forbiddenTurn');
       return { link, kind: 'passed' };

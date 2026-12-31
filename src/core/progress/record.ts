@@ -1,3 +1,4 @@
+import type { Decision } from '../exam/decision';
 import { keys, topicFor, type Topic, type Evidence } from '../learning/topics';
 import { nameOn, turnInto } from '../town';
 import type { Conditions } from '../conditions';
@@ -12,6 +13,7 @@ import type { Pose } from '../town';
 
 /** One fault, with everything that is needed to show it later and to drive there again */
 export interface SavedFault extends Pose {
+  decision?: Decision;
   topic?: Topic;
   id: FaultId;
   de: string;
@@ -80,6 +82,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
       const turn = exit && turnInto(link, exit);
       const signal = id === 'signal' || id === 'signalWrong';
       return {
+        decision: fault.decision,
         topic: id === 'giveWay' ? (link.to.round ? 'roundabout' : link.arrival.control === 'right' ? 'rightFirst' : 'yield')
           : signal && (turn === 'left' || turn === 'right') ? turn : topicFor(id),
         ...flat(place), id, de, en, serious, weight, time: round(time), street: nameOn(link, link.path.project(place).along), kmh: Math.round(Math.abs(place.speed) * 3.6), limit: place.limit,

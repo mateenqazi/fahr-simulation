@@ -58,7 +58,7 @@ export class LaneChangeCheck {
     const ready = this.isReady(time, side, 0);
     if (!ready.signal) this.report('laneSignal');
     if (!ready.mirror) this.report('laneMirror');
-    if (!ready.shoulder) this.report('laneShoulder', 0, { side });
+    if (!ready.shoulder) this.report('laneShoulder', 0, { side, measurements: { windowSeconds: VALID.shoulder } });
     if (!laneIsFree(car, link, lane, others)) this.report('laneCut', 4);
   }
 

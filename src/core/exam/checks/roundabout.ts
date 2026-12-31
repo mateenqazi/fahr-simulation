@@ -114,7 +114,7 @@ export class RoundaboutCheck {
       passed.pop();
       end.signalled ||= last.signalled;
     }
-    const about = (at: Moment) => ({ at, exit });
+    const about = (at: Moment) => ({ at, exit, side: 1 as const });
     const wrong = entry.signal ? entry : passed.find((p) => p.misled);
     if (wrong) this.report('signalWrong', 0, about(wrong));
     if (!end.signalled) {

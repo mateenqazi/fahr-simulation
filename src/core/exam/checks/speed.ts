@@ -18,7 +18,7 @@ export class SpeedCheck {
     const limit = this.network.limitAt(car);
     this.overTime = isSpeeding(car.speed, limit) ? this.overTime + dt : 0;
     this.seriousTime = Math.abs(car.speed) * 3.6 > limit + SERIOUS ? this.seriousTime + dt : 0;
-    if (this.seriousTime > 1) this.report('speedHigh', 10);
-    else if (this.overTime > 2.5) this.report('speed', 10);
+    if (this.seriousTime > 1) this.report('speedHigh', 10, { measurements: { duration: this.seriousTime, thresholdSeconds: 1, thresholdKmh: limit + SERIOUS } });
+    else if (this.overTime > 2.5) this.report('speed', 10, { measurements: { duration: this.overTime, thresholdSeconds: 2.5, thresholdKmh: limit + TOLERANCE } });
   }
 }
