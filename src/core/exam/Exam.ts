@@ -8,6 +8,7 @@ import type { TrafficCar } from '../traffic';
 import type { Passengers } from '../transit/Passengers';
 import { laneAt, PRACTICE_TOWN, type Link, type StartSpot, type Town } from '../town';
 import type { Preparation } from '../vehicle/preparation';
+import { reviewContact, type ContactReview } from './contactReview';
 import { decisionFor } from './decision';
 import { assess, type Situation } from './assess';
 import { BusLaneCheck } from './checks/busLane';
@@ -149,7 +150,7 @@ export class Exam {
   private currentDriver?: Driver;
   private entryDriver?: Driver;
   private atEntry: Pick<Situation, 'car' | 'cars' | 'people'> | null = null;
-  private readonly report: ReportFault = (id, pause, { car, looked, gap, at, exit, note, side, measurements } = {}) => {
+  private readonly report: ReportFault = (id, pause, { car, looked, gap, at, exit, note, side, measurements, contact } = {}) => {
     if (this.finished || this.task?.excuses(id)) return;
     // Without a reliable picture of the head, nobody can say that a look was missing.
     const atTurn = BEFORE_TURN.has(id) && this.junction.entry && this.atEntry;
@@ -177,6 +178,7 @@ export class Exam {
     }
     fault.decision = decisionFor(fault, this.conditions, this.faults.filter(f => f.id === id).length - 1,
       { ...measurements, side }, driver, rider ?? car);
+    if (contact) fault.decision.contact = contact;
     this.recorder.mark(fault);
     if (this.mode === 'exam' && !this.continuing && this.failed) this.finish('failed');
   };
@@ -298,6 +300,20 @@ export class Exam {
 
   get isPullingOver() {
     return !!this.pullOver;
+  }
+
+  readonly reviewedContacts: ContactReview[] = [];
+
+  /** A contact caused by the following vehicle or a verified last-moment cut-in is logged without a fault. */
+  vehicleContact(car: CarState, other: TrafficCar) {
+    if (this.finished) return;
+    const contact = reviewContact(this.time, car, other, this.recorder.numberOf(other), this.recorder.history, gripOf(this.conditions));
+    if (contact.cause !== 'contact') {
+      this.reviewedContacts.push(contact);
+      return;
+    }
+    if (Math.abs(car.speed) > .3) this.report(other.model === 'cyclist' ? 'crashCyclist' : 'crashCar', 4,
+      { car: other, contact, at: { car, time: this.time } });
   }
 
   crash(into: keyof typeof CRASHES = 'house') {

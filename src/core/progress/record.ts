@@ -1,3 +1,4 @@
+import type { ContactReview } from '../exam/contactReview';
 import type { Decision } from '../exam/decision';
 import { keys, topicFor, type Topic, type Evidence } from '../learning/topics';
 import { nameOn, turnInto } from '../town';
@@ -35,6 +36,7 @@ export interface SavedFault extends Pose {
 export interface DriveRecord {
   encounters?: Evidence;
   uncertainLooks?: number;
+  reviewedContacts?: ContactReview[];
   id: string;
   /** ISO date and time */
   date: string;
@@ -69,6 +71,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
   }, 0);
   const areas = Object.fromEntries(judge(exam.faults).map(({ area, grade, weight }) => [area, { grade, weight }])) as DriveRecord['areas'];
   return {
+    reviewedContacts: exam.reviewedContacts.slice(),
     uncertainLooks: Object.values(exam.unproven).reduce((n, count) => n + count, 0),
     encounters: { ...exam.encounters.counts },
     id: `${date.getTime()}-${session.seed}`, date: date.toISOString(), session: { ...session, conditions: conditionsOf(conditions) },
