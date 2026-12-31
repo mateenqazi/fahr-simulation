@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Independent driving instructor review</title>
+<style>
+body { max-width: 46rem; margin: auto; padding: 1rem; font: 1.1rem/1.5 system-ui; color: #152938 }
+fieldset { margin: 2rem 0; border: 1px solid #91a8ad; border-radius: .5rem }
+label { display: inline-block; padding: .5rem }
+button { padding: .9rem; background: #135c54; color: white; border: none; border-radius: .4rem }
+textarea { width: 98% }
+</style>
+<h1>Independent driving instructor review</h1>
+<p>Assume daylight, dry roads and clear visibility. Judge each question independently. Choose uncertain when facts are missing. Use a reviewer code and omit personal information. Your answers stay on this device until you share the file.</p>
+<form>
+<label>Reviewer code <input id="reviewer" required pattern=".*\S.*"></label>
+<div id="cases"></div>
+<label for="notes">Reasons for decisions or missing evidence, by question number</label>
+<textarea id="notes" rows="5"></textarea>
+<button>Download review</button>
+</form>
+<script>
+const packet = /*PACKET*/;
+const form = document.querySelector('form');
+packet.questions.forEach((question, i) => {
+  const field = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = (i + 1) + '. ' + question;
+  field.append(legend);
+  for (const choice of packet.choices) {
+    const label = document.createElement('label');
+    const radio = document.createElement('input');
+    Object.assign(radio, { type: 'radio', name: 'q' + i, value: choice, required: true });
+    label.append(radio, choice);
+    field.append(label);
+  }
+  document.querySelector('#cases').append(field);
+});
+form.onsubmit = event => {
+  event.preventDefault();
+  const data = new FormData(form);
+  const review = { version: packet.version, reviewer: document.querySelector('#reviewer').value.trim(),
+    answers: packet.questions.map((_, i) => data.get('q' + i)), notes: document.querySelector('#notes').value };
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(review, null, 2)], { type: 'application/json' }));
+  link.download = 'instructor-review.local.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+</script>
+</html>

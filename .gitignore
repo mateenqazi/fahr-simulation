@@ -14,3 +14,5 @@ npm-debug.log*
 # Python map tools
 __pycache__/
 *.pyc
+
+/instructor-review.local*
