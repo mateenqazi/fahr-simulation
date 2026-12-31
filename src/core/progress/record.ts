@@ -72,7 +72,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
   const areas = Object.fromEntries(judge(exam.faults).map(({ area, grade, weight }) => [area, { grade, weight }])) as DriveRecord['areas'];
   return {
     reviewedContacts: exam.reviewedContacts.slice(),
-    uncertainLooks: Object.values(exam.unproven).reduce((n, count) => n + count, 0),
+    uncertainLooks: exam.uncertainLooks,
     encounters: { ...exam.encounters.counts },
     id: `${date.getTime()}-${session.seed}`, date: date.toISOString(), session: { ...session, conditions: conditionsOf(conditions) },
     conditions: { daytime: conditions.daytime, weather: conditions.weather },
@@ -95,7 +95,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
   };
 }
 
-const RESULTS = new Set<Exam['result']>(['passed', 'failed', 'cancelled', 'free-ended', 'trained']);
+const RESULTS = new Set<Exam['result']>(['insufficient', 'passed', 'failed', 'cancelled', 'free-ended', 'trained']);
 const AREAS = Object.keys(COMPETENCIES) as Competency[];
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
 const isText = (v: unknown): v is string => typeof v === 'string';
@@ -106,6 +106,9 @@ export function isRecord(data: unknown): data is DriveRecord {
   if (!isObject(data) || !isText(data.id) || !isText(data.date) || Number.isNaN(Date.parse(data.date)) || !isText(data.place)) return false;
   if (data.encounters !== undefined && (!isObject(data.encounters) || Array.isArray(data.encounters)
     || Object.entries(data.encounters).some(([k, v]) => !keys.some(key => key === k) || !isNumber(v) || !Number.isSafeInteger(v) || v < 0))) return false;
+  if (data.uncertainLooks !== undefined && (!isNumber(data.uncertainLooks) || !Number.isSafeInteger(data.uncertainLooks) || data.uncertainLooks < 0)) return false;
+  if (data.reviewedContacts !== undefined && (!Array.isArray(data.reviewedContacts) || data.reviewedContacts.some(c =>
+    !isObject(c) || !isNumber(c.time) || !['stopped', 'struckFromBehind', 'lateCutIn'].includes(String(c.cause))))) return false;
   if (!RESULTS.has(data.result as Exam['result']) || ![data.seconds, data.metres, data.junctions].every(isNumber)) return false;
   if (!isObject(data.session) || !isNumber(data.session.seed) || !isText(data.session.kind) || !isObject(data.conditions)) return false;
   if (!isObject(data.areas) || !AREAS.every((a) => isObject((data.areas as Record<string, unknown>)[a]))) return false;

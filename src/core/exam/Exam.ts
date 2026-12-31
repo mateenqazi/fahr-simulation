@@ -1,3 +1,4 @@
+import { scopeOf } from '../learning/coverage';
 import { Encounters } from '../learning/encounters';
 import { forward, type CarState } from '../car';
 import { CLEAR_DAY, gripOf, type Conditions } from '../conditions';
@@ -106,7 +107,7 @@ export interface ExamOptions {
 export class Exam {
   readonly encounters = new Encounters();
   passed = 0;
-  private outcome: 'active' | 'passed' | 'failed' | 'cancelled' | 'free-ended' | 'trained' = 'active';
+  private outcome: 'active' | 'insufficient' | 'passed' | 'failed' | 'cancelled' | 'free-ended' | 'trained' = 'active';
 
   get result() {
     return this.outcome;
@@ -294,6 +295,10 @@ export class Exam {
     return this.faultList.items;
   }
 
+  get uncertainLooks() {
+    return Object.values(this.unproven).reduce((sum, count) => sum + count, 0);
+  }
+
   get failed() {
     return this.faultList.hasSerious || this.weight > MAX_MINOR;
   }
@@ -387,7 +392,10 @@ export class Exam {
   /** The end of the drive was reached. A test is only passed when every area was at least sufficient. */
   private complete() {
     if (this.continuing || this.mode !== 'exam') return this.finish('trained');
-    this.finish(judge(this.faults).some((j) => j.grade === 'insufficient') ? 'failed' : 'passed');
+    if (judge(this.faults).some(j => j.grade === 'insufficient')) return this.finish('failed');
+    const { covered } = scopeOf(this.encounters.counts, this.uncertainLooks);
+    // A missing camera judgement is not a failure. Ask for another assessment instead.
+    this.finish(!covered || this.uncertainLooks ? 'insufficient' : 'passed');
   }
 
   private prepareTask(id: TaskId, site: Site) {

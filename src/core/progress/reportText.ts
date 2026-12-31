@@ -1,4 +1,4 @@
-import { assessed, coverage } from '../learning/coverage';
+import { assessed, coverage, evidenceSummary } from '../learning/coverage';
 import { COMPETENCIES, GRADES, type Competency } from '../exam/competencies';
 import { STAGES } from '../exam/stages';
 import { TASKS } from '../exam/tasks';
@@ -8,7 +8,7 @@ const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCode
 export const clock = (time: number) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
 
 export const RESULT_TEXT: Record<DriveRecord['result'], string> = {
-  active: 'Not finished', passed: 'Bestanden (passed)', failed: 'Nicht bestanden (not passed)', cancelled: 'Ended early', 'free-ended': 'Free drive', trained: 'Exercise finished',
+  insufficient: 'Insufficient evidence', active: 'Not finished', passed: 'Bestanden (passed)', failed: 'Nicht bestanden (not passed)', cancelled: 'Ended early', 'free-ended': 'Free drive', trained: 'Exercise finished',
 };
 export const KIND_TEXT: Record<DriveRecord['session']['kind'], string> = {
   exam: 'Test', practice: 'Practice test', free: 'Free drive', route: 'Route', junction: 'Difficult place', task: 'Driving exercise',
@@ -40,6 +40,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #c4cbce;padding
 </style></head><body><h1>${escape(t(titleOf(d)))}: ${t(RESULT_TEXT[d.result])}</h1>
 <p>${escape(new Date(d.date).toLocaleString(locale))} · ${escape(d.place)} · ${t(d.conditions.daytime)}, ${t(d.conditions.weather)}<br>
 ${t(`${clock(d.seconds)} min · ${(d.metres / 1000).toFixed(1)} km · ${d.junctions} junctions · ${d.faults.length} faults`)}</p>
+${d.encounters ? '<p>' + escape(evidenceSummary(d.encounters, d.uncertainLooks ?? 0, language)) + '</p>' : ''}
 ${d.encounters ? table('Encountered during the drive', ['Skill', 'Encounters'], coverage(d.encounters).map(r => row([t(r.name), r.count ? String(r.count) : t('Not assessed')]))) : ''}
 ${table('Areas', ['Area', 'Judgement', 'Weight of faults'], areas)}
 ${table('Parts of the test', ['Part', 'Time', 'Faults'], stages)}

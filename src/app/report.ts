@@ -1,5 +1,5 @@
 import { count as plural, language, t } from '../i18n';
-import { assessed, coverage } from '../core/learning/coverage';
+import { assessed, coverage, evidenceSummary } from '../core/learning/coverage';
 import { nameOn } from '../core/town';
 import { COMPETENCIES, explain, GRADES, judge, MAX_MINOR, STAGES, TASKS, type Exam, type Fault } from '../core/exam';
 import { SITUATIONS, type Situation } from '../core/exam/situations';
@@ -15,6 +15,7 @@ export function verdict(exam: Exam) {
     const serious = exam.faults.find((f) => f.serious);
     return { title: 'Nicht bestanden', text: `Not passed: ${serious?.en ?? (exam.weight > MAX_MINOR ? `the minor faults together weigh more than ${MAX_MINOR}` : `${weakAreas(exam)}: not sufficient`)}.`, look: 'bad' };
   }
+  if (exam.result === 'insufficient') return { title: 'Insufficient evidence', text: 'No pass or fail. Repeat the test with reliable observation controls.', look: '' };
   if (exam.result !== 'passed') return { title: 'Prüfung abgebrochen', text: 'Exam ended before completion.', look: '' };
   return { title: 'Bestanden', text: 'Passed. Well done!', look: 'good' };
 }
@@ -62,7 +63,7 @@ export class Report {
     $('verdict').textContent = t(title);
     $('verdict').className = look;
     $('verdictEn').textContent = t(text);
-    $('summary').textContent = t(summary(exam));
+    $('summary').textContent = [t(summary(exam)), evidenceSummary(exam.encounters.counts, exam.uncertainLooks, language())].join(' · ');
     $('faultsHelp').hidden = !exam.faults.length;
     this.items = new Map(exam.faults.map((fault, n) => [fault, this.button(fault, n + 1)]));
     const rows = [...this.items].map(([fault, button]) => {

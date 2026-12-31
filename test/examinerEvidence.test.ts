@@ -81,3 +81,21 @@ it('separates late lateral entry from following too closely and rejects disconti
   for (const x of [0, 50]) expect(reviewContact(.4, player, other, 0, [previous(x)], 1).cause).toBe('contact');
   expect(reviewContact(.4, player, other, 0, [], 1).cause).toBe('contact');
 });
+
+it('separates inconclusive exams from passes and failures, without hiding proven serious faults', async () => {
+  const { driveExam, SHORT } = await import('./helpers/robot');
+  const { isRecord } = await import('../src/core/progress');
+  const exam = new Exam('exam', seeded(4), day, PRACTICE_TOWN, SHORT);
+  exam.unproven.mirror = 1;
+  driveExam(exam);
+  expect(exam.result).toBe('insufficient');
+  const d = recordOf(exam, session, day);
+  expect(isRecord(d)).toBe(true);
+  expect(isRecord({ ...d, uncertainLooks: -1 })).toBe(false);
+  expect(progressOf([d]).tests).toBe(0);
+  expect(reportPage(d)).toContain('Insufficient evidence');
+  const failed = new Exam('exam');
+  failed.unproven.shoulder = 1;
+  failed.crash();
+  expect(failed.result).toBe('failed');
+});
