@@ -88,3 +88,16 @@ and distance to each centre line distinguish overlapping roads. Foot traffic rem
 The 14 entries marked `isOpen` in the level inventory retain their connections and yield behaviour.
 Removing these connections would cut off routes until the connecting ramps are mapped.
 This model does not provide surveyed clearance data or citywide elevation coverage.
+
+## Practice around Frankfurt-Rebstock
+
+Training → Places offers Am Römerhof, Schmidtstraße and Emdener Straße. The distance shown is
+the straight-line distance from Am Römerhof 15 in the bundled address index, rounded to 10 m.
+A [theory test directory](https://learn-to-drive.com/de/pruefungsstelle/frankfurt-rebstock/)
+lists number 15. [TÜV Hessen](https://www.tuev-hessen.de/287/standort/tuev-hessen-service-center-frankfurt-rebstock/)
+lists its neighbouring vehicle service centre at 15a. Neither establishes a practical test departure point.
+
+For an appointment, use the [meeting point arranged with your driving school](https://www.tuev-hessen.de/32/fahrerlaubnis).
+Enter the Frankfurt street and house number to practise nearby. Lookup uses the local map.
+The simulator requires an exact house number and a suitable lane on that street within 130 m.
+All three modes use simulated starts and generated routes. No official routes are supplied.
