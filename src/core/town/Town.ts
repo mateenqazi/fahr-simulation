@@ -1,3 +1,4 @@
+import { Bridges } from './bridges';
 import { isInside } from './buildings';
 import { CAR_MODELS, FLEET, type CarModel, type Vehicle } from '../car';
 import { seeded } from '../random';
@@ -103,6 +104,7 @@ export class Town {
   /** Real surface and parking of the streets */
   tags?: RoadTags;
   readonly network: Network;
+  readonly bridges: Bridges;
   readonly name: string;
   readonly credit: string;
   readonly buildings: readonly Building[];
@@ -140,6 +142,7 @@ export class Town {
     this.hasParkedCars = hasParkedCars;
     this.carCount = cars;
     this.network = network;
+    this.bridges = new Bridges(network);
     this.buildings = buildings;
     this.crossings = crossings.map((c) => crossingOn(network.roads[c.road], c.along));
     for (const c of this.crossings) this.crossingGrid.add(c, [c]);

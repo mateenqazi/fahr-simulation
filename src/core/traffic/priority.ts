@@ -68,6 +68,7 @@ type Answers = WeakMap<readonly Point[], WeakMap<readonly Point[], boolean>>;
 const answersFor: { short: Answers; long: Answers } = { short: new WeakMap(), long: new WeakMap() };
 /** Do the ways of two cars through the same junction cross or join? */
 export function waysMeet(a: Approach, b: Approach) {
+  if (a.arrival.separated && areApart(a.arrival, b.arrival)) return false;
   const isLong = swings(a) || swings(b);
   const known = isLong ? answersFor.long : answersFor.short;
   let answers = known.get(a.way);
@@ -140,7 +141,7 @@ export const sameSide = (a: Approach, b: Approach) => Math.abs(angleBetween(a.ar
 
 /** Does the law say that `me` has to wait for `other`? It assumes that their ways meet. */
 export function mustGiveWay(me: Approach, other: Approach) {
-  if (areApart(me.arrival, other.arrival)) return me.arrival.level === 2;
+  if (areApart(me.arrival, other.arrival)) return !me.arrival.separated && me.arrival.level === 2;
   const mine = me.arrival.control;
   const theirs = other.arrival.control;
   if (mine === 'bend') return false;

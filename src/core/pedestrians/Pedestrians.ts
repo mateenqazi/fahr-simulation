@@ -237,6 +237,8 @@ export class Pedestrians {
   }
 
   hit(car: Vehicle) {
+    // Foot traffic is drawn on the ground, including pavements below a deck.
+    if ((this.town.bridges.at(car)?.up ?? 0) > 2.5) return;
     return this.people.find((p) => isHit(car, p));
   }
 }

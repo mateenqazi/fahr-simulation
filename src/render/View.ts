@@ -408,6 +408,8 @@ export class View {
   /** How a car stands on ramps and kerbs. Without `wide`, only its axles count and it is on the road. */
   private standAt({ x, z, heading }: Pose, long: number, wide: number): Stand {
     const { relief, network } = this.town;
+    const deck = this.town.bridges.at({ x, z, heading });
+    if (deck) return { up: deck.up, pitch: Math.atan(deck.grade), roll: 0 };
     if (!relief || (!wide && !relief.isRaisedNear({ x, z }, long))) return FLAT;
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
     const heights = [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([ahead, right]) => {

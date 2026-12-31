@@ -1,3 +1,4 @@
+import { bridgeMesh } from './bridges';
 import { streetSites } from './amenities';
 import { addPlatforms } from './platforms';
 import { addMappedWays } from './mappedWays';
@@ -388,6 +389,7 @@ export class CityView implements TownView {
     const showTiny = yield* addFurniture(small, part);
     yield;
     yield* drape(group, part, middle, size * 0.75);
+    for (const span of town.bridges.spans) if (items.nodes.includes(span.left.from)) group.add(bridgeMesh(span));
     yield* layOnHills(group, town.terrain);
     yield;
     const showWindows = yield* addBlocks(group, part);

@@ -330,9 +330,11 @@ export class Exam {
   update(dt: number, car: CarState, driver: Driver, others: Surroundings = {}) {
     if (this.finished) return;
     if (driver.mirror && !lookingInMirror(driver.look, driver.mirror)) driver = { ...driver, mirror: false };
-    const { cars = [], pedestrians } = others;
+    const { cars: visible = [], pedestrians } = others;
+    // Keep both levels in the replay, but judge only traffic sharing the driver's road.
+    const cars = visible.filter(c => Math.abs(c.x - car.x) > 18 || Math.abs(c.z - car.z) > 18 || !this.town.bridges.apart(car, c));
     this.currentDriver = driver;
-    this.others = others;
+    this.others = { ...others, cars };
     this.isUnproven = !!driver.unproven;
     this.time += dt;
     this.car = { ...car };
@@ -347,7 +349,7 @@ export class Exam {
       else this.stationary += dt;
       this.drivingTime += dt - Math.min(dt, Math.max(0, this.stationary - 60));
     }
-    this.recorder.update(dt, this.time, car, driver, cars, pedestrians?.people ?? [], others.passengers?.people);
+    this.recorder.update(dt, this.time, car, driver, visible, pedestrians?.people ?? [], others.passengers?.people);
     this.speed.update(dt, car);
     this.lane.update(dt, car);
     this.cycleLane.update(dt, car, driver);
