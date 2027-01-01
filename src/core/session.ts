@@ -32,6 +32,7 @@ export interface Session {
   preparation?: boolean;
   hazards?: HazardSettings;
   handling?: HandlingChoice;
+  transmission?: 'automatic' | 'manual';
   /** Kept with the session, so that a repetition has the same weather */
   conditions?: Conditions;
   title?: string;
@@ -42,7 +43,8 @@ const KINDS: readonly string[] = ['exam', 'practice', 'free', 'route', 'junction
 export function isRecordOfSession(data: unknown): data is Session {
   if (!data || typeof data !== 'object') return false;
   const s = data as Partial<Session>;
-  return KINDS.includes(s.kind!) && Number.isFinite(s.seed) && (s.map === 'practice' || s.map === 'frankfurt') && (s.route === undefined || !!readRoute(s.route, 'storage'));
+  return (s.transmission === undefined || s.transmission === 'automatic' || s.transmission === 'manual')
+    && KINDS.includes(s.kind!) && Number.isFinite(s.seed) && (s.map === 'practice' || s.map === 'frankfurt') && (s.route === undefined || !!readRoute(s.route, 'storage'));
 }
 
 export const newSeed = () => Math.floor(Math.random() * 2 ** 31);

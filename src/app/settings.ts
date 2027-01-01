@@ -38,6 +38,7 @@ export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week
   /** Cyclists, buses, roadworks, people on the road, sirens */
   hazards: 'on' | 'off';
   handling: HandlingChoice;
+  transmission: 'automatic' | 'manual';
   /** Seat, mirrors, belt and a question before a test */
   preparation: 'on' | 'off';
   /** A parking, turning or braking exercise in the test */
@@ -61,6 +62,7 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   density: ['auto', 'quiet', 'light', 'normal', 'dense', 'rush'],
   hazards: ['on', 'off'],
   handling: ['realistic', 'easy'],
+  transmission: ['automatic', 'manual'],
   preparation: ['on', 'off'],
   exercise: ['on', 'off'],
 };
@@ -88,7 +90,7 @@ export function loadSettings(): Settings {
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
   return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'), observation: hasWheel ? 'wheel' : known('observation'), rearCamera: known('rearCamera'), parkingTones: known('parkingTones'),
-    minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), preparation: known('preparation'), exercise: known('exercise'),
+    minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), transmission: known('transmission'), preparation: known('preparation'), exercise: known('exercise'),
   };
 }
 
@@ -149,6 +151,7 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('density');
   connect('hazards');
   connect('handling');
+  connect('transmission');
   connect('preparation');
   connect('exercise');
   show();

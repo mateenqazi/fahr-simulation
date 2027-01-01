@@ -55,6 +55,7 @@ async function setup(reducedMotion = false, cabin?: Promise<void>, attempt?: Att
       menu.settings.drive = kind;
       click('start');
     },
+    release: (code: string) => events.dispatchEvent(Object.assign(new Event('keyup'), { code })),
     key: (code: string) => events.dispatchEvent(Object.assign(new Event('keydown'), { code })),
     blur: () => events.dispatchEvent(new Event('blur')),
     run(seconds: number) {
@@ -287,4 +288,36 @@ describe('a lost picture', () => {
     again.click('end');
     expect(checkpoints.read()).toBeNull();
   });
+});
+
+it('drives a manual car from the menu with keyboard clutch, gear selection and reverse camera', async () => {
+  const { game, start, key, release, run, dash } = await setup();
+  menu.change({ transmission: 'manual' });
+  start('free');
+  run(8);
+  expect(dash().manualGear).toBe(0);
+  key('Digit1');
+  expect(game.drive.car.manual?.gear).toBe(0);
+  key('ShiftLeft');
+  key('KeyR');
+  run(.1);
+  expect(dash().rear).toBeTruthy();
+  key('KeyN');
+  key('KeyK');
+  key('KeyH');
+  key('ArrowUp');
+  run(.3);
+  release('ShiftLeft');
+  run(1.4);
+  expect(game.drive.car.speed).toBeGreaterThan(1);
+  expect(dash().manualGear).toBe(1);
+  expect(dash().rear).toBeNull();
+  key('ShiftRight');
+  key('Digit2');
+  run(.1);
+  expect(dash().manualGear).toBe(2);
+  key('KeyR');
+  expect(game.drive.car.reverse).toBe(false);
+  key('KeyJ');
+  expect(game.drive.car.manual?.gear).toBe(1);
 });

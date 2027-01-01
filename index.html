@@ -109,6 +109,11 @@
       <ul id="notes" role="status"></ul>
       <small id="mapCredit" class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
       <p id="hint"><kbd id="hintKey"></kbd><span id="hintText"></span></p>
+      <div id="manualDash" hidden>
+        <strong id="manualGear">N</strong>
+        <div>Clutch<span><i id="clutchTravel"></i></span></div>
+        <small id="shiftStatus" role="status"></small>
+      </div>
       <div id="dash">
         <span id="left" class="signal" aria-label="Left signal">◀</span>
         <div><strong id="speed">0</strong><small>km/h · <span id="gear">D</span></small></div>
@@ -189,6 +194,7 @@
           <small>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> <span id="weatherStatus" role="status"></span></small>
         </div>
         <div role="tabpanel" id="groupDriving" aria-labelledby="tabDriving" hidden>
+          <label class="row beforeDrive"><span>Transmission<small>Manual starts in neutral. Hold Shift, select 1, add gas and release Shift.</small></span><select id="transmission"><option value="automatic">Automatic</option><option value="manual">Manual</option></select></label>
           <label class="row beforeDrive"><span>Pedals and steering<small>The six-speed automatic creeps when you release the brake</small></span><select id="handling"><option value="realistic">Realistic</option><option value="easy">Easy</option></select></label>
           <label class="row"><span>Rear camera<small>In reverse, on the screen of the car, with the way of the car</small></span><input type="checkbox" role="switch" id="rearCamera" /></label>
           <label class="row"><span>Parking tones<small>Faster when something behind the car gets closer</small></span><input type="checkbox" role="switch" id="parkingTones" /></label>
@@ -235,6 +241,10 @@
             <div><dt><kbd>H</kbd></dt><dd>Hold the foot brake while releasing the parking brake. The automatic creeps when you lift your foot.</dd></div>
             <div><dt><kbd>L</kbd> <kbd>P</kbd></dt><dd>Headlights, wipers: needed in the dark, rain or fog</dd></div>
             <div><dt><kbd>B</kbd> <kbd>G</kbd></dt><dd>Main beam on and off (with headlights), hold to flash it</dd></div>
+            <div><dt><kbd>Shift</kbd></dt><dd>Manual clutch. Hold to shift or stop. Release gradually with the accelerator.</dd></div>
+            <div><dt><kbd>1–6</kbd> <kbd>N</kbd></dt><dd>Select a gear or neutral with the clutch pressed</dd></div>
+            <div><dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Shift down or up with the clutch pressed</dd></div>
+            <div><dt><kbd>T</kbd></dt><dd>Restart after a stall with the clutch pressed or in neutral</dd></div>
             <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
             <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>
             <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>

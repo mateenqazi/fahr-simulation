@@ -1,3 +1,4 @@
+import { gearLabel } from '../core/car/powertrain';
 import { nameOn } from '../core/town';
 import { roadStudy } from '../core/roadStudy';
 import { adviceFor, isSpeeding, STAGES, TASKS, type Advice, type Driver, type Exam, type Fault } from '../core/exam';
@@ -74,7 +75,16 @@ export class Hud {
     $('speed').textContent = String(kmh);
     $('dash').classList.toggle('over', this.help && isSpeeding(car.speed, limit));
     $('limit').textContent = String(limit);
-    $('gear').textContent = car.reverse ? 'R' : car.handbrake && kmh === 0 ? 'P' : car.motion && kmh > 0 ? 'D' + car.motion.gear : 'D';
+    const box = car.manual;
+    $('manualDash').hidden = !box;
+    if (box) {
+      $('manualGear').textContent = gearLabel(box.gear);
+      $('clutchTravel').style.width = `${Math.round(box.clutch * 100)}%`;
+      const status = $('shiftStatus');
+      const message = box.stalled ? t('Engine stalled · clutch + T') : box.remaining > 0 ? t(box.warning) : '';
+      if (status.textContent !== message) status.textContent = message;
+    }
+    $('gear').textContent = box ? gearLabel(box.gear) : car.reverse ? 'R' : car.handbrake && kmh === 0 ? 'P' : car.motion && kmh > 0 ? 'D' + car.motion.gear : 'D';
     const lamps = {
       handbrake: !!car.handbrake, abs: car.abs !== undefined, lights, wipers,
       left: indicator.lit && indicator.side < 0, right: indicator.lit && indicator.side > 0,

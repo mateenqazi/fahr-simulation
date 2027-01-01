@@ -5,6 +5,8 @@ import { CAR, corners, forward, type CarState } from './geometry';
 
 export interface Pedals {
   throttle: number;
+  clutch?: number;
+  analogClutch?: boolean;
   /** 1 is a full brake, harder than the tyres can hold */
   brake: number;
   /** -1 left to 1 right */
@@ -61,7 +63,7 @@ function speedOnHill(car: CarState, throttle: number, brake: number, grade: numb
 export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, town: Town = PRACTICE_TOWN, grade = 0) {
   // Stones hold less than asphalt, above all when they are wet.
   grip = gripOn(surfaceUnder(car, town), grip);
-  if (pedals.simulation) {
+  if (pedals.simulation || car.manual) {
     // Limit the integration interval even when a caller runs at display frequency.
     const steps = Math.ceil(dt * 120);
     for (let i = 0; i < steps; i++) {

@@ -115,7 +115,20 @@ New profiles start with the **Realistic** six-speed automatic and driving hints 
 
 Hold the foot brake (↓) before releasing the parking brake (H). Release the foot brake gradually to creep forward. Stop before choosing reverse (R). On a steep uphill section, idle torque alone may let the car roll back. Use Space for a full emergency stop.
 
-The simulation runs at 120 Hz. It approximates a 1,390 kg front-wheel-drive hatchback with a 2.6 m wheelbase. The transmission changes gear with load and speed. Engine sound and dashboard revs follow the same engine model. At parking speeds the rear axle follows a rolling path. At road speeds, axle loads and tyre slip determine how much steering remains available during braking. Rain reduces grip. Each tyre samples whether it is on the road, so leaving the road changes drag, grip and body motion.
+For **Manual**, select *Settings → Driving → Transmission* before starting. The car starts in neutral with the parking brake on. Hold Shift to press the clutch, select 1, release the parking brake with H, add gas and release Shift. The keyboard releases the clutch progressively. Press the clutch before stopping. Keep the brake on when stopped on a slope.
+
+| Control | Manual action |
+| --- | --- |
+| Shift | Press the clutch |
+| 1–6, N, R | Select a forward gear, neutral or reverse |
+| J / K | Shift down / up |
+| T | Restart a stalled engine with the clutch down or in neutral |
+
+Press the clutch fully before shifting. Stop before reversing. The simulator rejects downshifts that would over-rev the engine. The clutch bar shows pedal travel. Manual uses the dynamic drivetrain with either steering setting.
+
+For a three-pedal wheel, choose *Training → Steering wheel → Set up with clutch*. Calibrate steering, accelerator, brake and clutch in order. Wheel buttons 17 and 18 shift down and up, 19 restarts the engine and 2 selects reverse. Keyboard controls remain available with a two-pedal wheel.
+
+The simulation runs at 120 Hz. It approximates a 1,390 kg front-wheel-drive hatchback with a 2.6 m wheelbase. The automatic changes gear with load and speed. Engine sound and dashboard revs follow the same engine model. At parking speeds the rear axle follows a rolling path. At road speeds, axle loads and tyre slip determine how much steering remains available during braking. Rain reduces grip. Each tyre samples whether it is on the road, so leaving the road changes drag, grip and body motion.
 
 *Training → Steering wheel* calibrates a wheel or gamepad. A physical wheel keeps a fixed steering ratio. Keyboard controls ease into pedal and steering inputs and limit steering at speed. The browser does not provide force feedback here.
 

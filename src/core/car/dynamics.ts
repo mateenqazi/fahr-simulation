@@ -1,7 +1,7 @@
 import { roughnessOf, stoneHeight, surfaceHeight, surfaceFeatures, surfaceUnder, swayOn } from '../town/roadSurface';
 import { CAR, carPoint, forward, type CarState } from './geometry';
 import type { Pedals } from './physics';
-import { idle, transmission } from './powertrain';
+import { idle, manualTransmission, transmission } from './powertrain';
 import type { RoadSurface, Town } from '../town';
 import { standOn } from '../town/relief';
 
@@ -94,8 +94,18 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const rearGrip = weight * (1 - frontLoad) * mu * (1 - 0.36 * surface.rear) * BALANCE.rear;
 
   const brake = pedals.brake;
-  const throttle = car.handbrake ? 0 : pedals.throttle * clamp(1 - brake * 5);
-  const motor = transmission(last, v, car.reverse, throttle, dt);
+  const throttle = car.handbrake && !car.manual ? 0 : pedals.throttle * clamp(1 - brake * 5);
+  let motor: ReturnType<typeof transmission>;
+  if (car.manual) {
+    const target = clamp(pedals.clutch ?? 0);
+    // Keyboard release passes through the bite point. A calibrated pedal already does that.
+    const clutch = pedals.analogClutch ? target : Math.max(target, car.manual.clutch - dt * 1.6);
+    const box = { ...car.manual, clutch, remaining: Math.max(0, car.manual.remaining - dt) };
+    const result = manualTransmission(box, last, v, throttle, dt);
+    box.stalled = result.stalled;
+    car.manual = box;
+    motor = result;
+  } else motor = transmission(last, v, car.reverse, throttle, dt);
   const wanted = MASS * 10.6 * brake * (0.36 + 0.64 * brake);
   const frontDemand = wanted * frontLoad + motor.engineBrake;
   const rearDemand = wanted * (1 - frontLoad);
