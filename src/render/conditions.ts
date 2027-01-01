@@ -1,3 +1,4 @@
+import { lerp as blend, smoothstep as smooth } from '../core/math';
 import { solar } from '../core/solar';
 import { Color, Vector2 } from 'three/webgpu';
 import { renderGroup, uniform } from 'three/tsl';
@@ -100,12 +101,7 @@ function preset({ daytime, weather }: Conditions): Look {
   };
 }
 
-const blend = (a: number, b: number, t: number) => a + (b - a) * t;
 const tint = (a: string, b: string, t: number) => `#${new Color(a).lerp(new Color(b), t).getHexString()}`;
-const smooth = (from: number, to: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
 
 /** How much of the direct sun is left below clouds (0 to 1), after the formulas of Kasten and Czeplak for all light and for the light from the sky */
 export const sunThrough = (clouds: number) => (1 - 0.75 * clouds ** 3.4) * (1 - clouds ** 2);

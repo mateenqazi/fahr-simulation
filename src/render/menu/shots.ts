@@ -1,3 +1,4 @@
+import { lerp as mix } from '../../core/math';
 import { forward } from '../../core/car';
 import { angleBetween, type Point, type Pose } from '../../core/town';
 
@@ -48,7 +49,6 @@ export const RIDES: Record<Exclude<ShotKind, 'kerb' | 'street'>, Ride> = {
 export const KERB_SECONDS = 7;
 export const STREET_SECONDS = 9;
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Begins and ends softly, but never stands still in between */
 const glide = (t: number) => mix(t, t * t * (3 - 2 * t), 0.6);
 

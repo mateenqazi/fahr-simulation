@@ -1,3 +1,4 @@
+import { lerp } from '../core/math';
 import { STEP_SECONDS as STEP, VEHICLE } from '../core/simulationConfig';
 import { manualGearbox, selectGear, type Shift } from '../core/car/powertrain';
 import { terrainGrade } from '../core/town/grade';
@@ -112,10 +113,10 @@ export class Drive {
     const { car, previous, rest } = this;
     // The car was put somewhere else, for example back after a crash.
     if (Math.hypot(car.x - previous.x, car.z - previous.z) > 1) return car;
-    const mix = (a: number, b: number) => a + (b - a) * Math.min(1, rest / STEP);
+    const fraction = Math.min(1, rest / STEP);
     return {
-      ...car, x: mix(previous.x, car.x), z: mix(previous.z, car.z), heading: mix(previous.heading, car.heading),
-      speed: mix(previous.speed, car.speed), steer: mix(previous.steer, car.steer),
+      ...car, x: lerp(previous.x, car.x, fraction), z: lerp(previous.z, car.z, fraction), heading: lerp(previous.heading, car.heading, fraction),
+      speed: lerp(previous.speed, car.speed, fraction), steer: lerp(previous.steer, car.steer, fraction),
     };
   }
 

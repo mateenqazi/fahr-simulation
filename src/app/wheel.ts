@@ -1,3 +1,4 @@
+import { clamp } from '../core/math';
 import type { Pedals } from '../core/car';
 
 /** One axis of a steering wheel or a set of pedals: the values at rest and at the end */
@@ -35,10 +36,10 @@ export const shareOf = (value: number, { from, to }: Axis) => (to === from ? 0 :
 
 export function pedalsFrom(axes: readonly number[], setup: WheelSetup): Pedals {
   const pedal = (a: Axis) => {
-    const share = Math.min(1, Math.max(0, shareOf(axes[a.axis] ?? a.from, a)));
+    const share = clamp(shareOf(axes[a.axis] ?? a.from, a));
     return share < DEAD.pedal ? 0 : (share - DEAD.pedal) / (1 - DEAD.pedal);
   };
-  const turned = Math.min(1, Math.max(-1, shareOf(axes[setup.steer.axis] ?? setup.steer.from, setup.steer)));
+  const turned = clamp(shareOf(axes[setup.steer.axis] ?? setup.steer.from, setup.steer), -1, 1);
   // Soft around the middle: small movements keep the car straight.
   const steer = Math.abs(turned) < DEAD.steer ? 0 : Math.sign(turned) * Math.abs(turned) ** 1.25;
   return { steer, throttle: pedal(setup.throttle), brake: pedal(setup.brake), ...(setup.clutch && { clutch: pedal(setup.clutch) }), isWheel: true };

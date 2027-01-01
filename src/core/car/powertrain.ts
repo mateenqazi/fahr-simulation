@@ -1,3 +1,4 @@
+import { clamp } from '../math';
 import { CLUTCH, POWERTRAIN, VEHICLE } from '../simulationConfig';
 /** Approximate petrol hatchback, six-speed automatic or manual. SI units except engine rpm. */
 const { ratios: RATIOS, finalDrive: FINAL_DRIVE, automaticShiftSeconds: SHIFT_TIME } = POWERTRAIN;
@@ -44,7 +45,7 @@ export function transmission(previous: Powertrain, speed: number, reverse: boole
   const torque = engineTorque(rpm);
   const drive = torque * load * reduction * POWERTRAIN.efficiency / WHEEL_RADIUS;
   const creep = 900 * Math.max(0, 1 - forward / 1.95) * (1 - throttle) * clutch;
-  const overrun = Math.min(1, Math.max(0, (coupled - 940) / 480)) * (1 - load) * clutch;
+  const overrun = clamp((coupled - 940) / 480) * (1 - load) * clutch;
   const engineBrake = brakingTorque(rpm) * overrun * reduction / WHEEL_RADIUS;
   return { gear, rpm, shift, load, force: direction * (drive + creep), engineBrake };
 }
@@ -80,7 +81,7 @@ export function manualTransmission(box: Manual, previous: Powertrain, speed: num
   const direction = gear < 0 ? -1 : 1;
   const reduction = gear ? ratio(gear) : 0;
   const coupled = wheelRPM(Math.max(0, speed * direction)) * reduction;
-  const bite = gear ? Math.max(0, Math.min(1, (CLUTCH.biteStart - clutch) / CLUTCH.biteRange)) : 0;
+  const bite = gear ? clamp((CLUTCH.biteStart - clutch) / CLUTCH.biteRange) : 0;
   const free = IDLE + throttle * (POWERTRAIN.redlineRpm - IDLE);
   const target = free * (1 - bite) + coupled * bite;
   const initial = previous.rpm || IDLE;
@@ -94,6 +95,6 @@ export function manualTransmission(box: Manual, previous: Powertrain, speed: num
   // A fully engaged clutch at rest still stalls the engine.
   const idleTorque = stalled ? 0 : 42 * Math.max(0, 1 - coupled / IDLE) * (1 - load);
   const force = direction * (torque * load + idleTorque) * bite * reduction * POWERTRAIN.efficiency / WHEEL_RADIUS;
-  const engineBrake = (stalled ? 32 : brakingTorque(rpm) * (1 - load) * Math.max(0, Math.min(1, (coupled - IDLE) / 400))) * bite * reduction / WHEEL_RADIUS;
+  const engineBrake = (stalled ? 32 : brakingTorque(rpm) * (1 - load) * clamp((coupled - IDLE) / 400)) * bite * reduction / WHEEL_RADIUS;
   return { gear, rpm, load, force, engineBrake, shift: 0, stalled };
 }

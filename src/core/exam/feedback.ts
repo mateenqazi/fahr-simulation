@@ -1,3 +1,4 @@
+import { speedKmh } from '../car/speed';
 import type { FaultId } from './faults';
 import type { Decision } from './decision';
 import type { ContactReview } from './contactReview';
@@ -26,7 +27,7 @@ export function decisionLines(d: Decision, language: Lang): string[] {
   const m = d.measurements;
   const lines = [
     `${de ? 'Simulationsregel' : 'Simulator rule'} ${d.policy} · ${d.rule} · ${n(d.occurred)} s`,
-    `${n(Math.abs(d.speed) * 3.6)} km/h · ${de ? 'Tempolimit' : 'Limit'} ${n(d.limit)} km/h`,
+    `${n(speedKmh(d.speed))} km/h · ${de ? 'Tempolimit' : 'Limit'} ${n(d.limit)} km/h`,
   ];
   const add = (en: string, german: string, value: number | undefined, unit: string) => {
     if (value !== undefined && Number.isFinite(value)) lines.push(`${de ? german : en} ${n(value)} ${unit}`.trim());
@@ -64,7 +65,7 @@ export function decisionLines(d: Decision, language: Lang): string[] {
   if (d.other) {
     add('Offset to the right', 'Versatz nach rechts', d.other.right, 'm');
     add('Offset ahead', 'Versatz nach vorn', d.other.ahead, 'm');
-    add('Other vehicle', 'Anderes Fahrzeug', Math.abs(d.other.speed) * 3.6, 'km/h');
+    add('Other vehicle', 'Anderes Fahrzeug', speedKmh(d.other.speed), 'km/h');
     add('Closing speed', 'Annäherung', d.other.closing, 'm/s');
     lines.push(de ? `Bei konstanter Fahrt: geringster Abstand der Mittelpunkte ${n(d.other.nearest)} m nach ${n(d.other.seconds)} s (3 s Vorschau).`
       : `At constant velocity, closest centre distance ${n(d.other.nearest)} m after ${n(d.other.seconds)} s (3 s projection).`);

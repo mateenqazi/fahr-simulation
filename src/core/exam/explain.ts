@@ -1,3 +1,4 @@
+import { displayedKmh } from '../car/speed';
 import type { Fault, FaultId } from './faults';
 import { isTooShort, STEPS } from './steps';
 import { exitNumber } from '../town';
@@ -5,7 +6,7 @@ import { exitNumber } from '../town';
 /** Every sentence has to be true whenever its check reports the fault: in rain, at the final stop, after waiting. */
 type Sentence = string | ((fault: Fault) => string);
 
-const kmh = ({ place }: Fault) => Math.round(Math.abs(place.speed) * 3.6);
+const kmh = ({ place }: Fault) => displayedKmh(place.speed);
 
 function whoGoesFirst({ place }: Fault) {
   if (place.link.to.round) return 'Everybody who drives into a roundabout gives way to the cars in it. They come from the left: slow down, look, and wait for a gap.';

@@ -1,3 +1,4 @@
+import { speedKmh } from '../../car/speed';
 import { SPEED_CHECK } from '../../simulationConfig';
 import type { CarState } from '../../car';
 import type { Network } from '../../town';
@@ -9,7 +10,7 @@ const SERIOUS = SPEED_CHECK.seriousExcessKmh;
 const TIME_EPSILON = 1e-9;
 
 /** Speed is in m/s. Only the displayed number is rounded. */
-export const isSpeeding = (speed: number, limit: number) => Math.abs(speed) * 3.6 > limit + TOLERANCE;
+export const isSpeeding = (speed: number, limit: number) => speedKmh(speed) > limit + TOLERANCE;
 
 export class SpeedCheck {
   private seriousTime = 0;
@@ -20,7 +21,7 @@ export class SpeedCheck {
   update(dt: number, car: CarState) {
     const limit = this.network.limitAt(car);
     this.overTime = isSpeeding(car.speed, limit) ? this.overTime + dt : 0;
-    this.seriousTime = Math.abs(car.speed) * 3.6 > limit + SERIOUS ? this.seriousTime + dt : 0;
+    this.seriousTime = speedKmh(car.speed) > limit + SERIOUS ? this.seriousTime + dt : 0;
     const { seriousDurationSeconds, durationSeconds, repeatSeconds } = SPEED_CHECK;
     if (this.seriousTime > seriousDurationSeconds + TIME_EPSILON) {
       this.report('speedHigh', repeatSeconds, {

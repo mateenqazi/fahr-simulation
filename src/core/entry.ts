@@ -1,9 +1,10 @@
+import { smoothstep } from './math';
+
 /** The opening shot has its own clock. Exam and replay time start after the handoff. */
 export const ENTRY_DURATION = 7.3;
 
 export function ease(time: number, from: number, to: number) {
-  const x = Math.max(0, Math.min(1, (time - from) / (to - from)));
-  return x * x * (3 - 2 * x);
+  return smoothstep(from, to, time);
 }
 
 export function entryAt(time: number) {

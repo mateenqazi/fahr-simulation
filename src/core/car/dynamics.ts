@@ -1,3 +1,4 @@
+import { clamp } from '../math';
 import { CLUTCH, GRAVITY, VEHICLE } from '../simulationConfig';
 import { roughnessOf, stoneHeight, surfaceHeight, surfaceFeatures, surfaceUnder, swayOn } from '../town/roadSurface';
 import { CAR, carPoint, forward, type CarState } from './geometry';
@@ -9,7 +10,6 @@ import { standOn } from '../town/relief';
 // Front-wheel-drive hatchback. Distances from the centre of mass to each axle.
 const MASS = 1390, INERTIA = 2230, HEIGHT = 0.54, TRACK = VEHICLE.trackWidth;
 const FRONT = 1.12, REAR = CAR.wheelbase - FRONT;
-const clamp = (x: number, low = 0, high = 1) => Math.min(high, Math.max(low, x));
 
 /** Body-frame speeds in m/s, yaw rate in rad/s, accelerations in m/s². */
 export function atRest() {

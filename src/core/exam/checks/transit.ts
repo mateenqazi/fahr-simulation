@@ -1,3 +1,4 @@
+import { speedKmh } from '../../car/speed';
 import { CAR, forward, type CarState } from '../../car';
 import type { Network } from '../../town';
 import type { TrafficCar } from '../../traffic';
@@ -116,7 +117,7 @@ export function transitAdvice(car: CarState, cars: readonly TrafficCar[], networ
     const rest = (isSameWay ? -ahead : ahead) - (o.size.length + CAR.length) / 2;
     if (rest > stopWay + 12 || rest < -o.size.length - CAR.length || Math.abs(right) > 9 || network.linkOf(car, car.heading).link.road !== o.here.link.road) continue;
     if (o.model === 'bus' && o.hasHazardLights) {
-      if (o.isAtStop) return Math.abs(car.speed) * 3.6 > WALKING - 5 ? 'busStands' : null;
+      if (o.isAtStop) return speedKmh(car.speed) > WALKING - 5 ? 'busStands' : null;
       if (o.toStop !== null && isSameWay) return 'busAhead';
     }
     if (!isSameWay) continue;

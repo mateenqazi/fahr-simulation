@@ -1,11 +1,7 @@
+import { lerp as mix, smoothstep as step } from '../../core/math';
 import { layers, makeNoise } from './noise';
 import { paintPixels, type Sample } from './pixels';
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const step = (from: number, to: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
 const grey = (v: number, r = 0, g = 0, b = 0): Sample['color'] => [v + r, v + g, v + b];
 
 /** Tar with small stones of different brightness. */

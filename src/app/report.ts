@@ -1,3 +1,4 @@
+import { displayedKmh } from '../core/car/speed';
 import { topics, type Topic } from '../core/learning/topics';
 import { decisionLines, reviewLine, ruleSource } from '../core/exam/feedback';
 import { count as plural, language, t } from '../i18n';
@@ -161,7 +162,7 @@ export class Report {
     const { happened, right } = explain(fault);
     const { link, speed, time } = fault.place;
     $('explainTitle').textContent = t(fault.en);
-    $('explainPlace').textContent = [nameOn(link, link.path.project(fault.place).along), `${clock(time)} min`, `${Math.round(Math.abs(speed) * 3.6)} km/h`].filter(Boolean).join(' · ');
+    $('explainPlace').textContent = [nameOn(link, link.path.project(fault.place).along), `${clock(time)} min`, `${displayedKmh(speed)} km/h`].filter(Boolean).join(' · ');
     $('explainHappened').textContent = t(happened);
     $('explainRight').textContent = t(right);
     const source = ruleSource(fault.id);

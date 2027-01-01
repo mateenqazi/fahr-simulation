@@ -1,3 +1,4 @@
+import { clamp } from '../math';
 import type { Gaze, Reading } from './gaze';
 
 /** What one picture of the camera says. Angles in degrees as the driver sees them: right and up are positive. No picture and no face is ever kept. */
@@ -126,7 +127,6 @@ export function anglesOf(matrix: ArrayLike<number>) {
   return { yaw: -Math.atan2(x, z) * degrees, pitch: Math.atan2(y, Math.hypot(x, z)) * degrees };
 }
 
-const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 /** Reads saved numbers. Anything strange becomes the usual value. */
 export function readCalibration(data: unknown): Calibration | null {
   const c = data as Partial<Calibration> | null;
