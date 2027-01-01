@@ -1,3 +1,4 @@
+import { moveTowards } from '../math';
 import { GRAVITY, PHYSICS_HZ, VEHICLE } from '../simulationConfig';
 import { PRACTICE_TOWN, type Town } from '../town';
 import { gripOn, surfaceUnder } from '../town/roadSurface';
@@ -31,9 +32,6 @@ const ABS_PULSES = 9;
 
 /** Largest steering angle at this speed. Fast cars cannot turn sharply. */
 export const maxSteer = (speed: number) => Math.min(0.6, Math.atan((CAR.wheelbase * 5) / Math.max(1, speed * speed)));
-
-const approach = (value: number, target: number, step: number) =>
-  value < target ? Math.min(target, value + step) : Math.max(target, value - step);
 
 /** How strongly the car really brakes. ABS works when the driver wants more than the tyres can hold. */
 function braking(car: CarState, pedal: number, grip: number, dt: number) {
@@ -78,7 +76,7 @@ export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, tow
     return false;
   }
   const target = pedals.steer * maxSteer(car.speed);
-  car.steer = approach(car.steer, target, dt * (pedals.isWheel ? VEHICLE.wheelSteeringRadiansPerSecond : pedals.steer ? 0.9 : 1.6));
+  car.steer = moveTowards(car.steer, target, dt * (pedals.isWheel ? VEHICLE.wheelSteeringRadiansPerSecond : pedals.steer ? 0.9 : 1.6));
 
   const sign = car.reverse ? -1 : 1;
   const top = car.reverse ? VEHICLE.reverseSpeed : VEHICLE.easyForwardSpeed;

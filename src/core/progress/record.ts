@@ -1,3 +1,4 @@
+import { displayedKmh } from '../car/speed';
 import type { ContactReview } from '../exam/contactReview';
 import type { Decision } from '../exam/decision';
 import { keys, topicFor, type Topic, type Evidence } from '../learning/topics';
@@ -88,7 +89,7 @@ export function recordOf(exam: Exam, session: Session, conditions: Conditions, d
         decision: fault.decision,
         topic: id === 'giveWay' ? (link.to.round ? 'roundabout' : link.arrival.control === 'right' ? 'rightFirst' : 'yield')
           : signal && (turn === 'left' || turn === 'right') ? turn : topicFor(id),
-        ...flat(place), id, de, en, serious, weight, time: round(time), street: nameOn(link, link.path.project(place).along), kmh: Math.round(Math.abs(place.speed) * 3.6), limit: place.limit,
+        ...flat(place), id, de, en, serious, weight, time: round(time), street: nameOn(link, link.path.project(place).along), kmh: displayedKmh(place.speed), limit: place.limit,
         ...explain(fault), ...(reason ? { reason } : {}), ...(exit ? { exit: flat(exit.path.beside(exit.path.length / 2, exit.lanes[0])) } : {}),
       };
     }),

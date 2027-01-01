@@ -1,3 +1,4 @@
+import { displayedKmh } from '../core/car/speed';
 import { brakingExample } from '../core/exam/braking';
 import { t } from '../i18n';
 import { CAR, sizeOf, type Size } from '../core/car';
@@ -568,7 +569,7 @@ export class FaultMap {
       ['Shoulder right', this.lastLook(time, (f) => f.look > 0)],
     ] as const;
     const actions = [
-      { text: `${Math.round(Math.abs(speed) * 3.6)} km/h`, color: INK, share: 1 },
+      { text: `${displayedKmh(speed)} km/h`, color: INK, share: 1 },
       ...(signal ? [{ text: t(signal < 0 ? 'Signal left' : 'Signal right'), color: '#a85f00', share: 1 }] : []),
       ...looks.flatMap(([text, share]) => (share > 0 ? [{ text: t(text), color: BLUE, share }] : [])),
     ];

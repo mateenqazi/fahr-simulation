@@ -1,3 +1,4 @@
+import { displayedKmh } from '../core/car/speed';
 import { gearLabel } from '../core/car/powertrain';
 import { nameOn } from '../core/town';
 import { roadStudy } from '../core/roadStudy';
@@ -75,7 +76,7 @@ export class Hud {
   }
 
   private showDashboard({ car, indicator, lights, town, wipers }: Drive) {
-    const kmh = Math.round(Math.abs(car.speed) * 3.6);
+    const kmh = displayedKmh(car.speed);
     const limit = town.network.limitAt(car);
     dashboardText('speed', String(kmh));
     $('dash').classList.toggle('over', this.help && isSpeeding(car.speed, limit));

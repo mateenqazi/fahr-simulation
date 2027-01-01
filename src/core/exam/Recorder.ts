@@ -1,3 +1,4 @@
+import { lerp as mix } from '../math';
 import { sizeOf, type CarState } from '../car';
 import type { TrafficCar } from '../traffic';
 import { angleBetween, type Point, type Pose } from '../town';
@@ -98,7 +99,6 @@ export class Recorder {
   }
 }
 
-const mix = (a: number, b: number, share: number) => a + (b - a) * share;
 function between<T extends Point>(a: T, b: T | undefined, share: number): T {
   // Do not interpolate across a respawn or a recording gap.
   if (!b || Math.hypot(b.x - a.x, b.z - a.z) > 6) return a;

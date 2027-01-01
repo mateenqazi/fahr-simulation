@@ -1,3 +1,4 @@
+import { displayedKmh } from '../../../core/car/speed';
 import { gearLabel } from '../../../core/car/powertrain';
 import { isSpeeding } from '../../../core/exam/checks/speed';
 import { LIVE } from '../../conditions';
@@ -20,7 +21,7 @@ export class InstrumentCluster {
   private rpm = 850;
 
   update(dt: number, d: DashInfo) {
-    const v = Math.abs(d.speed), speed = Math.round(v * 3.6);
+    const v = Math.abs(d.speed), speed = displayedKmh(d.speed);
     const gear = Math.min(5, 1 + GEARS.slice(1, 5).filter((threshold) => v >= threshold).length);
     const fraction = (v - GEARS[gear - 1]) / (GEARS[gear] - GEARS[gear - 1]);
     if (d.motion) this.rpm = d.motion.rpm;

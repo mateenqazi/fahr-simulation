@@ -1,3 +1,4 @@
+import { moveTowards } from '../math';
 import type { CarState } from './geometry';
 import type { Pedals } from './physics';
 
@@ -6,8 +7,6 @@ export type HandlingChoice = 'easy' | 'realistic';
 
 /** Changes per second */
 const RATE = { throttle: 1.7, release: 5, brake: 2.6, hardBrake: 9, steer: 1.35, centre: 2.2 };
-
-const towards = (value: number, target: number, step: number) => (value < target ? Math.min(target, value + step) : Math.max(target, value - step));
 
 /** Stands between the feet and hands of the driver and the car. */
 export class Handling {
@@ -26,11 +25,11 @@ export class Handling {
     // A real pedal or wheel already moves like one.
     if (wanted.isWheel) [this.throttle, this.brake, this.steer] = [wanted.throttle, wanted.brake, wanted.steer];
     else {
-      this.throttle = towards(this.throttle, wanted.throttle, dt * (wanted.throttle > this.throttle ? RATE.throttle : RATE.release));
-      this.brake = towards(this.brake, wanted.brake, dt * (wanted.brake < this.brake ? RATE.release : wanted.brake > 0.9 ? RATE.hardBrake : RATE.brake));
+      this.throttle = moveTowards(this.throttle, wanted.throttle, dt * (wanted.throttle > this.throttle ? RATE.throttle : RATE.release));
+      this.brake = moveTowards(this.brake, wanted.brake, dt * (wanted.brake < this.brake ? RATE.release : wanted.brake > 0.9 ? RATE.hardBrake : RATE.brake));
       // The wheel comes back by itself only while the car rolls.
       const back = RATE.centre * Math.min(1, Math.abs(car.speed) / 2);
-      this.steer = towards(this.steer, wanted.steer, dt * (wanted.steer ? RATE.steer : back));
+      this.steer = moveTowards(this.steer, wanted.steer, dt * (wanted.steer ? RATE.steer : back));
     }
     // Idle creep comes from the torque converter, even with no accelerator input.
     return { ...wanted, simulation: true, steer: this.steer, brake: this.brake, throttle: this.throttle };
