@@ -123,3 +123,15 @@ it('retires ordinary and instanced meshes while preserving shared scenery resour
   expect(geometryDisposals).toBe(100);
   expect(sharedDisposals).toBe(0);
 });
+
+it('reduces automatic rendering work for recurring stalls even when most frames are fast', () => {
+  const q = new QualityControl('auto');
+  for (let i = 0; i < 720; i++) q.measure(q.level.pixels > 1 && i % 10 === 0 ? .08 : 1 / 60, true);
+  expect(q.level.pixels).toBe(1);
+});
+
+it('restores detail when recurring stalls do not respond to graphics changes', () => {
+  const q = new QualityControl('auto');
+  for (let i = 0; i < 1200; i++) q.measure(i % 10 === 0 ? .08 : 1 / 60, true);
+  expect(q.level.pixels).toBe(1.4);
+});

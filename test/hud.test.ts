@@ -96,3 +96,20 @@ it('clears the free drive introduction when coaching is off and repeats it on re
   hud.update(0.1, drive, QUIET, false);
   expect(at('say').classes.has('over')).toBe(false);
 });
+
+it('leaves unchanged dashboard text in place between frames', () => {
+  const drive = new Drive('free');
+  const hud = new Hud(() => {});
+  hud.update(.016, drive, QUIET, false);
+  let writes = 0;
+  for (const id of ['speed', 'gear', 'limit']) {
+    const item = at(id);
+    let value = item.textContent;
+    Object.defineProperty(item, 'textContent', { get: () => value, set: s => { writes++; value = s; } });
+  }
+  for (let n = 0; n < 60; n++) hud.update(.016, drive, QUIET, false);
+  expect(writes).toBe(0);
+  drive.car.speed = 10;
+  hud.update(.016, drive, QUIET, false);
+  expect(at('speed').textContent).toBe('36');
+});

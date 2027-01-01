@@ -87,7 +87,13 @@ export class QualityControl {
     this.seconds += seconds;
     if (this.seconds < CHECK_SECONDS) return false;
     const usual = this.times.sort((a, b) => a - b).slice(0, Math.ceil(this.times.length * (1 - HITCHES)));
-    const each = usual.reduce((sum, t) => sum + t, 0) / usual.length;
+    const average = usual.reduce((sum, t) => sum + t, 0) / usual.length;
+    // A trimmed mean hides frequent hitches. Test a lighter level only if several frames
+    // cost at least 50 ms and twice the usual interval. The existing trial restores detail
+    // when reducing graphics work does not help (for example during CPU-bound traffic).
+    const slowFrames = this.times.filter(t => t >= Math.max(.05, 2 * average));
+    const recurring = slowFrames.length >= Math.max(3, this.times.length * .075);
+    const each = recurring ? slowFrames.reduce((sum, t) => sum + t, 0) / slowFrames.length : average;
     this.smoothFor = each < SMOOTH ? this.smoothFor + this.seconds : 0;
     this.times.length = this.seconds = 0;
     const before = this.step;

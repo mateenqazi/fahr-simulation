@@ -75,20 +75,26 @@ export class Path {
       const right = (p.z - a.z) * dx - (p.x - a.x) * dz;
       return { along: (p.x - a.x) * dx + (p.z - a.z) * dz, right, far: Math.abs(right) };
     }
-    let best = { along: 0, right: 0, far: Infinity };
+    // Compare squared distances in the hot loop. Only the closest segment needs a
+    // distance in metres, a side and a result object.
+    let nearest = Infinity, along = 0, side = 0;
     for (let k = 0; k <= last; k++) {
       const a = this.points[k];
       const b = this.points[k + 1];
       const long = this.at[k + 1] - this.at[k];
-      const [dx, dz] = [(b.x - a.x) / long, (b.z - a.z) / long];
-      const [px, pz] = [p.x - a.x, p.z - a.z];
+      const dx = (b.x - a.x) / long, dz = (b.z - a.z) / long;
+      const px = p.x - a.x, pz = p.z - a.z;
       const wanted = px * dx + pz * dz;
       const s = Math.min(k === last ? Infinity : long, Math.max(k === 0 ? -Infinity : 0, wanted));
-      const far = Math.hypot(px - dx * s, pz - dz * s);
-      if (far >= best.far) continue;
-      best = { along: this.at[k] + s, right: Math.sign(pz * dx - px * dz) * far, far };
+      const x = px - dx * s, z = pz - dz * s;
+      const squared = x * x + z * z;
+      if (squared >= nearest) continue;
+      nearest = squared;
+      along = this.at[k] + s;
+      side = pz * dx - px * dz;
     }
-    return best;
+    const far = Math.sqrt(nearest);
+    return { along, right: Math.sign(side) * far, far };
   }
 
   /** The selected stretch of a road, including its bends. */
