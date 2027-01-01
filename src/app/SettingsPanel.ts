@@ -1,3 +1,4 @@
+import { connectKeyboard } from './KeyboardPanel';
 import { $ } from './dom';
 import { renewWeather } from './weatherAge';
 
@@ -12,6 +13,7 @@ export class SettingsPanel {
 
   constructor() {
     renewWeather();
+    connectKeyboard();
     $('closeSettings').onclick = () => this.close();
     for (const tab of this.tabs) {
       tab.onclick = () => this.choose(tab);

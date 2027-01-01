@@ -30,7 +30,7 @@ export class WheelPanel {
         this.running = null;
         this.wheel.save(null);
       } }, 'Use the keyboard only')),
-      h('p', {}, 'Manual gearbox: buttons 17 and 18 shift down and up, 19 restarts the engine. Hold Shift if you have no clutch pedal.'),
+      h('p', {}, 'Manual gearbox: buttons 17 and 18 shift down and up, 19 restarts the engine. Use the clutch key if you have no clutch pedal.'),
       h('p', {}, 'Paddles: signals. Buttons 1 to 4: parking brake, reverse, headlights, wipers. Direction pad: up for the mirror, down to look far ahead, left and right for the shoulders. Stick presses: main beam, flash. The keys work at the same time. Force feedback is not supported by browsers.'),
     );
   }

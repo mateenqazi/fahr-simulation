@@ -44,7 +44,7 @@
           <blockquote><b>Forgot the shoulder check before turning</b><br />You turned without a look over the shoulder on that side.</blockquote>
           <p>An example. After a drive, you see each fault again on a map, with the reason and what was right.</p></article>
         <article><h2>Keys</h2>
-          <dl><div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div><div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div><div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div><div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div><div><dt><kbd>H</kbd></dt><dd>Parking brake</dd></div></dl></article>
+          <p>Default keys</p><dl><div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div><div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div><div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div><div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div><div><dt><kbd>H</kbd></dt><dd>Parking brake</dd></div></dl></article>
         <article><h2>On a phone?</h2><p>Driving needs a keyboard, a steering wheel or a gamepad. The quiz works everywhere. Send the link to your computer:</p>
           <div class="buttons"><button id="landingShare" class="second">Share the link</button></div><p id="landingShared" role="status"></p></article>
         <article><h2>For everybody</h2><p>Keyboard, screen reader and large text work on these pages and in the menus. The drive itself is a moving picture and cannot be used without seeing it. Animations follow the setting of your device.</p></article>
@@ -194,7 +194,7 @@
           <small>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> <span id="weatherStatus" role="status"></span></small>
         </div>
         <div role="tabpanel" id="groupDriving" aria-labelledby="tabDriving" hidden>
-          <label class="row beforeDrive"><span>Transmission<small>Manual starts in neutral. Hold Shift, select 1, add gas and release Shift.</small></span><select id="transmission"><option value="automatic">Automatic</option><option value="manual">Manual</option></select></label>
+          <label class="row beforeDrive"><span>Transmission<small>Start in neutral. Press the clutch, select first gear, add gas and release the clutch.</small></span><select id="transmission"><option value="automatic">Automatic</option><option value="manual">Manual</option></select></label>
           <label class="row beforeDrive"><span>Pedals and steering<small>The six-speed automatic creeps when you release the brake</small></span><select id="handling"><option value="realistic">Realistic</option><option value="easy">Easy</option></select></label>
           <label class="row"><span>Rear camera<small>In reverse, on the screen of the car, with the way of the car</small></span><input type="checkbox" role="switch" id="rearCamera" /></label>
           <label class="row"><span>Parking tones<small>Faster when something behind the car gets closer</small></span><input type="checkbox" role="switch" id="parkingTones" /></label>
@@ -204,7 +204,7 @@
           <label class="row"><span>English text<small>Shows the words of the examiner also in English</small></span><input type="checkbox" role="switch" id="english" /></label>
         </div>
         <div role="tabpanel" id="groupLooking" aria-labelledby="tabLooking" hidden>
-          <label class="row"><span>How you look around<small>The keys Z, X and M work with every choice</small></span><select id="observation"><option value="keyboard">Keyboard</option><option value="wheel">Steering wheel buttons</option><option value="webcam">Webcam: turn your head</option><option value="combined">All together</option></select></label>
+          <label class="row"><span>How you look around<small>Keyboard controls work with every choice</small></span><select id="observation"><option value="keyboard">Keyboard</option><option value="wheel">Steering wheel buttons</option><option value="webcam">Webcam: turn your head</option><option value="combined">All together</option></select></label>
           <div id="cameraPart" hidden>
             <p class="note">The camera is optional. Its pictures are turned into the direction of your head on this computer. They are never sent, stored or recorded, and nobody is recognised. Only the measured angles of the calibration are kept in this browser. Turning the head does not prove where your eyes look, so an unsure picture gives neither credit nor a fault.</p>
             <p id="cameraState" role="status"></p>
@@ -229,28 +229,7 @@
           <label class="row"><span>Extra right mirror<small>A small picture at the edge of the screen</small></span><select id="mirrorView"><option value="auto">Automatic</option><option value="always">Always</option><option value="off">Off</option></select></label>
           <div class="row"><span>Full screen<small>Every drive uses it until you leave it</small></span><button id="settingsFullScreen" class="second">Full screen</button></div>
         </div>
-        <div role="tabpanel" id="groupKeys" aria-labelledby="tabKeys" hidden>
-          <dl>
-            <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div>
-            <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
-            <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div>
-            <div><dt><kbd>M</kbd></dt><dd>Look into the mirror. A webcam can do it too: see <b>Looking</b></dd></div>
-            <div><dt><kbd>F</kbd></dt><dd>Hold to look far ahead: signs get larger. A screen shows them smaller than your eye sees them</dd></div>
-            <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Look over left, right shoulder (<kbd>Y</kbd> on a German keyboard)</dd></div>
-            <div><dt><kbd>Space</kbd></dt><dd>Brake hard</dd></div>
-            <div><dt><kbd>H</kbd></dt><dd>Hold the foot brake while releasing the parking brake. The automatic creeps when you lift your foot.</dd></div>
-            <div><dt><kbd>L</kbd> <kbd>P</kbd></dt><dd>Headlights, wipers: needed in the dark, rain or fog</dd></div>
-            <div><dt><kbd>B</kbd> <kbd>G</kbd></dt><dd>Main beam on and off (with headlights), hold to flash it</dd></div>
-            <div><dt><kbd>Shift</kbd></dt><dd>Manual clutch. Hold to shift or stop. Release gradually with the accelerator.</dd></div>
-            <div><dt><kbd>1–6</kbd> <kbd>N</kbd></dt><dd>Select a gear or neutral with the clutch pressed</dd></div>
-            <div><dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Shift down or up with the clutch pressed</dd></div>
-            <div><dt><kbd>T</kbd></dt><dd>Restart after a stall with the clutch pressed or in neutral</dd></div>
-            <div><dt><kbd>R</kbd></dt><dd>Reverse, when stopped</dd></div>
-            <div><dt><kbd>C</kbd></dt><dd>Change the camera</dd></div>
-            <div><dt><kbd>I</kbd></dt><dd>Hear the direction again</dd></div>
-            <div><dt><kbd>Esc</kbd></dt><dd>Pause; hold it to leave the full screen</dd></div>
-          </dl>
-        </div>
+        <div role="tabpanel" id="groupKeys" aria-labelledby="tabKeys" hidden></div>
       </div>
     </section>
 

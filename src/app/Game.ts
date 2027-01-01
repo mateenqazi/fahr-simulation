@@ -1,3 +1,4 @@
+import { keyboard } from './keymap';
 import type { Conditions } from '../core/conditions';
 import { berlinMinutes } from '../render/car/cockpit/info';
 import { isPlaceSettled } from './addresses';
@@ -65,7 +66,11 @@ type Screen = 'menu' | 'training' | 'entry' | 'prepare' | 'drive' | 'pause' | 'r
 /** The number stays; the sentence comes in the language of the page. */
 const lessonText = ({ message }: FirstDrive) => {
   const [step, text] = message.split(' · ');
-  return `${step} · ${t(text)}`;
+  return `${step} · ${t(text, {
+    brake: keyboard.label('brake'), handbrake: keyboard.label('handbrake'), throttle: keyboard.label('throttle'),
+    left: keyboard.label('left'), right: keyboard.label('right'), mirror: keyboard.label('mirror'),
+    signalRight: keyboard.label('signalRight'), lookRight: keyboard.label('lookRight'),
+  })}`;
 };
 const RULE = 'The test has parts in town, on faster roads if there are some near, and one driving exercise. At the end you pull over on the right. The driving part of the official test lasts at least {minutes} minutes. One serious fault, or minor faults that weigh more than {weight} together, end the test. No test has a map in the car: listen to the examiner. In the real test, there are also no hints, and you see your faults only at the end.';
 /** Seconds between two savings of the place, in case the page is closed or the browser stops */
@@ -138,9 +143,14 @@ export class Game {
       this.hud.setEnglish(s.english === 'on');
     });
     addEventListener('keydown', (e) => {
-      if (e.repeat || e.metaKey || e.ctrlKey) return;
-      if (e.code === 'Escape') this.togglePause();
-      if (this.screen === 'entry' && (e.code === 'Space' || e.code === 'Enter')) {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || !e.code) return;
+      if (e.code === 'Escape') return this.togglePause();
+      if (this.settingsPanel.isOpen) return;
+      if (keyboard.keys('pause').includes(e.code) && (this.screen === 'drive' || this.screen === 'entry' || this.screen === 'pause')) {
+        e.preventDefault();
+        return this.togglePause();
+      }
+      if (this.screen === 'entry' && keyboard.keys('intro').includes(e.code)) {
         e.preventDefault();
         this.beginDriving();
       }
@@ -533,6 +543,8 @@ export class Game {
       // A look from before the pause is over.
       this.drive.observer.reset(this.drive.exam.time);
       this.looking.begin();
+      if (this.lesson && !this.lesson.done) $('lessonCoach').textContent = lessonText(this.lesson);
+      this.hud.refreshHintKey();
       this.show(this.pausedFrom);
     }
   }
