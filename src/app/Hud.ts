@@ -9,6 +9,11 @@ import type { Drive } from './Drive';
 import { HINTS } from './hints';
 
 const ARROWS: Record<Turn, string> = { straight: '↑', right: '↱', left: '↰' };
+function dashboardText(id: string, value: string) {
+  const item = $(id);
+  if (item.textContent !== value) item.textContent = value;
+}
+
 const NOTE_SECONDS = 4.5;
 /** More notes at the same time would hide the road. */
 const MOST_NOTES = 3;
@@ -72,19 +77,20 @@ export class Hud {
   private showDashboard({ car, indicator, lights, town, wipers }: Drive) {
     const kmh = Math.round(Math.abs(car.speed) * 3.6);
     const limit = town.network.limitAt(car);
-    $('speed').textContent = String(kmh);
+    dashboardText('speed', String(kmh));
     $('dash').classList.toggle('over', this.help && isSpeeding(car.speed, limit));
-    $('limit').textContent = String(limit);
+    dashboardText('limit', String(limit));
     const box = car.manual;
-    $('manualDash').hidden = !box;
+    const display = $('manualDash');
+    if (display.hidden !== !box) display.hidden = !box;
     if (box) {
-      $('manualGear').textContent = gearLabel(box.gear);
+      dashboardText('manualGear', gearLabel(box.gear));
       $('clutchTravel').style.width = `${Math.round(box.clutch * 100)}%`;
       const status = $('shiftStatus');
       const message = box.stalled ? t('Engine stalled · clutch + T') : box.remaining > 0 ? t(box.warning) : '';
       if (status.textContent !== message) status.textContent = message;
     }
-    $('gear').textContent = box ? gearLabel(box.gear) : car.reverse ? 'R' : car.handbrake && kmh === 0 ? 'P' : car.motion && kmh > 0 ? 'D' + car.motion.gear : 'D';
+    dashboardText('gear', box ? gearLabel(box.gear) : car.reverse ? 'R' : car.handbrake && kmh === 0 ? 'P' : car.motion && kmh > 0 ? 'D' + car.motion.gear : 'D');
     const lamps = {
       handbrake: !!car.handbrake, abs: car.abs !== undefined, lights, wipers,
       left: indicator.lit && indicator.side < 0, right: indicator.lit && indicator.side > 0,

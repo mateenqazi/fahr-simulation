@@ -26,7 +26,7 @@ function covering(v: Vehicle, atEnds: number, atSides: number): (p: Point & { he
   const { length, width } = sizeOf(v);
   const [long, wide] = [length / 2, width / 2 + atSides];
   return ({ x, z, heading }: Point & { heading: number }) => {
-    const [dx, dz] = [x - v.x, z - v.z];
+    const dx = x - v.x, dz = z - v.z;
     if (Math.abs(dz * f.x - dx * f.z) >= wide) return false;
     const ahead = Math.abs(dx * f.x + dz * f.z);
     return ahead < long || (ahead < long + atEnds && ahead < long + atEnds * Math.abs(Math.sin(v.heading - heading)));
@@ -38,18 +38,24 @@ export function obstacleAhead(
   way: (metres: number) => Point & { heading: number }, others: Vehicle[], own: Size = CAR, beside = BESIDE, look = LOOK_AHEAD,
 ): Obstacle | null {
   const here = way(0);
-  const near = others
-    .filter((v) => Math.hypot(v.x - here.x, v.z - here.z) < look + sizeOf(v).length)
-    .map((v) => ({
-      vehicle: v,
-      // The more a car stands across the way, the more of the own width its ends touch.
-      isBelow: covering(v, own.width / 2 + AT_CORNER, own.width / 2 + beside),
-    }));
+  const near: { vehicle: Vehicle; isBelow: ReturnType<typeof covering> }[] = [];
+  for (const vehicle of others) {
+    const dx = vehicle.x - here.x, dz = vehicle.z - here.z;
+    const reach = look + sizeOf(vehicle).length;
+    if (dx * dx + dz * dz >= reach * reach) continue;
+    // The more a car stands across the way, the more of the own width its ends touch.
+    near.push({ vehicle, isBelow: covering(vehicle, own.width / 2 + AT_CORNER, own.width / 2 + beside) });
+  }
   if (!near.length) return null;
   for (let s = 1; s < look; s += STEP) {
     const p = way(s);
     // Far away, only those count who are in the same lane. Somebody who crosses will be gone.
-    const found = near.find((v) => v.isBelow(p) && (s < LOOK_AHEAD || Math.cos(v.vehicle.heading - p.heading) > 0.7));
+    let found;
+    for (const candidate of near) {
+      if (!candidate.isBelow(p) || (s >= LOOK_AHEAD && Math.cos(candidate.vehicle.heading - p.heading) <= .7)) continue;
+      found = candidate;
+      break;
+    }
     if (!found) continue;
     const { vehicle, isBelow } = found;
     // The exact place between two steps: a gap that jumps would make the car behind brake in jerks.
