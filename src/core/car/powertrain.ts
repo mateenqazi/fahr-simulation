@@ -1,16 +1,20 @@
+import { CLUTCH, POWERTRAIN, VEHICLE } from '../simulationConfig';
 /** Approximate petrol hatchback, six-speed automatic or manual. SI units except engine rpm. */
-const RATIOS = [3.82, 2.24, 1.52, 1.14, 0.89, 0.72];
-const FINAL_DRIVE = 3.86;
-export const WHEEL_RADIUS = 0.32;
-const IDLE = 820;
-const SHIFT_TIME = 0.32;
+const { ratios: RATIOS, finalDrive: FINAL_DRIVE, automaticShiftSeconds: SHIFT_TIME } = POWERTRAIN;
+export const WHEEL_RADIUS = VEHICLE.wheelRadius;
+const IDLE: number = POWERTRAIN.idleRpm;
+
+const engineTorque = (rpm: number) => Math.max(POWERTRAIN.minTorqueNm,
+  POWERTRAIN.peakTorqueNm - POWERTRAIN.torqueFalloff * (rpm - POWERTRAIN.peakTorqueRpm) ** 2);
+const brakingTorque = (rpm: number) => POWERTRAIN.brakingTorqueNm + POWERTRAIN.brakingNmPerRpm * rpm;
+const reverseLimit = (speed: number) => (VEHICLE.reverseSpeed - speed) / VEHICLE.reverseTaper;
 
 export function idle() {
   return { gear: 1, rpm: IDLE, shift: 0, load: 0 };
 }
 export type Powertrain = ReturnType<typeof idle>;
 
-const ratio = (gear: number) => FINAL_DRIVE * (gear < 0 ? 3.52 : RATIOS[gear - 1]);
+const ratio = (gear: number) => FINAL_DRIVE * (gear < 0 ? POWERTRAIN.reverseRatio : RATIOS[gear - 1]);
 const wheelRPM = (speed: number) => speed * 60 / (2 * Math.PI * WHEEL_RADIUS);
 
 /** Return torque at the contact patch as a signed force (N). */
@@ -32,16 +36,16 @@ export function transmission(previous: Powertrain, speed: number, reverse: boole
   const reduction = ratio(gear);
   const coupled = shaft * reduction;
   // Converter slip lets the engine idle at a stop and build revs before lock-up.
-  const target = Math.min(6250, Math.max(IDLE + 1150 * throttle, coupled + 130 * throttle));
+  const target = Math.min(POWERTRAIN.redlineRpm, Math.max(IDLE + 1150 * throttle, coupled + 130 * throttle));
   const rpm = previous.rpm + (target - previous.rpm) * (1 - Math.exp(-dt / 0.13));
   const clutch = 1 - 0.74 * Math.sin(Math.PI * shift / SHIFT_TIME);
-  const limiter = Math.max(0, Math.min(1, (6100 - coupled) / 450, reverse ? (6 - forward) / 1.2 : 1));
+  const limiter = Math.max(0, Math.min(1, (6100 - coupled) / 450, reverse ? reverseLimit(forward) : 1));
   const load = throttle * clutch * limiter;
-  const torque = Math.max(95, 186 - 0.000006 * (rpm - 3350) ** 2);
-  const drive = torque * load * reduction * 0.9 / WHEEL_RADIUS;
+  const torque = engineTorque(rpm);
+  const drive = torque * load * reduction * POWERTRAIN.efficiency / WHEEL_RADIUS;
   const creep = 900 * Math.max(0, 1 - forward / 1.95) * (1 - throttle) * clutch;
   const overrun = Math.min(1, Math.max(0, (coupled - 940) / 480)) * (1 - load) * clutch;
-  const engineBrake = (10 + 0.003 * rpm) * overrun * reduction / WHEEL_RADIUS;
+  const engineBrake = brakingTorque(rpm) * overrun * reduction / WHEEL_RADIUS;
   return { gear, rpm, shift, load, force: direction * (drive + creep), engineBrake };
 }
 
@@ -59,14 +63,14 @@ export function selectGear(box: Manual, request: Shift, speed: number, clutch: n
   const ready = { ...box, warning: '', remaining: 0 };
   if (request === 'restart') {
     if (!box.stalled) return ready;
-    return clutch >= .9 || box.gear === 0 ? { ...ready, stalled: false } : warn('Press the clutch fully');
+    return clutch >= CLUTCH.shiftThreshold || box.gear === 0 ? { ...ready, stalled: false } : warn('Press the clutch fully');
   }
   const gear = request === 'up' ? Math.min(RATIOS.length, box.gear + 1)
     : request === 'down' ? Math.max(0, box.gear - 1) : request;
   if (!Number.isInteger(gear) || gear < -1 || gear > RATIOS.length || gear === box.gear) return box;
-  if (clutch < .9) return warn('Press the clutch fully');
-  if ((gear === -1 && Math.abs(speed) > .3) || (gear > 0 && speed < -.3)) return warn('Stop before changing direction');
-  if (gear && wheelRPM(Math.abs(speed)) * ratio(gear) > 6250) return warn('Too fast for this gear');
+  if (clutch < CLUTCH.shiftThreshold) return warn('Press the clutch fully');
+  if ((gear === -1 && Math.abs(speed) > VEHICLE.directionChangeSpeed) || (gear > 0 && speed < -VEHICLE.directionChangeSpeed)) return warn('Stop before changing direction');
+  if (gear && wheelRPM(Math.abs(speed)) * ratio(gear) > POWERTRAIN.redlineRpm) return warn('Too fast for this gear');
   return { ...ready, clutch: Math.min(1, clutch), gear };
 }
 
@@ -76,20 +80,20 @@ export function manualTransmission(box: Manual, previous: Powertrain, speed: num
   const direction = gear < 0 ? -1 : 1;
   const reduction = gear ? ratio(gear) : 0;
   const coupled = wheelRPM(Math.max(0, speed * direction)) * reduction;
-  const bite = gear ? Math.max(0, Math.min(1, (.75 - clutch) / .55)) : 0;
-  const free = IDLE + throttle * (6250 - IDLE);
+  const bite = gear ? Math.max(0, Math.min(1, (CLUTCH.biteStart - clutch) / CLUTCH.biteRange)) : 0;
+  const free = IDLE + throttle * (POWERTRAIN.redlineRpm - IDLE);
   const target = free * (1 - bite) + coupled * bite;
   const initial = previous.rpm || IDLE;
   const revs = initial + (target - initial) * (1 - Math.exp(-dt / (.22 - .1 * bite)));
-  const stalled = box.stalled || revs < 450;
-  const rpm = stalled ? 0 : Math.min(6500, revs);
-  const limiter = Math.max(0, Math.min(1, (6250 - coupled) / 350, gear < 0 ? (6 + speed) / 1.2 : 1));
+  const stalled = box.stalled || revs < POWERTRAIN.stallRpm;
+  const rpm = stalled ? 0 : Math.min(POWERTRAIN.maxRpm, revs);
+  const limiter = Math.max(0, Math.min(1, (POWERTRAIN.redlineRpm - coupled) / 350, gear < 0 ? reverseLimit(-speed) : 1));
   const load = stalled ? 0 : throttle * limiter;
-  const torque = Math.max(95, 186 - .000006 * (rpm - 3350) ** 2);
+  const torque = engineTorque(rpm);
   // At the bite point, idle torque can move the car without the accelerator.
   // A fully engaged clutch at rest still stalls the engine.
   const idleTorque = stalled ? 0 : 42 * Math.max(0, 1 - coupled / IDLE) * (1 - load);
-  const force = direction * (torque * load + idleTorque) * bite * reduction * .9 / WHEEL_RADIUS;
-  const engineBrake = (stalled ? 32 : (10 + .003 * rpm) * (1 - load) * Math.max(0, Math.min(1, (coupled - IDLE) / 400))) * bite * reduction / WHEEL_RADIUS;
+  const force = direction * (torque * load + idleTorque) * bite * reduction * POWERTRAIN.efficiency / WHEEL_RADIUS;
+  const engineBrake = (stalled ? 32 : brakingTorque(rpm) * (1 - load) * Math.max(0, Math.min(1, (coupled - IDLE) / 400))) * bite * reduction / WHEEL_RADIUS;
   return { gear, rpm, load, force, engineBrake, shift: 0, stalled };
 }

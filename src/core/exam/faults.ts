@@ -1,3 +1,4 @@
+import { SPEED_CHECK } from '../simulationConfig';
 import type { CarState } from '../car';
 import type { Link, Pose } from '../town';
 import type { TrafficCar } from '../traffic';
@@ -7,7 +8,7 @@ import type { Text } from './types';
 
 const FAULTS = {
   speed: { serious: false, de: 'Zu schnell gefahren', en: 'Drove over the speed limit' },
-  speedHigh: { serious: true, de: 'Mehr als 20 km/h zu schnell', en: 'More than 20 km/h over the limit' },
+  speedHigh: { serious: true, de: `Mehr als ${SPEED_CHECK.seriousExcessKmh} km/h zu schnell`, en: `More than ${SPEED_CHECK.seriousExcessKmh} km/h over the limit` },
   red: { serious: true, de: 'Rote Ampel überfahren', en: 'Drove through a red light' },
   yellow: { serious: false, de: 'Bei Gelb weitergefahren, obwohl Anhalten möglich war', en: 'Drove on at a yellow light although stopping was possible' },
   stop: { serious: true, de: 'Am Stoppschild nicht angehalten', en: 'Did not stop at the stop sign' },

@@ -1,3 +1,4 @@
+import { GRAVITY, STEP_SECONDS } from '../simulationConfig';
 import { covers, forward, sizeOf, type Vehicle } from '../car/geometry';
 import type { Point } from '../town/geometry';
 
@@ -29,14 +30,14 @@ export class Fall {
   update(dt: number, person: Point) {
     // Limit the step during the brief animation after the exam clock has stopped.
     while (dt > 0 && (this.speed || this.angle < Math.PI / 2)) {
-      const step = Math.min(dt, 1 / 120);
+      const step = Math.min(dt, STEP_SECONDS);
       dt -= step;
-      const next = Math.max(0, this.speed - step * 0.62 * 9.81);
+      const next = Math.max(0, this.speed - step * 0.62 * GRAVITY);
       const slide = (this.speed + next) * 0.5 * step;
       person.x += this.direction.x * slide;
       person.z += this.direction.z * slide;
       this.speed = next;
-      this.angularSpeed += 9.81 / 1.15 * Math.sin(this.angle) * step;
+      this.angularSpeed += GRAVITY / 1.15 * Math.sin(this.angle) * step;
       this.angle = Math.min(Math.PI / 2, this.angle + this.angularSpeed * step);
     }
   }

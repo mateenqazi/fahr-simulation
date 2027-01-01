@@ -1,3 +1,4 @@
+import { FRAME_TIMING } from '../core/simulationConfig';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export type QualityChoice = Quality | 'auto';
 
@@ -44,13 +45,13 @@ export class MirrorSchedule {
   }
 }
 
-const SLOW = 1 / 45;
-const SMOOTH = 1 / 55;
+const SLOW = FRAME_TIMING.lateSeconds;
+const SMOOTH = FRAME_TIMING.smoothSeconds;
 /** While driving, only a picture that is really slow is a reason to change what one sees. */
-const SLOW_DRIVING = 1 / 35;
+const SLOW_DRIVING = FRAME_TIMING.slowDrivingSeconds;
 /** This part of the pictures, the slowest ones, does not count: a single stop says nothing about the graphics. */
-const HITCHES = 0.1;
-const CHECK_SECONDS = 1.5;
+const HITCHES = FRAME_TIMING.trimFraction;
+const CHECK_SECONDS = FRAME_TIMING.sampleSeconds;
 const CLIMB_AFTER = 8;
 /** A lower level helps when a picture takes at most this part of the time before. */
 const HELPS = 0.9;
@@ -89,10 +90,10 @@ export class QualityControl {
     const usual = this.times.sort((a, b) => a - b).slice(0, Math.ceil(this.times.length * (1 - HITCHES)));
     const average = usual.reduce((sum, t) => sum + t, 0) / usual.length;
     // A trimmed mean hides frequent hitches. Test a lighter level only if several frames
-    // cost at least 50 ms and twice the usual interval. The existing trial restores detail
+    // exceed both the absolute and relative hitch thresholds. The existing trial restores detail
     // when reducing graphics work does not help (for example during CPU-bound traffic).
-    const slowFrames = this.times.filter(t => t >= Math.max(.05, 2 * average));
-    const recurring = slowFrames.length >= Math.max(3, this.times.length * .075);
+    const slowFrames = this.times.filter(t => t >= Math.max(FRAME_TIMING.hitchSeconds, FRAME_TIMING.hitchMultiple * average));
+    const recurring = slowFrames.length >= Math.max(FRAME_TIMING.minHitches, this.times.length * FRAME_TIMING.hitchFraction);
     const each = recurring ? slowFrames.reduce((sum, t) => sum + t, 0) / slowFrames.length : average;
     this.smoothFor = each < SMOOTH ? this.smoothFor + this.seconds : 0;
     this.times.length = this.seconds = 0;

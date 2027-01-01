@@ -1,3 +1,4 @@
+import { STEP_SECONDS as STEP, VEHICLE } from '../core/simulationConfig';
 import { manualGearbox, selectGear, type Shift } from '../core/car/powertrain';
 import { terrainGrade } from '../core/town/grade';
 import { collision, Damage } from '../core/car/damage';
@@ -22,7 +23,6 @@ import { gazeOf } from '../core/observation/gaze';
 import { Observer } from '../core/observation/Observer';
 import { Indicator } from './Indicator';
 
-const STEP = 1 / 120;
 /** Slower than this in m/s, a car leans against something, but does not crash into it. */
 const CRASH_FROM = 0.3;
 /** Up to this slope, an automatic gearbox holds the car that stands. */
@@ -128,7 +128,7 @@ export class Drive {
 
   toggleReverse() {
     if (this.car.manual) return;
-    if (Math.abs(this.car.speed) < 0.3) this.car.reverse = !this.car.reverse;
+    if (Math.abs(this.car.speed) < VEHICLE.directionChangeSpeed) this.car.reverse = !this.car.reverse;
   }
 
   toggleLights() {

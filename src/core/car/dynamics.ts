@@ -1,3 +1,4 @@
+import { CLUTCH, GRAVITY, VEHICLE } from '../simulationConfig';
 import { roughnessOf, stoneHeight, surfaceHeight, surfaceFeatures, surfaceUnder, swayOn } from '../town/roadSurface';
 import { CAR, carPoint, forward, type CarState } from './geometry';
 import type { Pedals } from './physics';
@@ -6,9 +7,8 @@ import type { RoadSurface, Town } from '../town';
 import { standOn } from '../town/relief';
 
 // Front-wheel-drive hatchback. Distances from the centre of mass to each axle.
-const MASS = 1390, INERTIA = 2230, HEIGHT = 0.54, TRACK = 1.54;
+const MASS = 1390, INERTIA = 2230, HEIGHT = 0.54, TRACK = VEHICLE.trackWidth;
 const FRONT = 1.12, REAR = CAR.wheelbase - FRONT;
-const GRAVITY = 9.81;
 const clamp = (x: number, low = 0, high = 1) => Math.min(high, Math.max(low, x));
 
 /** Body-frame speeds in m/s, yaw rate in rad/s, accelerations in m/s². */
@@ -82,7 +82,7 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   const v = car.speed, speed = Math.abs(v);
   // A physical wheel keeps its rack ratio. Keyboard travel is reduced at speed for fine corrections.
   const lock = pedals.isWheel ? 0.6 : Math.min(0.6, Math.atan(7.5 * CAR.wheelbase / (1 + v * v)));
-  const rate = pedals.isWheel ? 2.4 : 0.95;
+  const rate = pedals.isWheel ? VEHICLE.wheelSteeringRadiansPerSecond : 0.95;
   car.steer += clamp(pedals.steer * lock - car.steer, -rate * dt, rate * dt);
   const surface = contact(car, town);
   grade += surface.ramp;
@@ -99,7 +99,7 @@ export function integrate(car: CarState, last: Motion, pedals: Pedals, dt: numbe
   if (car.manual) {
     const target = clamp(pedals.clutch ?? 0);
     // Keyboard release passes through the bite point. A calibrated pedal already does that.
-    const clutch = pedals.analogClutch ? target : Math.max(target, car.manual.clutch - dt * 1.6);
+    const clutch = pedals.analogClutch ? target : Math.max(target, car.manual.clutch - dt * CLUTCH.keyboardReleasePerSecond);
     const box = { ...car.manual, clutch, remaining: Math.max(0, car.manual.remaining - dt) };
     const result = manualTransmission(box, last, v, throttle, dt);
     box.stalled = result.stalled;

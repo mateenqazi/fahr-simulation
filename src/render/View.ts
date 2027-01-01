@@ -1,3 +1,4 @@
+import { FRAME_TIMING, VEHICLE } from '../core/simulationConfig';
 import * as THREE from 'three/webgpu';
 import { pass, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -37,10 +38,10 @@ import { ViewCamera, type Eyes } from './ViewCamera';
 /** Seconds for which the eye sees the ground go by in one picture */
 const EXPOSURE = 1 / 55;
 /** Seconds after which a picture comes late */
-const LATE = 1 / 45;
+const LATE = FRAME_TIMING.lateSeconds;
 
 /** Metres between the left and the right wheels */
-const WHEELS_APART = 1.54;
+const WHEELS_APART = VEHICLE.trackWidth;
 
 /** Metres around the middle of a shot from above in which there are shadows */
 const FILM_SHADOWS = 105;

@@ -1,3 +1,4 @@
+import { BRIDGES } from '../simulationConfig';
 import { scopeOf } from '../learning/coverage';
 import { Encounters } from '../learning/encounters';
 import { forward, type CarState } from '../car';
@@ -332,7 +333,7 @@ export class Exam {
     if (driver.mirror && !lookingInMirror(driver.look, driver.mirror)) driver = { ...driver, mirror: false };
     const { cars: visible = [], pedestrians } = others;
     // Keep both levels in the replay, but judge only traffic sharing the driver's road.
-    const cars = visible.filter(c => Math.abs(c.x - car.x) > 18 || Math.abs(c.z - car.z) > 18 || !this.town.bridges.apart(car, c));
+    const cars = visible.filter(c => Math.abs(c.x - car.x) > BRIDGES.interactionRange || Math.abs(c.z - car.z) > BRIDGES.interactionRange || !this.town.bridges.apart(car, c));
     this.currentDriver = driver;
     this.others = { ...others, cars };
     this.isUnproven = !!driver.unproven;

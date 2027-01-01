@@ -1,9 +1,10 @@
+import { SPEED_CHECK } from '../../simulationConfig';
 import type { CarState } from '../../car';
 import type { Network } from '../../town';
 import type { ReportFault } from '../faults';
 
-const TOLERANCE = 4;
-const SERIOUS = 20;
+const TOLERANCE = SPEED_CHECK.toleranceKmh;
+const SERIOUS = SPEED_CHECK.seriousExcessKmh;
 // Ignore sub-nanosecond rounding noise from accumulating fractional frame times.
 const TIME_EPSILON = 1e-9;
 
@@ -20,7 +21,15 @@ export class SpeedCheck {
     const limit = this.network.limitAt(car);
     this.overTime = isSpeeding(car.speed, limit) ? this.overTime + dt : 0;
     this.seriousTime = Math.abs(car.speed) * 3.6 > limit + SERIOUS ? this.seriousTime + dt : 0;
-    if (this.seriousTime > 1 + TIME_EPSILON) this.report('speedHigh', 10, { measurements: { duration: this.seriousTime, thresholdSeconds: 1, thresholdKmh: limit + SERIOUS } });
-    else if (this.overTime > 2.5 + TIME_EPSILON) this.report('speed', 10, { measurements: { duration: this.overTime, thresholdSeconds: 2.5, thresholdKmh: limit + TOLERANCE } });
+    const { seriousDurationSeconds, durationSeconds, repeatSeconds } = SPEED_CHECK;
+    if (this.seriousTime > seriousDurationSeconds + TIME_EPSILON) {
+      this.report('speedHigh', repeatSeconds, {
+        measurements: { duration: this.seriousTime, thresholdSeconds: seriousDurationSeconds, thresholdKmh: limit + SERIOUS },
+      });
+    } else if (this.overTime > durationSeconds + TIME_EPSILON) {
+      this.report('speed', repeatSeconds, {
+        measurements: { duration: this.overTime, thresholdSeconds: durationSeconds, thresholdKmh: limit + TOLERANCE },
+      });
+    }
   }
 }

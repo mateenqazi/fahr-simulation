@@ -1,3 +1,4 @@
+import { GRAVITY, PHYSICS_HZ, VEHICLE } from '../simulationConfig';
 import { PRACTICE_TOWN, type Town } from '../town';
 import { gripOn, surfaceUnder } from '../town/roadSurface';
 import { atRest, integrate } from './dynamics';
@@ -44,18 +45,18 @@ function braking(car: CarState, pedal: number, grip: number, dt: number) {
   return possible * (car.abs < 0.7 ? 1 : 0.82);
 }
 
-/** How fast the front wheels follow a real steering wheel, in radians per second */
-const WHEEL_SPEED = 2.4;
-const GRAVITY = 9.81;
+const rollingResistance = (speed: number) => VEHICLE.easyRollingResistance + VEHICLE.easyDrag * speed * speed;
+const acceleration = (throttle: number, speed: number, top: number, grip: number) =>
+  Math.min(throttle * VEHICLE.easyAcceleration * Math.max(0, 1 - speed / top), TRACTION * grip);
 
 /** On a hill, the car also rolls against its gear when nobody holds it. */
 function speedOnHill(car: CarState, throttle: number, brake: number, grade: number, grip: number, dt: number) {
   const sign = car.reverse ? -1 : 1;
-  const top = car.reverse ? 6 : 42;
-  const drive = sign * Math.min(throttle * 3.4 * Math.max(0, 1 - Math.max(0, car.speed * sign) / top), TRACTION * grip);
+  const top = car.reverse ? VEHICLE.reverseSpeed : VEHICLE.easyForwardSpeed;
+  const drive = sign * acceleration(throttle, Math.max(0, car.speed * sign), top, grip);
   const v = car.speed + (drive - GRAVITY * grade) * dt;
   // Brakes and friction can only stop the car, not push it.
-  const hold = (brake + 0.25 + 0.0009 * v * v) * dt;
+  const hold = (brake + rollingResistance(v)) * dt;
   return Math.abs(v) <= hold ? 0 : v - Math.sign(v) * hold;
 }
 
@@ -65,7 +66,7 @@ export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, tow
   grip = gripOn(surfaceUnder(car, town), grip);
   if (pedals.simulation || car.manual) {
     // Limit the integration interval even when a caller runs at display frequency.
-    const steps = Math.ceil(dt * 120);
+    const steps = Math.ceil(dt * PHYSICS_HZ);
     for (let i = 0; i < steps; i++) {
       const { x, z, heading } = car;
       integrate(car, car.motion ?? atRest(), pedals, dt / steps, grip, town, grade);
@@ -77,16 +78,16 @@ export function stepCar(car: CarState, pedals: Pedals, dt: number, grip = 1, tow
     return false;
   }
   const target = pedals.steer * maxSteer(car.speed);
-  car.steer = approach(car.steer, target, dt * (pedals.isWheel ? WHEEL_SPEED : pedals.steer ? 0.9 : 1.6));
+  car.steer = approach(car.steer, target, dt * (pedals.isWheel ? VEHICLE.wheelSteeringRadiansPerSecond : pedals.steer ? 0.9 : 1.6));
 
   const sign = car.reverse ? -1 : 1;
-  const top = car.reverse ? 6 : 42;
+  const top = car.reverse ? VEHICLE.reverseSpeed : VEHICLE.easyForwardSpeed;
   let v = Math.max(0, car.speed * sign);
   const brake = Math.max(braking(car, pedals.brake, grip, dt), car.handbrake ? HANDBRAKE * grip : 0);
   if (grade) v = sign * speedOnHill(car, pedals.throttle, brake, grade, grip, dt);
   else {
-    v += Math.min(pedals.throttle * 3.4 * Math.max(0, 1 - v / top), TRACTION * grip) * dt;
-    v = Math.max(0, v - (brake + 0.25 + 0.0009 * v * v) * dt);
+    v += acceleration(pedals.throttle, v, top, grip) * dt;
+    v = Math.max(0, v - (brake + rollingResistance(v)) * dt);
   }
   car.speed = v * sign;
 
