@@ -1,3 +1,4 @@
+import { BRIDGES } from '../simulationConfig';
 import { dress, FLEET, forward, lookOf, overlap, sizeOfModel, type CarState, type SpecialModel, type Vehicle, type VehicleModel } from '../car';
 import { visibilityOf, type Conditions } from '../conditions';
 import { SPECIALS, tramLinks, type Density, type Hazards } from '../hazards';
@@ -594,7 +595,7 @@ export class Traffic {
       Math.abs(left.from.x - v.x) < 40 && Math.abs(left.from.z - v.z) < 40);
     for (const car of this.cars) {
       const checkLevels = nearBridge(car);
-      const near = (v: Vehicle) => Math.abs(v.x - car.x) < 18 && Math.abs(v.z - car.z) < 18;
+      const near = (v: Vehicle) => Math.abs(v.x - car.x) < BRIDGES.interactionRange && Math.abs(v.z - car.z) < BRIDGES.interactionRange;
       const apart = (v: Vehicle) => checkLevels && near(v) && this.town.bridges.apart(car, v);
       const others = this.cars.filter((c) => c !== car && !apart(c));
       const vehicles: Vehicle[] = person && !apart(person) ? [...others, person] : others;
