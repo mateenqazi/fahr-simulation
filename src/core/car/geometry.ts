@@ -13,6 +13,7 @@ export interface CarState {
   speed: number;
   steer: number;
   reverse: boolean;
+  manual?: import('./powertrain').Manual;
   /** Is the parking brake on? */
   handbrake?: boolean;
   /** While ABS works: how far its present pulse is, from 0 to 1 */

@@ -9,7 +9,7 @@ const part = (from: string, to: string) => page.slice(page.indexOf(from), page.i
 const menu = part('<main', '</main>');
 const settings = part('<section id="settings"', '</section>');
 const IN_MENU = ['drive', 'place', 'street', 'daytime', 'week', 'weather'];
-const IN_SETTINGS = ['minutes', 'exercise', 'preparation', 'density', 'hazards', 'handling', 'hints', 'english', 'quality', 'mirrorView'];
+const IN_SETTINGS = ['minutes', 'exercise', 'preparation', 'density', 'hazards', 'handling', 'transmission', 'hints', 'english', 'quality', 'mirrorView'];
 
 const storage = new Map<string, string>();
 const save = (values: unknown) => storage.set('fahrsimulation', JSON.stringify(values));
@@ -56,11 +56,11 @@ describe('the main page', () => {
 
 describe('saved choices', () => {
   it('begin with the real test on a workday, with traffic that fits the time', () => {
-    expect(loadSettings()).toMatchObject({ drive: 'exam', daytime: 'day', week: 'workday', density: 'auto', hints: 'off', handling: 'realistic' });
+    expect(loadSettings()).toMatchObject({ drive: 'exam', daytime: 'day', week: 'workday', density: 'auto', hints: 'off', handling: 'realistic', transmission: 'automatic' });
   });
 
   it('come back on the next visit', () => {
-    const chosen = { drive: 'free', daytime: 'noon', week: 'free', density: 'rush', hints: 'off' };
+    const chosen = { transmission: 'manual', drive: 'free', daytime: 'noon', week: 'free', density: 'rush', hints: 'off' };
     save(chosen);
     expect(loadSettings()).toMatchObject(chosen);
   });

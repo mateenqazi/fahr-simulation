@@ -386,6 +386,7 @@ export class Game {
     const isTest = wanted.kind === 'exam' || wanted.kind === 'practice';
     return {
       map: mapOf(town), seed: newSeed(), conditions: { daytime, weather, week, solarTime, snapshot }, handling: settings.handling ?? 'realistic',
+      transmission: settings.transmission ?? 'automatic',
       hazards: { density, hazards: settings.hazards !== 'off' },
       ...(wanted.route || wanted.task ? {} : { start: { x, z, heading } }),
       ...(isTest ? { minutes: Number(settings.minutes ?? 20), withTask: settings.exercise !== 'off', preparation: settings.preparation === 'on' } : {}),
@@ -540,7 +541,10 @@ export class Game {
     const { drive, view } = this;
     if (action === 'signalLeft') drive.indicator.toggle(-1);
     if (action === 'signalRight') drive.indicator.toggle(1);
-    if (action === 'reverse') drive.toggleReverse();
+    if (action === 'reverse' && !drive.car.manual) drive.toggleReverse();
+    if (drive.car.manual && (typeof action === 'number' || action === 'reverse' || action === 'up' || action === 'down' || action === 'restart')) {
+      drive.shift(action === 'reverse' ? -1 : action, this.controls.pedals.clutch ?? 0);
+    }
     if (action === 'handbrake') drive.toggleHandbrake();
     // An examiner sits in the car: there is no view from outside.
     if (action === 'camera' && this.assistance.navigation) {
@@ -685,7 +689,7 @@ export class Game {
       abs: car.abs !== undefined,
       x: car.x, z: car.z, heading: car.heading, speed: car.speed, reverse: car.reverse,
       rear: car.reverse && this.settings.rearCamera !== 'off' ? { steer: car.steer, pivot: pivotOf(car), room: this.sensors.room } : null,
-      motion: car.motion, glass: car.glass,
+      manualGear: car.manual?.gear, motion: car.motion, glass: car.glass,
       throttle: this.controls.pedals.throttle,
       limit: town.network.limitAt(car),
       next: this.assistance.map && plan?.announced ? { turn: plan.turn, ring: ringOf(plan), metres: exam.metresToPlan(car) ?? 0, lanes: lanesOf(plan) } : null,

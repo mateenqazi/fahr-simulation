@@ -5,6 +5,7 @@ import { Wheel } from './wheel';
 /** Keys that are held down while driving. `code` is the place on the keyboard, not the letter. */
 const HELD = {
   throttle: ['ArrowUp', 'KeyW'],
+  clutch: ['ShiftLeft', 'ShiftRight'],
   brake: ['ArrowDown', 'KeyS'],
   hardBrake: ['Space'],
   left: ['ArrowLeft', 'KeyA'],
@@ -20,6 +21,8 @@ const PRESSED = {
   KeyQ: 'signalLeft',
   KeyE: 'signalRight',
   KeyR: 'reverse',
+  KeyN: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6,
+  KeyJ: 'down', KeyK: 'up', KeyT: 'restart',
   KeyH: 'handbrake',
   KeyC: 'camera',
   KeyI: 'repeat',
@@ -30,7 +33,7 @@ const PRESSED = {
 export type Action = (typeof PRESSED)[keyof typeof PRESSED];
 
 /** Buttons of a wheel, by their number: paddles for the signals, and the pad for looking around */
-const BUTTONS: Record<number, Action> = { 4: 'signalLeft', 5: 'signalRight', 0: 'handbrake', 1: 'reverse', 2: 'lights', 3: 'wipers', 8: 'repeat', 9: 'camera', 10: 'mainBeam' };
+const BUTTONS: Record<number, Action> = { 4: 'signalLeft', 5: 'signalRight', 0: 'handbrake', 1: 'reverse', 2: 'lights', 3: 'wipers', 8: 'repeat', 9: 'camera', 10: 'mainBeam', 16: 'down', 17: 'up', 18: 'restart' };
 const PAD = { mirror: 12, far: 13, left: 14, right: 15, flash: 11 };
 
 const USED = new Set([...Object.values(HELD).flat(), ...Object.keys(PRESSED)]);
@@ -58,10 +61,13 @@ export class Controls {
   }
 
   get pedals(): Pedals {
-    const real = this.wheel.pedals;
+    const wheel = this.wheel.pedals;
+    const clutch = this.held('clutch') ? 1 : wheel?.clutch;
+    const real = wheel && { ...wheel, clutch, analogClutch: wheel.clutch !== undefined && !this.held('clutch') };
     // The space key still brakes in an emergency.
     if (real) return this.held('hardBrake') ? { ...real, throttle: 0, brake: 1 } : real;
     return {
+      clutch: clutch ?? 0,
       throttle: this.held('throttle') ? 1 : 0,
       brake: this.held('hardBrake') ? 1 : this.held('brake') ? 0.5 : 0,
       steer: Number(this.held('right')) - Number(this.held('left')),

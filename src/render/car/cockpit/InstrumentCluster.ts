@@ -1,3 +1,4 @@
+import { gearLabel } from '../../../core/car/powertrain';
 import { isSpeeding } from '../../../core/exam/checks/speed';
 import { LIVE } from '../../conditions';
 import { plate } from '../../geometry';
@@ -26,7 +27,7 @@ export class InstrumentCluster {
     else this.rpm += (850 + fraction * 2600 + d.throttle * 650 - this.rpm) * Math.min(dt * 8, 1);
     const power = d.entry?.power ?? 1;
     const bars = Math.round(d.entry ? 5 * power + 27 * d.entry.sweep : this.rpm / 200);
-    const mode = d.reverse ? 'R' : d.handbrake && v < 0.2 ? 'P' : v < 0.2 ? 'D' : 'D' + (d.motion?.gear ?? gear);
+    const mode = d.manualGear !== undefined ? gearLabel(d.manualGear) : d.reverse ? 'R' : d.handbrake && v < 0.2 ? 'P' : v < 0.2 ? 'D' : 'D' + (d.motion?.gear ?? gear);
     const over = d.help && isSpeeding(v, d.limit);
     const lamps = LAMPS.map((key) => d.entry?.check || !!d[key]);
     this.screen.brightness = (0.95 - LIVE.lamps.value * 0.45) * power;

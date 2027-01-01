@@ -73,7 +73,7 @@ export function engineSound(speed: number, throttle: number, on: boolean, motion
   engine.scrub.setTargetAtTime(Math.min(1, travel * 4) * scrub * 0.18, ctx.currentTime, 0.045);
   engine.a.frequency.setTargetAtTime(hz, ctx.currentTime, 0.08);
   engine.b.frequency.setTargetAtTime(hz * 2.01, ctx.currentTime, 0.08);
-  engine.gain.gain.setTargetAtTime(on ? (0.028 + load * 0.04) * (inside ? 1 : OUTSIDE.loud) : 0, ctx.currentTime, 0.1);
+  engine.gain.gain.setTargetAtTime(on && motion?.rpm !== 0 ? (0.028 + load * 0.04) * (inside ? 1 : OUTSIDE.loud) : 0, ctx.currentTime, 0.1);
 }
 
 /** A short cabin thump with a higher, faster transient for broken glass. */

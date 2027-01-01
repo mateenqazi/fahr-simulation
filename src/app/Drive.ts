@@ -1,3 +1,4 @@
+import { manualGearbox, selectGear, type Shift } from '../core/car/powertrain';
 import { terrainGrade } from '../core/town/grade';
 import { collision, Damage } from '../core/car/damage';
 import { TrafficCar } from '../core/traffic';
@@ -74,6 +75,7 @@ export class Drive {
     const settings = this.hazards?.settings;
     const random = (n: number) => (session ? seeded(session.seed + n) : Math.random);
     this.car = { ...startIn(town, options.start), handbrake: true };
+    if (session?.transmission === 'manual') this.car.manual = manualGearbox();
     this.previous = { ...this.car };
     this.grip = gripOf(conditions);
     town.isNight = conditions.daytime === 'night';
@@ -117,7 +119,15 @@ export class Drive {
     };
   }
 
+  shift(request: Shift, clutch: number) {
+    const { car } = this;
+    if (!car.manual) return;
+    car.manual = selectGear(car.manual, request, car.speed, clutch);
+    car.reverse = car.manual.gear === -1;
+  }
+
   toggleReverse() {
+    if (this.car.manual) return;
     if (Math.abs(this.car.speed) < 0.3) this.car.reverse = !this.car.reverse;
   }
 
@@ -179,6 +189,7 @@ export class Drive {
   /** Puts the car back for another round. */
   private putAt({ x, z, heading }: StartSpot) {
     this.handling.reset();
+    if (this.car.manual) this.car.manual = manualGearbox();
     this.lastContact = undefined;
     Object.assign(this.car, { x, z, heading, impact: undefined, glass: 0, motion: undefined, speed: 0, steer: 0, reverse: false, handbrake: false, abs: undefined });
     this.previous = { ...this.car };
@@ -196,7 +207,7 @@ export class Drive {
     const ground = this.mode === 'free' && town.profiles ? terrainGrade(town, car) : town.terrain?.slopeFor(car).ahead ?? 0;
     const ahead = ground + (town.bridges.at(car)?.grade ?? 0);
     // A car with an automatic gearbox holds itself on a usual street: nobody rolls away at a red light.
-    return Math.abs(car.speed) < 0.1 && !throttle && Math.abs(ahead) < HELD ? 0 : ahead;
+    return !car.manual && Math.abs(car.speed) < 0.1 && !throttle && Math.abs(ahead) < HELD ? 0 : ahead;
   }
 
   /** Without a player, this is the town behind the menu. */

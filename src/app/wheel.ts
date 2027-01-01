@@ -13,6 +13,7 @@ export interface WheelSetup {
   steer: Axis;
   throttle: Axis;
   brake: Axis;
+  clutch?: Axis;
 }
 
 const KEY = 'fahrsimulation-wheel';
@@ -22,7 +23,11 @@ const DEAD = { steer: 0.015, pedal: 0.04 };
 const isAxis = (a: unknown): a is Axis => !!a && typeof a === 'object' && ['axis', 'from', 'to'].every((k) => Number.isFinite((a as Record<string, unknown>)[k]));
 export function readSetup(data: unknown): WheelSetup | null {
   const s = data as Partial<WheelSetup> | null;
-  return s && typeof s.id === 'string' && isAxis(s.steer) && isAxis(s.throttle) && isAxis(s.brake) ? (s as WheelSetup) : null;
+  if (!s || typeof s.id !== 'string' || !isAxis(s.steer) || !isAxis(s.throttle) || !isAxis(s.brake)) return null;
+  const c = s.clutch;
+  if (c !== undefined && (!isAxis(c) || !Number.isInteger(c.axis) || c.axis < 0 || c.from === c.to ||
+    [s.steer.axis, s.throttle.axis, s.brake.axis].includes(c.axis))) return null;
+  return s as WheelSetup;
 }
 
 /** How far an axis is moved: 0 at rest, 1 at the end */
@@ -36,7 +41,7 @@ export function pedalsFrom(axes: readonly number[], setup: WheelSetup): Pedals {
   const turned = Math.min(1, Math.max(-1, shareOf(axes[setup.steer.axis] ?? setup.steer.from, setup.steer)));
   // Soft around the middle: small movements keep the car straight.
   const steer = Math.abs(turned) < DEAD.steer ? 0 : Math.sign(turned) * Math.abs(turned) ** 1.25;
-  return { steer, throttle: pedal(setup.throttle), brake: pedal(setup.brake), isWheel: true };
+  return { steer, throttle: pedal(setup.throttle), brake: pedal(setup.brake), ...(setup.clutch && { clutch: pedal(setup.clutch) }), isWheel: true };
 }
 
 /** All axes, and behind them the buttons: gamepads have their triggers there. */
@@ -100,8 +105,12 @@ export class Wheel {
   poll() {
     const { device } = this;
     if (!device) return;
+    // Button-backed pedals (including gamepad triggers) must not also shift or toggle a switch.
+    const { throttle, brake, clutch } = this.setup!;
     device.buttons.forEach((b, n) => {
-      if (b.pressed && !this.pressed.has(n)) this.onButton(n);
+      const axis = device.axes.length + n;
+      const assigned = clutch?.axis === axis || throttle.axis === axis || brake.axis === axis;
+      if (b.pressed && !assigned && !this.pressed.has(n)) this.onButton(n);
       if (b.pressed) this.pressed.add(n);
       else this.pressed.delete(n);
     });
