@@ -1,4 +1,5 @@
 import { displayedKmh } from '../core/car/speed';
+import { keyboard } from './keymap';
 import { gearLabel } from '../core/car/powertrain';
 import { nameOn } from '../core/town';
 import { roadStudy } from '../core/roadStudy';
@@ -88,7 +89,7 @@ export class Hud {
       dashboardText('manualGear', gearLabel(box.gear));
       $('clutchTravel').style.width = `${Math.round(box.clutch * 100)}%`;
       const status = $('shiftStatus');
-      const message = box.stalled ? t('Engine stalled · clutch + T') : box.remaining > 0 ? t(box.warning) : '';
+      const message = box.stalled ? t('Engine stalled · {clutch} + {restart}', { clutch: keyboard.label('clutch'), restart: keyboard.label('restart') }) : box.remaining > 0 ? t(box.warning) : '';
       if (status.textContent !== message) status.textContent = message;
     }
     dashboardText('gear', box ? gearLabel(box.gear) : car.reverse ? 'R' : car.handbrake && kmh === 0 ? 'P' : car.motion && kmh > 0 ? 'D' + car.motion.gear : 'D');
@@ -121,9 +122,13 @@ export class Hud {
     this.hintFor = 0;
     $('hint').classList.toggle('on', !!advice);
     if (!advice) return;
-    const { key = '', text } = HINTS[advice];
-    $('hintKey').textContent = key;
-    $('hintText').textContent = t(text);
+    this.refreshHintKey();
+    $('hintText').textContent = t(HINTS[advice].text);
+  }
+
+  refreshHintKey() {
+    const key = this.hint ? HINTS[this.hint].key : undefined;
+    $('hintKey').textContent = key === undefined ? '' : keyboard.label(key);
   }
 
   private showFaults(dt: number, faults: readonly Fault[]) {

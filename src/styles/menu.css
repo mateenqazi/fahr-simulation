@@ -167,3 +167,11 @@
   .musicSwitch[aria-pressed=true] i::after { animation: beat 625ms -230ms ease-in-out infinite alternate; }
 }
 @keyframes beat { from { transform: scaleY(0.2); } to { transform: scaleY(1.25); } }
+
+#groupKeys { gap: 0.35rem; }
+#groupKeys h3 { margin: 0.65rem 0 0.15rem; font-size: 1rem; }
+.keyRow { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
+.keyRow button { padding: 0.55rem 0.2rem; font-size: 0.85rem; overflow-wrap: anywhere; min-width: 0; }
+.keyRow button[aria-pressed=true] { background: #ffe599; color: #10202e; }
+.keyNotice { position: sticky; top: 0; z-index: 1; background: #183143; border-radius: 0.4rem; padding: 0.55rem; font-size: 0.875rem; }
+.keyNotice:empty { display: none; }

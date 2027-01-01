@@ -1,42 +1,12 @@
 import type { Pedals } from '../core/car';
 import type { Side } from '../core/exam';
 import { Wheel } from './wheel';
-
-/** Keys that are held down while driving. `code` is the place on the keyboard, not the letter. */
-const HELD = {
-  throttle: ['ArrowUp', 'KeyW'],
-  clutch: ['ShiftLeft', 'ShiftRight'],
-  brake: ['ArrowDown', 'KeyS'],
-  hardBrake: ['Space'],
-  left: ['ArrowLeft', 'KeyA'],
-  right: ['ArrowRight', 'KeyD'],
-  lookLeft: ['KeyZ'],
-  lookRight: ['KeyX'],
-  mirror: ['KeyM'],
-  far: ['KeyF'],
-  flash: ['KeyG'],
-};
-
-const PRESSED = {
-  KeyQ: 'signalLeft',
-  KeyE: 'signalRight',
-  KeyR: 'reverse',
-  KeyN: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6,
-  KeyJ: 'down', KeyK: 'up', KeyT: 'restart',
-  KeyH: 'handbrake',
-  KeyC: 'camera',
-  KeyI: 'repeat',
-  KeyL: 'lights',
-  KeyB: 'mainBeam',
-  KeyP: 'wipers',
-} as const;
-export type Action = (typeof PRESSED)[keyof typeof PRESSED];
+import { isHeld, keyboard, type Action, type Held } from './keymap';
+export type { Action } from './keymap';
 
 /** Buttons of a wheel, by their number: paddles for the signals, and the pad for looking around */
 const BUTTONS: Record<number, Action> = { 4: 'signalLeft', 5: 'signalRight', 0: 'handbrake', 1: 'reverse', 2: 'lights', 3: 'wipers', 8: 'repeat', 9: 'camera', 10: 'mainBeam', 16: 'down', 17: 'up', 18: 'restart' };
 const PAD = { mirror: 12, far: 13, left: 14, right: 15, flash: 11 };
-
-const USED = new Set([...Object.values(HELD).flat(), ...Object.keys(PRESSED)]);
 
 /** Turns keys into pedals, looks and actions. */
 export class Controls {
@@ -46,12 +16,14 @@ export class Controls {
   constructor(private isDriving: () => boolean, onAction: (action: Action) => void) {
     this.wheel = new Wheel((button) => this.isDriving() && button in BUTTONS && onAction(BUTTONS[button]));
     addEventListener('keydown', (e) => {
-      if (!this.isDriving() || e.metaKey || e.ctrlKey || !USED.has(e.code)) return;
+      if (!this.isDriving() || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      const command = keyboard.driving(e.code);
+      if (command === undefined) return;
       e.preventDefault();
       // A key held through a pause or the intro must be released before it can drive the car.
       if (e.repeat && !this.keys.has(e.code)) return;
       this.keys.add(e.code);
-      if (!e.repeat && e.code in PRESSED) onAction(PRESSED[e.code as keyof typeof PRESSED]);
+      if (!e.repeat && !isHeld(command)) onAction(command);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
   }
@@ -64,7 +36,7 @@ export class Controls {
     const wheel = this.wheel.pedals;
     const clutch = this.held('clutch') ? 1 : wheel?.clutch;
     const real = wheel && { ...wheel, clutch, analogClutch: wheel.clutch !== undefined && !this.held('clutch') };
-    // The space key still brakes in an emergency.
+    // The emergency brake key overrides a connected wheel.
     if (real) return this.held('hardBrake') ? { ...real, throttle: 0, brake: 1 } : real;
     return {
       clutch: clutch ?? 0,
@@ -99,7 +71,7 @@ export class Controls {
     return this.held('flash') || this.wheel.isHeld(PAD.flash);
   }
 
-  private held(name: keyof typeof HELD) {
-    return HELD[name].some((code) => this.keys.has(code));
+  private held(name: Held) {
+    return keyboard.keys(name).some((code) => this.keys.has(code));
   }
 }

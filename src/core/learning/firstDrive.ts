@@ -1,12 +1,12 @@
 const prompts = [
-  'Hold ↓ and press H to release the parking brake.',
-  'When clear, ease up to about 20 km/h with ↑.',
-  'Stay centred with ← and →. Prepare to turn right.',
-  'Check your mirror with M before signalling.',
-  'Signal right with E before the turn.',
-  'Check your right shoulder with X, then look ahead.',
+  'Hold {brake} and press {handbrake} to release the parking brake.',
+  'When clear, ease up to about 20 km/h with {throttle}.',
+  'Stay centred with {left} and {right}. Prepare to turn right.',
+  'Check your mirror with {mirror} before signalling.',
+  'Signal right with {signalRight} before the turn.',
+  'Check your right shoulder with {lookRight}, then look ahead.',
   'Yield to people and traffic. Turn right when safe.',
-  'Clear the junction, then brake to a safe stop with ↓.',
+  'Clear the junction, then brake to a safe stop with {brake}.',
 ];
 
 export class FirstDrive {

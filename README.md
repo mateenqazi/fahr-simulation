@@ -115,6 +115,8 @@ New profiles start with the **Realistic** six-speed automatic and driving hints 
 
 Hold the foot brake (↓) before releasing the parking brake (H). Release the foot brake gradually to creep forward. Stop before choosing reverse (R). On a steep uphill section, idle torque alone may let the car roll back. Use Space for a full emergency stop.
 
+In *Settings → Keys*, select either binding and press a key. Delete or Backspace clears the selected slot. Esc cancels capture and always remains available to pause. Clear a conflicting key before reusing it. The intro has separate shortcuts so Space can also brake while driving. Changes apply immediately, including from pause, and are saved in this browser when storage is available. The tables here show defaults. Bindings use physical key positions (printed characters where supported, otherwise US layout with Y/Z exchanged in German).
+
 For **Manual**, select *Settings → Driving → Transmission* before starting. The car starts in neutral with the parking brake on. Hold Shift to press the clutch, select 1, release the parking brake with H, add gas and release Shift. The keyboard releases the clutch progressively. Press the clutch before stopping. Keep the brake on when stopped on a slope.
 
 | Control | Manual action |
