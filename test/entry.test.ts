@@ -1,3 +1,4 @@
+import { keyboard } from '../src/app/keymap';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Game } from '../src/app/Game';
 import { checkpoints, MOST_TRIES, type Attempt } from '../src/app/recovery';
@@ -10,8 +11,9 @@ import { engineSound, speak } from '../src/audio';
 vi.mock('../src/audio', () => ({
   streetSound: vi.fn(), impactSound: vi.fn(), startSound: vi.fn(), engineSound: vi.fn(), quiet: vi.fn(), rainSound: vi.fn(), speak: vi.fn(), tick: vi.fn(), sirenSound: vi.fn(), parkingSound: vi.fn(), transitSound: vi.fn(), warn: vi.fn(),
 }));
+vi.mock('../src/app/KeyboardPanel', () => ({ connectKeyboard() {} }));
 vi.mock('../src/app/report', () => ({ Report: class { close() {} show() {} } }));
-vi.mock('../src/app/Hud', () => ({ Hud: class { reset() {} update() {} repeat() {} setEnglish() {} } }));
+vi.mock('../src/app/Hud', () => ({ Hud: class { refreshHintKey() {} reset() {} update() {} repeat() {} setEnglish() {} } }));
 const menu = vi.hoisted(() => ({ settings: {} as Record<string, string>, change: (_: Record<string, string>) => {} }));
 vi.mock('../src/app/settings', () => ({
   connectSettings: (_town: unknown, onChange: (s: unknown) => void) => {
@@ -65,11 +67,30 @@ async function setup(reducedMotion = false, cabin?: Promise<void>, attempt?: Att
 }
 
 afterEach(() => {
+  keyboard.reset();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
 describe('starting a drive', () => {
+  it('uses the chosen intro and pause keys and retains Escape as a fallback', async () => {
+    const { game, start, key, click } = await setup();
+    keyboard.assign('intro', 0, 'KeyU');
+    keyboard.assign('pause', 0, 'KeyV');
+    start('exam');
+    await vi.waitFor(() => expect(game.screen).toBe('entry'));
+    key('Space');
+    expect(game.screen).toBe('entry');
+    key('KeyU');
+    expect(game.screen).toBe('drive');
+    key('KeyV');
+    expect(game.screen).toBe('pause');
+    click('resume');
+    expect(game.screen).toBe('drive');
+    key('Escape');
+    expect(game.screen).toBe('pause');
+  });
+
   it('closes the door before switching views and checks the lamps before idling', () => {
     expect(entryAt(0)).toMatchObject({ open: 0, power: 0, cabin: false, running: false });
     expect(entryAt(3.2).open).toBe(1);
