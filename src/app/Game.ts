@@ -306,7 +306,7 @@ export class Game {
       $('lessonCoach').textContent = '';
       this.show('drive');
     };
-    $('resume').onclick = () => this.show(this.pausedFrom);
+    $('resume').onclick = () => this.togglePause();
     $('end').onclick = () => {
       if (this.pausedFrom === 'entry') {
         this.view.setConditions(this.settings);
