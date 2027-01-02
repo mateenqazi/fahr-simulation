@@ -28,6 +28,7 @@ export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week
   /** What tells where the driver looks */
   observation: ObservationMode;
   /** The picture of the rear camera in reverse, and the tones of the parking sensors */
+  headView: 'on' | 'off';
   rearCamera: 'on' | 'off';
   parkingTones: 'on' | 'off';
   /** Minutes of a test */
@@ -56,6 +57,7 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   english: ['on', 'off'],
   mirrorView: ['auto', 'always', 'off'],
   observation: Object.keys(SOURCES) as ObservationMode[],
+  headView: ['on', 'off'],
   rearCamera: ['on', 'off'],
   parkingTones: ['on', 'off'],
   minutes: ['20', '10', '30', '45'],
@@ -89,7 +91,7 @@ export function loadSettings(): Settings {
   // Unknown districts are replaced when the list of the districts is there.
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
-  return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'), observation: hasWheel ? 'wheel' : known('observation'), rearCamera: known('rearCamera'), parkingTones: known('parkingTones'),
+  return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'), observation: hasWheel ? 'wheel' : known('observation'), headView: known('headView'), rearCamera: known('rearCamera'), parkingTones: known('parkingTones'),
     minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), transmission: known('transmission'), preparation: known('preparation'), exercise: known('exercise'),
   };
 }
@@ -145,6 +147,7 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('english');
   connect('mirrorView');
   connect('observation');
+  connect('headView');
   connect('rearCamera');
   connect('parkingTones');
   connect('minutes');

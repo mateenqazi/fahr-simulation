@@ -670,7 +670,13 @@ export class Game {
   }
 
   private get eyes() {
-    const { look, mirror, gaze } = this.attention;
+    const { look, mirror, gaze, source } = this.attention;
+    // The observer already filters stale/uncertain samples and prioritises deliberate manual looks.
+    if (source === 'webcam' && this.view.camera.inside && this.settings.headView !== 'off') {
+      const valid = gaze !== 'unknown' && gaze !== 'unavailable' && this.looking.webcam.state === 'on';
+      return { look: 0, mirror: false, far: this.controls.far, calm: this.wantsCalm.matches,
+        head: valid ? this.looking.tracker.cockpitTurn() : undefined };
+    }
     return { look, mirror, far: this.controls.far, side: gaze === 'leftMirror' ? -1 : gaze === 'rightMirror' ? 1 : 0, calm: this.wantsCalm.matches };
   }
   private readonly wantsCalm = matchMedia('(prefers-reduced-motion: reduce)');

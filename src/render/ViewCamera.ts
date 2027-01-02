@@ -11,6 +11,8 @@ import { FLAT, type Stand } from '../core/town';
 import { Suspension } from './Suspension';
 
 const SHOULDER_ANGLE = 1.75;
+// Radians above/below the normal road view and response rate per second between webcam frames.
+const HEAD = { up: 0.48, down: 0.62, response: 15 };
 /** The driver looks a little downwards. */
 const PITCH = -0.137;
 /** Where the mirror in the cabin is, seen from the seat, and how much closer it looks */
@@ -27,6 +29,8 @@ const MIRROR = {
 
 /** Where the driver looks */
 export interface Eyes {
+  /** Continuous calibrated webcam travel, from -1 to 1 on each axis. */
+  head?: { right: number; up: number };
   /** Over the left (-1) or right (1) shoulder */
   look: number;
   mirror: boolean;
@@ -112,6 +116,7 @@ export class ViewCamera {
   /** Position of the seat: 0 is right, 1 is close to the wheel, -1 far back */
   seat = 0;
   private yaw = 0;
+  private headPitch = 0;
   /** 0 looks at the road, 1 into the mirror */
   private glance = 0;
   /** On a hill, the bonnet points up. */
@@ -158,6 +163,7 @@ export class ViewCamera {
 
   reset() {
     this.grade = 0;
+    this.headPitch = 0;
     this.yaw = 0;
     this.glance = 0;
     this.aside = 0;
@@ -193,12 +199,18 @@ export class ViewCamera {
     camera.rotation.x -= this.sway.y * SWAY.up;
   }
 
-  follow(dt: number, car: CarState, { look, mirror, far, side = 0, calm = false }: Eyes, grade = 0, signal: SignalAhead | null = null, stand: Stand = FLAT) {
+  follow(dt: number, car: CarState, { look, mirror, far, side = 0, calm = false, head }: Eyes, grade = 0, signal: SignalAhead | null = null, stand: Stand = FLAT) {
     this.grade += (Math.atan(grade) * 0.6 - this.grade) * Math.min(1, dt * 2);
     const [part, pace] = calm ? [CALM_LOOK.turn, CALM_LOOK.speed] : [1, 1];
     this.glance += (Number(lookingInMirror(look, mirror) && !side && this.inside) * part - this.glance) * Math.min(1, dt * 11 * pace);
     this.aside += ((this.inside && !look ? side : 0) * part - this.aside) * Math.min(1, dt * 9 * pace);
-    this.yaw += (-look * SHOULDER_ANGLE * part - (this.aside < 0 ? OUTSIDE.left : OUTSIDE.right) * this.aside - this.yaw) * Math.min(1, dt * 9 * pace);
+    const tracked = this.inside ? head : undefined;
+    const follow = 1 - Math.exp(-HEAD.response * pace * dt);
+    const up = tracked?.up ?? 0;
+    this.headPitch += (up * (up < 0 ? HEAD.down : HEAD.up) * part - this.headPitch) * follow;
+    const turn = -(tracked?.right ?? look) * SHOULDER_ANGLE * part;
+    const outside = (this.aside < 0 ? OUTSIDE.left : OUTSIDE.right) * this.aside;
+    this.yaw += (turn - outside - this.yaw) * (tracked ? follow : Math.min(1, dt * 9 * pace));
     this.far += (Number(!!far && !look && !mirror && this.inside) - this.far) * Math.min(1, dt * 8);
     const right = this.inside ? Math.max(0, -this.yaw / SHOULDER_ANGLE) : 0;
     this.setAngle(1 + (MIRROR.zoom - 1) * this.glance + (this.shoulder / this.wide - 1) * right * (1 - Math.abs(this.aside)) + (OUTSIDE.zoom - 1) * Math.abs(this.aside) + (Math.min(1, FAR.fov / this.wide) - 1) * this.far);
@@ -257,7 +269,7 @@ export class ViewCamera {
       ? -Math.max(-0.12, Math.min(0.12, car.motion.yawRate * 0.18))
       : -car.steer * 0.22 * Math.min(1, Math.abs(car.speed) / 4);
     this.camera.rotation.set(
-      PITCH + this.grade + this.hill.pitch + stand.pitch + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance + (FAR.pitch - PITCH) * this.far + this.lean.pitch * lean,
+      PITCH + this.headPitch + this.grade + this.hill.pitch + stand.pitch + pitch * 0.35 + (MIRROR.pitch - PITCH) * this.glance + (FAR.pitch - PITCH) * this.far + this.lean.pitch * lean,
       -car.heading + this.yaw + intoCurve * (1 - this.glance) + MIRROR.yaw * this.glance + this.lean.yaw * lean,
       this.hill.roll + stand.roll + roll * 0.45,
     );

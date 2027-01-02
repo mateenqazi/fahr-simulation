@@ -44,6 +44,14 @@ const JUMP = 55;
 /** Seconds between two pictures after which the smoothing begins anew */
 const BREAK = 0.6;
 
+// Degrees of head tilt for the full vertical viewing range.
+const PITCH_RANGE = 24;
+function travel(angle: number, range: number, quiet: number) {
+  // A large user-selected dead zone must still leave usable travel after calibration.
+  const start = Math.min(quiet, range / 2);
+  return Math.sign(angle) * clamp((Math.abs(angle) - start) / (range - start));
+}
+
 /** Turns the angles of the head into looks. Turning the head stands for attention; where the eyes look, nobody knows. */
 export class HeadTracker {
   private yaw = 0;
@@ -63,6 +71,18 @@ export class HeadTracker {
   /** The smoothed angles from the neutral position, for the view in the cockpit */
   get turned() {
     return { yaw: this.last === null ? 0 : this.yaw, pitch: this.last === null ? 0 : this.pitch };
+  }
+
+  /** Fractions of the comfortable turn to either shoulder, independent of exam dwell.
+   * Pitch uses a smaller quiet zone so a slight nod can reveal the dashboard. */
+  cockpitTurn() {
+    const { yaw, pitch } = this.turned;
+    const { leftShoulder, rightShoulder, deadZone } = this.calibration;
+    const shoulder = Math.abs(yaw < 0 ? leftShoulder : rightShoulder);
+    return {
+      right: travel(yaw, shoulder, deadZone),
+      up: travel(pitch, PITCH_RANGE, deadZone / 2),
+    };
   }
 
   read(sample: HeadSample): Reading {

@@ -342,3 +342,27 @@ it('drives a manual car from the menu with keyboard clutch, gear selection and r
   key('KeyJ');
   expect(game.drive.car.manual?.gear).toBe(1);
 });
+
+it('uses fresh webcam angles only in the cockpit and gives manual looks priority', async () => {
+  const { game, camera, start } = await setup(true);
+  start('exam');
+  menu.change({ observation: 'webcam' });
+  const webcam = game['looking'].webcam;
+  webcam.state = 'on';
+  const at = performance.now() / 1000;
+  webcam.onSample({ at, yaw: 18, pitch: 8, confidence: 1, faces: 1 });
+  expect(game['eyes']).toMatchObject({ head: { right: expect.any(Number) }, look: 0, mirror: false });
+  expect(game.drive.observer.at(game.drive.exam.time).gaze).toBe('forward');
+  camera.inside = false;
+  expect(game['eyes']).not.toHaveProperty('head');
+  camera.inside = true;
+  menu.change({ headView: 'off' });
+  expect(game['eyes']).not.toHaveProperty('head');
+  menu.change({ headView: 'on' });
+  const now = game.drive.exam.time;
+  game.drive.observer.add({ at: now, gaze: 'leftShoulder', confidence: 1, source: 'keyboard' }, now);
+  expect(game['eyes']).toMatchObject({ look: -1 });
+  game.drive.observer.add({ at: now, gaze: 'forward', confidence: 1, source: 'keyboard' }, now);
+  webcam.onSample({ at: at + 0.1, yaw: 18, pitch: 8, confidence: 0.1, faces: 1 });
+  expect(game['eyes']).toMatchObject({ head: undefined, look: 0, mirror: false });
+});
