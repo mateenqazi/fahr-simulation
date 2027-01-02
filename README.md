@@ -43,6 +43,16 @@ Follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through
 at the same time. The check `CI passed` is green only when all of them are. On `main`, it also keeps the finished website for
 14 days. It publishes nothing. To run one part here: `npm test -- --shard=1/4`.
 
+## Publish a release to GitHub Pages
+
+Once the workflow is on `main`, open **Settings → Pages → Build and deployment** and select **GitHub Actions** as the source.
+
+After CI passes on `main`, [create a release](https://github.com/mateenqazi/fahr-simulation/releases/new).
+Choose a new tag such as `v1.0.0`, target `main`, leave **Pre-release** unchecked and click **Publish release**.
+The [Pages workflow](https://github.com/mateenqazi/fahr-simulation/actions/workflows/pages.yml) builds the tagged commit,
+checks the site under `/fahr-simulation/` and deploys it to [GitHub Pages](https://mateenqazi.github.io/fahr-simulation/).
+Drafts, pre-releases, tag pushes and ordinary commits do not deploy. To retry a failed deployment, rerun the workflow from Actions.
+
 ## License and distribution
 
 The original simulator code and its documentation use the [MIT License](LICENSE).
