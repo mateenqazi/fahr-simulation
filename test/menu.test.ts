@@ -9,7 +9,7 @@ const part = (from: string, to: string) => page.slice(page.indexOf(from), page.i
 const menu = part('<main', '</main>');
 const settings = part('<section id="settings"', '</section>');
 const IN_MENU = ['drive', 'place', 'street', 'daytime', 'week', 'weather'];
-const IN_SETTINGS = ['minutes', 'exercise', 'preparation', 'density', 'hazards', 'handling', 'transmission', 'hints', 'english', 'quality', 'mirrorView'];
+const IN_SETTINGS = ['minutes', 'exercise', 'preparation', 'density', 'hazards', 'handling', 'transmission', 'touch', 'hints', 'english', 'quality', 'mirrorView'];
 
 const storage = new Map<string, string>();
 const save = (values: unknown) => storage.set('fahrsimulation', JSON.stringify(values));
@@ -81,6 +81,9 @@ describe('saved choices', () => {
     connectSettings(PRACTICE_TOWN, (s) => seen.push({ ...s }));
     expect(at('week').radios.find((r) => r.checked)?.value).toBe('free');
     expect([at('hazards').checked, at('hints').checked]).toEqual([false, true]);
+    expect(at('touch').value).toBe('auto');
+    at('touch').onchange({ target: { value: 'on' } });
+    expect(loadSettings().touch).toBe('on');
     at('daytime').onchange({ target: { value: 'noon' } });
     at('hazards').onchange({ target: { value: 'on', checked: true } });
     at('density').onchange({ target: { value: 'light' } });
