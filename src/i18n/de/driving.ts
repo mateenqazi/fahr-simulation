@@ -1,4 +1,6 @@
 export const driving = {
+  'Follow head movements': 'Kopfbewegungen folgen',
+  'Turn or tilt your head to look around the cockpit. Look straight ahead to centre the view.': 'Drehe oder neige den Kopf, um dich im Cockpit umzusehen. Schau geradeaus, um den Blick zu zentrieren.',
   'Shift': 'Umschalt',
   'Transmission': 'Getriebe',
   'Automatic': 'Automatik',

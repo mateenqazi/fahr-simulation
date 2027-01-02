@@ -207,6 +207,7 @@
           <label class="row"><span>How you look around<small>Keyboard controls work with every choice</small></span><select id="observation"><option value="keyboard">Keyboard</option><option value="wheel">Steering wheel buttons</option><option value="webcam">Webcam: turn your head</option><option value="combined">All together</option></select></label>
           <div id="cameraPart" hidden>
             <p class="note">The camera is optional. Its pictures are turned into the direction of your head on this computer. They are never sent, stored or recorded, and nobody is recognised. Only the measured angles of the calibration are kept in this browser. Turning the head does not prove where your eyes look, so an unsure picture gives neither credit nor a fault.</p>
+            <label class="row"><span>Follow head movements<small>Turn or tilt your head to look around the cockpit. Look straight ahead to centre the view.</small></span><input type="checkbox" role="switch" id="headView" /></label>
             <p id="cameraState" role="status"></p>
             <div class="buttons"><button id="cameraSwitch" class="second">Switch the camera on</button><button id="calibrate" class="second" disabled>Calibrate</button></div>
             <div id="calibrateBox" hidden>

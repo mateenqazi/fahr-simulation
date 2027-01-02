@@ -31,6 +31,8 @@ turned very far, the answer is *unknown*: it gives no credit. For ten seconds af
 **Calibration** leads through six positions. Each can be skipped except the first one. Small movements are enough (9 degrees for a shoulder), a camera beside the screen is fine, and a camera that
 already mirrors its picture can be swapped. Sensitivity, free zone and calm can be changed. The preview is shown only on request, turned round like a mirror; the angles do not come from it.
 
+In *Settings → Looking*, select *Webcam* or *All together*, allow the camera and calibrate while facing the road. With *Follow head movements* enabled, the cockpit turns continuously left and right and tilts up and down. A comfortable turn to a calibrated shoulder gives a full side view. Return to neutral to centre it. If tracking is lost, the view eases back to centre. Keyboard and wheel looks take priority. Switch this option off to return to the discrete mirror and shoulder views. Moving the view alone earns no exam credit.
+
 With *reduced motion* in the system settings, the view turns only a third of the way and more slowly.
 
 ## The rear camera
