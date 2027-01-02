@@ -1,3 +1,4 @@
+import type { TouchMode } from './TouchControls';
 import type { HandlingChoice } from '../core/car';
 import type { Conditions, Week } from '../core/conditions';
 import type { Density } from '../core/hazards';
@@ -38,6 +39,7 @@ export interface Settings extends Pick<Conditions, 'daytime' | 'weather' | 'week
   week: Week;
   /** Cyclists, buses, roadworks, people on the road, sirens */
   hazards: 'on' | 'off';
+  touch: TouchMode;
   handling: HandlingChoice;
   transmission: 'automatic' | 'manual';
   /** Seat, mirrors, belt and a question before a test */
@@ -63,6 +65,7 @@ const CHOICES: { [K in keyof Omit<Settings, 'place' | 'street'>]: readonly Setti
   minutes: ['20', '10', '30', '45'],
   density: ['auto', 'quiet', 'light', 'normal', 'dense', 'rush'],
   hazards: ['on', 'off'],
+  touch: ['auto', 'on', 'off'],
   handling: ['realistic', 'easy'],
   transmission: ['automatic', 'manual'],
   preparation: ['on', 'off'],
@@ -92,7 +95,7 @@ export function loadSettings(): Settings {
   const place = typeof saved.place === 'string' ? districtName(saved.place) : FIRST_PLACE;
   const street = typeof saved.street === 'string' && place !== PRACTICE ? saved.street : '';
   return { place, street, drive: known('drive'), daytime: known('daytime'), week: known('week'), weather: known('weather'), quality: known('quality'), hints: known('hints'), english: known('english'), mirrorView: known('mirrorView'), observation: hasWheel ? 'wheel' : known('observation'), headView: known('headView'), rearCamera: known('rearCamera'), parkingTones: known('parkingTones'),
-    minutes: known('minutes'), density: known('density'), hazards: known('hazards'), handling: known('handling'), transmission: known('transmission'), preparation: known('preparation'), exercise: known('exercise'),
+    minutes: known('minutes'), density: known('density'), hazards: known('hazards'), touch: known('touch'), handling: known('handling'), transmission: known('transmission'), preparation: known('preparation'), exercise: known('exercise'),
   };
 }
 
@@ -153,6 +156,7 @@ export function connectSettings(town: Town, onChange: (settings: Settings) => vo
   connect('minutes');
   connect('density');
   connect('hazards');
+  connect('touch');
   connect('handling');
   connect('transmission');
   connect('preparation');

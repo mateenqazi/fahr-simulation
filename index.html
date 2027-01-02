@@ -45,7 +45,7 @@
           <p>An example. After a drive, you see each fault again on a map, with the reason and what was right.</p></article>
         <article><h2>Keys</h2>
           <p>Default keys</p><dl><div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Accelerate, brake</dd></div><div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div><div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Signal left, right</dd></div><div><dt><kbd>M</kbd></dt><dd>Look into the mirror</dd></div><div><dt><kbd>H</kbd></dt><dd>Parking brake</dd></div></dl></article>
-        <article><h2>On a phone?</h2><p>Driving needs a keyboard, a steering wheel or a gamepad. The quiz works everywhere. Send the link to your computer:</p>
+        <article><h2>On a phone?</h2><p>Use touch controls on a tablet. The quiz works everywhere. Send the link to your computer:</p>
           <div class="buttons"><button id="landingShare" class="second">Share the link</button></div><p id="landingShared" role="status"></p></article>
         <article><h2>For everybody</h2><p>Keyboard, screen reader and large text work on these pages and in the menus. The drive itself is a moving picture and cannot be used without seeing it. Animations follow the setting of your device.</p></article>
         <article><h2>Your data</h2><p>Drives, routes and answers stay in this browser. There is no account and no advertising, and nobody measures visitors. Only when you switch on live weather does your browser ask Open-Meteo.</p>
@@ -194,6 +194,7 @@
           <small>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> <span id="weatherStatus" role="status"></span></small>
         </div>
         <div role="tabpanel" id="groupDriving" aria-labelledby="tabDriving" hidden>
+          <label class="row"><span>Touch controls<small>Slide left or right to steer. Slide up for more gas or braking. Lift to release.</small></span><select id="touch"><option value="auto">Automatic</option><option value="on">On</option><option value="off">Off</option></select></label>
           <label class="row beforeDrive"><span>Transmission<small>Start in neutral. Press the clutch, select first gear, add gas and release the clutch.</small></span><select id="transmission"><option value="automatic">Automatic</option><option value="manual">Manual</option></select></label>
           <label class="row beforeDrive"><span>Pedals and steering<small>The six-speed automatic creeps when you release the brake</small></span><select id="handling"><option value="realistic">Realistic</option><option value="easy">Easy</option></select></label>
           <label class="row"><span>Rear camera<small>In reverse, on the screen of the car, with the way of the car</small></span><input type="checkbox" role="switch" id="rearCamera" /></label>

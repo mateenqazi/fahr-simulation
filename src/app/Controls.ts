@@ -1,5 +1,6 @@
 import type { Pedals } from '../core/car';
 import type { Side } from '../core/exam';
+import { TouchControls } from './TouchControls';
 import { Wheel } from './wheel';
 import { isHeld, keyboard, type Action, type Held } from './keymap';
 export type { Action } from './keymap';
@@ -12,6 +13,7 @@ const PAD = { mirror: 12, far: 13, left: 14, right: 15, flash: 11 };
 export class Controls {
   private keys = new Set<string>();
   readonly wheel: Wheel;
+  readonly touch = new TouchControls();
 
   constructor(private isDriving: () => boolean, onAction: (action: Action) => void) {
     this.wheel = new Wheel((button) => this.isDriving() && button in BUTTONS && onAction(BUTTONS[button]));
@@ -30,9 +32,14 @@ export class Controls {
 
   release() {
     this.keys.clear();
+    this.touch.release();
   }
 
   get pedals(): Pedals {
+    return this.touch.pedals(this.physicalPedals());
+  }
+
+  private physicalPedals(): Pedals {
     const wheel = this.wheel.pedals;
     const clutch = this.held('clutch') ? 1 : wheel?.clutch;
     const real = wheel && { ...wheel, clutch, analogClutch: wheel.clutch !== undefined && !this.held('clutch') };
@@ -72,6 +79,7 @@ export class Controls {
   }
 
   private held(name: Held) {
+    if ((name === 'clutch' || name === 'lookLeft' || name === 'lookRight' || name === 'mirror') && this.touch.held(name)) return true;
     return keyboard.keys(name).some((code) => this.keys.has(code));
   }
 }

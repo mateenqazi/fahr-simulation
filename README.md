@@ -115,6 +115,10 @@ New profiles start with the **Realistic** six-speed automatic and driving hints 
 
 Hold the foot brake (↓) before releasing the parking brake (H). Release the foot brake gradually to creep forward. Stop before choosing reverse (R). On a steep uphill section, idle torque alone may let the car roll back. Use Space for a full emergency stop.
 
+### Tablet controls
+
+In *Settings → Driving → Touch controls*, Automatic shows the pads on touch devices. Choose On or Off to override detection. Landscape gives the clearest road view. Hold the brake and tap Ⓟ to release the parking brake. Slide across the left pad to steer. Touch higher on either pedal for more power or braking, then lift to release. Braking takes priority over acceleration. Hold ↖, Mirror or ↗ to check around you. Use the triangles for signals and R when stopped for reverse. For manual driving, hold Clutch while tapping + or − to shift, N for neutral or ↻ to restart. Tap Ⅱ to pause.
+
 In *Settings → Keys*, select either binding and press a key. Delete or Backspace clears the selected slot. Esc cancels capture and always remains available to pause. Clear a conflicting key before reusing it. The intro has separate shortcuts so Space can also brake while driving. Changes apply immediately, including from pause, and are saved in this browser when storage is available. The tables here show defaults. Bindings use physical key positions (printed characters where supported, otherwise US layout with Y/Z exchanged in German).
 
 For **Manual**, select *Settings → Driving → Transmission* before starting. The car starts in neutral with the parking brake on. Hold Shift to press the clutch, select 1, release the parking brake with H, add gas and release Shift. The keyboard releases the clutch progressively. Press the clutch before stopping. Keep the brake on when stopped on a slope.

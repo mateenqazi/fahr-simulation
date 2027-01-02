@@ -1,6 +1,8 @@
 export const driving = {
   'Follow head movements': 'Kopfbewegungen folgen',
   'Turn or tilt your head to look around the cockpit. Look straight ahead to centre the view.': 'Drehe oder neige den Kopf, um dich im Cockpit umzusehen. Schau geradeaus, um den Blick zu zentrieren.',
+  'Touch controls': 'Touchsteuerung', On: 'Ein', Off: 'Aus', Gas: 'Gas', Wipe: 'Wischer', Lights: 'Licht', Mirror: 'Spiegel',
+  'Slide left or right to steer. Slide up for more gas or braking. Lift to release.': 'Zum Lenken seitlich wischen. Nach oben für mehr Gas oder Bremskraft. Zum Lösen loslassen.',
   'Shift': 'Umschalt',
   'Transmission': 'Getriebe',
   'Automatic': 'Automatik',
