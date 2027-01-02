@@ -134,6 +134,11 @@ export class Game {
       chosen ??= s.quality;
       view.setQuality(easier(attempt.tries).low && s.quality === chosen ? 'low' : s.quality);
       view.setMirrorView(s.mirrorView);
+      this.controls.touch.configure(s.touch ?? 'auto', action => {
+        if (this.screen === 'drive') this.act(action);
+      }, () => {
+        if (this.screen === 'drive') this.togglePause();
+      });
       const mode = s.observation ?? 'keyboard';
       this.looking.setMode(mode);
       this.drive.observer.mode = mode;
@@ -154,6 +159,10 @@ export class Game {
         e.preventDefault();
         this.beginDriving();
       }
+    });
+    addEventListener('resize', () => this.controls.touch.release());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.screen === 'drive') this.togglePause();
     });
     addEventListener('blur', () => {
       if (this.screen === 'drive' || this.screen === 'entry') this.togglePause();
@@ -370,7 +379,9 @@ export class Game {
     if (!entering) $('view').style.removeProperty('opacity');
     $('skipLesson').hidden = screen !== 'pause' || !this.lesson || entering;
     if (screen === 'pause') $('end').textContent = t(entering ? 'Back to menu' : 'End the drive');
+    document.body.toggleAttribute('data-manual', !!this.drive.car.manual);
     this.controls.release();
+    if (screen === 'drive') this.controls.touch.update(this.drive);
     if (screen !== 'report') this.report.close();
     if (screen === 'drive') return;
     engineSound(0, 0, false);
@@ -626,6 +637,7 @@ export class Game {
     drive.roadside?.update(dt);
     const hit = drive.car.impact;
     if (hit && hit !== previous) impactSound(hit.strength, glass !== drive.car.glass && !!drive.car.glass, hit.surface);
+    controls.touch.update(drive);
     this.hud.update(dt, drive, drive.driver(controls.looks), this.assistance.coach);
     const { inside } = this.view.camera;
     sirenSound(drive.traffic.emergency, drive.car, inside, drive.town.hitsBuilding);
